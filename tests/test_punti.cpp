@@ -370,7 +370,10 @@ TEST(Punti, SbloccoConIlPeriodoContaSoloNelPeriodo) {
         ASSERT_TRUE(pe) << d;
         EXPECT_EQ(pe->not_counted, std::vector<Code>{a.verdi}) << d;
     }
-    const Problem* p186 = problema(problemi_dei_punti(l), Check::PointsSuspendedNoUnlock, a.verdi);
+    // L'elenco dei problemi in una variabile: il puntatore di problema() punta dentro l'elenco (con un elenco temporaneo puntava a
+    // memoria gia' liberata, l'ha trovato AddressSanitizer).
+    const std::vector<Problem> v = problemi_dei_punti(l);
+    const Problem* p186 = problema(v, Check::PointsSuspendedNoUnlock, a.verdi);
     ASSERT_TRUE(p186);
     for (const Day d : giorni_di(*p186)) EXPECT_TRUE(d < g("2026-11-16") || d > g("2026-11-27")) << text_from_day(d);
     // Lo stesso sblocco "sempre" chiuso il 20/11 (--fino-al scrive la fine): dal 23/11 non conta piu'.

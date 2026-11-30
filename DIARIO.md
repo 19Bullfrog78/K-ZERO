@@ -1071,6 +1071,18 @@
   posti), 28 prove in tests/test_posti.cpp, 14 prove sul programma (`posti_*`, preparate da tests/programma/prepara_k028.cmake; 4 uscite
   JSON controllate anche con gli schemi), il bersaglio del fuzzing `giri-campi` e il file `giri.json` (44 bersagli). Il demo non cambia (`kzero controlla esempi/demo`: 0 errori, 32 avvisi);
   nei pacchetti di prova del K-024 compare K-CTR-199 tra i controlli non verificati senza i dati particolari.
+  Verifiche: ogni commit da solo, in una copia separata del deposito, con gcc e gli avvisi come errori: nessun avviso; il programma 1275
+  prove su 1275, con le prove 1322 su 1322 (comprese le 220 degli schemi), con i documenti il deposito (16 su 16) e i documenti contro il
+  programma. Sanitizer (clang, avvisi come errori): costruzione senza avvisi; le 1320 prove in due giri (il primo fermato dal limite di
+  tempo della sessione dopo 556 prove passate, il secondo sulle altre): una sola fallita, una prova del punto 0:
+  `Punti.SbloccoConIlPeriodoContaSoloNelPeriodo` teneva il puntatore a un problema dentro un elenco temporaneo, gia' liberato quando lo
+  leggeva (con gcc passava per caso). Corretta in un commit a parte (l'elenco in una variabile) e rifatta con i sanitizer: le 20 prove dei
+  punti passano. Le altre prove con la stessa forma usano il valore nella stessa espressione e sono giuste.
+  Fuzzing: i 44 bersagli per 20 secondi, poi giri-campi, giri.json, schede_servizi.json e regolamenti.json per 5 minuti: nessun guasto.
+  Sabotaggi sul codice finale: 28 (gli 8 del punto 0, X8 in due forme; i 15 del mandato e quello dell'arbitro, "disabile in coincidenza non
+  contato sulla scheda dell'asilo"; 4 miei: due scuole di fila, il tratto dopo la scuola nel giro prima, km non noti presi come 0, limite per
+  ID invece che per servizio), tutti presi; uno ("salgono tutti" senza scelta) all'inizio faceva cadere il programma invece di far fallire una
+  prova: lo stato "deciso" senza la scelta ora non legge la scelta che non c'e'.
 ## Bug e limiti noti
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
