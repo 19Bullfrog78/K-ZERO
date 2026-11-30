@@ -757,6 +757,124 @@ std::vector<DefinizioneComando> comandi_punti() {
     return c;
 }
 
+// K-028: i posti liberi per giro. I due comandi che scrivono come quelli dei punti (pacchetto chiuso, anteprima senza --scrivi, i valori
+// sull'ingresso standard); il resoconto legge soltanto.
+std::vector<DefinizioneComando> comandi_posti() {
+    std::vector<DefinizioneComando> c;
+    const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
+    const auto dal = [](bool obbligatorio, std::string descrizione) {
+        return parametro_data_valore("--dal", obbligatorio, std::move(descrizione),
+                                     [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); });
+    };
+    const auto scheda = [](std::string descrizione) {
+        return parametro_codice("--scheda", std::move(descrizione), false, [](Parametri& par, const std::string& v) { par.scheda = v; });
+    };
+    const auto giro = []() {
+        return parametro_codice("--giro", "Il numero del giro della scheda (da 1, nella versione in vigore il giorno --dal; con --fino-al, quel giorno).",
+                                false, [](Parametri& par, const std::string& v) {
+                                    const bool cifre = !v.empty() && v.size() <= 2 &&
+                                                       std::all_of(v.begin(), v.end(), [](char x) { return x >= '0' && x <= '9'; });
+                                    par.giro = cifre ? std::stoi(v) : -1;
+                                    if (par.giro == 0) par.giro = -1;
+                                });
+    };
+    const auto base_scrittura = [&](const std::string& di_che) {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa dell'argomento: con --scrivi si scrive nella "
+                                                  "cassaforte; senza, si vede soltanto (anteprima).");
+        s.obbligatorio = false;
+        p.push_back(s);
+        DefinizioneParametro r;
+        r.nome = "--riferimento";
+        r.tipo = TipoParametro::Valore;
+        r.forma = FormaValore::Testo;
+        r.incompatibili = {"--togli", "--fino-al"};
+        r.descrizione = "Il riferimento " + di_che + " (es. chi l'ha decisa e quando), obbligatorio per una voce nuova. Dato comune: senza nomi di "
+                        "persone.";
+        r.applica = [](Parametri& par, const std::string& v) { par.riferimento = v; };
+        p.push_back(r);
+        DefinizioneParametro d = parametro_data_valore("--data", false, "La data scritta da chi la scrive (il programma non usa l'orologio), "
+                                                       "obbligatoria per una voce nuova.",
+                                                       [](Parametri& par, const std::string& v) { par.data_sblocco = kzero::day_from_text(v); });
+        d.incompatibili = {"--togli", "--fino-al"};
+        p.push_back(d);
+        DefinizioneParametro da = parametro_data_valore("--dal", false, "Da quando vale la voce nuova; con --togli, quale voce togliere (quella che "
+                                                        "comincia quel giorno).",
+                                                        [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); });
+        da.incompatibili = {"--fino-al"};
+        p.push_back(da);
+        DefinizioneParametro al = parametro_data_valore("--al", false, "L'ultimo giorno in cui vale la voce nuova; senza, senza fine.",
+                                                        [](Parametri& par, const std::string& v) { par.al = kzero::day_from_text(v); });
+        al.incompatibili = {"--togli", "--fino-al"};
+        p.push_back(al);
+        DefinizioneParametro f = parametro_data_valore("--fino-al", false, "Chiude la voce che vale quel giorno: e' l'ultimo giorno in cui vale (i "
+                                                       "giorni prima non cambiano).",
+                                                       [](Parametri& par, const std::string& v) { par.fino_al = kzero::day_from_text(v); });
+        f.incompatibili = {"--togli", "--dal", "--al", "--riferimento", "--data"};
+        p.push_back(f);
+        DefinizioneParametro t;
+        t.nome = "--togli";
+        t.tipo = TipoParametro::Interruttore;
+        t.incompatibili = {"--al", "--fino-al", "--riferimento", "--data"};
+        t.descrizione = "Toglie la voce che comincia il giorno --dal (scritta per errore).";
+        t.applica = [](Parametri& par, const std::string&) { par.togli = true; };
+        p.push_back(t);
+        return p;
+    };
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        p.push_back(scheda("Solo questa scheda (codice del registro, es. SCH-4000123-3, o ID): le altre contano lo stesso per chi e' a bordo."));
+        p.push_back(dal(false, "Primo giorno del resoconto (con --al); senza, il periodo del pacchetto."));
+        p.push_back(parametro_data_valore("--al", false, "Ultimo giorno del resoconto (con --dal).",
+                                          [](Parametri& par, const std::string& v) { par.al = kzero::day_from_text(v); }));
+        c.push_back({"posti-liberi",
+                     "Il resoconto dei posti liberi per giro, da dare alla Provincia: per ogni scheda, versione, giro (il giro finisce allo "
+                     "scarico a scuola, mai quando a bordo non c'e' nessuno), giorno della settimana e periodo, l'ora di partenza e di arrivo, "
+                     "il mezzo della scheda e i suoi posti, il limite dell'azienda (e da quale livello), chi e' a bordo secondo la scheda e "
+                     "secondo i punti degli utenti (attivi, sbloccati, doppie, accompagnatore, da altre schede), i posti liberi (tutti e due, "
+                     "e il numero piu' prudente) e lo stato (dentro, da decidere, deciso, grave, non calcolabili), con gli avvisi. Legge "
+                     "soltanto; i nomi solo con --includi-dati-personali.",
+                     cartella, p, Schema{"posti_liberi", 1}, esegui_posti_liberi});
+    }
+    {
+        auto p = base_scrittura("del limite");
+        p.push_back(parametro_codice("--mezzo", "Limite per un mezzo (mezzi.json): il valore di partenza per le schede con quel mezzo.", false,
+                                     [](Parametri& par, const std::string& v) { par.mezzo = v; }));
+        p.push_back(parametro_codice("--servizio", "Limite per un servizio del committente (il numero prima della barra del Nr), con --committente: "
+                                     "tutte le sue schede, anche quelle del periodo dopo.",
+                                     false, [](Parametri& par, const std::string& v) { par.servizio = v; }));
+        p.push_back(parametro_codice("--committente", "Il committente del servizio (con --servizio).", false,
+                                     [](Parametri& par, const std::string& v) { par.committente = v; }));
+        p.push_back(scheda("Limite per un giro solo di questa scheda (codice del registro o ID), con --giro."));
+        p.push_back(giro());
+        c.push_back({"limite-posti",
+                     "Scrive il limite dei posti dell'azienda (facoltativo; senza, valgono i posti del mezzo della scheda): per un mezzo "
+                     "(--mezzo), per un servizio del committente (--servizio e --committente) o per un giro (--scheda e --giro), con le date "
+                     "(--dal, --al facoltativo). Vince il piu' preciso: giro, servizio, mezzo. L'accompagnatore e chi viene da altre schede "
+                     "sono dentro il limite; mai sopra i posti del mezzo. I posti sull'ingresso standard (mai come parametri): \"posti: 15\" "
+                     "e, se serve, \"nota: ...\". Con --fino-al chiude la voce che vale quel giorno; con --togli e --dal toglie una voce "
+                     "scritta per errore. Serve chi ha i dati personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, Schema{"decisione_giro", 1}, esegui_limite_posti});
+    }
+    {
+        auto p = base_scrittura("della scelta");
+        p.push_back(scheda("La scheda del giro (codice del registro o ID)."));
+        p.push_back(giro());
+        c.push_back({"scelta-giro",
+                     "Scrive la scelta dell'azienda per un giro oltre il limite o oltre i posti del mezzo, per un periodo (--dal, --al "
+                     "facoltativo): una delle tre strade sull'ingresso standard, \"strada: secondo_giro\", \"strada: mezzo_piu_grande\" (con, "
+                     "se si sa, \"mezzo: ...\") o \"strada: salgono_tutti\" (per ora salgono tutti: rifiutata oltre i posti del mezzo). "
+                     "Mai una scelta automatica: la scrive una persona, con --riferimento e --data; l'utente che la scrive resta nella scelta. "
+                     "La scheda non cambia: la scelta serve alle schede proposte e al calcolo. Con --fino-al chiude la scelta che vale quel "
+                     "giorno; con --togli e --dal toglie una scelta scritta per errore. Serve chi ha i dati personali e particolari; senza "
+                     "--scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, Schema{"decisione_giro", 1}, esegui_scelta_giro});
+    }
+    return c;
+}
+
 std::vector<DefinizioneComando> crea_comandi() {
     std::vector<DefinizioneComando> c = {
         {"controlla",
@@ -818,6 +936,7 @@ std::vector<DefinizioneComando> crea_comandi() {
     for (DefinizioneComando& x : comandi_elenco()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_schede()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_punti()) c.push_back(std::move(x));
+    for (DefinizioneComando& x : comandi_posti()) c.push_back(std::move(x));
     for (auto& comando : c)
         std::sort(comando.parametri.begin(), comando.parametri.end(),
                   [](const DefinizioneParametro& a, const DefinizioneParametro& b) { return a.nome < b.nome; });

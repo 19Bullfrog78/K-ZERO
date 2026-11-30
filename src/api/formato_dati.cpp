@@ -18,7 +18,8 @@ const std::vector<FileDati>& file_dati() {
          "di servizio ncc e i servizi occasionali tipo per tipo; dalla versione 4 le parole sulla salute del paese."},
         {"luoghi.json", "luoghi", {1, 2}, false, "Luoghi pubblici (fermate, scuole, centri, rimesse...) e luoghi privati."},
         {"tratti.json", "tratti", {1}, false, "Tratti di strada tra due luoghi con i loro limiti."},
-        {"regolamenti.json", "regolamenti", {1, 2, 3}, false, "Regolamenti di un territorio o di un committente."},
+        {"regolamenti.json", "regolamenti", {1, 2, 3, 4}, false,
+         "Regolamenti di un territorio o di un committente; dalla versione 4 gli usi dei mezzi per i passeggeri in piedi."},
         {"festivita.json", "festivita", {1}, false, "Calendari delle festivita' di un paese o di un territorio, con la fonte."},
         {"calendari.json", "calendari", {1, 2}, false,
          "Calendari: giorni in cui valgono servizi, corse e turni; possono aggiungere o togliere altri calendari e le festivita'."},
@@ -64,6 +65,9 @@ const std::vector<FileDati>& file_dati() {
         {"stradari.json", "stradari", {1}, false,
          "Stradari delle aziende (K-027): per ogni via il punto di raccolta degli utenti che abitano li', per tutti, per un grado o "
          "per una scuola. Una delle fonti della proposta dei punti degli utenti."},
+        {"giri.json", "giri", {1}, false,
+         "Decisioni dell'azienda sui giri delle schede (K-028): i limiti dei posti (per mezzo, per servizio del committente, per giro) "
+         "e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti)."},
     };
     return elenco;
 }

@@ -194,8 +194,8 @@ TEST(Api, catalogo_controlli) {
         for (const auto& m : c.messaggi) {
             EXPECT_FALSE(m.empty()) << c.codice;
             // {nome} oppure {nome:forma} (K-011: i giorni come inizi di settimane, mesi o periodi; K-022: {numero:uno|altri}, il testo
-            // per 1 e per gli altri numeri, con "#" al posto del numero).
-            EXPECT_TRUE(std::regex_match(m, std::regex(R"(([^{}]|\{[a-z_]+(:[a-z_]+|:[^{}|]*\|[^{}|]*)?\})*)"))) << c.codice << ": " << m;
+            // per 1 e per gli altri numeri, con "#" al posto del numero; K-028: {numero:=zero|uno|due...}, il testo scelto dal numero).
+            EXPECT_TRUE(std::regex_match(m, std::regex(R"(([^{}]|\{[a-z_]+(:[a-z_]+|:[^{}|=]*\|[^{}|]*|:=[^{}]*)?\})*)"))) << c.codice << ": " << m;
             EXPECT_EQ(m.back(), '.') << c.codice << ": " << m;
         }
         EXPECT_NO_THROW(definizione_controllo(c.controllo));

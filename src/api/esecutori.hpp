@@ -48,5 +48,9 @@ Risultato esegui_assegna_punto(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_conferma_punti(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_non_frequenta(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_confronta_schede(const DefinizioneComando& c, const Parametri& p);
+// K-028: i posti liberi per giro (comando_posti.cpp).
+Risultato esegui_posti_liberi(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_limite_posti(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_scelta_giro(const DefinizioneComando& c, const Parametri& p);
 
 }  // namespace kzero::api

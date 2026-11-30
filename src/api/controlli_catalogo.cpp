@@ -532,6 +532,89 @@ void aggiungi_punti(std::vector<DefinizioneControllo>& c) {
                   "Nello stradario dell'azienda {azienda} i civici di una riga (dal {dal} al {al}) finiscono prima di cominciare."}});
 }
 
+// K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
+// codici degli utenti), tranne la scheda attrezzata (K-CTR-199: dato particolare). Il programma non sceglie mai una strada e non cambia
+// mai la scheda: le scelte le scrive una persona (kzero scelta-giro).
+void aggiungi_posti(std::vector<DefinizioneControllo>& c) {
+    const Livello E = Livello::Errore, A = Livello::Avviso;
+    const Classe N = Classe::Comune, PA = Classe::Particolare;
+    const std::string giro = "Scheda {scheda} (versione {versione}), {giro}o giro ({partenza}-{arrivo}): ";
+    const std::string limite = "{livello:=limite del giro|limite del servizio |limite del mezzo|i posti del mezzo}{servizio}";
+    const std::string mezzo = "i posti del mezzo {mezzo}: {posti} a sedere{in_piedi:=| e # in piedi ammessi}";
+    const std::string mezzi = "un mezzo piu' grande ({n_mezzi:=nessun mezzo dell'azienda ha abbastanza posti|mezzi dell'azienda con "
+                              "abbastanza posti: }{mezzi}; la disponibilita' nei turni, la pedana, gli usi e i vincoli non sono controllati)";
+    const std::string deciso = " Deciso ({riferimento}, {data_scelta}): {strada:=un secondo giro|un mezzo piu' grande|per ora salgono tutti}"
+                               "{con_mezzo:=|, il mezzo }{mezzo_scelto}.";
+    const std::string scegliere = " La scelta la scrive una persona (kzero scelta-giro): il programma non sceglie e non cambia la scheda.";
+    c.push_back({Check::SeatsGiriOdd, "K-CTR-191", A, N, "Giri della scheda che non si riconoscono",
+                 {"Scheda {scheda} (versione {versione}): i numeri della scheda non tornano (a bordo andrebbe sotto 0, o alla fine "
+                  "resterebbe qualcuno a bordo): per i posti la scheda e' un giro solo, con a bordo i Totali alunni ({totali}). Il "
+                  "programma non inventa giri: controllare la scheda.",
+                  "Scheda {scheda} (versione {versione}): il {giro}o giro ({partenza}-{arrivo}) ha salite di alunni e nessuno scarico a una "
+                  "scuola della scheda (e non e' una coincidenza): chi sale li' scende altrove. Il giro si conta lo stesso, con i suoi numeri."}});
+    c.push_back({Check::SeatsNotComputable, "K-CTR-192", A, N, "Posti del giro non calcolabili",
+                 {"Scheda {scheda} (versione {versione}): il mezzo della scheda non e' scritto, quindi i posti liberi dei suoi giri non si "
+                  "possono calcolare (il programma non inventa i posti). Chi e' a bordo si vede lo stesso (kzero posti-liberi).",
+                  "Scheda {scheda} (versione {versione}): il mezzo scritto \"{targa}\" non e' riconosciuto (K-CTR-180): i posti liberi dei "
+                  "suoi giri non si possono calcolare. Chi e' a bordo si vede lo stesso (kzero posti-liberi).",
+                  "Scheda {scheda} (versione {versione}): il mezzo della scheda ({codice}, \"{targa}\") non c'e' piu' nel pacchetto: i posti "
+                  "liberi dei suoi giri non si possono calcolare."}});
+    c.push_back({Check::SeatsMaybeIncomplete, "K-CTR-193", A, N, "A bordo forse incompleto",
+                 {"Scheda {scheda} (versione {versione}), {giro}o giro: le schede {schede} della stessa azienda girano negli stessi orari, "
+                  "ma il loro mezzo non e' riconosciuto: non si sa se sono sullo stesso mezzo, quindi a bordo forse ci sono piu' persone, "
+                  "{giorni}. Scrivere o correggere la targa di quelle schede (e rileggere il file)."}});
+    c.push_back({Check::SeatsToDecide, "K-CTR-194", A, N, "Attivi oltre il limite dei posti: da decidere",
+                 {giro + "a bordo {a_bordo} con diritto (il conto piu' prudente tra la scheda e i punti), oltre il " + limite + " ({capienza}), "
+                  "entro " + mezzo + ", {giorni}. Da decidere: un secondo giro; " + mezzi + "; oppure per ora salgono tutti." + scegliere,
+                  giro + "a bordo {a_bordo} con diritto (il conto piu' prudente tra la scheda e i punti), oltre il " + limite + " ({capienza}), "
+                  "entro " + mezzo + ", {giorni}." + deciso}});
+    c.push_back({Check::SeatsSerious, "K-CTR-195", A, N, "Oltre i posti del mezzo: grave",
+                 {giro + "grave: a bordo {a_bordo} con diritto (il conto piu' prudente tra la scheda e i punti), oltre " + mezzo + ", {giorni}. "
+                  "Le strade: un secondo giro, oppure " + mezzi + ". \"Per ora salgono tutti\" non e' ammessa oltre i posti del mezzo." + scegliere,
+                  giro + "grave: a bordo {a_bordo} con diritto (il conto piu' prudente tra la scheda e i punti), oltre " + mezzo + ", {giorni}." + deciso,
+                  giro + "grave: a bordo {a_bordo} con diritto (il conto piu' prudente tra la scheda e i punti), oltre " + mezzo + ", {giorni}. La "
+                  "scelta scritta \"per ora salgono tutti\" ({riferimento}, {data_scelta}) non vale oltre i posti del mezzo. Le strade: un secondo "
+                  "giro, oppure " + mezzi + "." + scegliere}});
+    const std::string avanzi = giro + "con i sospesi sbloccati e le doppie tratte a bordo ci sono {tutti} persone, {oltre} oltre il " + limite +
+                               " ({capienza}); chi ha diritto ({a_bordo}) ci sta, {giorni}.";
+    c.push_back({Check::SeatsExtraOverLimit, "K-CTR-196", A, N, "Sbloccati o doppie oltre il limite: salgono solo sugli avanzi",
+                 {avanzi + " Sbloccati e doppie salgono solo sugli avanzi: {n_utenti:=nessuno con il punto|}{utenti} (il programma non sceglie "
+                           "chi). Da decidere come per gli attivi oltre il limite, oppure il committente toglie uno sblocco." + scegliere,
+                  avanzi + deciso}});
+    c.push_back({Check::GiriDataInvalid, "K-CTR-197", E, N, "Limiti e scelte dei giri incoerenti",
+                 {"Il limite dei posti del mezzo {mezzo} ({limite}) e' sopra i suoi posti ({posti} a sedere e {in_piedi} in piedi): il limite "
+                  "non puo' superare i posti del mezzo.",
+                  "Due {cosa:=limiti dei posti per la stessa cosa (lo stesso mezzo, servizio o giro)|scelte per lo stesso giro} hanno periodi "
+                  "che si sovrappongono: un giorno vale per una voce sola (chiuderne una con --fino-al, o toglierla con --togli).",
+                  "{cosa:=Il limite|La scelta} di un giro dice il giro {giro} di una versione con {giri:# giro|# giri}: quel giro non c'e'.",
+                  "La scelta di un giro ha il mezzo {mezzo}, ma la strada non e' \"mezzo piu' grande\": il mezzo si scrive solo con quella strada.",
+                  "La scelta di un giro ha il mezzo {mezzo}, che non e' dell'azienda {azienda} del contratto della scheda ne' in prestito a lei.",
+                  "Il limite dei posti ({limite}) e' sopra i posti del mezzo {mezzo} della scheda {scheda} ({posti} a sedere e {in_piedi} in "
+                  "piedi): il limite non puo' superare i posti del mezzo.",
+                  "La scelta di un giro ha il mezzo {mezzo}, che e' un mezzo ipotetico (non ancora in flotta)."}});
+    c.push_back({Check::GiriRefNotValid, "K-CTR-198", A, N, "Limite o scelta di un giro che in una versione non vale",
+                 {"{cosa:=Il limite|La scelta} del giro {giro} della scheda {scheda} e' stato scritto sulla versione {scritta}, con "
+                  "{giri_prima:# giro|# giri}; la versione {versione} ha {giri:# giro|# giri}: forse e' un altro giro. Il programma non lo "
+                  "riaggancia: in quella versione non vale. Riscriverlo per la versione nuova (kzero limite-posti o kzero scelta-giro).",
+                  "{cosa:=Il limite|La scelta} del giro {giro} e' su una scheda con l'ID \"{id}\", che non e' nel registro delle schede "
+                  "(forse tolta): non vale."}});
+    c.push_back({Check::SeatsWheelchairs, "K-CTR-199", A, PA, "Scheda attrezzata: le carrozzine non sono contate nei posti",
+                 {"Scheda {scheda} (versione {versione}): e' attrezzata (serve la pedana): i posti a sedere persi per le carrozzine non sono "
+                  "contati nei posti liberi (arriveranno con le schede persona), quindi i posti liberi veri possono essere meno."}});
+    c.push_back({Check::SeatsCoincidence, "K-CTR-200", A, N, "Coincidenza non contata sulla scheda che prosegue",
+                 {"Scheda {scheda} (versione {versione}): al punto di trasbordo {luogo} (alle {orario}) {arrivano:arriva # persona|arrivano # persone} "
+                  "dalle schede {schede} (coincidenza), e sulla scheda li' ne salgono {contati}: {mancano:quella che manca e' contata|le # "
+                  "che mancano sono contate} a bordo dal trasbordo alla fine della scheda, tra le altre schede, {giorni}. Il programma non "
+                  "corregge la scheda.",
+                  "Scheda {scheda} (versione {versione}): al punto di trasbordo {luogo} (alle {orario}) {arrivano:prosegue # persona|proseguono # "
+                  "persone} con le schede {schede} (coincidenza), e sulla scheda li' ne scendono {contati}: {mancano:quella che manca e' "
+                  "contata|le # che mancano sono contate} a bordo dall'inizio della scheda al trasbordo, tra le altre schede, {giorni}. Il "
+                  "programma non corregge la scheda.",
+                  "Scheda {scheda} (versione {versione}): {numero:# persona prosegue|# persone proseguono} al punto di trasbordo {luogo} (alle "
+                  "{orario}) {verso:=verso la scuola|dalla scuola} {scuola}, ma nessun'altra scheda passa da li' {verso:=dopo|prima} quel giorno: "
+                  "a bordo di chi prosegue forse mancano, {giorni}. Va visto a mano."}});
+}
+
 // K-019: l'elenco utenti del committente. Sui dati (kzero controlla) e sulle righe del file letto (kzero leggi-elenco).
 void aggiungi_elenco(std::vector<DefinizioneControllo>& c) {
     const Livello E = Livello::Errore, A = Livello::Avviso;
@@ -1544,6 +1627,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_elenco(c);
         aggiungi_schede(c);
         aggiungi_punti(c);
+        aggiungi_posti(c);
         // Controlli che usano dati personali o particolari per giudicare altro (K-010, "non verificato" per chi non li puo'
         // aprire). P = personali, Q = particolari.
         struct Richiede {
@@ -1566,6 +1650,8 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::CardEscortMissing, Q},
             // K-024: il numero dei disabili (copia della scheda) e il tipo del servizio, tutti e due particolari.
             {Check::CardDisabledMismatch, Q},
+            // K-028: la casella "Attrezzato" della copia della scheda (dato particolare).
+            {Check::SeatsWheelchairs, Q},
             {Check::PlaceWithoutCoordinates, PQ},     // le coordinate dei luoghi privati (le case legate: tutti e due i permessi)
             {Check::DwellTimesUndefined, Q},          // chi viaggia (tipi dei gruppi)
             {Check::MaxRideUndefined, Q},             // regole dei regolamenti per tipo di servizio e di gruppo
@@ -1971,6 +2057,20 @@ std::string Presentatore::riferimento(kzero::Element e, const std::string& codic
 namespace {
 // {numero:uno|altri} (K-022): il testo per 1 oppure per gli altri numeri, con "#" al posto del numero.
 std::string numero_con_forma(const std::string& codice, long long n, const std::string& forma) {
+    // K-028: {numero:=zero|uno|due...}: il testo scelto dal numero (0 il primo; un numero piu' grande prende l'ultimo), con "#" al posto
+    // del numero. Le parole stanno nel catalogo; il nucleo da' solo il numero (es. il livello del limite, la strada scelta).
+    if (!forma.empty() && forma.front() == '=') {
+        std::vector<std::string> scelte{""};
+        for (std::size_t i = 1; i < forma.size(); ++i) {
+            if (forma[i] == '|') scelte.push_back("");
+            else scelte.back() += forma[i];
+        }
+        if (n < 0) throw std::logic_error(codice + ": numero negativo per una scelta del testo");
+        const std::string& scelta = scelte[std::min<std::size_t>(static_cast<std::size_t>(n), scelte.size() - 1)];
+        std::string out;
+        for (char c : scelta) out += c == '#' ? std::to_string(n) : std::string(1, c);
+        return out;
+    }
     const std::size_t barra = forma.find('|');
     if (barra == std::string::npos || forma.find('|', barra + 1) != std::string::npos)
         throw std::logic_error(codice + ": forma del numero senza \"uno|altri\"");

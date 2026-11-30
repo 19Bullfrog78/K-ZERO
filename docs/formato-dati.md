@@ -59,6 +59,7 @@ Solo il manifesto e' obbligatorio; un file che manca vuol dire "nessun elemento 
 | `profili_schede.json` | no | (K-021) Profili di lettura delle schede dei servizi di un committente: com'e' fatto il modello Excel in cui si copiano |
 | `schede_servizi.json` | no | (K-021) Registro delle schede dei servizi lette: le versioni di ogni scheda, con la copia letta e gli elementi fatti dalla scheda |
 | `stradari.json` | no | (K-027) Stradari delle aziende: per ogni via il punto di raccolta degli utenti che abitano li', per tutti, per un grado o per una scuola |
+| `giri.json` | no | (K-028) Decisioni dell'azienda sui giri delle schede: i limiti dei posti (per mezzo, per servizio del committente, per giro) e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti) |
 
 Un file con un nome diverso da questi non viene letto (avviso K-CTR-008): di solito e' un nome scritto male.
 
@@ -631,8 +632,10 @@ Tratti di strada tra due luoghi con i loro limiti (es. un sottopasso, una strada
 
 Un regolamento e' l'insieme dei parametri di un territorio o di un committente (es. il testo unico di una
 Provincia). **Il programma non conosce nessun valore: li legge da qui.** Ogni contratto indica il
-regolamento che vale per i suoi servizi. Schemi: [docs/schema/regolamenti.v3.schema.json](schema/regolamenti.v3.schema.json)
-(versione attuale, K-012: il tipo di servizio `ncc` negli elenchi dei tipi; per passare alla 3 si cambia solo
+regolamento che vale per i suoi servizi. Schemi: [docs/schema/regolamenti.v4.schema.json](schema/regolamenti.v4.schema.json)
+(versione attuale, K-028: gli usi dei mezzi per i passeggeri in piedi, `passeggeri_in_piedi.usi_dei_mezzi`; per passare alla 4 si cambia
+solo `"schema_versione"`), [docs/schema/regolamenti.v3.schema.json](schema/regolamenti.v3.schema.json)
+(versione 3, ancora letta, K-012: il tipo di servizio `ncc` negli elenchi dei tipi; per passare alla 3 si cambia solo
 `"schema_versione"`), [docs/schema/regolamenti.v2.schema.json](schema/regolamenti.v2.schema.json) (versione 2, ancora
 letta) e [docs/schema/regolamenti.v1.schema.json](schema/regolamenti.v1.schema.json) (versione 1, ancora
 letta: e' la versione 2 senza `usi_dei_mezzi` e `autorizzazione_del_committente`).
@@ -663,7 +666,7 @@ da quello del regolamento) e `fonte.riferimenti` (altre norme citate), piu' una 
 | `assistente_a_bordo` | `condizioni[]` | Quando serve l'assistente a bordo |
 | `adulto_alla_discesa` | `condizioni[]` | Quando serve un adulto alla fermata di discesa |
 | `discesa_senza_adulto_con_autorizzazione` | `gradi[]` | Gradi per cui la discesa senza adulto e' ammessa con l'autorizzazione dei genitori |
-| `passeggeri_in_piedi` | `non_ammessi_per_gradi[]`, `durata_massima_minuti`, `km_massimi` | Passeggeri in piedi |
+| `passeggeri_in_piedi` | `non_ammessi_per_gradi[]`, `durata_massima_minuti`, `km_massimi`, `usi_dei_mezzi[]` | Passeggeri in piedi. Dal K-028 contano nei posti liberi di un giro solo se valgono tutte: nessuno a bordo nel giro ha un grado escluso; il tratto in piedi (dal primo all'ultimo tratto del giro con piu' persone dei posti a sedere) non supera la durata e i km (km non noti: non ammessi); con `usi_dei_mezzi` (versione 4) il mezzo ha uno di quegli usi, sulla carta di circolazione o con un'autorizzazione all'uso valida quel giorno (es. l'uso di linea: l'esercente di linea); il mezzo ha `posti_in_piedi`. Senza il parametro: solo seduti |
 | `combinazioni_vietate` | `combinazioni[]` di `primo` e `secondo` | Passeggeri che non possono viaggiare insieme (per grado o tipo di gruppo) |
 | `usi_dei_mezzi` | `valori[]` di `tipi_servizio` e `usi` | Versione 2. Usi dei mezzi ammessi per tipo di servizio, se il territorio decide diversamente dalle norme del paese (codici degli usi di `norme.json`) |
 | `autorizzazione_del_committente` | `tipi_servizio[]` | Versione 2. Per questi tipi di servizio l'autista deve avere un'autorizzazione del committente del contratto (es. un cartellino di riconoscimento) |
@@ -1937,6 +1940,54 @@ le case degli utenti di allora). Si scrive a mano, come gli altri file comuni. S
 La casa si confronta come i nomi dei luoghi (senza maiuscole, accenti, punteggiatura): nessuna abbreviazione si indovina ("V. Roma" non e' "Via
 Roma"). **Vince la riga piu' precisa**: prima la scuola, poi il grado, poi tutte; a pari livello con i civici prima che senza. Piu' righe al
 livello che vince = piu' candidati (nessuna scelta).
+
+### giri.json
+
+(K-028) Le **decisioni dell'azienda sui giri** delle schede del committente: i **limiti dei posti** e le **scelte** per i giri oltre il
+limite o oltre i posti del mezzo. Le scrivono `kzero limite-posti` e `kzero scelta-giro`, lanciati da una persona: **mai una scelta
+automatica**; la scheda e il registro delle schede non cambiano mai. Tutti dati comuni. Facoltativo: senza, valgono i posti del mezzo della
+scheda e nessun giro e' deciso. Schema: [docs/schema/giri.v1.schema.json](schema/giri.v1.schema.json).
+
+| Campo | Obbl. | Classe | Significato |
+|---|---|---|---|
+| `limiti[].mezzo`, `servizio`, `giro` | uno solo | comune | Per chi vale il limite: un mezzo (il valore di partenza per ogni scheda con quel mezzo della scheda); un servizio del committente (`committente` e `numero`, il Nr prima della barra: tutte le sue schede, anche quelle del periodo dopo con un altro ID, tutti i giri: D1); un giro (sotto) |
+| `limiti[].posti` | si' | comune | I posti occupati al massimo (da 1 a 999), accompagnatore e altre schede compresi; mai sopra i posti del mezzo, a sedere e in piedi (K-CTR-197) |
+| `limiti[].dal`, `al` | si' (`al` no) | comune | Il periodo; per la stessa cosa i periodi non si sovrappongono (K-CTR-197) |
+| `limiti[].riferimento`, `data`, `nota` | si' (la nota no) | comune | Il riferimento della decisione, la data scritta dall'utente di K-Zero, il perche' |
+| `scelte[].giro` | si' | comune | Il giro (sotto) |
+| `scelte[].strada` | si' | comune | `secondo_giro`, `mezzo_piu_grande` (con `mezzo` facoltativo: un mezzo dell'azienda o in prestito a lei, non ipotetico, con abbastanza posti), `salgono_tutti` (per ora salgono tutti: mai oltre i posti del mezzo) |
+| `scelte[].dal`, `al`, `riferimento`, `data`, `utente` | si' (`al` no) | comune | Il periodo, il riferimento, la data scritta e l'utente di K-Zero che l'ha scritta (il codice: D4) |
+| `...giro` | | comune | `scheda` (l'ID del committente, mai il Nr), `giro` (da 1), `versione` (quella su cui e' stato scritto) e `giri` (quanti giri aveva): in un'altra versione e' lo stesso giro solo con lo stesso numero di giri, altrimenti un avviso (K-CTR-198) e **mai riagganciato** (come il passaggio dei punti del K-027) |
+
+**Chi vince**: giorno per giorno il limite piu' preciso, giro, poi servizio, poi mezzo (come chi fa un turno); a pari livello il piu' basso.
+Senza limite valgono i posti del mezzo. La capienza di un giro e' il limite, mai oltre i posti ammessi quel giro (a sedere, piu' in piedi
+solo se ammessi).
+
+**Posti liberi per giro** (K-028). Per ogni scheda, versione, giro, giorno della settimana e periodo (`kzero controlla`, e il resoconto
+`kzero posti-liberi`, uscita [posti_liberi versione 1](schema/posti_liberi.v1.schema.json); i due comandi che scrivono: [decisione_giro
+versione 1](schema/decisione_giro.v1.schema.json)):
+1. **il giro** (P1). Una riga di scuola e' una riga in una scuola dell'intestazione; alunni = St. Car. e St. Scar. senza l'accompagnatore.
+   All'andata un giro finisce alla riga di scuola dove scendono alunni, se dopo salgono altri alunni (con piu' righe di scuola di fila senza
+   salite in mezzo, all'ultima; se nella stessa riga salgono anche alunni, sono del giro dopo); al ritorno un giro comincia alla riga di scuola
+   dove salgono alunni, se prima ne sono scesi (con piu' righe di fila, alla prima). Il giro e' il tempo tra due confini: il tratto che parte
+   dalla scuola e' gia' del giro dopo, e **chi resta a bordo** (l'accompagnatore, chi va piu' avanti, chi viene da altre schede) **occupa posti
+   anche li'**: mai "a bordo 0 = giro finito". Le discese in luoghi che non sono righe di scuola non chiudono il giro. Numerati per versione.
+   Numeri che non tornano: un giro solo, a bordo i Totali alunni (K-CTR-191);
+2. **a bordo** = il massimo sui tratti del giro, accompagnatore compreso: **secondo la scheda** (i suoi numeri) e **secondo i punti** (gli
+   utenti contati dal K-027 quel giorno, dal loro passaggio alla riga della loro scuola o al contrario; le persone diverse su ogni tratto: una
+   doppia sullo stesso giro e' un posto, su giri diversi conta in ognuno; senza la riga della scuola fino alla fine o dall'inizio), piu' **da
+   altre schede**: le schede con lo stesso mezzo riconosciuto che girano lo stesso giorno con tratti che si sovrappongono nel tempo, e la
+   **coincidenza** del K-023 non contata dalla scheda che prosegue (correzione dell'arbitro a P4, K-CTR-200). Separati: attivi, sospesi
+   sbloccati, doppie, accompagnatore, da altre schede. Le schede della stessa azienda sovrapposte senza mezzo riconosciuto: "a bordo forse
+   incompleto" (K-CTR-193);
+3. **i posti** del mezzo della scheda (riconosciuto nella copia e ancora nel pacchetto, come K-CTR-171), con `fits()`; senza: "non
+   calcolabili" (K-CTR-192), mai un numero inventato. Le carrozzine non sono contate (K-CTR-199);
+4. **liberi** = capienza - a bordo (sotto 0 come sono), secondo la scheda e secondo i punti; **per la Provincia il piu' prudente** (meno
+   liberi), con il perche'; "di cui in piedi" separati (D3);
+5. **lo stato**: `grave` (chi ha diritto - il piu' prudente senza sbloccati e doppie - e' oltre i posti del mezzo, K-CTR-195),
+   `da_decidere` (oltre il limite, K-CTR-194; o, con gli sbloccati e le doppie, K-CTR-196: salgono solo sugli avanzi), `deciso` (c'e' una
+   scelta), `dentro`, `non_calcolabili`. "Per ora salgono tutti" non vale oltre i posti del mezzo.
+I giorni della settimana con lo stesso risultato e le stesse settimane stanno in una riga sola (D9).
 
 ## Ricerca dei luoghi per nome o codice esterno
 

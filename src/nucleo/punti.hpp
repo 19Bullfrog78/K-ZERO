@@ -151,10 +151,19 @@ struct ComparedPassage {
     std::vector<Code> doubles_same_card;         // ... su un altro passaggio della stessa versione (a bordo un posto solo: K-028)
     bool school = false;                         // e' il passaggio di una scuola (andata: discese; ritorno: salite)
 };
+// K-028: un utente contato a bordo della versione, dalla riga from_row alla riga to_row (a bordo sui tratti from_row ... to_row - 1).
+// Andata: dal passaggio del punto alla riga della sua scuola; ritorno: dalla riga della sua scuola al passaggio. Senza la riga della
+// scuola (K-CTR-188 variante 3) il conto piu' prudente: fino alla fine della scheda (andata) o dall'inizio (ritorno).
+struct ComparedRide {
+    Code user;
+    std::size_t from_row = 0, to_row = 0;
+    bool operator==(const ComparedRide& o) const { return user == o.user && from_row == o.from_row && to_row == o.to_row; }
+};
 struct ComparedPeriod {
     Weekday weekday = Weekday::Monday;
     std::vector<Day> days;                       // i giorni del periodo (quel giorno della settimana), in ordine
     std::vector<ComparedPassage> passages;       // una per riga della scheda
+    std::vector<ComparedRide> rides;             // K-028: chi e' a bordo e dove (in ordine di utente, poi di riga)
     std::vector<Code> not_attending;             // con un punto qui, ma "non frequenta"
     std::vector<Code> not_counted;               // con un punto qui, non contati: sospesi senza sblocco, punti che non valgono
     bool differs = false;

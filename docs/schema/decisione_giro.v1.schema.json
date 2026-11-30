@@ -1,0 +1,354 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - decisione_giro, versione 1",
+  "description": "Uscita di 'kzero limite-posti' e 'kzero scelta-giro' con --formato json (K-028): la voce scritta, chiusa o tolta in giri.json (anteprima senza --scrivi), gli stati dei giri toccati prima e dopo, gli avvisi sui posti di quelle schede e sui dati di giri.json, la cassaforte.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "utente",
+    "azione",
+    "scritto",
+    "riferimento",
+    "data",
+    "limite",
+    "scelta",
+    "giri",
+    "problemi",
+    "avvisi",
+    "cassaforte"
+  ],
+  "properties": {
+    "schema": {
+      "const": "decisione_giro"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "enum": [
+        "limite-posti",
+        "scelta-giro"
+      ]
+    },
+    "utente": {
+      "type": "string"
+    },
+    "azione": {
+      "enum": [
+        "limite_aggiunto",
+        "limite_chiuso",
+        "limite_tolto",
+        "scelta_aggiunta",
+        "scelta_chiusa",
+        "scelta_tolta"
+      ]
+    },
+    "scritto": {
+      "type": "boolean"
+    },
+    "riferimento": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "data": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      ]
+    },
+    "limite": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "posti",
+            "dal",
+            "riferimento",
+            "data"
+          ],
+          "properties": {
+            "mezzo": {
+              "type": "string"
+            },
+            "servizio": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "committente",
+                "numero"
+              ],
+              "properties": {
+                "committente": {
+                  "type": "string"
+                },
+                "numero": {
+                  "type": "string"
+                }
+              }
+            },
+            "giro": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheda",
+                "giro",
+                "versione",
+                "giri"
+              ],
+              "properties": {
+                "scheda": {
+                  "type": "string"
+                },
+                "giro": {
+                  "type": "integer"
+                },
+                "versione": {
+                  "type": "integer"
+                },
+                "giri": {
+                  "type": "integer"
+                }
+              }
+            },
+            "posti": {
+              "type": "integer"
+            },
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "riferimento": {
+              "type": "string"
+            },
+            "data": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "nota": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "scelta": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "giro",
+            "strada",
+            "dal",
+            "riferimento",
+            "data",
+            "utente"
+          ],
+          "properties": {
+            "giro": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheda",
+                "giro",
+                "versione",
+                "giri"
+              ],
+              "properties": {
+                "scheda": {
+                  "type": "string"
+                },
+                "giro": {
+                  "type": "integer"
+                },
+                "versione": {
+                  "type": "integer"
+                },
+                "giri": {
+                  "type": "integer"
+                }
+              }
+            },
+            "strada": {
+              "enum": [
+                "secondo_giro",
+                "mezzo_piu_grande",
+                "salgono_tutti"
+              ]
+            },
+            "mezzo": {
+              "type": "string"
+            },
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "riferimento": {
+              "type": "string"
+            },
+            "data": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "utente": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "giri": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda",
+          "versione",
+          "giro",
+          "partenza",
+          "arrivo",
+          "stati_prima",
+          "stati_dopo"
+        ],
+        "properties": {
+          "scheda": {
+            "type": "string"
+          },
+          "versione": {
+            "type": "integer"
+          },
+          "giro": {
+            "type": "integer"
+          },
+          "partenza": {
+            "type": "string",
+            "pattern": "^[0-9]{2}:[0-9]{2}$"
+          },
+          "arrivo": {
+            "type": "string",
+            "pattern": "^[0-9]{2}:[0-9]{2}$"
+          },
+          "stati_prima": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "dentro",
+                "da_decidere",
+                "deciso",
+                "grave",
+                "non_calcolabili"
+              ]
+            }
+          },
+          "stati_dopo": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "dentro",
+                "da_decidere",
+                "deciso",
+                "grave",
+                "non_calcolabili"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "problemi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "livello",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string",
+            "pattern": "^K-CTR-[0-9]{3}$"
+          },
+          "livello": {
+            "enum": [
+              "errore",
+              "avviso"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "avvisi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cassaforte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "generazione",
+        "voci_registro"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generazione": {
+          "type": "integer"
+        },
+        "voci_registro": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

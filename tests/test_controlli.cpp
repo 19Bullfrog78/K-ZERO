@@ -975,5 +975,16 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::PointsInconsistent).codice, "K-CTR-188");
     EXPECT_EQ(api::definizione_controllo(Check::PointsDaysUnknown).codice, "K-CTR-189");
     EXPECT_EQ(api::definizione_controllo(Check::StreetTableInvalid).codice, "K-CTR-190");
-    EXPECT_EQ(api::catalogo_controlli().size(), 190u);
+    // K-028: i posti liberi per giro.
+    EXPECT_EQ(api::definizione_controllo(Check::SeatsGiriOdd).codice, "K-CTR-191");
+    EXPECT_EQ(api::definizione_controllo(Check::SeatsNotComputable).codice, "K-CTR-192");
+    EXPECT_EQ(api::definizione_controllo(Check::SeatsMaybeIncomplete).codice, "K-CTR-193");
+    EXPECT_EQ(api::definizione_controllo(Check::SeatsToDecide).codice, "K-CTR-194");
+    EXPECT_EQ(api::definizione_controllo(Check::SeatsSerious).codice, "K-CTR-195");
+    EXPECT_EQ(api::definizione_controllo(Check::SeatsExtraOverLimit).codice, "K-CTR-196");
+    EXPECT_EQ(api::definizione_controllo(Check::GiriDataInvalid).codice, "K-CTR-197");
+    EXPECT_EQ(api::definizione_controllo(Check::GiriRefNotValid).codice, "K-CTR-198");
+    EXPECT_EQ(api::definizione_controllo(Check::SeatsWheelchairs).codice, "K-CTR-199");
+    EXPECT_EQ(api::definizione_controllo(Check::SeatsCoincidence).codice, "K-CTR-200");
+    EXPECT_EQ(api::catalogo_controlli().size(), 200u);
 }
