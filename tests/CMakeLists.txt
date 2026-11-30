@@ -90,6 +90,11 @@ target_link_libraries(test_punti PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_punti PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_punti PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_punti PROPERTIES LABELS sicurezza)
+add_executable(test_posti test_posti.cpp)
+target_link_libraries(test_posti PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_posti PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_posti PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_posti PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -2038,6 +2043,94 @@ kzero_punti(punti_controlla punti USCITA 0 FORMATO testo
                      "Avviso K-CTR-182 (schede_servizi.json, /schede/0/versioni/0): Scheda SCH-4000901-1 (versione 1): al passaggio F-CASTELROVO"
             NON_CONTIENE "Errore" "K-CTR-187" "K-CTR-185" "K-CTR-184"
             ARGOMENTI controlla @PACCHETTO@)
+
+# --- Posti liberi per giro (K-028): il pacchetto di prova di tests/esempi/k028-posti, chiuso, con le schede e l'elenco letti ("letto") e con
+# i punti, lo sblocco del mercoledi' e i due limiti della dimostrazione ("posti"); i valori sull'ingresso standard dopo la password. Dati
+# inventati.
+set(KZERO_K028 ${CMAKE_CURRENT_BINARY_DIR}/k028)
+set(PW_K028 "una frase lunga per i posti di prova")
+add_test(NAME posti.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DPREPARA=$<TARGET_FILE:prepara_k019> -DCREA=$<TARGET_FILE:crea_xlsx>
+                 -DELENCO=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k019-elenco -DESEMPI=${CMAKE_CURRENT_SOURCE_DIR}/esempi
+                 -DUSCITA=${KZERO_K028} -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k028.cmake)
+set_tests_properties(posti.prepara PROPERTIES FIXTURES_SETUP k028 LABELS programma)
+function(kzero_posti nome base)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${KZERO_K028}/${base} INGRESSO "${PW_K028}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k028)
+endfunction()
+set(K028_RIF --riferimento "riunione del 2/10" --data 2026-10-02)
+kzero_posti(posti_liberi posti USCITA 0 FORMATO testo
+            CONTIENE "Scheda SCH-4000911-1 (4000911/1, Andata Mattino), versione 1, dal 2026-09-14 al 2027-06-12: mezzo della scheda ALFA-17 (AA 117 AA), 17 posti a sedere."
+                     "  2o giro 07:15-07:35:"
+                     "Capienza 15 (limite 15 (del servizio 4000911 di CVA)); liberi -1 (il numero della scheda: 15 persone in piu' dei punti, forse senza punto; secondo i punti liberi 14). Da decidere: attivi oltre il limite (K-CTR-194)."
+                     "mercoledi 2026-11-25: a bordo 5 secondo la scheda, 6 secondo i punti (5 attivi, 1 sbloccato)."
+                     "Capienza 5 (limite 5 (del giro)); liberi -1 (il numero dei punti: 1 persona in piu' della scheda; secondo la scheda liberi 0)."
+                     "Da altre schede: SCH-4000913-1 1, SCH-4000919-1 1 (coincidenza non contata dalla scheda)."
+                     "In piedi non ammessi: a bordo c'e' un grado escluso dal regolamento."
+                     "In piedi ammessi: 20. Capienza 55 (i posti del mezzo); liberi 17, di cui 17 in piedi"
+                     "mezzo della scheda \"ZZ 916 ZZ\" non riconosciuto: posti non calcolabili."
+                     "Avviso K-CTR-200: Scheda SCH-4000912-1 (versione 1): al punto di trasbordo L-TRASB-CROCE"
+                     "Avviso K-CTR-195: Scheda SCH-4000918-1 (versione 1), 1o giro (08:10-08:25): grave"
+                     "Nomi non mostrati: --includi-dati-personali."
+            NON_CONTIENE "AMBRA" "OCRA" "Errore"
+            ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-11-23 --al 2026-11-27)
+kzero_posti(posti_liberi_json posti USCITA 0 FORMATO json SCHEMA posti_liberi
+            CONTIENE "\"stato\": \"da_decidere\"" "\"stato\": \"grave\"" "\"stato\": \"non_calcolabili\"" "\"coincidenza\": true"
+                     "\"livello\": \"giro\"" "\"nome\": null"
+            NON_CONTIENE "AMBRA"
+            ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-11-23 --al 2026-11-27 --formato json)
+kzero_posti(posti_liberi_con_i_nomi posti USCITA 0 FORMATO testo
+            CONTIENE "sbloccati U-000006 \"OCRA DINO\""
+            ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4000911-1 --dal 2026-11-25 --al 2026-11-25 --includi-dati-personali)
+kzero_posti(posti_liberi_scheda_che_non_c_e posti USCITA 2 FORMATO testo ERRORE K-ERR-054
+            ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-9999999-1)
+kzero_posti(posti_salgono_tutti posti USCITA 0 FORMATO testo
+            RIGHE "strada: salgono_tutti"
+            CONTIENE "Scelta scritta: per ora salgono tutti, per il giro 2 della scheda 8e3b1d20-28bb-4c5f-9d00-000000000911 (scritto sulla versione 1), dal 2026-10-05 al 2026-12-22 (riunione del 2/10, 2026-10-02, utente TITOLARE)."
+                     "  Scheda SCH-4000911-1, versione 1, 2o giro 07:15-07:35: prima da decidere; dopo deciso."
+                     "Deciso (riunione del 2/10, 2026-10-02): per ora salgono tutti."
+            NON_CONTIENE "Anteprima" "Errore"
+            ARGOMENTI scelta-giro @PACCHETTO@ --scheda SCH-4000911-1 --giro 2 --dal 2026-10-05 --al 2026-12-22 ${K028_RIF} --scrivi @PACCHETTO@)
+kzero_posti(posti_salgono_tutti_oltre_i_posti posti USCITA 2 FORMATO testo ERRORE K-ERR-060
+            RIGHE "strada: salgono_tutti"
+            CONTIENE "\"per ora salgono tutti\" non e' ammessa oltre i posti del mezzo"
+            ARGOMENTI scelta-giro @PACCHETTO@ --scheda SCH-4000918-1 --giro 1 --dal 2026-10-05 ${K028_RIF} --scrivi @PACCHETTO@)
+kzero_posti(posti_scelta_json posti USCITA 0 FORMATO json SCHEMA decisione_giro
+            RIGHE "strada: secondo_giro"
+            CONTIENE "\"azione\": \"scelta_aggiunta\"" "\"scritto\": false" "\"stati_prima\":" "\"grave\"" "\"deciso\""
+            ARGOMENTI scelta-giro @PACCHETTO@ --scheda SCH-4000918-1 --giro 1 --dal 2026-10-05 ${K028_RIF} --formato json)
+kzero_posti(posti_mezzo_piu_grande_non_adatto posti USCITA 2 FORMATO testo ERRORE K-ERR-060
+            RIGHE "strada: mezzo_piu_grande" "mezzo: ALFA-04"
+            CONTIENE "il mezzo ALFA-04 non va bene per il giro"
+            ARGOMENTI scelta-giro @PACCHETTO@ --scheda SCH-4000911-1 --giro 2 --dal 2026-10-05 ${K028_RIF})
+kzero_posti(posti_limite_json posti USCITA 0 FORMATO json SCHEMA decisione_giro
+            RIGHE "posti: 14"
+            CONTIENE "\"azione\": \"limite_aggiunto\"" "\"mezzo\": \"ALFA-17\""
+            ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-17 --dal 2026-09-14 ${K028_RIF} --formato json)
+kzero_posti(posti_limite_sopra_i_posti posti USCITA 2 FORMATO testo ERRORE K-ERR-059
+            RIGHE "posti: 20"
+            CONTIENE "il limite 20 e' sopra i posti del mezzo ALFA-17 (17 a sedere e 0 in piedi)"
+            ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-17 --dal 2026-09-14 ${K028_RIF})
+kzero_posti(posti_limite_sovrapposto posti USCITA 2 FORMATO testo ERRORE K-ERR-059
+            RIGHE "posti: 14"
+            CONTIENE "c'e' gia' un limite per la stessa cosa"
+            ARGOMENTI limite-posti @PACCHETTO@ --servizio 4000911 --committente CVA --dal 2026-11-02 ${K028_RIF})
+kzero_posti(posti_limite_fino_al posti USCITA 0 FORMATO testo
+            CONTIENE "Limite dei posti chiuso: 15 posti del servizio 4000911 del committente CVA, dal 2026-09-14 al 2026-11-30"
+            ARGOMENTI limite-posti @PACCHETTO@ --servizio 4000911 --committente CVA --fino-al 2026-11-30 --scrivi @PACCHETTO@)
+kzero_posti(posti_righe_scritte_male posti USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-050
+            RIGHE "posti: quindici"
+            ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-17 --dal 2026-09-14 ${K028_RIF} --formato json)
+kzero_posti(posti_controlla posti USCITA 0 FORMATO testo
+            CONTIENE "Avviso K-CTR-194 (schede_servizi.json, /schede/0/versioni/0): Scheda SCH-4000911-1 (versione 1), 2o giro (07:15-07:35)"
+                     "Avviso K-CTR-196 (schede_servizi.json, /schede/0/versioni/0): Scheda SCH-4000911-1 (versione 1), 3o giro (07:35-07:50)"
+                     "Avviso K-CTR-195 (schede_servizi.json, /schede/7/versioni/0): Scheda SCH-4000918-1 (versione 1), 1o giro (08:10-08:25): grave"
+                     "Avviso K-CTR-200 (schede_servizi.json, /schede/1/versioni/0)" "Avviso K-CTR-192 (schede_servizi.json, /schede/5/versioni/0)"
+                     "Avviso K-CTR-199 (schede_servizi.json, /schede/2/versioni/0)"
+            NON_CONTIENE "Errore" "K-CTR-197" "K-CTR-198"
+            ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"

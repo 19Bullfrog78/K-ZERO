@@ -38,6 +38,7 @@
 #include "elenco.hpp"
 #include "excel.hpp"
 #include "campi_ingresso.hpp"
+#include "posti.hpp"
 #include "punti.hpp"
 #include "../xlsx_prove.hpp"
 
@@ -1137,6 +1138,77 @@ int prova_semi_punti() {
     return n + 1;
 }
 
+// --- K-028: le righe di kzero limite-posti e kzero scelta-giro ---------------------------------------------------------------
+
+void prova_giri_campi(const std::uint8_t* dati, std::size_t n) {
+    const campi::Righe r = campi::leggi_testo(std::string(reinterpret_cast<const char*>(dati), n));
+    if (r.motivo != campi::Motivo::Nessuno) {
+        if (r.riga < 1) guasto("riga fuori dai limiti senza numero");
+        return;
+    }
+    const int righe = static_cast<int>(r.righe.size());
+    using Modo = kzero::GiriLinesMode;
+    for (const Modo modo : {Modo::Limit, Modo::Choice}) {
+        const kzero::GiriLines a = kzero::parse_giri_lines(r.righe, modo);
+        const kzero::GiriLines b = kzero::parse_giri_lines(r.righe, modo);
+        if (a.fault != b.fault || a.line != b.line || a.seats != b.seats || a.note != b.note || a.way != b.way || a.vehicle != b.vehicle)
+            guasto("le stesse righe dei giri lette in due modi diversi");
+        if (a.line < 0 || a.line > righe) guasto("riga del problema fuori dalle righe");
+        if (a.fault != kzero::GiriLinesFault::None) continue;
+        if (modo == Modo::Limit && (!a.seats || *a.seats < 1 || *a.seats > 999)) guasto("limite senza posti o fuori dai limiti accettato");
+        if (modo == Modo::Limit && (a.way || a.vehicle)) guasto("strada o mezzo in un limite");
+        if (a.note.size() > 2000) guasto("nota troppo lunga accettata");
+        if (modo == Modo::Choice && (!a.way || a.seats || !a.note.empty())) guasto("scelta senza strada, o con i posti o la nota, accettata");
+        if (a.vehicle && (a.way != kzero::GiroWay::BiggerVehicle || a.vehicle->empty() || a.vehicle->size() > 64))
+            guasto("mezzo accettato senza la strada del mezzo piu' grande, o fuori dai limiti");
+    }
+}
+
+void scrivi_semi_giri(const std::string& cartella) {
+    namespace fs = std::filesystem;
+    const auto scrivi = [&](const std::string& nome, const std::string& testo) {
+        fs::create_directories(fs::path(cartella) / "giri-campi");
+        std::ofstream(fs::path(cartella) / "giri-campi" / nome, std::ios::binary) << testo;
+    };
+    // Le righe dei due comandi, come nelle prove (dati inventati).
+    scrivi("seme-limite", "posti: 15\nnota: un sedile rotto (prova)\n");
+    scrivi("seme-salgono-tutti", "strada: salgono_tutti\n");
+    scrivi("seme-mezzo", "strada: mezzo piu' grande\nmezzo: ALFA-05\n");
+    scrivi("seme-secondo-giro", "strada: secondo_giro\n");
+}
+
+int prova_semi_giri() {
+    namespace fs = std::filesystem;
+    const fs::path cartella = fs::temp_directory_path() / ("kzero-semi-giri-" + std::to_string(::getpid()));
+    scrivi_semi_giri(cartella.string());
+    int n = 0;
+    for (const auto& x : fs::directory_iterator(cartella / "giri-campi")) {
+        const std::string t = testo_di(x.path().string());
+        prova("giri-campi", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+        ++n;
+    }
+    std::error_code ec;
+    fs::remove_all(cartella, ec);
+    const auto righe = [](const std::string& t) { return campi::leggi_testo(t).righe; };
+    const kzero::GiriLines li = kzero::parse_giri_lines(righe("posti: 15\nnota: un sedile rotto (prova)\n"), kzero::GiriLinesMode::Limit);
+    const kzero::GiriLines sc = kzero::parse_giri_lines(righe("strada: mezzo piu' grande\nmezzo: ALFA-05\n"), kzero::GiriLinesMode::Choice);
+    if (li.fault != kzero::GiriLinesFault::None || li.seats != 15 || sc.fault != kzero::GiriLinesFault::None ||
+        sc.way != kzero::GiroWay::BiggerVehicle || sc.vehicle != "ALFA-05")
+        guasto("i semi dei giri non si leggono come atteso");
+    // Il seme di giri.json nel bersaglio del pacchetto: si legge, con i limiti e le scelte.
+    const std::string semi = std::string(KZERO_SORGENTI) + "/tests/fuzz/semi/pacchetto-giri.json/";
+    for (const auto& x : fs::directory_iterator(semi)) {
+        const std::string t = testo_di(x.path().string());
+        prova("pacchetto-giri.json", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+        ++n;
+        Lettura l = base_senza("giri.json");
+        leggi_file("giri.json", t, l);
+        if (!l.usato("giri.json") || l.pacchetto.seat_limits.size() != 3 || l.pacchetto.giro_choices.size() != 3)
+            guasto("il seme di giri.json non si legge come atteso: " + x.path().filename().string());
+    }
+    return n;
+}
+
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n) {
     if (bersaglio == "cassaforte") prova_cassaforte(dati, n);
     else if (bersaglio == "cassaforte-voci") prova_cassaforte_voci(dati, n);
@@ -1151,6 +1223,7 @@ bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n
     else if (bersaglio == "elenco-campi") prova_elenco_campi(dati, n);
     else if (bersaglio == "schede-righe") prova_schede_righe(dati, n);
     else if (bersaglio == "punti-campi") prova_punti_campi(dati, n);
+    else if (bersaglio == "giri-campi") prova_giri_campi(dati, n);
     else if (bersaglio.rfind("pacchetto-", 0) == 0 && file_dati_per_nome(bersaglio.substr(10)))
         prova_file_del_pacchetto(bersaglio.substr(10), dati, n);
     else return false;

@@ -71,12 +71,19 @@ void scrivi_semi_punti(const std::string& cartella);
 // Anche i semi dei file del K-027 (elenco alla versione 3 in tests/fuzz/semi, lo stradario di tests/esempi/k027-punti) nei loro bersagli.
 int prova_semi_punti();
 
+// K-028: le righe di kzero limite-posti e scelta-giro scritte sull'ingresso: mai un'eccezione, mai un valore fuori dai limiti o di un altro
+// comando accettato (i posti da 1 a 999, la strada tra le tre, il mezzo solo con il mezzo piu' grande), la stessa lettura due volte.
+void prova_giri_campi(const std::uint8_t* dati, std::size_t n);
+void scrivi_semi_giri(const std::string& cartella);
+// Anche il seme di giri.json (tests/fuzz/semi) nel suo bersaglio.
+int prova_semi_giri();
+
 // I file del formato, cioe' i bersagli "pacchetto-<file>".
 std::vector<std::string> file_del_formato();
 
 // Esegue il bersaglio con quel nome ("pacchetto-corse.json", "parametri", "date-e-orari", "cassaforte",
 // "cassaforte-voci", "registro", "registro-voci", "password", "elenco-archivio", "elenco-foglio", "elenco-righe", "elenco-campi", "schede-righe",
-// "punti-campi"); false se non esiste.
+// "punti-campi", "giri-campi"); false se non esiste.
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n);
 
 }  // namespace kzero::fuzz
