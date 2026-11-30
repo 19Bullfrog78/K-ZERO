@@ -199,8 +199,10 @@ inline kzero::Table tabella(const Righe& righe) {
     return t;
 }
 
-// Il pacchetto dopo una lettura delle schede (nel nucleo, senza la cassaforte), con la scelta "attivazione" per tutto il file.
-inline PacchettoInMemoria con_schede(const PacchettoInMemoria& m, const Fogli& f, const std::string& presa = "2026-11-16") {
+// Il pacchetto dopo una lettura delle schede (nel nucleo, senza la cassaforte), con la scelta "attivazione" per tutto il file; contratto: quello
+// dei servizi delle schede lette (K-028, Y9: un'altra azienda).
+inline PacchettoInMemoria con_schede(const PacchettoInMemoria& m, const Fogli& f, const std::string& presa = "2026-11-16",
+                                     const std::string& contratto = "CT-SCU") {
     const kzero::api::Lettura l = kzero::api::leggi_pacchetto(m);
     const kzero::Index idx(l.pacchetto);
     const kzero::CardProfile* pr = idx.card_profile("PS-CVA");
@@ -208,7 +210,7 @@ inline PacchettoInMemoria con_schede(const PacchettoInMemoria& m, const Fogli& f
         kzero::read_cards(kzero::CardTables{tabella(f.schede), tabella(f.fermate), tabella(f.date), tabella(f.interruzioni)}, *pr, idx, false);
     kzero::DateChoices scelte;
     scelte.file.kind = kzero::DateChoice::Kind::Activation;
-    const kzero::CardsMerge x = kzero::merge_cards(l.pacchetto, *pr, "CT-SCU", *kzero::day_from_text(presa), "mail del committente", scelte, r);
+    const kzero::CardsMerge x = kzero::merge_cards(l.pacchetto, *pr, contratto, *kzero::day_from_text(presa), "mail del committente", scelte, r);
     PacchettoInMemoria out = m;
     for (const auto& [file, doc] : kzero::api::schede::documenti_dopo(l, x.cards, l.pacchetto.removed_cards, x.added, x.removed, x.cuts, x.new_homes))
         out.file[file] = kzero::api::chiusura::testo_file(doc);

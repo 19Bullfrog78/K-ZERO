@@ -1083,6 +1083,22 @@
   contato sulla scheda dell'asilo"; 4 miei: due scuole di fila, il tratto dopo la scuola nel giro prima, km non noti presi come 0, limite per
   ID invece che per servizio), tutti presi; uno ("salgono tutti" senza scelta) all'inizio faceva cadere il programma invece di far fallire una
   prova: lo stato "deciso" senza la scelta ora non legge la scelta che non c'e'.
+- 2026-11-30 - K-029 (programma, proposta "K-029: schede della ditta"). Punto 0, le prove mancanti del K-028 (sabotaggi dell'arbitro che
+  nessuna prova prendeva; il codice era gia' giusto), in test_posti: Y2 `SceltaConLaFineValeSoloNelPeriodo` ("per ora salgono tutti" sul 2o
+  giro della 4000911/1 fino al 24/11: lunedi' e martedi' "deciso", da mercoledi' di nuovo "da decidere" e l'avviso K-CTR-194 v0 torna); Y5
+  `PostiInPiediNonOltreLaDurata` (la media 4000917/1 con l'arrivo alle 07:58: 14 minuti in piedi, oltre i 10 di R-TN: non ammessi, grave;
+  alle 07:54, 10 minuti, ammessi); Y7 `CoincidenzaSenzaSchedaDelloStessoVerso` (nessuna scheda di andata passa dal punto di trasbordo dopo
+  la 4000919/1; una di ritorno si': K-CTR-200 v2, mai la scheda dell'altro verso presa come scheda dopo); Y9
+  `SchedaDiUnAltraAziendaNonRendeIncompleto` (la 4000916/1 sovrapposta, senza mezzo riconosciuto, letta con il contratto di un'altra
+  azienda: nessun K-CTR-193). Negli strumenti delle prove: il contratto della lettura di prova delle schede come parametro (prima fisso
+  CT-SCU) e `base_k028()`. Sabotaggi, tutti presi, ognuno solo dalla sua prova nuova (le altre 31 prove dei posti passavano anche sabotate):
+  Y2 `giro_choice_for` senza le date della scelta, Y5 tolto il controllo della durata in `in_piedi`, Y7 il verso ignorato nella ricerca
+  della scheda B, Y9 tolta la condizione "stessa azienda". Verifiche: compilazione senza avvisi (gcc, avvisi come errori); tutte le prove
+  1326 su 1326 (comprese le 220 degli schemi e il deposito); con i sanitizer (clang, avvisi come errori) le prove dei posti e dei punti:
+  la prima volta una prova nuova (Y5, il caso delle 07:54) teneva un riferimento dentro un resoconto temporaneo gia' liberato (con gcc
+  passava per caso, lo stesso errore del punto 0 del K-028): corretta prima del commit (il resoconto in una variabile), poi 32 prove dei
+  posti su 32 e 20 dei punti su 20, e il sabotaggio Y5 rifatto: preso. Per i punti 1-5 (schede della ditta, stati, legame, riepilogo,
+  documenti) prima le domande e le proposte per l'arbitro (K-029-domande-per-l-arbitro.md, consegnato come file), niente codice.
 ## Bug e limiti noti
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
