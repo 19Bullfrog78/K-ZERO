@@ -292,6 +292,9 @@ struct StandingRule {
     std::optional<double> max_km;
     RuleSource source;
     Source src;
+    // K-028 (regolamenti.json versione 4): i posti in piedi contano solo su un mezzo con uno di questi usi (carta di circolazione, o
+    // un'autorizzazione all'uso valida quel giorno; es. l'uso "di linea": l'esercente di linea). Vuoto = nessuna condizione sull'uso.
+    std::vector<Ref> uses;
 };
 
 struct PassengerSet {
@@ -1173,6 +1176,9 @@ struct Load {
     int wheelchairs = 0;   // passeggeri seduti sulla propria carrozzina
     int folded_aids = 0;   // ausili piegati da caricare: carrozzine piegate, deambulatori...
     bool escort = false;   // l'assistente occupa un posto
+    // K-028: i posti in piedi del mezzo sono ammessi per questo viaggio (lo decide il regolamento, mai il programma): chi non trova un
+    // posto a sedere sta in piedi, fino ai posti in piedi del libretto. Falso = solo seduti, come prima del K-028.
+    bool standing_ok = false;
 };
 
 // Esito: ci sta o no, dove vanno gli ausili piegati, quanti posti a sedere restano liberi.
@@ -1181,6 +1187,8 @@ struct Fit {
     int aids_in_trunk = 0;
     int aids_between_seats = 0;
     int free_seats = 0;   // posti a sedere ancora liberi; negativo = mancano posti
+    int standing_used = 0;   // K-028: in piedi (solo con standing_ok): chi non trova un posto a sedere
+    int free_standing = 0;   // K-028: posti in piedi ancora liberi (0 senza standing_ok)
     explicit operator bool() const { return admitted; }
 };
 
@@ -1188,7 +1196,8 @@ struct Fit {
 // - chi viaggia seduto sulla carrozzina ha bisogno della pedana e di un posto carrozzina, e toglie posti a sedere;
 // - l'assistente occupa un posto;
 // - gli ausili piegati vanno prima nel bagagliaio; quelli che non ci stanno vanno tra i sedili, legati e
-//   bloccati, solo se il mezzo lo ammette e se i posti che occupano sono liberi; altrimenti non e' ammesso.
+//   bloccati, solo se il mezzo lo ammette e se i posti che occupano sono liberi; altrimenti non e' ammesso;
+// - K-028: con i posti in piedi ammessi (standing_ok) chi non trova un posto a sedere sta in piedi, fino ai posti in piedi del mezzo.
 // Si contano gli ausili, non il loro volume. Nessun valore nel codice: tutto viene dal mezzo.
 inline Fit fits(const Vehicle& v, const Load& load) {
     Fit f;
@@ -1201,7 +1210,10 @@ inline Fit fits(const Vehicle& v, const Load& load) {
                    load.seated;
     const bool wheelchairs_ok = load.wheelchairs == 0 || (v.has_ramp && load.wheelchairs <= v.wheelchair_places);
     const bool aids_ok = other_aids == 0 || between_allowed;
-    f.admitted = wheelchairs_ok && aids_ok && f.free_seats >= 0;
+    const int standing = load.standing_ok ? std::max(v.standing, 0) : 0;
+    f.standing_used = f.free_seats < 0 ? std::min(-f.free_seats, standing) : 0;
+    f.free_standing = standing - f.standing_used;
+    f.admitted = wheelchairs_ok && aids_ok && f.free_seats + standing >= 0;
     return f;
 }
 
@@ -2061,6 +2073,51 @@ struct StreetTable {
     Source src;
 };
 
+// --- Giri delle schede: limiti dei posti e scelte dell'azienda (K-028) ---------------------------------------------------------
+// Decisioni dell'azienda sui giri delle schede del committente (giri.json, tutto comune). Il programma le registra e le controlla, non
+// ne prende mai una da solo; la scheda e il registro delle schede non cambiano mai.
+// Il giro di una scheda: l'ID della scheda, il numero del giro (da 1) nella versione su cui la persona l'ha scritto, e quanti giri aveva
+// quella versione. In un'altra versione e' lo stesso giro solo se ha lo stesso numero di giri: altrimenti un avviso, mai riagganciato
+// (come il passaggio dei punti del K-027).
+struct GiroRef {
+    std::string card_id;
+    int giro = 1;
+    int version = 1;
+    int giri = 1;
+    Source src;
+};
+// Il limite dei posti dell'azienda: per un mezzo (il valore di partenza), per un servizio del committente (il numero prima della barra
+// del Nr: tutte le sue schede, anche quelle del periodo dopo) o per un giro. Vince il piu' preciso, giorno per giorno: giro, servizio,
+// mezzo. L'accompagnatore e chi viene da altre schede sono dentro il limite.
+enum class SeatLimitLevel { Vehicle, Service, Giro };
+struct SeatLimit {
+    SeatLimitLevel level = SeatLimitLevel::Vehicle;
+    Ref vehicle;                  // Vehicle
+    Ref client;                   // Service: il committente
+    std::string service_number;   // Service: il numero del servizio
+    GiroRef giro;                 // Giro
+    int seats = 0;
+    Day from = 0;
+    std::optional<Day> to;        // manca = senza fine
+    ManualMark mark;              // riferimento e data scritti dall'utente di K-Zero
+    std::string note;
+    Source src;
+    bool covers(Day d) const { return d >= from && (!to || d <= *to); }
+};
+// La scelta per un giro oltre il limite (o oltre i posti del mezzo): una delle tre strade. Mai una scelta automatica.
+enum class GiroWay { SecondGiro, BiggerVehicle, AllBoard };   // secondo giro, mezzo piu' grande, per ora salgono tutti
+struct GiroChoice {
+    GiroRef giro;
+    GiroWay way = GiroWay::SecondGiro;
+    std::optional<Ref> vehicle;   // con il mezzo piu' grande, se l'azienda lo sa gia' (D12)
+    Day from = 0;
+    std::optional<Day> to;
+    ManualMark mark;
+    Code user;                    // l'utente di K-Zero che l'ha scritta (D4: il codice, dato comune)
+    Source src;
+    bool covers(Day d) const { return d >= from && (!to || d <= *to); }
+};
+
 // Tutti i dati di un pacchetto. I luoghi privati (case) stanno insieme ai pubblici, segnati da is_private.
 struct Package {
     Manifest manifest;
@@ -2098,6 +2155,9 @@ struct Package {
     std::vector<RemovedCardVersions> removed_cards;
     // K-027: gli stradari delle aziende.
     std::vector<StreetTable> street_tables;
+    // K-028: le decisioni dell'azienda sui giri delle schede (giri.json).
+    std::vector<SeatLimit> seat_limits;
+    std::vector<GiroChoice> giro_choices;
 };
 
 // --- Regole del mestiere sulle corse --------------------------------------------------------

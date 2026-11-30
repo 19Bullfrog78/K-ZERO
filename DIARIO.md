@@ -1041,6 +1041,48 @@
   Verifiche: compilazione senza avvisi (gcc, clang con i sanitizer, clang del fuzzing); tutte le prove 1267 su 1267; con i sanitizer le 61
   prove dei punti, dell'elenco e del fuzzing (il giro completo lo fa il controllo GitHub); fuzzing dei 42 bersagli per 20 secondi: nessun
   guasto; i 16 sabotaggi rifatti sul codice rinominato: tutti presi.
+- 2026-11-25 - K-028 (programma, proposta "K-028: posti liberi per giro"). Punto 0, le prove mancanti del K-027 (sabotaggi dell'arbitro che
+  nessuna prova prendeva; il codice era gia' giusto), in test_punti: X1 `SbloccoConIlPeriodoContaSoloNelPeriodo` (sblocco dal 16/11 al
+  27/11: il sospeso conta solo nel periodo; lo stesso sblocco chiuso il 20/11 non conta piu' dal 23/11) e, sul programma,
+  `punti_sblocco_fino_al` (`kzero sblocco --fino-al 2026-11-30`, poi `kzero confronta-schede`: il mercoledi' 25/11 sale, il 02/12 no); X2
+  `NonFrequentaConLaFine` (dopo la fine conta di nuovo e, sulla tratta senza punto, torna K-CTR-183); X3 `NonFrequentaUnaTrattaSola`
+  (l'altra tratta conta); X5 `UtenteLegatoDalTipoDellaScheda` (il tipo "disabili" solo nella copia della scheda, da una regola del profilo,
+  con il servizio scolastico: l'utente e' legato); X6 `UtenteSoloAlcuniGiorni` (orari solo il lunedi' e il mercoledi' su una scheda che gira
+  tutti i giorni: contato solo in quei giorni, nessun "senza punto" negli altri); X8 `PassaggioVuotoSulRitorno` (K-CTR-182 sul ritorno guarda
+  le discese); X10 `VoceSostituitaNonTornaMai` (una voce dal 20/11 scritta dopo quella dal 01/12: la sostituita non torna mai). Sabotaggi,
+  tutti presi, ognuno solo dalla sua prova nuova: X1 (`ListUserUnlock::covers` senza le date, preso anche da `punti_sblocco_fino_al`), X2
+  (`NotAttending::covers` senza la fine), X3 (le tratte del periodo ignorate), X5 (`k.chosen` ignorato in `LegameSensibile`), X6 (tolto "non
+  viaggia quel giorno -> non contato"), X8 in due forme (i numeri delle salite al posto delle discese; gli utenti che salgono al posto di quelli
+  che scendono), X10 (`point_entry_on` senza "sostituita"). Per i punti 1-5 (il giro, a bordo e posti liberi, avvisi e scelte, resoconto,
+  documenti) prima le domande e le proposte per l'arbitro (K-028-domande-per-l-arbitro.md, consegnato come file), niente codice.
+- 2026-11-30 - K-028 (programma, proposta "K-028: posti liberi per giro"). Punti 1-5, dopo le risposte dell'arbitro (D1-D13 tutte A; P1-P3
+  e P5-P13 come proposte; P4 con la correzione sulla coincidenza; DECISIONI.md). **Il giro** (`card_giri`, src/nucleo/posti.cpp): finisce
+  allo scarico a scuola, mai "a bordo 0"; chi resta a bordo passa al giro dopo. **A bordo**: secondo la scheda (i suoi numeri) e secondo i
+  punti (il confronto del K-027 registra ora da quale riga a quale riga e' a bordo ogni utente contato, `ComparedRide`), con l'accompagnatore
+  della sua colonna e chi viene da altre schede (stesso mezzo riconosciuto e tratti sovrapposti; la coincidenza A -> B: alla riga del
+  trasbordo le discese di A contro le salite di B, la differenza a bordo di B dal trasbordo alla fine, avviso K-CTR-200; il ritorno allo
+  stesso modo, mia aggiunta). **Posti** dal mezzo della scheda con `fits()` (campo nuovo `Load::standing_ok`, falso di base: le chiamate di
+  prima non cambiano); in piedi solo se il regolamento lo ammette (grado, durata, km della scheda, dalla versione 4 di `regolamenti.json`
+  l'uso del mezzo). **Limite dell'azienda** nel file nuovo e facoltativo `giri.json` (mezzo, servizio del committente, giro; vince il piu'
+  preciso; mai sopra i posti). **Stati e avvisi** K-CTR-191 ... 200 (197 errore, 199 particolare); le scelte con `kzero scelta-giro` (secondo
+  giro, mezzo piu' grande, per ora salgono tutti; rifiutata oltre i posti, K-ERR-060) e i limiti con `kzero limite-posti` (K-ERR-059); il
+  resoconto `kzero posti-liberi` (uscita `posti_liberi` 1; le scelte e i limiti `decisione_giro` 1). Una forma nuova nei messaggi del
+  catalogo (`{numero:=a|b|c}`). Pacchetto di prova con dati inventati tests/esempi/k028-posti (nove schede, sedici utenti, un mezzo da 17
+  posti), 28 prove in tests/test_posti.cpp, 14 prove sul programma (`posti_*`, preparate da tests/programma/prepara_k028.cmake; 4 uscite
+  JSON controllate anche con gli schemi), il bersaglio del fuzzing `giri-campi` e il file `giri.json` (44 bersagli). Il demo non cambia (`kzero controlla esempi/demo`: 0 errori, 32 avvisi);
+  nei pacchetti di prova del K-024 compare K-CTR-199 tra i controlli non verificati senza i dati particolari.
+  Verifiche: ogni commit da solo, in una copia separata del deposito, con gcc e gli avvisi come errori: nessun avviso; il programma 1275
+  prove su 1275, con le prove 1322 su 1322 (comprese le 220 degli schemi), con i documenti il deposito (16 su 16) e i documenti contro il
+  programma. Sanitizer (clang, avvisi come errori): costruzione senza avvisi; le 1320 prove in due giri (il primo fermato dal limite di
+  tempo della sessione dopo 556 prove passate, il secondo sulle altre): una sola fallita, una prova del punto 0:
+  `Punti.SbloccoConIlPeriodoContaSoloNelPeriodo` teneva il puntatore a un problema dentro un elenco temporaneo, gia' liberato quando lo
+  leggeva (con gcc passava per caso). Corretta in un commit a parte (l'elenco in una variabile) e rifatta con i sanitizer: le 20 prove dei
+  punti passano. Le altre prove con la stessa forma usano il valore nella stessa espressione e sono giuste.
+  Fuzzing: i 44 bersagli per 20 secondi, poi giri-campi, giri.json, schede_servizi.json e regolamenti.json per 5 minuti: nessun guasto.
+  Sabotaggi sul codice finale: 28 (gli 8 del punto 0, X8 in due forme; i 15 del mandato e quello dell'arbitro, "disabile in coincidenza non
+  contato sulla scheda dell'asilo"; 4 miei: due scuole di fila, il tratto dopo la scuola nel giro prima, km non noti presi come 0, limite per
+  ID invece che per servizio), tutti presi; uno ("salgono tutti" senza scelta) all'inizio faceva cadere il programma invece di far fallire una
+  prova: lo stato "deciso" senza la scelta ora non legge la scelta che non c'e'.
 ## Bug e limiti noti
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
@@ -1164,6 +1206,19 @@
   ma a bordo occupa un posto solo; i posti li conta il K-028 (una persona una volta per giro).
 - (K-027) Senza orari per una tratta i giorni in cui l'utente viaggia non si sanno (K-CTR-189): conta in tutti i giorni della scheda del
   suo punto, e "senza punto" dice solo se manca del tutto un punto per la tratta.
+
+- (K-028) I posti liberi sono quelli del mezzo scritto dal committente sulla scheda, non del mezzo dei turni (K-026: non e' il mezzo del
+  turno): se l'azienda usa un altro mezzo, il numero detto alla Provincia non e' il suo. Il confronto mezzo della scheda / mezzo del turno e'
+  un mandato futuro. Le corse fatte a mano (non da una scheda) con lo stesso mezzo nei turni non entrano tra le "altre schede".
+- (K-028) Le carrozzine e gli ausili non sono contati nei posti (arriveranno con le schede persona): sulle schede attrezzate l'avviso
+  K-CTR-199 lo ricorda; dove c'e' una carrozzina i posti liberi veri sono meno.
+- (K-028) La coincidenza A -> B confronta i numeri delle schede, non le persone: se la scheda B ha al punto di trasbordo salite sue (altri
+  bambini), le conta come se fossero chi arriva da A, e la persona in coincidenza puo' mancare. Una persona con la doppia su due schede
+  sovrapposte dello stesso mezzo si conta due volte (prudente, raro).
+- (K-028) "A bordo forse incompleto" (K-CTR-193): a inizio anno, con molte schede senza il mezzo riconosciuto, l'avviso compare su tutte le
+  schede della stessa azienda negli stessi orari: e' vero (non si sa chi e' sullo stesso mezzo) e sparisce rileggendo il file con le targhe.
+- (K-028) I mezzi piu' grandi proposti per un giro sono scelti solo per i posti (e il limite del mezzo): disponibilita' nei turni, pedana,
+  usi e vincoli di destinazione non sono controllati (il testo lo dice). La durata del tratto in piedi usa gli orari delle righe della scheda.
 
 ## Idee
 - Generare scenari "gonfiati" (50-500 mezzi) dai giri reali per provare il carico.

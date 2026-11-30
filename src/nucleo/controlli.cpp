@@ -11,6 +11,7 @@
 #include "orari.hpp"
 #include "pacchetto.hpp"
 #include "punti.hpp"
+#include "posti.hpp"
 #include "ricerca.hpp"
 
 namespace kzero {
@@ -424,15 +425,20 @@ private:
             for (const ServiceUsesNorm& s : n.service_uses)
                 for (const Ref& u : s.value.uses) ref_in(u, Element::VehicleUse, n);
         }
-        for (const Regulation& r : p_.regulations)
+        for (const Regulation& r : p_.regulations) {
+            std::vector<const Ref*> usi;
             if (r.vehicle_uses)
                 for (const ServiceUses& v : r.vehicle_uses->values)
-                    for (const Ref& u : v.uses) {
-                        bool found = false;
-                        for (const Norms& n : p_.norms) found = found || n.use(u.code) != nullptr;
-                        if (!found)
-                            add(Check::UnknownReference, u.src, {text_param("codice", u.code), elements_param("elementi", Element::VehicleUse)});
-                    }
+                    for (const Ref& u : v.uses) usi.push_back(&u);
+            if (r.standing)   // K-028 (versione 4): gli usi dei mezzi per i passeggeri in piedi
+                for (const Ref& u : r.standing->uses) usi.push_back(&u);
+            for (const Ref* u : usi) {
+                bool found = false;
+                for (const Norms& n : p_.norms) found = found || n.use(u->code) != nullptr;
+                if (!found)
+                    add(Check::UnknownReference, u->src, {text_param("codice", u->code), elements_param("elementi", Element::VehicleUse)});
+            }
+        }
         for (const Service& s : p_.services) {
             const Contract* c = idx_.contract(s.contract.code);
             if (c)
@@ -1342,6 +1348,7 @@ std::vector<Problem> check_package(const Package& p, const HoursRequest* request
     check_lists(p, idx, out);   // K-019: profili di lettura ed elenchi utenti dei committenti
     check_cards(p, idx, out);   // K-021: profili delle schede e registro delle schede
     check_points(p, idx, out);  // K-027: punti degli utenti dell'elenco e confronto con le schede
+    check_seats(p, idx, out);   // K-028: limiti e scelte (giri.json) e posti liberi per giro
     PlanCollector collector(p);
     check_shifts(p, out, &collector);
     // Orari di lavoro (K-011): i dati, poi il piano di tutto il periodo (le giornate raccolte dai controlli sui turni).

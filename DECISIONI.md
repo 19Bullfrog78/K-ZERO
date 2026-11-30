@@ -607,3 +607,86 @@ Formato: data - decisione - perche'.
 - 2026-11-24 - K-027 - **Uscite e codici**: elenco `elenco_utenti` 3, `stradari` 1, `sblocco` 2 (giorni, dal, al, a voce), `punti` 1 (uscita di
   assegna-punto, conferma-punti e non-frequenta), `proposte_punti` 1, `confronto_schede` 1. Errori K-ERR-057 (punto non ammesso) e 058 ("non
   viaggia" non ammesso); controlli K-CTR-181 ... 190 e K-CTR-140 varianti 5-10. K-CTR-151 al singolare con una riga (punto 5).
+- 2026-11-30 - K-028 - **Risposte dell'arbitro alle domande prima del codice** (K-028-domande-per-l-arbitro.md): D1-D13 tutte A; P1-P3 e P5-P13
+  accettate come proposte; P4 con una correzione (dati veri, non un'ipotesi): chi arriva in coincidenza non e' sempre gia' nei St. Car. della
+  scheda dopo (un disabile arriva con la sua scheda individuale al punto di trasbordo vicino all'asilo e resta sul mezzo dell'asilo per i giri;
+  la scheda dell'asilo conta solo i bambini e l'accompagnatore). Punto 0 (le prove mancanti del K-027) accettato.
+- 2026-11-30 - K-028 - **Il giro** (P1): una riga di scuola e' una riga in una scuola dell'intestazione (`CardStopMatch::School`); alunni = St.
+  Car. e St. Scar. senza l'accompagnatore. All'andata un giro finisce alla riga di scuola con discese di alunni se dopo salgono altri alunni
+  (piu' righe di scuola di fila senza salite in mezzo: all'ultima; salite nella stessa riga: del giro dopo); al ritorno comincia alla riga di
+  scuola con salite di alunni se prima ne sono scesi (piu' righe di fila: alla prima). Il giro e' il tempo tra due confini: il tratto che parte
+  dalla scuola e' del giro dopo, e chi resta a bordo (l'accompagnatore, chi va piu' avanti, chi viene da altre schede) occupa posti anche li':
+  **mai "a bordo 0 = giro finito"**. Le discese in luoghi che non sono righe di scuola non chiudono il giro. Numeri che non tornano (a bordo
+  sotto 0, qualcuno a bordo alla fine: solo un registro scritto a mano) = un giro solo con a bordo i Totali alunni (K-CTR-191 v0); un giro di
+  andata con salite e nessuno scarico a scuola, fuori dalla coincidenza del K-023, e' segnato (v1). Ora di partenza e di arrivo = la prima e
+  l'ultima riga del giro: i giri sono di seguito. Una regola sola, `card_giri` (src/nucleo/posti.cpp).
+- 2026-11-30 - K-028 - **A bordo** (P2, P3): il massimo sui tratti del giro, accompagnatore compreso. Secondo la scheda: i suoi numeri.
+  Secondo i punti: gli utenti contati dal K-027 quel giorno (il confronto registra ora, per ogni utente contato, da quale riga a quale riga e'
+  a bordo: `ComparedRide`, dal passaggio alla riga della sua scuola o al contrario; senza la riga della scuola fino alla fine o dall'inizio),
+  le persone diverse su ogni tratto (una doppia sullo stesso giro e' un posto, su giri diversi conta in ognuno), piu' l'accompagnatore come lo
+  scrive la sua colonna (D7) e chi viene da altre schede. Separati nel tratto piu' carico: attivi, sbloccati, doppie (D10: tutte e due le
+  fermate di una doppia tratta sono "doppie", il programma non sa quale e' la casa vera), accompagnatore, da altre schede. Senza l'elenco del
+  committente quel giorno: solo la scheda. I "nuovi iscritti" non sono un dato nuovo (D11): senza diritto sono sospesi e salgono solo se
+  sbloccati.
+- 2026-11-30 - K-028 - **Chi viene da altre schede** (P4 con la correzione dell'arbitro). (1) Un'altra scheda con lo stesso mezzo riconosciuto
+  (il codice nella copia), che gira lo stesso giorno, con un tratto che si sovrappone nel tempo (durata in comune; un tratto di 0 minuti se cade
+  dentro): sul tratto si aggiunge il massimo a bordo di quella scheda nei tratti sovrapposti (il piu' prudente tra la sua scheda e i suoi
+  punti, con le sue coincidenze). (2) **La coincidenza A -> B** (K-023): alla riga del trasbordo chi scende da A (St. Scar. di A li', al netto
+  dell'accompagnatore: chi li' finisce davvero) si confronta con i St. Car. di B in quella riga; se B ne ha gia' abbastanza niente da aggiungere
+  (mai contato due volte); se no la differenza e' a bordo di B dal trasbordo alla fine (tutti i giri dopo: il conto prudente), tra le altre
+  schede, con l'avviso K-CTR-200 v0; anche con mezzi diversi. B: un'altra scheda che gira quel giorno, nello stesso verso, con una riga nel
+  punto di trasbordo all'ora di A o dopo; prima quelle che dopo passano dalla scuola della coincidenza, poi la piu' vicina nel tempo; alla
+  pari, tutte (non si sa su quale: il conto prudente); nessuna: K-CTR-200 v2 ("va visto a mano"). **Il ritorno** e' una mia aggiunta, lo
+  stesso caso del pomeriggio (A comincia al punto di trasbordo; B passa da li' prima, venendo dalla scuola): se B non conta tra le discese li'
+  chi prosegue con A, la differenza e' a bordo di B dall'inizio al trasbordo (K-CTR-200 v1). Limite che resta: se B ha li' salite sue (altri
+  bambini), le conta come se fossero chi arriva da A (la regola confronta i numeri delle schede, non le persone). (3) "A bordo forse
+  incompleto" (D6): un'altra scheda della stessa azienda (contratto), lo stesso giorno, con orari sovrapposti al giro e il mezzo non
+  riconosciuto (K-CTR-193). Le corse fatte a mano (non da una scheda) con lo stesso mezzo nei turni non si guardano (il mezzo della scheda non
+  e' quello del turno).
+- 2026-11-30 - K-028 - **I posti** (P5, D2): dal mezzo della scheda riconosciuto nella copia e ancora nel pacchetto, la regola di K-CTR-171
+  (D8 del K-026); mezzo non scritto, non riconosciuto o non piu' nel pacchetto: "non calcolabili" (K-CTR-192, una per versione), anche con un
+  limite scritto (non si puo' controllare contro i posti, ne' dire "grave"); a bordo si vede lo stesso. Il conto usa `fits()`: un campo nuovo
+  `Load::standing_ok` (falso di base: le chiamate di prima non cambiano) e in `Fit` i posti in piedi usati e liberi. Le carrozzine non sono
+  contate (fuori dal mandato): sulle schede attrezzate l'avviso particolare K-CTR-199 (D8).
+- 2026-11-30 - K-028 - **Posti in piedi** (P6, D13): contano solo se il regolamento del contratto della scheda (e di ogni altra scheda a bordo
+  nel giro) ha `passeggeri_in_piedi` e valgono tutte: il mezzo ha posti in piedi; nessuno a bordo nel giro ha un grado escluso (le scuole
+  dell'intestazione delle schede a bordo; una scuola senza grado non esclude); il tratto in piedi (dal primo all'ultimo tratto del giro con
+  piu' persone dei posti a sedere) non supera la durata e i km, con i km della scheda tra i capi del tratto come `part_km` del K-022 (km non
+  noti: non ammessi, mai "regolare"); dalla versione 4 di `regolamenti.json` (`passeggeri_in_piedi.usi_dei_mezzi`, l'"esercente di linea") il
+  mezzo ha uno di quegli usi, sulla carta di circolazione o con un'autorizzazione all'uso valida quel giorno. Nessuna dipendenza dal tipo del
+  servizio: niente K-017. Il demo resta alla versione 3 di `regolamenti.json`; se R-TN abbia la condizione dell'uso va visto sul testo.
+- 2026-11-30 - K-028 - **Il limite dell'azienda** (P7, D1): `giri.json`, facoltativo; per un mezzo (il valore di partenza), per un servizio del
+  committente (committente e numero prima della barra del Nr: tutte le sue schede, anche quella del periodo dopo con un altro ID: con l'ID
+  il limite sparirebbe in silenzio al cambio di periodo) o per un giro (ID della scheda, numero del giro, la versione su cui e' scritto e
+  quanti giri aveva: in un'altra versione vale solo con lo stesso numero di giri, altrimenti K-CTR-198 e mai riagganciato). Vince il piu'
+  preciso giorno per giorno (giro, servizio, mezzo); a pari livello il piu' basso. L'accompagnatore e le altre schede sono dentro il limite.
+  Mai sopra i posti del mezzo, a sedere e in piedi (errore K-CTR-197, varianti 0 e 5); dove in un giro i posti in piedi non sono ammessi la
+  capienza e' il piu' basso tra il limite e i posti a sedere.
+- 2026-11-30 - K-028 - **Liberi e numero prudente** (P8, D3): liberi = capienza - a bordo, sotto 0 come sono; si mostrano tutti e due (scheda
+  e punti) e, per la Provincia, il piu' prudente (meno liberi) con il perche'; "di cui in piedi" separati.
+- 2026-11-30 - K-028 - **Stati e avvisi** (D5): "grave" e' un avviso (K-CTR-195), non un errore: la scheda e' del committente e un errore
+  fermerebbe `kzero giornata` e `kzero ore`. Lo stato usa "chi ha diritto" = il piu' prudente tra la scheda e i punti senza sbloccati e doppie
+  (la scheda non dice chi e' sbloccato: i suoi numeri contano come attivi): grave oltre i posti del mezzo (due strade); da decidere oltre il
+  limite (K-CTR-194, tre strade; i mezzi piu' grandi sono quelli dell'azienda, o in prestito a lei in quei giorni, mai gli ipotetici, con
+  capienza - il loro limite di mezzo o i posti a sedere - per tutti quelli a bordo: disponibilita' nei turni, pedana, usi e vincoli non
+  controllati, e il testo lo dice); con gli sbloccati e le doppie oltre il limite K-CTR-196, con i codici (il programma non sceglie chi).
+  Con una scelta valida l'avviso resta, con il testo "deciso: ..." (variante); "per ora salgono tutti" su un giro grave resta scritta ma non
+  vale (K-CTR-195 v2).
+- 2026-11-30 - K-028 - **Le scelte** (P9, P10, D4, D12): mai automatiche; le scrive `kzero scelta-giro` (una strada per scheda, giro e
+  periodo), con il riferimento, la data e il codice dell'utente di K-Zero che la scrive (D4, dato comune). Rifiutate (K-ERR-060): "per ora
+  salgono tutti" oltre i posti del mezzo in uno dei giorni, o senza il mezzo riconosciuto (non si puo' verificare); un mezzo piu' grande (D12,
+  facoltativo) che non e' dell'azienda o in prestito a lei in tutti quei giorni, ipotetico, quello della scheda o senza abbastanza posti;
+  periodi sovrapposti per lo stesso giro. I limiti con `kzero limite-posti` (K-ERR-059). Tutti e due con i valori sull'ingresso standard,
+  `--riferimento` e `--data` obbligatori per una voce nuova, `--fino-al` per chiudere e `--togli --dal` per togliere, l'anteprima senza
+  `--scrivi`, solo su un pacchetto chiuso con i permessi dei punti; l'uscita dice gli stati dei giri toccati prima e dopo.
+- 2026-11-30 - K-028 - **Il resoconto** (P11, D9): `kzero posti-liberi [--scheda] [--dal --al]`, uscita `posti_liberi` 1; i giorni della settimana
+  con lo stesso risultato e le stesse settimane in una riga sola; gli avvisi dei posti di quelle schede e K-CTR-171 (D7: l'accompagnatore che il
+  regolamento chiede e la scheda non scrive non si conta, perche' la condizione puo' dipendere dal tipo del servizio, e i posti cambierebbero
+  con i permessi di chi guarda; l'avviso lo ricorda). Niente nomi senza `--includi-dati-personali`.
+- 2026-11-30 - K-028 - **Una forma nuova nei messaggi del catalogo**: `{numero:=zero|uno|due...}` sceglie il testo dal numero (0 il primo, un
+  numero piu' grande l'ultimo, "#" al posto del numero). Il nucleo da' il livello del limite, la strada scelta, quanti mezzi ci sono: le parole
+  restano nel catalogo.
+- 2026-11-30 - K-028 - **Uscite e codici**: dati `giri` 1 (nuovo) e `regolamenti` 4 (le 1-3 ancora lette); uscite `posti_liberi` 1 e
+  `decisione_giro` 1. Controlli K-CTR-191 ... 200 (197 errore, 199 particolare, gli altri avvisi comuni), errori K-ERR-059 e 060. In `kzero
+  controlla` il periodo del pacchetto: con le schede di oggi senza mezzo riconosciuto compaiono gli avvisi K-CTR-192 (es. nei pacchetti di
+  prova del K-024), e tra i controlli "non verificati" senza i dati particolari anche K-CTR-199.

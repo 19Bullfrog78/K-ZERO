@@ -90,6 +90,8 @@ enum class Errore {
     SchedaDellaSceltaNonNelFile,   // K-025: --validita-scheda nomina un Nr che non e' nel foglio delle schede
     PuntoNonAmmesso,       // K-027: un punto di un utente che non si puo' scrivere (kzero assegna-punto, conferma-punti)
     NonFrequentaNonAmmesso,  // K-027: un periodo "non frequenta" che non si puo' scrivere (kzero non-frequenta)
+    LimitePostiNonAmmesso,   // K-028: un limite dei posti che non si puo' scrivere (kzero limite-posti)
+    SceltaGiroNonAmmessa,    // K-028: una scelta per un giro che non si puo' scrivere (kzero scelta-giro)
 };
 
 struct DefinizioneErrore {

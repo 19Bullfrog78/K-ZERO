@@ -171,7 +171,8 @@ oltre la riga vuota che chiude i campi; una riga fuori dai limiti ferma tutto (K
 riga e il campo, mai il valore. Un bersaglio di fuzzing (`elenco-campi`) prova la lettura e la modifica con dati casuali. Dal K-027
 allo stesso modo i punti degli utenti (`kzero assegna-punto`, le righe pronte di `kzero conferma-punti`), il motivo e la nota di
 `kzero non-frequenta` e chi ha detto uno sblocco a voce (`kzero sblocco --a-voce`), con la stessa lettura e gli stessi limiti (K-ERR-050) e
-il loro bersaglio di fuzzing (`punti-campi`). Resta
+il loro bersaglio di fuzzing (`punti-campi`); dal K-028 i posti e la nota di `kzero limite-posti`, la strada e il mezzo di `kzero
+scelta-giro` (bersaglio `giri-campi`). Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -449,6 +450,15 @@ non ha una password; non protegge da tutto. Detto onestamente:
   sola casa direbbe dove sale chi abita li'; il programma non lo puo' sapere: righe per vie con piu' case, o per tratti di civici. (4) Chi
   ha detto uno sblocco a voce e la nota di "non frequenta" sono personali (nella cassaforte); il riferimento resta comune ed entra
   nell'avviso sui nomi liberi (K-CTR-136): "telefonata della mamma" va bene, il nome della mamma no.
+- **I posti liberi per giro** (K-028). Limiti e scelte (`giri.json`) sono dati comuni dell'azienda, senza persone; il resoconto conta, non
+  nomina. **Rischi che restano**: (1) il codice dell'utente di K-Zero che scrive una scelta resta nel file (D4): se il codice e' un nome di
+  persona, l'avviso sui nomi liberi non lo dice (e' un codice dell'elemento della cassaforte, non un testo del pacchetto): scegliere codici
+  senza nomi (es. TITOLARE). (2) Nel resoconto chi viene da un'altra scheda e' detto con il codice della scheda e il numero: con una scheda
+  individualizzata (un disabile) chi ha il file normale vede che sul mezzo dell'asilo c'e' una persona di un'altra scheda, non il tipo
+  (particolare, K-024); come per i punti, chi conosce da fuori le parole del committente puo' capirlo. (3) L'avviso sulle schede attrezzate
+  (K-CTR-199) rivela un dato particolare: senza il permesso si conta soltanto. (4) I posti liberi detti alla Provincia sono quelli del
+  mezzo scritto sulla scheda, non del mezzo dei turni, e senza le carrozzine: il numero puo' essere piu' alto del vero (lo dicono il testo
+  del resoconto e K-CTR-199).
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

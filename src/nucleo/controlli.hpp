@@ -102,6 +102,17 @@ enum class Check {
     PointsInconsistent,        // punto incoerente con l'utente o la tratta (committente, ditta, verso, scuola, coincidenza)
     PointsDaysUnknown,         // i giorni in cui l'utente viaggia non si sanno (senza orari; senza i giorni di scuola)
     StreetTableInvalid,        // stradario incoerente (errore)
+    // K-028: i posti liberi per giro (posti.hpp).
+    SeatsGiriOdd,              // giri della scheda: numeri che non tornano (un giro solo), giro senza scuola
+    SeatsNotComputable,        // posti non calcolabili: mezzo della scheda non scritto, non riconosciuto, non piu' nel pacchetto
+    SeatsMaybeIncomplete,      // a bordo forse incompleto: altre schede sovrapposte senza mezzo riconosciuto
+    SeatsToDecide,             // attivi oltre il limite dell'azienda, entro i posti del mezzo: da decidere (o deciso)
+    SeatsSerious,              // oltre i posti del mezzo: grave (o deciso; "salgono tutti" non vale)
+    SeatsExtraOverLimit,       // sbloccati o doppie oltre il limite: salgono solo sugli avanzi (o deciso)
+    GiriDataInvalid,           // limiti e scelte di giri.json incoerenti (errore)
+    GiriRefNotValid,           // limite o scelta di un giro che in una versione non vale (giri diversi, scheda che non c'e')
+    SeatsWheelchairs,          // scheda attrezzata: i posti persi per le carrozzine non sono contati (particolare)
+    SeatsCoincidence,          // coincidenza (K-023): chi arriva non e' contato sulla scheda che prosegue
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

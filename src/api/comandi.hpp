@@ -54,6 +54,10 @@ struct Parametri {
     bool a_voce = false;                  // --a-voce: sblocco detto a voce (chi l'ha detto dall'ingresso standard)
     std::string giorni;                   // --giorni: i giorni della settimana di uno sblocco (es. "mercoledi" o "lunedi,mercoledi")
     bool tutti = false;                   // --tutti: proponi-punti anche per chi ha gia' un punto
+    // Posti liberi per giro (K-028)
+    std::string servizio;                 // --servizio: il numero del servizio del committente (il Nr prima della barra)
+    std::string committente;              // --committente: il committente del servizio
+    int giro = 0;                         // --giro: il numero del giro (da 1); 0 = non scritto, -1 = scritto male
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };
 

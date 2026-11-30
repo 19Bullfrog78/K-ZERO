@@ -54,6 +54,11 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
   dell'utente e il comando, mai i valori. `kzero proponi-punti` legge soltanto, ma vuole gli stessi permessi (lo stradario guarda le case,
   dati personali; con la casa o il punto in un luogo sensibile, dati particolari); `kzero confronta-schede` legge con i permessi che
   l'utente ha (i nomi solo entro quelli, i conteggi sempre).
+- **Posti liberi per giro** (K-028): `kzero limite-posti` e `kzero scelta-giro` scrivono `giri.json` (tutto comune) nella cassaforte con la
+  stessa scrittura e gli stessi permessi dei comandi dei punti (`elenco::permessi`, `elenco::scrivi`), con l'anteprima senza `--scrivi`; i
+  valori (posti, nota, strada, mezzo) dall'ingresso standard dopo la password; la voce del registro ha il comando e il livello, mai i valori.
+  `kzero posti-liberi` legge con i permessi che l'utente ha (i nomi solo entro quelli, i conteggi sempre; l'avviso K-CTR-199, particolare,
+  solo con i dati particolari).
 - **Utenti**: `kzero aggiungi-utente`, `kzero togli-utente`, `kzero password` (la propria, o una nuova per un altro con
   `--per-utente`); **conservazione**: `kzero conservazione`; **cancellazione**: `kzero cancella`; **vedere**:
   `kzero cassaforte` (utenti, permessi, conteggi) e `kzero registro`.
@@ -113,6 +118,10 @@ Una regola sola, ricavata dalle marcature degli schemi (`x-kzero-classe`, src/ap
   **scheda per disabili o individualizzata** (D3 dell'arbitro: il nome insieme alla scheda direbbe la salute a chi ha i soli dati
   personali); la regola e' per persona, una sola (`LegameSensibile`), e gli altri utenti della stessa scheda non cambiano. Lo stradario
   (`stradari.json`) e' tutto comune: vie e luoghi pubblici, mai nomi;
+- (K-028) le **decisioni dell'azienda sui giri** (`giri.json`: limiti dei posti e scelte) sono tutte comuni: codici di mezzi, committenti,
+  schede, numeri, date, riferimenti e il codice dell'utente di K-Zero che ha scritto la scelta (D4). Il resoconto dei posti liberi conta le
+  persone a bordo senza mai un nome (i nomi solo con `--includi-dati-personali`, entro i permessi), e di un'altra scheda a bordo dice solo il
+  codice e quante persone, mai il tipo (particolare);
 - per la stessa ragione **un campo personale dentro un dato particolare** va tra i legati (regola ricavata dagli schemi, K-011
   aggiunta 2): oggi motivo e chi della dichiarazione del modo delle corse (dato particolare). Chi ha solo i particolari
   riceve la dichiarazione senza motivo e chi; chi ha solo i personali non la riceve. Un elemento marcato intero non puo'

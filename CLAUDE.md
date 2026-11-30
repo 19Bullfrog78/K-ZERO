@@ -103,6 +103,14 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   (`chi: ...` sull'ingresso); `./build/kzero confronta-schede <cartella> [--scheda CODICE-o-ID] [--dal ... --al ...]` (il confronto, che fa
   anche kzero controlla). Prove con dati inventati: tests/esempi/k027-punti (quattro schede, otto alunni, lo stradario),
   tests/test_punti.cpp e le prove `punti_*` sul programma (tests/programma/prepara_k027.cmake).
+- Posti liberi per giro (K-028, docs/formato-dati.md `giri.json` e "Posti liberi per giro"): `./build/kzero posti-liberi <cartella> [--scheda
+  CODICE-o-ID] [--dal ... --al ...]` (il resoconto per la Provincia, legge soltanto; `--formato json`); `./build/kzero limite-posti <pacchetto
+  chiuso> (--mezzo CODICE | --servizio NUMERO --committente CODICE | --scheda CODICE-o-ID --giro N) --dal AAAA-MM-GG [--al ...]` (riga `posti:
+  15` e `nota: ...` sull'ingresso standard, dopo la password) e `./build/kzero scelta-giro <pacchetto chiuso> --scheda CODICE-o-ID --giro N --dal
+  AAAA-MM-GG [--al ...]` (righe `strada: secondo_giro|mezzo_piu_grande|salgono_tutti` e `mezzo: CODICE`), sempre con `--riferimento "..." --data
+  AAAA-MM-GG --utente CODICE [--scrivi <pacchetto chiuso>]`, oppure `--fino-al` (chiude) o `--togli --dal` (toglie). Prove con dati inventati:
+  tests/esempi/k028-posti (nove schede, sedici utenti, un mezzo da 17 posti), tests/test_posti.cpp e le prove `posti_*` sul programma
+  (tests/programma/prepara_k028.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -128,10 +136,10 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   cmake --build build-fuzz --target fuzz_pacchetto fuzz_parametri fuzz_date_e_orari fuzz_cassaforte fuzz_elenco rigioca_fuzz`
   (rigioca_fuzz prepara i semi della cassaforte, con chiavi nuove a ogni giro, e quelli dell'elenco e delle schede dai testi delle
   prove), poi
-  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (42 bersagli: `pacchetto-<file>`,
+  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (44 bersagli: `pacchetto-<file>`,
   `parametri`, `date-e-orari` e, dal K-010, `cassaforte`, `cassaforte-voci`, `registro`, `registro-voci`, `password`; dal K-019
   `elenco-archivio`, `elenco-foglio`, `elenco-righe`; dal K-020 `elenco-campi`; dal K-021 `schede-righe` e i file `profili_schede.json` e `schede_servizi.json`;
-  dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; nel
+  dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).
@@ -290,6 +298,10 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   Nel deposito solo targhe inventate.
 - Punti degli utenti (K-027): l'assegnazione punta al passaggio (scheda, luogo e volta), mai al solo luogo; una voce nuova non cambia mai i
   giorni prima del suo dal; K-Zero propone, una persona conferma; la scheda e l'elenco non si correggono mai da soli.
+- Giri e posti (K-028): il giro finisce allo scarico a scuola, mai "a bordo 0": chi resta a bordo (accompagnatore, chi va piu' avanti, chi
+  viene da altre schede o in coincidenza) passa al giro dopo e occupa posti anche li'; il limite dei posti e' un dato dell'azienda
+  (giri.json), mai nel programma; nessuna scelta automatica (le strade le scrive una persona: kzero scelta-giro); i posti sono quelli del mezzo
+  della scheda (senza mezzo riconosciuto "non calcolabili", mai un numero inventato); per la Provincia il numero piu' prudente.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

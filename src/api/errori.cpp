@@ -95,6 +95,8 @@ const std::vector<DefinizioneErrore>& catalogo_errori() {
             {Errore::SchedaDellaSceltaNonNelFile, "K-ERR-056", CodiceUscita::ErroreParametri, "Scheda della scelta non presente nel file"},
             {Errore::PuntoNonAmmesso, "K-ERR-057", CodiceUscita::ErroreParametri, "Punto dell'utente non ammesso"},
             {Errore::NonFrequentaNonAmmesso, "K-ERR-058", CodiceUscita::ErroreParametri, "Periodo \"non frequenta\" non ammesso"},
+            {Errore::LimitePostiNonAmmesso, "K-ERR-059", CodiceUscita::ErroreParametri, "Limite dei posti non ammesso"},
+            {Errore::SceltaGiroNonAmmessa, "K-ERR-060", CodiceUscita::ErroreParametri, "Scelta sul giro non ammessa"},
         };
         std::sort(c.begin(), c.end(), [](const DefinizioneErrore& a, const DefinizioneErrore& b) {
             return a.codice < b.codice;

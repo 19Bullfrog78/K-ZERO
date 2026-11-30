@@ -432,6 +432,7 @@ Param card_param(const ServiceCard& s) { return ref_param("scheda", Element::Ser
 struct DayCounts {
     std::vector<ComparedPassage> passages;
     std::vector<Code> not_attending, not_counted;
+    std::vector<ComparedRide> rides;   // K-028
 };
 
 std::string signature(const DayCounts& c) {
@@ -448,6 +449,7 @@ std::string signature(const DayCounts& c) {
     }
     lista(c.not_attending);
     lista(c.not_counted);
+    for (const ComparedRide& r : c.rides) s += r.user + "@" + std::to_string(r.from_row) + "-" + std::to_string(r.to_row) + ",";
     return s;
 }
 
@@ -628,6 +630,10 @@ private:
                 const bool andata = v->card.direction == Direction::Outbound;
                 std::vector<Code>& qui = andata ? dc->passages[*riga].boarding : dc->passages[*riga].alighting;
                 if (std::find(qui.begin(), qui.end(), u.code) == qui.end()) qui.push_back(u.code);
+                // K-028: dove e' a bordo (senza la riga della scuola, il conto piu' prudente: fino alla fine o dall'inizio della scheda).
+                const std::size_t ultima = v->card.stops.empty() ? 0 : v->card.stops.size() - 1;
+                dc->rides.push_back(andata ? ComparedRide{u.code, *riga, sr.row ? *sr.row : ultima}
+                                           : ComparedRide{u.code, sr.row ? *sr.row : 0, *riga});
                 if (sr.row) {
                     // Alla scuola una volta per ogni passaggio contato (D7): la doppia tratta scende due volte, come la conta il committente.
                     (andata ? dc->passages[*sr.row].alighting : dc->passages[*sr.row].boarding).push_back(u.code);
@@ -668,6 +674,10 @@ private:
             }
             ordina(c.not_attending);
             ordina(c.not_counted);
+            std::sort(c.rides.begin(), c.rides.end(), [](const ComparedRide& a, const ComparedRide& b) {
+                return std::tie(a.user, a.from_row, a.to_row) < std::tie(b.user, b.from_row, b.to_row);
+            });
+            c.rides.erase(std::unique(c.rides.begin(), c.rides.end()), c.rides.end());
         }
         // Per giorno della settimana; dentro, i giorni di fila (di quel giorno della settimana) con lo stesso risultato sono un periodo.
         for (int w = 0; w < 7; ++w) {
@@ -682,6 +692,7 @@ private:
                     x.passages = c.passages;
                     x.not_attending = c.not_attending;
                     x.not_counted = c.not_counted;
+                    x.rides = c.rides;
                     for (const ComparedPassage& q : x.passages)
                         x.differs = x.differs || static_cast<int>(q.boarding.size()) != q.card_boarding ||
                                     static_cast<int>(q.alighting.size()) != q.card_alighting;

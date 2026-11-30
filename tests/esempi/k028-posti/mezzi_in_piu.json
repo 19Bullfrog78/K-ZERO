@@ -1,0 +1,7 @@
+{
+  "descrizione": "K-028, prove: il mezzo da 17 posti da aggiungere ai mezzi del demo (targa inventata).",
+  "mezzi": [
+    { "codice": "ALFA-17", "azienda": "ALFA", "targa": "AA 117 AA", "categoria": "M2", "posti": 17, "uso": "NCC", "costo_fisso_giornaliero": 40, "costo_al_km": 0.6,
+      "nota": "Minibus da 17 posti (dati inventati)." }
+  ]
+}

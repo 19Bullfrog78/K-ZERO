@@ -1186,7 +1186,8 @@ void regolamenti(const JsonDati& d, Package& pk) {
         if (par.contains("passeggeri_in_piedi")) {
             const auto& j = par.at("passeggeri_in_piedi");
             x.standing = StandingRule{valori_di(kGradi, j, "non_ammessi_per_gradi"), c.intero(j, "durata_massima_minuti"),
-                                      c.decimale(j, "km_massimi"), fonte(j.at("fonte")), c.src(pp + "/passeggeri_in_piedi")};
+                                      c.decimale(j, "km_massimi"), fonte(j.at("fonte")), c.src(pp + "/passeggeri_in_piedi"),
+                                      riferimenti(j, "usi_dei_mezzi", pp + "/passeggeri_in_piedi", c)};   // usi: versione 4 (K-028)
         }
         if (par.contains("usi_dei_mezzi")) {   // versione 2
             const auto& j = par.at("usi_dei_mezzi");
@@ -2460,6 +2461,62 @@ void stradari(const JsonDati& d, Package& pk) {
     }
 }
 
+// --- Giri delle schede: limiti dei posti e scelte dell'azienda (K-028) ----------------------------------------------------------
+
+GiroRef giro_di(const JsonDati& g, const std::string& p, const Conversione& c) {
+    GiroRef x;
+    x.card_id = g.at("scheda").get<std::string>();
+    x.giro = g.at("giro").get<int>();
+    x.version = g.at("versione").get<int>();
+    x.giri = g.at("giri").get<int>();
+    x.src = c.src(p);
+    return x;
+}
+
+void giri(const JsonDati& d, Package& pk) {
+    const Conversione c("giri.json");
+    const auto& limiti = Conversione::elenco(d, "limiti");
+    for (std::size_t i = 0; i < limiti.size(); ++i) {
+        const auto& o = limiti[i];
+        const std::string p = indice("/limiti", i);
+        SeatLimit x;
+        if (o.contains("mezzo")) {
+            x.level = SeatLimitLevel::Vehicle;
+            x.vehicle = c.ref(o, "mezzo", p);
+        } else if (o.contains("servizio")) {
+            x.level = SeatLimitLevel::Service;
+            x.client = c.ref(o.at("servizio"), "committente", p + "/servizio");
+            x.service_number = o.at("servizio").at("numero").get<std::string>();
+        } else {
+            x.level = SeatLimitLevel::Giro;
+            x.giro = giro_di(o.at("giro"), p + "/giro", c);
+        }
+        x.seats = o.at("posti").get<int>();
+        x.from = c.data(o.at("dal"));
+        x.to = c.data_opz(o, "al");
+        x.mark = ManualMark{o.at("riferimento").get<std::string>(), c.data(o.at("data"))};
+        x.note = c.testo(o, "nota");
+        x.src = c.src(p);
+        pk.seat_limits.push_back(std::move(x));
+    }
+    const auto& scelte = Conversione::elenco(d, "scelte");
+    for (std::size_t i = 0; i < scelte.size(); ++i) {
+        const auto& o = scelte[i];
+        const std::string p = indice("/scelte", i);
+        GiroChoice x;
+        x.giro = giro_di(o.at("giro"), p + "/giro", c);
+        const std::string s = o.at("strada").get<std::string>();
+        x.way = s == "secondo_giro" ? GiroWay::SecondGiro : s == "mezzo_piu_grande" ? GiroWay::BiggerVehicle : GiroWay::AllBoard;
+        x.vehicle = c.ref_opz(o, "mezzo", p);
+        x.from = c.data(o.at("dal"));
+        x.to = c.data_opz(o, "al");
+        x.mark = ManualMark{o.at("riferimento").get<std::string>(), c.data(o.at("data"))};
+        x.user = o.at("utente").get<std::string>();
+        x.src = c.src(p);
+        pk.giro_choices.push_back(std::move(x));
+    }
+}
+
 void converti(const std::string& file, const JsonDati& d, Package& pk) {
     using Funzione = void (*)(const JsonDati&, Package&);
     static const std::vector<std::pair<const char*, Funzione>> conversioni = {
@@ -2471,7 +2528,7 @@ void converti(const std::string& file, const JsonDati& d, Package& pk) {
         {"turni.json", turni}, {"rotazioni.json", rotazioni}, {"servizi_fissi.json", servizi_fissi},
         {"assegnazioni.json", assegnazioni}, {"blocchi.json", blocchi}, {"profili_elenchi.json", profili_elenchi},
         {"elenco_utenti.json", elenco_utenti}, {"profili_schede.json", profili_schede}, {"schede_servizi.json", schede_servizi},
-        {"stradari.json", stradari}};
+        {"stradari.json", stradari}, {"giri.json", giri}};
     for (const auto& [nome, f] : conversioni)
         if (file == nome) return f(d, pk);
     throw std::logic_error("file del formato senza conversione: " + file);
