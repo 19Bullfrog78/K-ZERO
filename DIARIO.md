@@ -1055,6 +1055,22 @@
   viaggia quel giorno -> non contato"), X8 in due forme (i numeri delle salite al posto delle discese; gli utenti che salgono al posto di quelli
   che scendono), X10 (`point_entry_on` senza "sostituita"). Per i punti 1-5 (il giro, a bordo e posti liberi, avvisi e scelte, resoconto,
   documenti) prima le domande e le proposte per l'arbitro (K-028-domande-per-l-arbitro.md, consegnato come file), niente codice.
+- 2026-11-30 - K-028 (programma, proposta "K-028: posti liberi per giro"). Punti 1-5, dopo le risposte dell'arbitro (D1-D13 tutte A; P1-P3
+  e P5-P13 come proposte; P4 con la correzione sulla coincidenza; DECISIONI.md). **Il giro** (`card_giri`, src/nucleo/posti.cpp): finisce
+  allo scarico a scuola, mai "a bordo 0"; chi resta a bordo passa al giro dopo. **A bordo**: secondo la scheda (i suoi numeri) e secondo i
+  punti (il confronto del K-027 registra ora da quale riga a quale riga e' a bordo ogni utente contato, `ComparedRide`), con l'accompagnatore
+  della sua colonna e chi viene da altre schede (stesso mezzo riconosciuto e tratti sovrapposti; la coincidenza A -> B: alla riga del
+  trasbordo le discese di A contro le salite di B, la differenza a bordo di B dal trasbordo alla fine, avviso K-CTR-200; il ritorno allo
+  stesso modo, mia aggiunta). **Posti** dal mezzo della scheda con `fits()` (campo nuovo `Load::standing_ok`, falso di base: le chiamate di
+  prima non cambiano); in piedi solo se il regolamento lo ammette (grado, durata, km della scheda, dalla versione 4 di `regolamenti.json`
+  l'uso del mezzo). **Limite dell'azienda** nel file nuovo e facoltativo `giri.json` (mezzo, servizio del committente, giro; vince il piu'
+  preciso; mai sopra i posti). **Stati e avvisi** K-CTR-191 ... 200 (197 errore, 199 particolare); le scelte con `kzero scelta-giro` (secondo
+  giro, mezzo piu' grande, per ora salgono tutti; rifiutata oltre i posti, K-ERR-060) e i limiti con `kzero limite-posti` (K-ERR-059); il
+  resoconto `kzero posti-liberi` (uscita `posti_liberi` 1; le scelte e i limiti `decisione_giro` 1). Una forma nuova nei messaggi del
+  catalogo (`{numero:=a|b|c}`). Pacchetto di prova con dati inventati tests/esempi/k028-posti (nove schede, sedici utenti, un mezzo da 17
+  posti), 28 prove in tests/test_posti.cpp, 14 prove sul programma (`posti_*`, preparate da tests/programma/prepara_k028.cmake; 4 uscite
+  JSON controllate anche con gli schemi), il bersaglio del fuzzing `giri-campi` e il file `giri.json` (44 bersagli). Il demo non cambia (`kzero controlla esempi/demo`: 0 errori, 32 avvisi);
+  nei pacchetti di prova del K-024 compare K-CTR-199 tra i controlli non verificati senza i dati particolari.
 ## Bug e limiti noti
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
@@ -1178,6 +1194,19 @@
   ma a bordo occupa un posto solo; i posti li conta il K-028 (una persona una volta per giro).
 - (K-027) Senza orari per una tratta i giorni in cui l'utente viaggia non si sanno (K-CTR-189): conta in tutti i giorni della scheda del
   suo punto, e "senza punto" dice solo se manca del tutto un punto per la tratta.
+
+- (K-028) I posti liberi sono quelli del mezzo scritto dal committente sulla scheda, non del mezzo dei turni (K-026: non e' il mezzo del
+  turno): se l'azienda usa un altro mezzo, il numero detto alla Provincia non e' il suo. Il confronto mezzo della scheda / mezzo del turno e'
+  un mandato futuro. Le corse fatte a mano (non da una scheda) con lo stesso mezzo nei turni non entrano tra le "altre schede".
+- (K-028) Le carrozzine e gli ausili non sono contati nei posti (arriveranno con le schede persona): sulle schede attrezzate l'avviso
+  K-CTR-199 lo ricorda; dove c'e' una carrozzina i posti liberi veri sono meno.
+- (K-028) La coincidenza A -> B confronta i numeri delle schede, non le persone: se la scheda B ha al punto di trasbordo salite sue (altri
+  bambini), le conta come se fossero chi arriva da A, e la persona in coincidenza puo' mancare. Una persona con la doppia su due schede
+  sovrapposte dello stesso mezzo si conta due volte (prudente, raro).
+- (K-028) "A bordo forse incompleto" (K-CTR-193): a inizio anno, con molte schede senza il mezzo riconosciuto, l'avviso compare su tutte le
+  schede della stessa azienda negli stessi orari: e' vero (non si sa chi e' sullo stesso mezzo) e sparisce rileggendo il file con le targhe.
+- (K-028) I mezzi piu' grandi proposti per un giro sono scelti solo per i posti (e il limite del mezzo): disponibilita' nei turni, pedana,
+  usi e vincoli di destinazione non sono controllati (il testo lo dice). La durata del tratto in piedi usa gli orari delle righe della scheda.
 
 ## Idee
 - Generare scenari "gonfiati" (50-500 mezzi) dai giri reali per provare il carico.
