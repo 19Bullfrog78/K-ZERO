@@ -111,6 +111,16 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   AAAA-MM-GG --utente CODICE [--scrivi <pacchetto chiuso>]`, oppure `--fino-al` (chiude) o `--togli --dal` (toglie). Prove con dati inventati:
   tests/esempi/k028-posti (nove schede, sedici utenti, un mezzo da 17 posti), tests/test_posti.cpp e le prove `posti_*` sul programma
   (tests/programma/prepara_k028.cmake).
+- Schede della ditta e proposte (K-029, docs/formato-dati.md `schede_ditta.json`): `./build/kzero nuova-scheda-ditta <pacchetto chiuso>
+  --contratto CODICE [--copia SCHEDA [--versione N]]` (da zero i valori sull'ingresso standard, `campo: valore`, dopo la password),
+  `./build/kzero cambia-scheda-ditta ... --scheda SD-000001 [--versione N]` (a pezzi; su una versione accettata, respinta o ritirata apre una
+  versione nuova), `./build/kzero stato-scheda-ditta ... --scheda SD-000001 (--stato mandata|accettata|respinta|ritirata [--dal AAAA-MM-GG] |
+  --togli)`, `./build/kzero lega-scheda-ditta ... --scheda SD-000001 --committente SCHEDA [--dal ...] [--togli]`, `./build/kzero quale-vale ...
+  --scheda SD-000001 --committente SCHEDA --dal ...` (`vale: ditta|committente`), `./build/kzero togli-scheda-ditta ... --scheda SD-000001
+  [--tutte]`, sempre con `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <pacchetto chiuso>]`; legge soltanto: `./build/kzero
+  schede-ditta <cartella>` e `./build/kzero riepilogo-scheda <cartella> --scheda SCHEDA [--versione N] [--confronta SCHEDA [--versione-confronto
+  N]] [--dal ... --al ...]` (il testo da copiare; `--includi-dati-personali` per i nomi). Prove con dati inventati: tests/esempi/k029-ditta (un
+  comune inventato con il suo contratto, sul pacchetto del K-028), tests/test_schede_ditta.cpp e le prove `ditta_*` sul programma.
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -136,10 +146,11 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   cmake --build build-fuzz --target fuzz_pacchetto fuzz_parametri fuzz_date_e_orari fuzz_cassaforte fuzz_elenco rigioca_fuzz`
   (rigioca_fuzz prepara i semi della cassaforte, con chiavi nuove a ogni giro, e quelli dell'elenco e delle schede dai testi delle
   prove), poi
-  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (44 bersagli: `pacchetto-<file>`,
+  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (46 bersagli: `pacchetto-<file>`,
   `parametri`, `date-e-orari` e, dal K-010, `cassaforte`, `cassaforte-voci`, `registro`, `registro-voci`, `password`; dal K-019
   `elenco-archivio`, `elenco-foglio`, `elenco-righe`; dal K-020 `elenco-campi`; dal K-021 `schede-righe` e i file `profili_schede.json` e `schede_servizi.json`;
-  dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; nel
+  dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; dal K-029
+  `ditta-campi` e il file `schede_ditta.json`; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).
@@ -302,6 +313,10 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   viene da altre schede o in coincidenza) passa al giro dopo e occupa posti anche li'; il limite dei posti e' un dato dell'azienda
   (giri.json), mai nel programma; nessuna scelta automatica (le strade le scrive una persona: kzero scelta-giro); i posti sono quelli del mezzo
   della scheda (senza mezzo riconosciuto "non calcolabili", mai un numero inventato); per la Provincia il numero piu' prudente.
+- Schede della ditta (K-029): una scheda della ditta conta solo da accettata, dal suo "vale dal"; nessuno stato cambia da solo; nessun
+  legame indovinato (mai dallo stesso Nr, dagli orari o dal mezzo); nessuna regola presa dalle abitudini di un committente. Tutto passa da
+  una regola sola, i conti delle schede (`CardCounting`): mai leggere le versioni senza passare da li'. Il registro del committente non si
+  cambia mai; respinta e ritirata sono finali per la versione, non per la scheda.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

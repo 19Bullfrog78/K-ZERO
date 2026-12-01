@@ -1099,6 +1099,42 @@
   passava per caso, lo stesso errore del punto 0 del K-028): corretta prima del commit (il resoconto in una variabile), poi 32 prove dei
   posti su 32 e 20 dei punti su 20, e il sabotaggio Y5 rifatto: preso. Per i punti 1-5 (schede della ditta, stati, legame, riepilogo,
   documenti) prima le domande e le proposte per l'arbitro (K-029-domande-per-l-arbitro.md, consegnato come file), niente codice.
+- 2026-12-01 - K-029 (programma, proposta "K-029: schede della ditta"). Punti 1-5, dopo le risposte dell'arbitro (P1-P20 con due correzioni:
+  "mezzo: nessuno" ammesso e posti "non calcolabili"; respinta e ritirata finali per la versione, non per la scheda; D1-D13 come in
+  DECISIONI.md). **Schede della ditta** in un file nuovo e facoltativo, `schede_ditta.json` (schema 1): codice SD-000001 dato dal programma e
+  mai riusato, che fa da ID nei punti e nei giri; copia indipendente di una scheda del committente o della ditta, o scheda da zero; i valori
+  sull'ingresso standard (`campo: valore`, a pezzi con luogo e volta); lo stesso controllo del contenuto della lettura del committente
+  (`card_content_fault`, una funzione sola). **Stati** scritti solo da `kzero stato-scheda-ditta` (tabella dei passaggi; K-ERR-062); una mandata
+  non si cambia (K-ERR-061 con i due passi); dopo respinta o ritirata una versione nuova della stessa scheda. **I conti delle schede**
+  (`CardCounting`, src/nucleo/schede_ditta.hpp): una regola sola per punti, posti, controlli, elementi e riepilogo; conta solo una versione
+  accettata (lo stato si guarda anche nella regola, non solo nella lettura), dal suo "vale dal". **Legame** sempre a mano (`kzero
+  lega-scheda-ditta`, K-ERR-063); la scheda del committente sostituita prende nel calendario una sospensione dei conti, mai cambiata nel
+  registro; **da decidere** (K-CTR-201) per una versione nuova del committente letta dopo, la scelta con `kzero quale-vale`; suggerimento del
+  legame solo la variante 0 (K-CTR-203); K-CTR-202 (file cambiato a mano), K-CTR-204 (legame che non toglie niente), K-CTR-160 v51, K-CTR-184
+  v4 e v5. **Punti e posti** sulle schede della ditta con le stesse regole; il limite per servizio attraverso il legame, detto sempre
+  nell'uscita. **Riepilogo** `kzero riepilogo-scheda` (testo da copiare, con `--confronta` fermata per fermata; con
+  `--includi-dati-personali` i nomi, e per una versione non accettata e legata "ora su <scheda>: non spostato"; giri e posti "come se fosse
+  accettata" solo li'). Elenco `kzero schede-ditta`. Uscite nuove `scheda_ditta` 1, `elenco_schede_ditta` 1, `riepilogo_scheda` 1; `posti_liberi`
+  2 e `confronto_schede` 2 con l'origine. Trovati scrivendo le prove sul programma e corretti: un puntatore dentro l'elenco delle versioni letto
+  dopo averlo allungato ("copia della versione" con un numero a caso; anche i sanitizer l'avrebbero preso); K-CTR-015 ("calendario senza
+  giorni", un errore che ferma la giornata) dava errore per una versione del committente tutta sostituita: ora guarda il calendario della
+  scheda senza le sospensioni dei conti. Pacchetto di prova con dati inventati tests/esempi/k029-ditta (un comune inventato con il suo
+  contratto, sul pacchetto del K-028), 20 prove in tests/test_schede_ditta.cpp, 24 prove sul programma (`ditta_*`, 8 uscite JSON controllate
+  anche con gli schemi), il bersaglio del fuzzing `ditta-campi` e il file `schede_ditta.json` (46 bersagli). Il demo non cambia.
+  Sabotaggi sul codice finale: 27, tutti presi, ognuno ricompilato e provato da solo (i 4 del punto 0 rifatti; i 16 del mandato; quello in
+  piu' dell'arbitro, utenti spostati davvero all'accettazione; 6 miei: la regola dei conti senza lo stato, una mandata cambiata, il limite
+  senza "attraverso il legame", "ora su ...: non spostato" non scritto, una versione tutta sostituita presa come calendario senza giorni, la
+  proposta dei punti che guarda il registro senza i conti).
+  Verifiche: ogni commit da solo, con gcc e gli avvisi come errori: nessun avviso; il programma (4987c44), in una copia separata del
+  deposito, 1326 prove su 1326; con le prove (eb5a673) 1379 su 1379 (comprese le 228 degli schemi e le 16 del deposito). Con clang, i
+  sanitizer e gli avvisi come errori la costruzione si fermava su un campo non usato che gcc non segnala (il primo giro del controllo GitHub
+  e' caduto li'): tolto in un commit a parte (9e1b81d); poi costruzione senza avvisi e, con i sanitizer, le 375 prove delle parti toccate
+  (schede della ditta, schede, punti, posti, controlli, API e tutte le prove sul programma di queste parti): 375 su 375. Fuzzing: lo script
+  aveva il bersaglio ditta-campi ma non il file schede_ditta.json (45 bersagli invece di 46): aggiunto in un commit a parte (b9b9ddc); i 46
+  bersagli per 20 secondi, poi 5 minuti su schede_ditta.json, ditta-campi, schede_servizi.json ed elenco_utenti.json: nessun guasto. La
+  dimostrazione del mandato rifatta con il programma finale (nel resoconto per l'arbitro): `kzero controlla` 0 errori; il demo come prima
+  (0 errori, 32 avvisi). Nel controllo GitHub due giri sono caduti prima di cominciare, per un errore del server nello scaricare le
+  librerie (libsodium, poi CLI11): non dipende dal codice.
 ## Bug e limiti noti
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
@@ -1235,6 +1271,14 @@
   schede della stessa azienda negli stessi orari: e' vero (non si sa chi e' sullo stesso mezzo) e sparisce rileggendo il file con le targhe.
 - (K-028) I mezzi piu' grandi proposti per un giro sono scelti solo per i posti (e il limite del mezzo): disponibilita' nei turni, pedana,
   usi e vincoli di destinazione non sono controllati (il testo lo dice). La durata del tratto in piedi usa gli orari delle righe della scheda.
+
+- (K-029) I turni non cambiano da soli: dal giorno da cui vale una scheda della ditta accettata e legata, la corsa della scheda del
+  committente non gira piu' in quei giorni e quella della ditta e' "corsa senza turno" (K-CTR-080) finche' una persona non la mette in un
+  turno.
+- (K-029) La copia prende il periodo della scheda copiata (es. dal 14/09): conta solo dal "vale dal", ma il riepilogo mostra il periodo
+  della scheda; se serve si cambia con `periodo:` prima di mandarla.
+- (K-029) Il confronto delle schede e' a due: un giro diviso in due schede della ditta si confronta una alla volta con la scheda del
+  committente. Le schede della ditta non si leggono da un file Excel (D9: un mandato a parte, con un profilo della ditta).
 
 ## Idee
 - Generare scenari "gonfiati" (50-500 mezzi) dai giri reali per provare il carico.
