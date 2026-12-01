@@ -1484,7 +1484,7 @@ struct UtenteMostrato {
 
 class Utenti {
 public:
-    Utenti(const Lettura& l, const Visibilita& v) : idx_(l.pacchetto), legame_(&idx_), v_(v), p_(l.pacchetto) {}
+    Utenti(const Lettura& l, const Visibilita& v) : idx_(l.pacchetto), legame_(&idx_), v_(v) {}
     UtenteMostrato di(const kzero::Code& c, const std::string& scheda_id) const {
         UtenteMostrato u;
         u.codice = c;
@@ -1507,7 +1507,6 @@ private:
     kzero::Index idx_;
     LegameSensibile legame_;
     Visibilita v_;
-    const kzero::Package& p_;
 };
 
 const kzero::CardVersion* versione_scelta(const kzero::ServiceCard& s, int numero, std::optional<kzero::Day> dal) {
