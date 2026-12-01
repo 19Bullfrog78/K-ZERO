@@ -39,6 +39,7 @@
 #include "excel.hpp"
 #include "campi_ingresso.hpp"
 #include "posti.hpp"
+#include "schede_ditta.hpp"
 #include "punti.hpp"
 #include "../xlsx_prove.hpp"
 
@@ -1209,6 +1210,104 @@ int prova_semi_giri() {
     return n;
 }
 
+// --- K-029: le righe delle schede della ditta -----------------------------------------------------------------------------------
+
+void prova_ditta_campi(const std::uint8_t* dati, std::size_t n) {
+    const campi::Righe r = campi::leggi_testo(std::string(reinterpret_cast<const char*>(dati), n));
+    if (r.motivo != campi::Motivo::Nessuno) {
+        if (r.riga < 1) guasto("riga fuori dai limiti senza numero");
+        return;
+    }
+    const int righe = static_cast<int>(r.righe.size());
+    using Modo = kzero::CompanyLinesMode;
+    for (const Modo modo : {Modo::Card, Modo::State, Modo::Which}) {
+        const kzero::CompanyCardLines a = kzero::parse_company_card_lines(r.righe, modo);
+        const kzero::CompanyCardLines b = kzero::parse_company_card_lines(r.righe, modo);
+        if (a.fault != b.fault || a.line != b.line || a.field != b.field || a.edits.size() != b.edits.size() || a.stops.has_value() != b.stops.has_value())
+            guasto("le stesse righe delle schede della ditta lette in due modi diversi");
+        if (a.line < 0 || a.line > righe) guasto("riga del problema fuori dalle righe");
+        if (a.fault != kzero::CompanyLinesFault::None) continue;
+        if (modo != Modo::Card && (a.stops || !a.edits.empty() || a.schools || a.period)) guasto("valori della scheda in un comando di stato o di scelta");
+        if (modo == Modo::Which && (a.how || a.to_whom)) guasto("come o a chi nella scelta");
+        if (a.stops && !a.edits.empty()) guasto("fermate intere e modifiche a pezzi accettate insieme");
+        if ((a.name && a.name->size() > 300) || (a.moment && a.moment->size() > 300) || (a.how && a.how->size() > 300))
+            guasto("testo troppo lungo accettato");
+        if (modo != Modo::Card) continue;
+        // Da zero, su una scheda vuota con il demo: una scheda scritta deve tornare.
+        static const std::string file_ditta = "schede_ditta.json";
+        const Lettura& base = base_senza(file_ditta);
+        const kzero::Index idx(base.pacchetto);
+        kzero::Card k;
+        kzero::CompanyVersion cv;
+        std::string nome;
+        const kzero::CompanyCardApply x = kzero::apply_company_card_lines(k, cv, nome, a, true, "ALFA", idx);
+        if (x.refusal == kzero::CompanyCardApply::Refusal::None) {
+            kzero::Card copia = k;
+            if (kzero::company_card_prepare(copia, idx).kind != kzero::CompanyCardFault::Kind::None) guasto("scheda della ditta che non torna accettata");
+            if (k.schools.empty() || k.stops.size() < 2) guasto("scheda della ditta senza scuole o fermate accettata");
+        } else if (!k.stops.empty() || !nome.empty()) {
+            guasto("scheda della ditta cambiata anche se rifiutata");
+        }
+    }
+}
+
+void scrivi_semi_ditta(const std::string& cartella) {
+    namespace fs = std::filesystem;
+    const auto scrivi = [&](const std::string& nome, const std::string& testo) {
+        fs::create_directories(fs::path(cartella) / "ditta-campi");
+        std::ofstream(fs::path(cartella) / "ditta-campi" / nome, std::ios::binary) << testo;
+    };
+    // Le righe dei comandi, come nelle prove (dati inventati: luoghi e scuole del demo).
+    scrivi("seme-da-zero", "nome: navetta di prova\nverso: andata\nscuole: SC-PRIM\nperiodo: 2026-11-23 2027-06-12\ncadenza: giorni_segnati\n"
+                           "giorni: lunedi, martedi\ncalendario: CAL-SCUOLA\nmezzo: nessuno\nliberta: fissa 10\ntipo: scolastico / studenti\n"
+                           "fermata: 07:30 / F-PRADELLO / sale 4 / km vuoti 5,0\nfermata: 07:50 / SC-PRIM / scende 4 / km 6,5\n");
+    scrivi("seme-a-pezzi", "sposta fermata: F-CASTELROVO prima F-PRADELLO/1\norario: F-CASTELROVO 07:00\naggiungi fermata dopo F-LAGOBELLO: 07:30 / "
+                           "SC-PRIM / scende 10 / km 4,0\nscendono: L-PRIM/2 6\ntogli fermata: F-MONTEBRINO\nkm: F-PRADELLO/2 pieni -\n");
+    scrivi("seme-stato", "come: mail\na chi: ufficio di prova\n");
+    scrivi("seme-scelta", "vale: committente\n");
+}
+
+int prova_semi_ditta() {
+    namespace fs = std::filesystem;
+    const fs::path cartella = fs::temp_directory_path() / ("kzero-semi-ditta-" + std::to_string(::getpid()));
+    scrivi_semi_ditta(cartella.string());
+    int n = 0;
+    for (const auto& x : fs::directory_iterator(cartella / "ditta-campi")) {
+        const std::string t = testo_di(x.path().string());
+        prova("ditta-campi", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+        ++n;
+    }
+    std::error_code ec;
+    fs::remove_all(cartella, ec);
+    // La scheda da zero del seme si scrive davvero (non solo "nessun guasto").
+    const auto righe = [](const std::string& t) { return campi::leggi_testo(t).righe; };
+    const kzero::CompanyCardLines z = kzero::parse_company_card_lines(
+        righe("verso: andata\nscuole: SC-PRIM\nperiodo: 2026-11-23 2027-06-12\ncadenza: giorni_segnati\ngiorni: lunedi\ncalendario: CAL-SCUOLA\n"
+              "liberta: libera\ntipo: scolastico / studenti\nfermata: 07:30 / F-PRADELLO / sale 4\nfermata: 07:50 / SC-PRIM / scende 4\n"),
+        kzero::CompanyLinesMode::Card);
+    static const std::string file_ditta = "schede_ditta.json";
+    const Lettura& base = base_senza(file_ditta);
+    kzero::Card k;
+    kzero::CompanyVersion cv;
+    std::string nome;
+    if (z.fault != kzero::CompanyLinesFault::None ||
+        kzero::apply_company_card_lines(k, cv, nome, z, true, "ALFA", kzero::Index(base.pacchetto)).refusal != kzero::CompanyCardApply::Refusal::None)
+        guasto("il seme delle schede della ditta non si scrive come atteso");
+    // Il seme di schede_ditta.json nel bersaglio del pacchetto: si legge, con le due schede.
+    const std::string semi = std::string(KZERO_SORGENTI) + "/tests/fuzz/semi/pacchetto-schede_ditta.json/";
+    for (const auto& x : fs::directory_iterator(semi)) {
+        const std::string t = testo_di(x.path().string());
+        prova("pacchetto-schede_ditta.json", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+        ++n;
+        Lettura l = base_senza("schede_ditta.json");
+        leggi_file("schede_ditta.json", t, l);
+        int ditta = 0;
+        for (const kzero::ServiceCard& s : l.pacchetto.service_cards) ditta += s.company() ? 1 : 0;
+        if (!l.usato("schede_ditta.json") || ditta != 2) guasto("il seme di schede_ditta.json non si legge come atteso: " + x.path().filename().string());
+    }
+    return n;
+}
+
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n) {
     if (bersaglio == "cassaforte") prova_cassaforte(dati, n);
     else if (bersaglio == "cassaforte-voci") prova_cassaforte_voci(dati, n);
@@ -1224,6 +1323,7 @@ bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n
     else if (bersaglio == "schede-righe") prova_schede_righe(dati, n);
     else if (bersaglio == "punti-campi") prova_punti_campi(dati, n);
     else if (bersaglio == "giri-campi") prova_giri_campi(dati, n);
+    else if (bersaglio == "ditta-campi") prova_ditta_campi(dati, n);
     else if (bersaglio.rfind("pacchetto-", 0) == 0 && file_dati_per_nome(bersaglio.substr(10)))
         prova_file_del_pacchetto(bersaglio.substr(10), dati, n);
     else return false;

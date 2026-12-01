@@ -95,6 +95,12 @@ target_link_libraries(test_posti PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_posti PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_posti PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_posti PROPERTIES LABELS sicurezza)
+# K-029: le schede della ditta (tests/esempi/k029-ditta, con il pacchetto della dimostrazione del K-028).
+add_executable(test_schede_ditta test_schede_ditta.cpp)
+target_link_libraries(test_schede_ditta PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_schede_ditta PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -2130,6 +2136,123 @@ kzero_posti(posti_controlla posti USCITA 0 FORMATO testo
                      "Avviso K-CTR-200 (schede_servizi.json, /schede/1/versioni/0)" "Avviso K-CTR-192 (schede_servizi.json, /schede/5/versioni/0)"
                      "Avviso K-CTR-199 (schede_servizi.json, /schede/2/versioni/0)"
             NON_CONTIENE "Errore" "K-CTR-197" "K-CTR-198"
+            ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+
+# --- Schede della ditta (K-029): il pacchetto di prova del K-028 con il comune inventato di tests/esempi/k029-ditta e, con i comandi del
+# programma, le copie "bozza" (la 4000911/1 copiata con il 2o giro diviso e una fermata spostata, legata), "mandata", "accettata" (dal
+# 2026-11-25) e "da_decidere" (la versione 2 della 4000911/1 letta dopo, dal 2026-11-26). Dati inventati.
+set(KZERO_K029 ${CMAKE_CURRENT_BINARY_DIR}/k029)
+add_test(NAME ditta.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DPREPARA=$<TARGET_FILE:prepara_k019> -DCREA=$<TARGET_FILE:crea_xlsx>
+                 -DELENCO=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k019-elenco -DESEMPI=${CMAKE_CURRENT_SOURCE_DIR}/esempi
+                 -DDITTA=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k029-ditta -DUSCITA=${KZERO_K029}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k028.cmake)
+set_tests_properties(ditta.prepara PROPERTIES FIXTURES_SETUP k029 LABELS programma)
+function(kzero_ditta nome base)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${KZERO_K029}/${base} INGRESSO "${PW_K028}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k029)
+endfunction()
+set(K029_RIF --riferimento "riunione del 24/11" --data 2026-11-24)
+kzero_ditta(ditta_da_zero posti USCITA 0 FORMATO testo
+            RIGHE "nome: Navetta comunale" "verso: andata" "scuole: SC-INFANZIA" "periodo: 2026-11-23 2027-06-12" "cadenza: giorni_segnati"
+                  "giorni: lunedi, martedi, mercoledi, giovedi, venerdi" "calendario: CAL-INFANZIA" "mezzo: ALFA-06" "liberta: fissa"
+                  "tipo: scolastico / studenti" "fermata: 07:30 / F-PRADELLO / sale 4 / km vuoti 5,0" "fermata: 07:50 / SC-INFANZIA / scende 4 / km 6,5"
+            CONTIENE "Scheda della ditta nuova: SD-000001, versione 1, in bozza (non conta nei conti finche' non e' accettata)."
+            NON_CONTIENE "Anteprima" "Errore"
+            ARGOMENTI nuova-scheda-ditta @PACCHETTO@ --contratto CT-COMUNE ${K029_RIF} --scrivi @PACCHETTO@)
+kzero_ditta(ditta_copia_json posti USCITA 0 FORMATO json SCHEMA scheda_ditta
+            RIGHE "nome: Lagobello, giro in piu'" "fermata: 07:12 / F-LAGOBELLO / sale 2" "fermata: 07:40 / SC-INFANZIA / scende 2"
+            CONTIENE "\"azione\": \"scheda_nuova\"" "\"scheda\": \"SD-000001\"" "\"scritto\": false" "kzero lega-scheda-ditta --scheda SD-000001"
+            ARGOMENTI nuova-scheda-ditta @PACCHETTO@ --contratto CT-SCU --copia SCH-4000912-1 ${K029_RIF} --formato json)
+kzero_ditta(ditta_accettata_anteprima bozza USCITA 0 FORMATO testo
+            RIGHE "come: a voce"
+            CONTIENE "Scheda della ditta SD-000001, versione 1: da bozza a accettata."
+                     "Esce dai conti la scheda del committente SCH-4000911-1 dal 2026-11-25 al 2027-06-12 (prende il suo posto SD-000001; la scheda del committente non cambia)."
+                     "Il programma non li sposta"
+                     "Limite dei posti: 15 posti dal 2026-09-14: dal servizio 4000911 del committente CVA, attraverso il legame."
+                     "Vale da prima della data della decisione: cambiano 2 giornate prima del 2026-11-27."
+            ARGOMENTI stato-scheda-ditta @PACCHETTO@ --scheda SD-000001 --stato accettata --dal 2026-11-25 --riferimento "telefonata del 27/11" --data 2026-11-27)
+kzero_ditta(ditta_respinta_da_bozza bozza USCITA 2 FORMATO testo ERRORE K-ERR-062
+            CONTIENE "da bozza non si passa a respinta"
+            ARGOMENTI stato-scheda-ditta @PACCHETTO@ --scheda SD-000001 --stato respinta ${K029_RIF})
+kzero_ditta(ditta_mandata_non_si_cambia mandata USCITA 2 FORMATO testo ERRORE K-ERR-061
+            RIGHE "orario: F-CASTELROVO 07:01"
+            CONTIENE "prima kzero stato-scheda-ditta --stato ritirata, poi kzero cambia-scheda-ditta"
+            ARGOMENTI cambia-scheda-ditta @PACCHETTO@ --scheda SD-000001 ${K029_RIF})
+kzero_ditta(ditta_legame_doppio bozza USCITA 2 FORMATO testo ERRORE K-ERR-063
+            CONTIENE "ha gia' il legame con SCH-4000911-1"
+            ARGOMENTI lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000911-1 ${K029_RIF})
+kzero_ditta(ditta_versione_nuova accettata USCITA 0 FORMATO testo
+            RIGHE "salgono: F-LAGOBELLO 9" "scendono: L-PRIM/2 9"
+            CONTIENE "Scheda della ditta SD-000001, versione 2: versione nuova, in bozza, copia della versione 1." "Cosa cambia: numeri."
+            ARGOMENTI cambia-scheda-ditta @PACCHETTO@ --scheda SD-000001 ${K029_RIF} --scrivi @PACCHETTO@)
+kzero_ditta(ditta_righe_scritte_male bozza USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-050
+            RIGHE "colore: rosso"
+            ARGOMENTI cambia-scheda-ditta @PACCHETTO@ --scheda SD-000001 ${K029_RIF} --formato json)
+kzero_ditta(ditta_elenco accettata USCITA 0 FORMATO testo
+            CONTIENE "Scheda SD-000001 (Pradello, giro diviso), contratto CT-SCU, committente CVA, copiata da SCH-4000911-1 (versione 1)."
+                     "  Prende il posto di SCH-4000911-1."
+                     "  Versione 1: accettata (bozza il 2026-11-20, mandata il 2026-11-21, accettata il 2026-11-24 (vale dal 2026-11-25)); conta dal 2026-11-25 al 2027-06-12."
+            ARGOMENTI schede-ditta @PACCHETTO@)
+kzero_ditta(ditta_elenco_json accettata USCITA 0 FORMATO json SCHEMA elenco_schede_ditta
+            CONTIENE "\"a_chi\": null" "\"stato\": \"accettata\""
+            NON_CONTIENE "ufficio trasporti"
+            ARGOMENTI schede-ditta @PACCHETTO@ --formato json)
+kzero_ditta(ditta_elenco_json_con_dati_personali accettata USCITA 0 FORMATO json SCHEMA elenco_schede_ditta
+            CONTIENE "\"a_chi\": \"ufficio trasporti (prova)\""
+            ARGOMENTI schede-ditta @PACCHETTO@ --formato json --includi-dati-personali)
+kzero_ditta(ditta_riepilogo accettata USCITA 0 FORMATO testo
+            CONTIENE "Scheda SD-000001 (della ditta) - contratto CT-SCU - versione 1" "Legame: prende il posto di SCH-4000911-1 (Nr 4000911/1)"
+                     "  5  07:30  Valfonda, Scuola primaria (L-PRIM)  scendono 10" "Nomi non mostrati: --includi-dati-personali."
+            NON_CONTIENE "AMBRA" "Gentile" "Errore"
+            ARGOMENTI riepilogo-scheda @PACCHETTO@ --scheda SD-000001 --dal 2026-11-25 --al 2026-11-27)
+kzero_ditta(ditta_riepilogo_con_i_nomi bozza USCITA 0 FORMATO testo
+            CONTIENE "AMBRA LUCA" "(ora su SCH-4000911-1: non spostato)" "(proposta: come se fosse accettata dal 2026-09-14)"
+            ARGOMENTI riepilogo-scheda @PACCHETTO@ --scheda SD-000001 --dal 2026-11-23 --al 2026-11-27 --includi-dati-personali)
+kzero_ditta(ditta_riepilogo_json bozza USCITA 0 FORMATO json SCHEMA riepilogo_scheda
+            CONTIENE "\"come_se_fosse_accettata\": true" "\"nome\": null" "\"origine\": \"ditta\""
+            NON_CONTIENE "AMBRA"
+            ARGOMENTI riepilogo-scheda @PACCHETTO@ --scheda SD-000001 --dal 2026-11-23 --al 2026-11-27 --formato json)
+kzero_ditta(ditta_riepilogo_confronta accettata USCITA 0 FORMATO testo
+            CONTIENE "Cosa cambia rispetto a SCH-4000911-1 (versione 1):" "fermata aggiunta L-PRIM/2: - -> 07:30 L-PRIM, scendono 10"
+                     "fermata spostata F-PRADELLO/1: riga 1 -> riga 2"
+            ARGOMENTI riepilogo-scheda @PACCHETTO@ --scheda SD-000001 --confronta SCH-4000911-1 --dal 2026-11-25 --al 2026-11-27)
+kzero_ditta(ditta_posti_liberi_json accettata USCITA 0 FORMATO json SCHEMA posti_liberi
+            CONTIENE "\"origine\": \"ditta\"" "\"nr\": null" "\"attraverso_il_legame\": true"
+            ARGOMENTI posti-liberi @PACCHETTO@ --scheda SD-000001 --dal 2026-11-25 --al 2026-11-27 --formato json)
+kzero_ditta(ditta_posti_liberi accettata USCITA 0 FORMATO testo
+            CONTIENE "Scheda SD-000001 (della ditta, Andata Mattino), versione 1, dal 2026-11-25 al 2027-06-12"
+                     "(limite 15 (dal servizio 4000911 di CVA, attraverso il legame))"
+            ARGOMENTI posti-liberi @PACCHETTO@ --scheda SD-000001 --dal 2026-11-25 --al 2026-11-27)
+kzero_ditta(ditta_confronta_schede_json accettata USCITA 0 FORMATO json SCHEMA confronto_schede
+            CONTIENE "\"origine\": \"committente\""
+            ARGOMENTI confronta-schede @PACCHETTO@ --dal 2026-11-23 --al 2026-11-27 --formato json)
+kzero_ditta(ditta_da_decidere da_decidere USCITA 0 FORMATO testo
+            CONTIENE "Avviso K-CTR-201 (schede_servizi.json, /schede/0/versioni/1): La scheda della ditta SD-000001 prende il posto della scheda del committente SCH-4000911-1, ma la versione 2"
+            NON_CONTIENE "Errore" "K-CTR-170"
+            ARGOMENTI controlla @PACCHETTO@)
+kzero_ditta(ditta_leggi_schede_da_decidere accettata USCITA 0 FORMATO testo
+            CONTIENE "versione nuova 2 della scheda SCH-4000911-1, vale dal 2026-11-26" "Avviso K-CTR-201"
+            ARGOMENTI leggi-schede ${KZERO_K029}/k029-schede.xlsx @PACCHETTO@ --profilo PS-CVA --contratto CT-SCU --data 2026-11-24
+                      --riferimento "schede di dopo" --validita-scheda "4000911/1=2026-11-26" --scrivi @PACCHETTO@)
+kzero_ditta(ditta_quale_vale da_decidere USCITA 0 FORMATO testo
+            RIGHE "vale: committente"
+            CONTIENE "Scelta scritta tra SD-000001 e SCH-4000911-1: vale il committente."
+                     "Torna nei conti la scheda del committente SCH-4000911-1 dal 2026-11-26 al 2027-06-12."
+            NON_CONTIENE "K-CTR-201"
+            ARGOMENTI quale-vale @PACCHETTO@ --scheda SD-000001 --committente SCH-4000911-1 --dal 2026-11-26 ${K029_RIF} --scrivi @PACCHETTO@)
+kzero_ditta(ditta_quale_vale_json da_decidere USCITA 0 FORMATO json SCHEMA scheda_ditta
+            RIGHE "vale: ditta"
+            CONTIENE "\"azione\": \"scelta_scritta\"" "\"stato_dopo\": \"vale la ditta\""
+            ARGOMENTI quale-vale @PACCHETTO@ --scheda SD-000001 --committente SCH-4000911-1 --dal 2026-11-26 ${K029_RIF} --formato json)
+kzero_ditta(ditta_togli accettata USCITA 0 FORMATO testo
+            CONTIENE "Scheda della ditta SD-000001: tolte le versioni 1 (la scheda non c'e' piu'; il codice non si da' piu')."
+                     "Torna nei conti la scheda del committente SCH-4000911-1 dal 2026-11-25 al 2027-06-12."
+            ARGOMENTI togli-scheda-ditta @PACCHETTO@ --scheda SD-000001 --riferimento "scritta per errore" --data 2026-11-24 --scrivi @PACCHETTO@)
+kzero_ditta(ditta_controlla accettata USCITA 0 FORMATO testo
+            NON_CONTIENE "Errore" "K-CTR-170" "K-CTR-201" "K-CTR-202"
             ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo

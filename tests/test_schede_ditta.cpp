@@ -1,0 +1,534 @@
+// K-Zero - prove delle schede della ditta (K-029). Dati inventati: il pacchetto della dimostrazione del K-028 (tests/esempi/k028-posti, i punti,
+// il limite 15 del servizio 4000911 e il limite 5 del suo 3o giro) con il comune inventato di tests/esempi/k029-ditta. I comandi che scrivono
+// girano sul pacchetto in memoria (scheda_ditta_su, senza cassaforte). Ogni prova dice il sabotaggio che la fa fallire.
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <functional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "controlli_catalogo.hpp"
+#include "esecutori.hpp"
+#include "ditta_prove.hpp"
+#include "schede_ditta.hpp"
+
+using namespace kzero;
+using namespace kzero::api;
+using namespace kzero::prove;
+using namespace kzero::prove::posti;
+using namespace kzero::prove::ditta;
+
+namespace {
+
+Day g(const char* t) { return *day_from_text(t); }
+const DateRange kSettimana{*day_from_text("2026-11-23"), *day_from_text("2026-11-27")};   // da lunedi' a venerdi'
+// (const char*: con una std::string temporanea il compilatore teme un riferimento a un temporaneo)
+const ServiceCard& scheda(const Package& p, const char* codice) {
+    for (const ServiceCard& s : p.service_cards)
+        if (s.code == codice) return s;
+    throw std::logic_error(std::string("scheda che non c'e': ") + codice);
+}
+const CardVersion& versione(const Package& p, const char* codice, int numero) {
+    for (const CardVersion& v : scheda(p, codice).versions)
+        if (v.number == numero) return v;
+    throw std::logic_error("versione che non c'e'");
+}
+// Le schede che contano quel giorno (codice e versione), dai conti delle schede.
+bool conta(const Package& p, const char* codice, int numero, const char* giorno) {
+    return CardCounting(p).counts(versione(p, codice, numero), g(giorno));
+}
+// Le versioni nel resoconto dei posti della settimana (codice, giorni).
+std::vector<std::string> nei_posti(const Package& p, DateRange r = kSettimana) {
+    std::vector<std::string> out;
+    for (const SeatsVersion& v : compute_seats(p, Index(p), r).versions) {
+        std::vector<Day> giorni;
+        for (const SeatsGiro& sg : v.per_giro)
+            for (const SeatsPeriod& pe : sg.periods) giorni.insert(giorni.end(), pe.days.begin(), pe.days.end());
+        std::sort(giorni.begin(), giorni.end());
+        giorni.erase(std::unique(giorni.begin(), giorni.end()), giorni.end());
+        std::string t = v.card->code + " v" + std::to_string(v.version->number) + ":";
+        for (Day d : giorni) t += " " + text_from_day(d).substr(8);
+        out.push_back(t);
+    }
+    return out;
+}
+bool contiene(const std::vector<std::string>& v, const std::string& x) {
+    return std::any_of(v.begin(), v.end(), [&](const std::string& y) { return y.find(x) != std::string::npos; });
+}
+std::vector<std::string> messaggi(const Lettura& l, std::vector<Problem> v, Check solo) {
+    const Presentatore pr(&l.pacchetto, &l.versioni, Visibilita{true, true});
+    std::vector<std::string> out;
+    for (const Problem& p : group_by_days(std::move(v)))
+        if (p.check == solo) out.push_back(definizione_controllo(p.check).codice + " v" + std::to_string(p.variant) + ": " + pr.messaggio(p));
+    return out;
+}
+std::vector<std::string> controlla(const PacchettoInMemoria& m, Check solo) {
+    const Lettura l = punti::lettura(m);
+    return messaggi(l, check_package(l.pacchetto), solo);
+}
+
+// Una versione nuova della 4000911/1 letta dopo (Lagobello 9 invece di 10), che vale dal giorno "dal", come kzero leggi-schede (con le
+// sospensioni dei conti rifatte).
+PacchettoInMemoria con_la_versione_nuova(const PacchettoInMemoria& m, const char* presa, const char* dal) {
+    prove::schede::Fogli f = fogli_k028();
+    for (auto& x : f.schede)
+        if (x.at(0) == "4000911 / 1") x.at(13) = "#34";
+    for (auto& x : f.fermate) {
+        if (x.at(0) == "4000911 / 1" && x.at(1) == "07:22") x.at(4) = "#9";
+        if (x.at(0) == "4000911 / 1" && x.at(1) == "07:35") x.at(5) = "#15";
+    }
+    const Lettura l = punti::lettura(m);
+    const Index idx(l.pacchetto);
+    const CardProfile* pr = idx.card_profile("PS-CVA");
+    const CardsRead r = read_cards(CardTables{prove::schede::tabella(f.schede), prove::schede::tabella(f.fermate), prove::schede::tabella(f.date), {}},
+                                   *pr, idx, false);
+    DateChoices scelte;
+    scelte.by_nr[card_nr_key("4000911 / 1", *pr)] = DateChoice{DateChoice::Kind::Date, g(dal)};
+    const CardsMerge x = merge_cards(l.pacchetto, *pr, "CT-SCU", g(presa), "schede di dopo (prova)", scelte, r);
+    const Lettura nuova = api::schede::con_conti(
+        api::schede::con_documenti(l, api::schede::documenti_dopo(l, x.cards, l.pacchetto.removed_cards, x.added, x.removed, x.cuts, x.new_homes)));
+    return da_lettura(nuova);
+}
+
+}  // namespace
+
+// --- Gli stati e i conti ---------------------------------------------------------------------------------------------------------
+
+// K-029 (P6): la copia nasce in bozza, con il codice SD-000001, il contenuto della proposta (il giro diviso e la fermata spostata) e da dove
+// viene; il legame non si scrive mai da solo.
+TEST(SchedeDitta, LaCopiaNasceInBozza) {
+    const PacchettoInMemoria m = con_la_copia(base(), false);
+    const Package p = punti::lettura(m).pacchetto;
+    const ServiceCard& s = scheda(p, "SD-000001");
+    EXPECT_TRUE(s.company());
+    EXPECT_EQ(s.id, "SD-000001");
+    EXPECT_EQ(s.client.code, "CVA");
+    ASSERT_TRUE(s.copied);
+    EXPECT_EQ(s.copied->card, "SCH-4000911-1");
+    EXPECT_TRUE(s.links.empty());
+    const CardVersion& v = versione(p, "SD-000001", 1);
+    EXPECT_EQ(v.company->state(), CompanyCardState::Draft);
+    std::vector<std::string> luoghi;
+    for (const CardStop& f : v.card.stops) luoghi.push_back(f.place + "@" + text_from_minutes(f.time));
+    EXPECT_EQ(luoghi, (std::vector<std::string>{"F-CASTELROVO@07:00", "F-PRADELLO@07:08", "L-PRIM@07:15", "F-LAGOBELLO@07:22", "L-PRIM@07:30",
+                                                "F-MONTEBRINO@07:38", "L-PRIM@07:45", "F-PRADELLO@07:52", "L-PRIM@08:00"}));
+    EXPECT_EQ(v.card.pupils, 35);
+    EXPECT_EQ(card_giri(v.card, Index(p)).giri.size(), 4u);
+}
+
+// K-029 (P8): bozza e mandata non contano mai: la scheda del committente conta tutti i giorni, la scheda della ditta in nessuno (ne' nei
+// conti ne' nei posti). Sabotaggi: bozza contata nei posti; mandata contata nei posti (il periodo della versione dato anche a una versione
+// non accettata).
+TEST(SchedeDitta, BozzaEMandataNonContano) {
+    PacchettoInMemoria m = con_la_copia(base(), true);
+    for (int passo_ = 0; passo_ < 2; ++passo_) {
+        const Package p = punti::lettura(m).pacchetto;
+        for (const char* d : {"2026-11-23", "2026-11-25", "2026-11-27"}) {
+            EXPECT_FALSE(conta(p, "SD-000001", 1, d)) << d;
+            EXPECT_TRUE(conta(p, "SCH-4000911-1", 1, d)) << d;
+        }
+        const std::vector<std::string> v = nei_posti(p);
+        EXPECT_FALSE(contiene(v, "SD-000001")) << passo_;
+        EXPECT_TRUE(contiene(v, "SCH-4000911-1 v1: 23 24 25 26 27")) << passo_;
+        if (passo_ == 0) m = stato(m, "SD-000001", "mandata", "2026-11-21", std::nullopt, {"come: mail", "a chi: ufficio trasporti (prova)"});
+    }
+}
+
+// K-029 (P8, P10): accettata e legata, dal giorno da cui vale (25/11) prende il posto della scheda del committente: prima del 25 conta la
+// scheda del committente, dal 25 la scheda della ditta; mai tutte e due. Il calendario della scheda del committente ha la sospensione
+// "Sostituita dalla scheda della ditta". Sabotaggi: accettata contata prima della data da cui vale; scheda legata e accettata che non toglie
+// dai conti quella del committente.
+TEST(SchedeDitta, AccettataLegataPrendeIlPostoDalGiornoDaCuiVale) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25", {"come: mail di risposta"});
+    const Package p = punti::lettura(m).pacchetto;
+    for (const char* d : {"2026-11-23", "2026-11-24"}) {
+        EXPECT_TRUE(conta(p, "SCH-4000911-1", 1, d)) << d;
+        EXPECT_FALSE(conta(p, "SD-000001", 1, d)) << d;
+    }
+    for (const char* d : {"2026-11-25", "2026-11-26", "2026-11-27"}) {
+        EXPECT_FALSE(conta(p, "SCH-4000911-1", 1, d)) << d;
+        EXPECT_TRUE(conta(p, "SD-000001", 1, d)) << d;
+    }
+    const std::vector<std::string> v = nei_posti(p);
+    EXPECT_TRUE(contiene(v, "SCH-4000911-1 v1: 23 24")) << v.front();
+    EXPECT_TRUE(contiene(v, "SD-000001 v1: 25 26 27"));
+    const JsonDati cal = JsonDati::parse(m.file.at("calendari.json"));
+    bool sospensione = false;
+    for (const JsonDati& c : cal.at("calendari"))
+        if (c.at("codice") == "CAL-4000911-1" && c.contains("sospensioni"))
+            for (const JsonDati& x : c.at("sospensioni"))
+                sospensione = sospensione || (x.at("dal") == "2026-11-25" && x.at("motivo") == "Sostituita dalla scheda della ditta SD-000001");
+    EXPECT_TRUE(sospensione);
+    EXPECT_TRUE(controlla(m, Check::CardElementChanged).empty());
+}
+
+// K-029 (P6): respinta (e ritirata) non contano mai e sono finali per la versione: accettare una respinta e' un errore (K-ERR-062). Sabotaggio:
+// respinta che resta nei conti.
+TEST(SchedeDitta, RespintaERitirataMaiNeiConti) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    m = stato(m, "SD-000001", "respinta", "2026-11-22", std::nullopt, {"come: mail"});
+    const Package p = punti::lettura(m).pacchetto;
+    for (const char* d : {"2026-11-23", "2026-11-27"}) {
+        EXPECT_FALSE(conta(p, "SD-000001", 1, d)) << d;
+        EXPECT_TRUE(conta(p, "SCH-4000911-1", 1, d)) << d;
+    }
+    EXPECT_FALSE(contiene(nei_posti(p), "SD-000001"));
+    const std::string e = errore([&] { stato(m, "SD-000001", "accettata", "2026-11-23", "2026-11-25"); });
+    EXPECT_EQ(e.rfind("K-ERR-062", 0), 0u) << e;
+    // Ritirata da bozza: lo stesso.
+    PacchettoInMemoria r = stato(con_la_copia(base(), false), "SD-000001", "ritirata", "2026-11-21");
+    EXPECT_FALSE(contiene(nei_posti(punti::lettura(r).pacchetto), "SD-000001"));
+}
+
+// K-029 (P8): un periodo scritto a mano in una versione in bozza ("dal" e "al" nel file) non la fa contare: e' un errore (K-CTR-202 v2) e i
+// conti guardano anche lo stato. Sabotaggio: la regola dei conti senza lo stato.
+TEST(SchedeDitta, PeriodoScrittoAManoInUnaBozzaNonConta) {
+    PacchettoInMemoria m = con_la_copia(base(), true);
+    JsonDati d = JsonDati::parse(m.file.at("schede_ditta.json"));
+    d.at("schede").at(0).at("versioni").at(0)["dal"] = "2026-11-23";
+    d.at("schede").at(0).at("versioni").at(0)["al"] = "2027-06-12";
+    m.file["schede_ditta.json"] = d.dump(2);
+    const Package p = punti::lettura(m).pacchetto;
+    for (const char* x : {"2026-11-23", "2026-11-27"}) {
+        EXPECT_FALSE(conta(p, "SD-000001", 1, x)) << x;
+        EXPECT_TRUE(conta(p, "SCH-4000911-1", 1, x)) << x;
+    }
+    EXPECT_FALSE(contiene(nei_posti(p), "SD-000001"));
+    EXPECT_TRUE(contiene(controlla(m, Check::CompanyCardsInvalid), "K-CTR-202 v2: Scheda della ditta SD-000001 (versione 1)"));
+}
+
+// K-029 (P6): la tabella dei passaggi; un passaggio impossibile scritto a mano nel file (respinta -> accettata) e' K-CTR-202 v0, mai corretto.
+// Sabotaggio: respinta -> accettata accettato.
+TEST(SchedeDitta, PassaggiDiStato) {
+    using S = CompanyCardState;
+    const std::vector<S> tutti = {S::Draft, S::Sent, S::Accepted, S::Rejected, S::Withdrawn};
+    std::vector<std::string> ammessi;
+    for (S a : tutti)
+        for (S b : tutti)
+            if (company_transition_allowed(a, b)) ammessi.push_back(std::to_string(static_cast<int>(a)) + ">" + std::to_string(static_cast<int>(b)));
+    EXPECT_EQ(ammessi, (std::vector<std::string>{"0>1", "0>2", "0>4", "1>2", "1>3", "1>4"}));
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    m = stato(m, "SD-000001", "respinta", "2026-11-22");
+    JsonDati d = JsonDati::parse(m.file.at("schede_ditta.json"));
+    d.at("schede").at(0).at("versioni").at(0).at("stati").push_back(
+        {{"stato", "accettata"}, {"data", "2026-11-23"}, {"riferimento", "a mano"}, {"utente", "TITOLARE"}, {"vale_dal", "2026-11-25"}});
+    m.file["schede_ditta.json"] = d.dump(2);
+    EXPECT_TRUE(contiene(controlla(m, Check::CompanyCardsInvalid), "K-CTR-202 v0: Scheda della ditta SD-000001 (versione 1)"));
+}
+
+// K-029 (P3): la copia e' indipendente: copiarla e cambiarla non tocca mai la scheda del committente (il registro, gli elementi). Sabotaggio:
+// copia che cambia anche l'originale del committente.
+TEST(SchedeDitta, LaCopiaNonCambiaLOriginale) {
+    const PacchettoInMemoria prima = base();
+    PacchettoInMemoria m = con_la_copia(prima, true);
+    Parametri p = par("ancora una modifica (prova)", "2026-11-21");
+    p.scheda = "SD-000001";
+    m = passo(m, "cambia-scheda-ditta", p, {"salgono: F-LAGOBELLO 9", "scendono: L-PRIM/2 9"}).m;
+    for (const char* f : {"schede_servizi.json", "servizi.json", "corse.json", "calendari.json"}) EXPECT_EQ(m.file.at(f), prima.file.at(f)) << f;
+    const Package q = punti::lettura(m).pacchetto;
+    EXPECT_EQ(versione(q, "SCH-4000911-1", 1).card.stops.at(3).boarding, 10);
+    EXPECT_EQ(versione(q, "SD-000001", 1).card.stops.at(3).boarding, 9);
+}
+
+// K-029 (P6): nessuno stato cambia da solo: ne' la lettura di una versione nuova del committente ne' la scelta "vale il committente" toccano gli
+// stati della scheda della ditta. Sabotaggio: stato cambiato da solo.
+TEST(SchedeDitta, NessunoStatoCambiaDaSolo) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    m = con_la_versione_nuova(m, "2026-11-24", "2026-11-26");
+    Parametri p = par("telefonata del consorzio (prova)", "2026-11-25");
+    p.scheda = "SD-000001";
+    p.committente = "SCH-4000911-1";
+    p.dal = g("2026-11-26");
+    m = passo(m, "quale-vale", p, {"vale: committente"}).m;
+    const Package q = punti::lettura(m).pacchetto;
+    const CompanyVersion& cv = *versione(q, "SD-000001", 1).company;
+    std::vector<CompanyCardState> st;
+    for (const CompanyCardStateEntry& e : cv.states) st.push_back(e.state);
+    EXPECT_EQ(st, (std::vector<CompanyCardState>{CompanyCardState::Draft, CompanyCardState::Sent, CompanyCardState::Accepted}));
+}
+
+// K-029 (P10, P12): senza legame la scheda della ditta e' un giro in piu': contano tutte e due, e c'e' solo il suggerimento K-CTR-203 (mai un
+// legame dalla copia, dallo stesso Nr o dagli stessi orari). Sullo stesso mezzo ognuna conta l'altra tra le altre schede. Sabotaggi: legame
+// fatto da solo con lo stesso Nr (la copia); scheda senza legame che toglie dai conti quella del committente.
+TEST(SchedeDitta, SenzaLegameUnGiroInPiu) {
+    const PacchettoInMemoria m = stato(con_la_copia(base(), false), "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    const Package p = punti::lettura(m).pacchetto;
+    for (const char* d : {"2026-11-25", "2026-11-27"}) {
+        EXPECT_TRUE(conta(p, "SCH-4000911-1", 1, d)) << d;
+        EXPECT_TRUE(conta(p, "SD-000001", 1, d)) << d;
+    }
+    const std::vector<std::string> v = controlla(m, Check::CompanyCardMaybeLink);
+    ASSERT_EQ(v.size(), 1u);
+    EXPECT_NE(v[0].find("K-CTR-203 v0: La scheda della ditta SD-000001 e' copiata dalla scheda del committente SCH-4000911-1"), std::string::npos) << v[0];
+    // Lo stesso mezzo ALFA-17 negli stessi orari: a bordo da altre schede.
+    const SeatsReport r = compute_seats(p, Index(p), DateRange{g("2026-11-25"), g("2026-11-25")}, "SCH-4000911-1");
+    bool altra = false;
+    for (const SeatsVersion& x : r.versions)
+        for (const SeatsGiro& sg : x.per_giro)
+            for (const SeatsPeriod& pe : sg.periods)
+                for (const OtherOnBoard& o : pe.seats.others_from) altra = altra || o.card == "SD-000001";
+    EXPECT_TRUE(altra);
+}
+
+// K-029 (P11): due schede legate negli stessi giorni, mai contate due volte e mai una scelta automatica: la versione 2 della scheda del
+// committente, letta dopo, vale dal 26; fino alla scelta conta la scheda della ditta (gia' in vigore) e la versione 2 resta fuori, con
+// K-CTR-201 v0. Sabotaggio: due schede legate contate tutte e due negli stessi giorni.
+TEST(SchedeDitta, VersioneNuovaDelCommittenteDaDecidere) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    m = con_la_versione_nuova(m, "2026-11-24", "2026-11-26");
+    const Package p = punti::lettura(m).pacchetto;
+    for (const char* d : {"2026-11-26", "2026-11-27"}) {
+        EXPECT_TRUE(conta(p, "SD-000001", 1, d)) << d;
+        EXPECT_FALSE(conta(p, "SCH-4000911-1", 2, d)) << d;
+    }
+    const std::vector<std::string> v = controlla(m, Check::CompanyCardsToDecide);
+    ASSERT_FALSE(v.empty());
+    EXPECT_NE(v[0].find("K-CTR-201 v0: La scheda della ditta SD-000001 prende il posto della scheda del committente SCH-4000911-1, ma la "
+                        "versione 2"),
+              std::string::npos)
+        << v[0];
+    EXPECT_NE(v[0].find("conta SD-000001, gia' in vigore"), std::string::npos) << v[0];
+    EXPECT_TRUE(controlla(m, Check::CardElementChanged).empty());
+}
+
+// K-029 (P11): la scelta "vale il committente" dal 26: dal 26 conta la versione 2 della scheda del committente e la scheda della ditta esce
+// dai conti (i giorni prima non cambiano); l'avviso K-CTR-201 sparisce. Sabotaggio: scelta "quale vale" ignorata.
+TEST(SchedeDitta, LaSceltaQualeValeSiRispetta) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    m = con_la_versione_nuova(m, "2026-11-24", "2026-11-26");
+    Parametri p = par("telefonata del consorzio (prova)", "2026-11-25");
+    p.scheda = "SD-000001";
+    p.committente = "SCH-4000911-1";
+    p.dal = g("2026-11-26");
+    m = passo(m, "quale-vale", p, {"vale: committente"}).m;
+    const Package q = punti::lettura(m).pacchetto;
+    EXPECT_TRUE(conta(q, "SD-000001", 1, "2026-11-25"));
+    for (const char* d : {"2026-11-26", "2026-11-27"}) {
+        EXPECT_FALSE(conta(q, "SD-000001", 1, d)) << d;
+        EXPECT_TRUE(conta(q, "SCH-4000911-1", 2, d)) << d;
+    }
+    EXPECT_TRUE(controlla(m, Check::CompanyCardsToDecide).empty());
+    EXPECT_TRUE(controlla(m, Check::CardElementChanged).empty());
+    // Una scelta dove non c'e' niente da decidere: K-ERR-063.
+    const std::string e = errore([&] { passo(m, "quale-vale", p, {"vale: ditta"}); });
+    EXPECT_EQ(e.rfind("K-ERR-063", 0), 0u) << e;
+}
+
+// K-029 (P7): una scheda accettata cambia solo con una versione nuova: la versione 2 accettata dal 26 accorcia la 1 al 25; i giorni prima del
+// 26 restano della versione 1. Sabotaggio: giorni prima della data cambiati da una versione nuova (la versione di prima non accorciata).
+TEST(SchedeDitta, VersioneNuovaNonCambiaIGiorniPrima) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "accettata", "2026-11-20", "2026-11-23");
+    Parametri p = par("modifica del 24/11 (prova)", "2026-11-24");
+    p.scheda = "SD-000001";
+    const Passo x = passo(m, "cambia-scheda-ditta", p, {"salgono: F-LAGOBELLO 9", "scendono: L-PRIM/2 9"});
+    EXPECT_NE(x.uscita.find("versione 2: versione nuova, in bozza, copia della versione 1"), std::string::npos) << x.uscita;
+    m = stato(x.m, "SD-000001", "accettata", "2026-11-24", "2026-11-26");
+    const Package q = punti::lettura(m).pacchetto;
+    for (const char* d : {"2026-11-23", "2026-11-25"}) {
+        EXPECT_TRUE(conta(q, "SD-000001", 1, d)) << d;
+        EXPECT_FALSE(conta(q, "SD-000001", 2, d)) << d;
+    }
+    for (const char* d : {"2026-11-26", "2026-11-27"}) {
+        EXPECT_FALSE(conta(q, "SD-000001", 1, d)) << d;
+        EXPECT_TRUE(conta(q, "SD-000001", 2, d)) << d;
+    }
+    EXPECT_EQ(versione(q, "SD-000001", 1).valid.to, g("2026-11-25"));
+    EXPECT_TRUE(controlla(m, Check::CardElementChanged).empty());
+}
+
+// --- Correzioni e risposte dell'arbitro ---------------------------------------------------------------------------------------
+
+// Correzione 2: respinta e ritirata sono finali per la versione: dopo si apre una versione nuova della stessa scheda (stesso codice), copia
+// dell'ultima o di --versione; D2: una mandata non si cambia (rifiuto con i due passi).
+TEST(SchedeDitta, VersioneNuovaDopoRespinta) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    Parametri c = par("prova", "2026-11-22");
+    c.scheda = "SD-000001";
+    const std::string e = errore([&] { passo(m, "cambia-scheda-ditta", c, {"orario: F-CASTELROVO 07:01"}); });
+    EXPECT_EQ(e.rfind("K-ERR-061", 0), 0u) << e;
+    EXPECT_NE(e.find("--stato ritirata, poi kzero cambia-scheda-ditta"), std::string::npos) << e;
+    m = stato(m, "SD-000001", "respinta", "2026-11-22");
+    const Passo x = passo(m, "cambia-scheda-ditta", c);
+    const Package p = punti::lettura(x.m).pacchetto;
+    EXPECT_EQ(scheda(p, "SD-000001").versions.size(), 2u);
+    const CardVersion& v2 = versione(p, "SD-000001", 2);
+    EXPECT_EQ(v2.company->state(), CompanyCardState::Draft);
+    EXPECT_EQ(v2.company->from_version, 1);
+    EXPECT_EQ(v2.card.stops.size(), versione(p, "SD-000001", 1).card.stops.size());
+}
+
+// Correzione 1: una scheda della ditta senza mezzo e' ammessa anche accettata: i posti sono "non calcolabili" (K-CTR-192 v0), mai inventati. Il
+// comune che non manda schede: una scheda da zero, accettata direttamente.
+TEST(SchedeDitta, SenzaMezzoPostiNonCalcolabili) {
+    Parametri p = par("delibera del comune (prova)", "2026-11-18");
+    p.contratto = "CT-COMUNE";
+    PacchettoInMemoria m = passo(base(), "nuova-scheda-ditta", p,
+                                 {"verso: andata", "scuole: SC-INFANZIA", "periodo: 2026-11-23 2027-06-12", "cadenza: giorni_segnati",
+                                  "giorni: lunedi, martedi, mercoledi, giovedi, venerdi", "calendario: CAL-INFANZIA", "mezzo: nessuno", "liberta: fissa",
+                                  "tipo: scolastico / studenti", "fermata: 07:30 / F-PRADELLO / sale 4 / km vuoti 5,0",
+                                  "fermata: 07:50 / SC-INFANZIA / scende 4 / km 6,5"})
+                             .m;
+    m = stato(m, "SD-000001", "accettata", "2026-11-18", "2026-11-23", {"come: documento firmato"});
+    const Lettura l = punti::lettura(m);
+    const SeatsReport r = compute_seats(l.pacchetto, Index(l.pacchetto), kSettimana, "SD-000001");
+    ASSERT_EQ(r.versions.size(), 1u);
+    EXPECT_EQ(r.versions[0].vehicle_state, SeatsVehicle::NotWritten);
+    EXPECT_EQ(r.versions[0].per_giro.at(0).periods.at(0).seats.state, SeatsState::NotComputable);
+    EXPECT_TRUE(contiene(messaggi(l, r.problems, Check::SeatsNotComputable), "K-CTR-192 v0: Scheda SD-000001"));
+    EXPECT_EQ(scheda(l.pacchetto, "SD-000001").client.code, "COM-VF");
+}
+
+// K-029 (P13): i punti del K-027 valgono anche sulle schede della ditta accettate; sulla scheda del committente sostituita il punto non conta
+// (K-CTR-184 v4, mai spostato). Sabotaggio: punti del K-027 non visti su una scheda della ditta.
+TEST(SchedeDitta, PuntiSullaSchedaDellaDitta) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "accettata", "2026-11-20", "2026-11-25");
+    m = punti::con_elenco(m, [](ClientList& l, const Package& p) {
+        punti::punto(punti::utente(l, "AMBRA LUCA"), "AM", "2026-11-25", {punti::regola(p, "SD-000001", "F-PRADELLO", 2)});
+    });
+    const Lettura l = punti::lettura(m);
+    const Code ambra = punti::utente(l.pacchetto, "AMBRA LUCA").code;
+    const PointsComparison pc = compare_points(l.pacchetto, Index(l.pacchetto), kSettimana, "SD-000001");
+    bool contata = false;
+    for (const ComparedVersion& v : pc.versions)
+        for (const ComparedPeriod& pe : v.periods)
+            for (const ComparedPassage& q : pe.passages) contata = contata || std::count(q.boarding.begin(), q.boarding.end(), ambra);
+    EXPECT_TRUE(contata);
+    const PointsComparison tutto = compare_points(l.pacchetto, Index(l.pacchetto), kSettimana);
+    EXPECT_TRUE(contiene(messaggi(l, tutto.problems, Check::PointsNotValid), "e' sostituita dalla scheda della ditta SD-000001"));
+}
+
+// K-029 (P13, D4): la proposta dei punti (K-027) vede le schede della ditta in conti il giorno --dal e non vede quella del committente che
+// sostituiscono: dal 23/11 (la scheda della ditta non conta ancora) i candidati sono sulla scheda del committente, dal 25/11 (accettata e
+// legata) sulla scheda della ditta. Una scheda non accettata non da' mai candidati. Sabotaggio: la proposta che guarda il registro senza i conti.
+TEST(SchedeDitta, LaPropostaDeiPuntiVedeLaSchedaInConti) {
+    PacchettoInMemoria m = con_la_copia(base(), true);
+    m = punti::con_elenco(m, [](ClientList& l, const Package&) { punti::utente(l, "AMBRA LUCA").stop = Ref{"F-PRADELLO", {}}; });
+    const auto schede = [](const PacchettoInMemoria& x, const char* dal) {
+        const Lettura l = punti::lettura(x);
+        const Index idx(l.pacchetto);
+        const Code ambra = punti::utente(l.pacchetto, "AMBRA LUCA").code;
+        std::set<std::string> out;
+        for (const PointProposal& p : propose_points(l.pacchetto, idx, g(dal), ambra, "AM", true))
+            for (const PointDayProposal& d : p.days)
+                for (const PointCandidate& c : d.candidates) out.insert(c.card->code);
+        return out;
+    };
+    EXPECT_EQ(schede(m, "2026-11-25"), (std::set<std::string>{"SCH-4000911-1"}));   // in bozza: mai candidata
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    EXPECT_EQ(schede(m, "2026-11-23"), (std::set<std::string>{"SCH-4000911-1"}));
+    EXPECT_EQ(schede(m, "2026-11-25"), (std::set<std::string>{"SD-000001"}));
+}
+
+// K-029 (P14, D5): i limiti e le scelte del K-028 valgono anche sulle schede della ditta: il limite di un giro con il codice della scheda della
+// ditta, la scelta "per ora salgono tutti"; il limite del servizio 4000911 attraverso il legame (l'uscita lo dice). Sabotaggio: limite o scelta
+// del K-028 non vista su una scheda della ditta.
+TEST(SchedeDitta, LimitiESceltePerLaSchedaDellaDitta) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "accettata", "2026-11-20", "2026-11-23");
+    const Package p0 = punti::lettura(m).pacchetto;
+    GiroRef r;
+    r.card_id = "SD-000001";
+    r.giro = 2;
+    r.version = 1;
+    r.giri = 4;
+    const JsonDati limiti = JsonDati::parse(m.file.at("giri.json")).at("limiti");
+    JsonDati l2 = limiti;
+    l2.push_back(limite_giro(r, 8));
+    m = con_giri(m, l2, JsonDati::array({scelta(r, "salgono_tutti")}));
+    const Lettura l = punti::lettura(m);
+    const SeatsReport x = compute_seats(l.pacchetto, Index(l.pacchetto), kSettimana, "SD-000001");
+    ASSERT_EQ(x.versions.size(), 1u);
+    const GiroSeats& g1 = x.versions[0].per_giro.at(0).periods.at(0).seats;
+    const GiroSeats& g2 = x.versions[0].per_giro.at(1).periods.at(0).seats;
+    ASSERT_TRUE(g1.limit);
+    EXPECT_EQ(g1.limit->level, SeatLimitLevel::Service);
+    EXPECT_TRUE(g1.limit_via_link);
+    ASSERT_TRUE(g2.limit);
+    EXPECT_EQ(g2.limit->level, SeatLimitLevel::Giro);
+    EXPECT_EQ(g2.capacity, 8);
+    EXPECT_EQ(g2.state, SeatsState::Decided);
+    ASSERT_TRUE(g2.choice);
+    (void)p0;
+}
+
+// K-029 (P15, D4): il riepilogo di una versione non accettata e legata mostra, con i dati personali, gli utenti con il punto nello stesso luogo
+// sulla scheda del committente, "ora su ...: non spostato" (solo calcolato); senza --includi-dati-personali nessun nome. Accettare non sposta
+// nessun punto. Sabotaggi: nomi nel riepilogo senza --includi-dati-personali; utenti spostati davvero.
+TEST(SchedeDitta, RiepilogoConINomiSoloConIlParametro) {
+    PacchettoInMemoria m = con_la_copia(base(), true);
+    const auto riepilogo = [&](const PacchettoInMemoria& x, bool personali) {
+        Parametri p;
+        p.scheda = "SD-000001";
+        p.dal = g("2026-11-23");
+        p.al = g("2026-11-27");
+        p.includi_dati_personali = personali;
+        accesso::LetturaPerComando lc;
+        lc.lettura = punti::lettura(x);
+        lc.visibilita = Visibilita{personali, false};
+        return riepilogo_scheda_su(*trova_comando("riepilogo-scheda"), p, lc).uscita;
+    };
+    const std::string con = riepilogo(m, true), senza = riepilogo(m, false);
+    EXPECT_NE(con.find("AMBRA LUCA"), std::string::npos) << con;
+    EXPECT_NE(con.find("(ora su SCH-4000911-1: non spostato)"), std::string::npos) << con;
+    EXPECT_EQ(senza.find("AMBRA LUCA"), std::string::npos) << senza;
+    EXPECT_NE(senza.find("Nomi non mostrati"), std::string::npos);
+    EXPECT_NE(con.find("come se fosse accettata"), std::string::npos) << con;
+    // Accettare non sposta nessun punto (l'uscita li elenca: il programma non li sposta).
+    const std::string elenco_prima = m.file.at("elenco_utenti.json");
+    Parametri p = par("decisione (prova)", "2026-11-24");
+    p.scheda = "SD-000001";
+    p.stato = "accettata";
+    p.dal = g("2026-11-25");
+    const Passo x = passo(m, "stato-scheda-ditta", p);
+    EXPECT_EQ(x.m.file.at("elenco_utenti.json"), elenco_prima);
+    EXPECT_NE(x.uscita.find("Il programma non li sposta"), std::string::npos) << x.uscita;
+}
+
+// K-029 (P3, P5): una scheda che non torna non si scrive (K-ERR-061): l'orario che torna indietro, un valore che manca da zero, una fermata
+// indicata che non c'e'; le righe scritte male sono K-ERR-050.
+TEST(SchedeDitta, SchedaCheNonTornaNonSiScrive) {
+    const PacchettoInMemoria m = con_la_copia(base(), false);
+    Parametri p = par("prova", "2026-11-21");
+    p.scheda = "SD-000001";
+    EXPECT_EQ(errore([&] { passo(m, "cambia-scheda-ditta", p, {"orario: F-CASTELROVO 07:20"}); }).rfind("K-ERR-061: Scheda della ditta non scritta: la "
+                                                                                                    "scheda non torna: l'orario torna indietro", 0),
+              0u);
+    EXPECT_EQ(errore([&] { passo(m, "cambia-scheda-ditta", p, {"togli fermata: F-SORGENTA"}); }).rfind("K-ERR-061", 0), 0u);
+    EXPECT_NE(errore([&] { passo(m, "cambia-scheda-ditta", p, {"togli fermata: L-PRIM"}); }).find("scrivere la volta"), std::string::npos);
+    EXPECT_EQ(errore([&] { passo(m, "cambia-scheda-ditta", p, {"colore: rosso"}); }).rfind("K-ERR-050", 0), 0u);
+    Parametri n = par("prova", "2026-11-21");
+    n.contratto = "CT-COMUNE";
+    EXPECT_NE(errore([&] { passo(base(), "nuova-scheda-ditta", n, {"verso: andata"}); }).find("da zero serve anche"), std::string::npos);
+}
+
+// K-029 (P2): una scheda del committente con l'ID uguale al codice di una scheda della ditta si ferma nella lettura (K-CTR-160 v51).
+TEST(SchedeDitta, IdUgualeAlCodiceDiUnaSchedaDellaDitta) {
+    const PacchettoInMemoria m = con_la_copia(base(), false);
+    prove::schede::Fogli f = fogli_k028();
+    f.schede.resize(2);
+    f.schede[1][0] = "4000999 / 1";
+    f.schede[1][1] = "SD-000001";
+    std::vector<std::vector<std::string>> fermate{f.fermate.at(0)};
+    for (const auto& x : f.fermate)
+        if (x.at(0) == "4000911 / 1") {
+            fermate.push_back(x);
+            fermate.back().at(0) = "4000999 / 1";
+        }
+    f.fermate = fermate;
+    const Lettura l = punti::lettura(m);
+    const Index idx(l.pacchetto);
+    const CardProfile* pr = idx.card_profile("PS-CVA");
+    const CardsRead r = read_cards(CardTables{prove::schede::tabella(f.schede), prove::schede::tabella(f.fermate), prove::schede::tabella(f.date), {}},
+                                   *pr, idx, false);
+    DateChoices scelte;
+    scelte.file.kind = DateChoice::Kind::Activation;
+    const CardsMerge x = merge_cards(l.pacchetto, *pr, "CT-SCU", g("2026-09-10"), "prova", scelte, r);
+    ASSERT_EQ(x.outcomes.size(), 1u);
+    EXPECT_EQ(x.outcomes[0].kind, CardOutcome::Kind::Stopped);
+    EXPECT_EQ(x.outcomes[0].fault, CardFault::IdIsCompanyCode);
+}
