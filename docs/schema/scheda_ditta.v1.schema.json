@@ -1,0 +1,307 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - scheda_ditta, versione 1",
+  "description": "Uscita dei comandi che scrivono le schede della ditta (K-029: kzero nuova-scheda-ditta, cambia-scheda-ditta, stato-scheda-ditta, lega-scheda-ditta, quale-vale, togli-scheda-ditta) con --formato json: cosa e' stato scritto (anteprima senza --scrivi), lo stato prima e dopo, da quando conta, le schede del committente che escono dai conti (o tornano) e gli utenti con il punto su di loro (il programma non li sposta), le differenze con la scheda del committente legata, i limiti dei posti che valgono attraverso il legame, gli avvisi, la cassaforte.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "utente",
+    "azione",
+    "scritto",
+    "riferimento",
+    "data",
+    "scheda",
+    "versione",
+    "da_versione",
+    "stato_prima",
+    "stato_dopo",
+    "cosa_cambia",
+    "conta",
+    "giornate_prima_della_data",
+    "schede_del_committente",
+    "utenti_da_spostare",
+    "tolte",
+    "scheda_tolta",
+    "confrontata",
+    "differenze",
+    "limiti",
+    "suggerimento",
+    "problemi",
+    "avvisi",
+    "cassaforte"
+  ],
+  "properties": {
+    "schema": {
+      "const": "scheda_ditta"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "enum": [
+        "cambia-scheda-ditta",
+        "lega-scheda-ditta",
+        "nuova-scheda-ditta",
+        "quale-vale",
+        "stato-scheda-ditta",
+        "togli-scheda-ditta"
+      ]
+    },
+    "utente": {
+      "type": "string"
+    },
+    "azione": {
+      "enum": [
+        "scheda_nuova",
+        "scheda_cambiata",
+        "stato_scritto",
+        "stato_tolto",
+        "legame_scritto",
+        "legame_tolto",
+        "scelta_scritta",
+        "scheda_tolta"
+      ]
+    },
+    "scritto": {
+      "type": "boolean"
+    },
+    "riferimento": {
+      "type": "string"
+    },
+    "data": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      ]
+    },
+    "scheda": {
+      "type": "string",
+      "description": "Il codice della scheda della ditta (SD-000001)."
+    },
+    "versione": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "da_versione": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Una versione nuova: copia di questa versione."
+    },
+    "stato_prima": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stato_dopo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "cosa_cambia": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "conta": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dal",
+            "al"
+          ],
+          "properties": {
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        }
+      ]
+    },
+    "giornate_prima_della_data": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "D1: le giornate prima della data della decisione che cambiano."
+    },
+    "schede_del_committente": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda",
+          "dal",
+          "al",
+          "conta"
+        ],
+        "properties": {
+          "scheda": {
+            "type": "string"
+          },
+          "dal": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "al": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "conta": {
+            "type": "boolean",
+            "description": "true: torna nei conti; false: esce dai conti."
+          }
+        }
+      }
+    },
+    "utenti_da_spostare": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tolte": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "scheda_tolta": {
+      "type": "boolean"
+    },
+    "confrontata": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "differenze": {
+      "description": "Solo cosa cambia; senza i dati particolari una voce sola 'dati_particolari', riservata.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cosa",
+          "prima",
+          "dopo"
+        ],
+        "properties": {
+          "cosa": {
+            "type": "string"
+          },
+          "prima": {
+            "type": "string"
+          },
+          "dopo": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "limiti": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "suggerimento": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "problemi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "livello",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string",
+            "pattern": "^K-CTR-[0-9]{3}$"
+          },
+          "livello": {
+            "enum": [
+              "errore",
+              "avviso"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "avvisi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cassaforte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "generazione",
+        "voci_registro"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generazione": {
+          "type": "integer"
+        },
+        "voci_registro": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

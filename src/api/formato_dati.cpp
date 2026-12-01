@@ -65,6 +65,10 @@ const std::vector<FileDati>& file_dati() {
         {"stradari.json", "stradari", {1}, false,
          "Stradari delle aziende (K-027): per ogni via il punto di raccolta degli utenti che abitano li', per tutti, per un grado o "
          "per una scuola. Una delle fonti della proposta dei punti degli utenti."},
+        {"schede_ditta.json", "schede_ditta", {1}, false,
+         "Schede della ditta (K-029): le schede che la ditta scrive a mano (da zero o copiando una scheda), dentro un contratto; per ogni "
+         "versione la storia degli stati (bozza, mandata, accettata, respinta, ritirata), il legame con le schede del committente di cui "
+         "prende il posto e le scelte tra due schede legate. Conta nei conti solo una versione accettata, dal giorno da cui vale."},
         {"giri.json", "giri", {1}, false,
          "Decisioni dell'azienda sui giri delle schede (K-028): i limiti dei posti (per mezzo, per servizio del committente, per giro) "
          "e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti)."},

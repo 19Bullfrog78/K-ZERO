@@ -113,6 +113,11 @@ enum class Check {
     GiriRefNotValid,           // limite o scelta di un giro che in una versione non vale (giri diversi, scheda che non c'e')
     SeatsWheelchairs,          // scheda attrezzata: i posti persi per le carrozzine non sono contati (particolare)
     SeatsCoincidence,          // coincidenza (K-023): chi arriva non e' contato sulla scheda che prosegue
+    // Schede della ditta (K-029).
+    CompanyCardsToDecide,      // due schede legate negli stessi giorni: da decidere (K-CTR-201)
+    CompanyCardsInvalid,       // schede_ditta.json incoerente (K-CTR-202)
+    CompanyCardMaybeLink,      // copia accettata senza legame negli stessi giorni del suo originale (K-CTR-203)
+    CompanyCardLinkVoid,       // legame con una scheda del committente che non c'e' piu' (K-CTR-204)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

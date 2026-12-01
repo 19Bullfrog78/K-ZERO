@@ -799,7 +799,8 @@ Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Param
                                {"al", kzero::text_from_day(pe.days.back())}, {"giorni", giorni}, {"diverso", pe.differs}, {"passaggi", pas},
                                {"non_frequentano", lista_json(pe.not_attending)}, {"non_contati", lista_json(pe.not_counted)}});
             }
-            vj.push_back({{"scheda", v.card->code}, {"id", v.card->id}, {"nr", k.nr}, {"versione", v.version->number},
+            vj.push_back({{"scheda", v.card->code}, {"id", v.card->id}, {"origine", v.card->company() ? "ditta" : "committente"},
+                          {"nr", v.card->company() ? Json(nullptr) : Json(k.nr)}, {"versione", v.version->number},
                           {"verso", k.direction == kzero::Direction::Outbound ? "andata" : "ritorno"}, {"servizio", k.service_text},
                           {"dal", kzero::text_from_day(v.version->valid.from)}, {"al", kzero::text_from_day(v.version->valid.to)},
                           {"periodi", per}});
@@ -821,7 +822,9 @@ Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Param
         if (x.check == kzero::Check::PointsMissing) t += "Avviso K-CTR-183: " + pr.messaggio(x) + "\n";
     for (const kzero::ComparedVersion& v : c.versions) {
         const kzero::Card& k = v.version->card;
-        t += "Scheda " + v.card->code + " (" + k.nr + ", " + k.service_text + "), versione " + std::to_string(v.version->number) + ", dal " +
+        // K-029: una scheda della ditta non ha il Nr del committente.
+        t += "Scheda " + v.card->code + " (" + (v.card->company() ? std::string("della ditta") : k.nr) +
+             (k.service_text.empty() ? std::string() : ", " + k.service_text) + "), versione " + std::to_string(v.version->number) + ", dal " +
              kzero::text_from_day(v.version->valid.from) + " al " + kzero::text_from_day(v.version->valid.to) + ":\n";
         for (const kzero::ComparedPeriod& pe : v.periods) {
             t += "  " + std::string(nome_giorno(pe.weekday)) +

@@ -58,6 +58,12 @@ struct Parametri {
     std::string servizio;                 // --servizio: il numero del servizio del committente (il Nr prima della barra)
     std::string committente;              // --committente: il committente del servizio
     int giro = 0;                         // --giro: il numero del giro (da 1); 0 = non scritto, -1 = scritto male
+    // Schede della ditta (K-029)
+    std::string copia;                    // --copia: la scheda da copiare (codice o ID)
+    int versione = 0;                     // --versione: il numero della versione (da 1); 0 = non scritto, -1 = scritto male
+    std::string stato;                    // --stato: mandata, accettata, respinta, ritirata
+    std::string confronta;                // --confronta: la scheda da confrontare (codice o ID)
+    int versione_confronto = 0;           // --versione-confronto: la versione della scheda da confrontare
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };
 

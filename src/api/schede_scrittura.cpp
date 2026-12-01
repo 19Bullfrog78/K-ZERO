@@ -66,16 +66,20 @@ std::vector<Passaggio> passaggi(const kzero::Card& k) {
 }
 
 std::string nome_di(const kzero::Card& k) { return k.nr + " " + k.service_text; }
+// K-029: il nome del servizio e della corsa di una scheda della ditta: il codice, il nome (se c'e') e il verso.
+std::string nome_ditta(const kzero::ServiceCard& s, const kzero::Card& k) {
+    return s.code + (s.name.empty() ? std::string() : " " + s.name) + (k.direction == kzero::Direction::Return ? " (ritorno)" : " (andata)");
+}
 
 }  // namespace
 
-Elementi elementi(const kzero::ServiceCard& s, const kzero::CardVersion& v, const kzero::CardProfile& pr, const kzero::Index& idx) {
+Elementi elementi(const kzero::ServiceCard& s, const kzero::CardVersion& v, const kzero::CardProfile* pr, const kzero::Index& idx) {
     const kzero::Card& k = v.card;
     Elementi e;
     // K-024: il tipo e' quello scelto per la versione (dal profilo o da una sua regola); per le versioni scritte prima del K-024, che
     // non lo hanno, quello del profilo. Non noto (chi non puo' leggere i dati particolari): non si scrive. Il confronto K-CTR-170 non
-    // guarda il tipo; le versioni nuove lo hanno sempre.
-    const std::optional<kzero::CardKind> tipo = k.chosen ? std::optional<kzero::CardKind>(k.chosen->kind) : pr.kind;
+    // guarda il tipo; le versioni nuove lo hanno sempre. K-029: una scheda della ditta non ha profilo: il tipo della sua copia.
+    const std::optional<kzero::CardKind> tipo = k.chosen ? std::optional<kzero::CardKind>(k.chosen->kind) : pr ? pr->kind : std::nullopt;
     const std::vector<Passaggio> pp = passaggi(k);
     const bool accompagnatore = std::any_of(k.stops.begin(), k.stops.end(), [](const kzero::CardStop& x) { return x.escort != kzero::AssistantMove::None; });
     // Il gruppo: uno solo (D3). Con una scuola sola, la sua scuola; con piu' scuole nessuna (le salite non si dividono mai).
@@ -114,18 +118,25 @@ Elementi elementi(const kzero::ServiceCard& s, const kzero::CardVersion& v, cons
     // Il servizio.
     JsonDati sv = JsonDati::object();
     sv["codice"] = v.service;
-    sv["nome"] = nome_di(k);
-    sv["codici_esterni"] = JsonDati::array({{{"sistema", pr.ext_system}, {"tipo", pr.ext_card}, {"codice", s.id}},
-                                            {{"sistema", pr.ext_system}, {"tipo", pr.ext_nr}, {"codice", k.nr}},
-                                            {{"sistema", pr.ext_system}, {"tipo", pr.ext_service}, {"codice", kzero::card_service_number(k.nr, pr)}}});
+    sv["nome"] = s.company() ? nome_ditta(s, k) : nome_di(k);
+    // K-029: una scheda della ditta non e' del committente: nessun codice esterno.
+    if (pr && !s.company())
+        sv["codici_esterni"] = JsonDati::array({{{"sistema", pr->ext_system}, {"tipo", pr->ext_card}, {"codice", s.id}},
+                                                {{"sistema", pr->ext_system}, {"tipo", pr->ext_nr}, {"codice", k.nr}},
+                                                {{"sistema", pr->ext_system}, {"tipo", pr->ext_service}, {"codice", kzero::card_service_number(k.nr, *pr)}}});
     if (tipo) {
         sv["tipo"] = tipo_servizio(tipo->kind);
         if (tipo->kind == kzero::ServiceKind::Other) sv["tipo_descrizione"] = tipo->kind_description;
     }
     sv["contratto"] = s.contract.code;
     sv["calendario"] = v.calendar;
-    JsonDati lib = {{"tipo", pr.freedom == kzero::TimeFreedom::Free ? "libera" : "fissa"}};
-    if (pr.agree_threshold_min) lib["soglia_da_concordare_minuti"] = *pr.agree_threshold_min;
+    // La liberta' oraria: del profilo, o (K-029) quella scelta per la versione della ditta.
+    const kzero::TimeFreedom liberta = v.company ? v.company->freedom : pr ? pr->freedom : kzero::TimeFreedom::Free;
+    int soglia = -1;
+    if (v.company && v.company->agree_threshold_min) soglia = *v.company->agree_threshold_min;
+    else if (!v.company && pr && pr->agree_threshold_min) soglia = *pr->agree_threshold_min;
+    JsonDati lib = {{"tipo", liberta == kzero::TimeFreedom::Free ? "libera" : "fissa"}};
+    if (soglia >= 0) lib["soglia_da_concordare_minuti"] = soglia;
     sv["liberta_oraria"] = lib;
     if (k.equipped.value_or(false)) sv["regole"] = {{"pedana_obbligatoria", true}};
     sv["domanda"] = {{"gruppi", JsonDati::array({g})}};
@@ -134,7 +145,7 @@ Elementi elementi(const kzero::ServiceCard& s, const kzero::CardVersion& v, cons
     // La corsa: un passaggio per riga, con i km scritti sulla riga (dal passaggio prima che ha dei km) e i totali del piede.
     JsonDati c = JsonDati::object();
     c["codice"] = v.trip;
-    c["nome"] = nome_di(k);
+    c["nome"] = s.company() ? nome_ditta(s, k) : nome_di(k);
     c["servizi"] = JsonDati::array({v.service});
     c["calendario"] = v.calendar;
     JsonDati ps = JsonDati::array();
@@ -162,7 +173,7 @@ Elementi elementi(const kzero::ServiceCard& s, const kzero::CardVersion& v, cons
     const kzero::Calendar cal = kzero::card_calendar(k, v.calendar, v.valid);
     JsonDati kj = JsonDati::object();
     kj["codice"] = v.calendar;
-    kj["nome"] = "Scheda " + k.nr + (v.number > 1 ? " (versione " + std::to_string(v.number) + ")" : std::string());
+    kj["nome"] = "Scheda " + (s.company() ? s.code : k.nr) + (v.number > 1 ? " (versione " + std::to_string(v.number) + ")" : std::string());
     kj["base"] = k.base_calendar;
     kj["dal"] = kzero::text_from_day(v.valid.from);
     kj["al"] = kzero::text_from_day(v.valid.to);
@@ -188,6 +199,42 @@ Elementi elementi(const kzero::ServiceCard& s, const kzero::CardVersion& v, cons
 }
 
 JsonDati casa(const kzero::Code& codice) { return {{"codice", codice}, {"tipo", "porta_a_porta"}}; }
+
+bool aggiungi_conti(JsonDati& calendario, const kzero::CardVersion& v, const kzero::CardCounting& conti) {
+    const JsonDati prima = calendario.contains("sospensioni") ? calendario.at("sospensioni") : JsonDati::array();
+    JsonDati nuove = JsonDati::array();
+    for (const JsonDati& x : prima) {
+        const std::string m = x.contains("motivo") ? x.at("motivo").get<std::string>() : std::string();
+        if (m.rfind(kMotivoSostituita, 0) == 0 || m.rfind(kMotivoScelta, 0) == 0) continue;
+        nuove.push_back(x);
+    }
+    for (const kzero::CardCountGap& g : conti.gaps(v))
+        nuove.push_back({{"dal", kzero::text_from_day(g.range.from)},
+                         {"al", kzero::text_from_day(g.range.to)},
+                         {"motivo", std::string(g.reason == kzero::CardGapReason::ReplacedByCompany ? kMotivoSostituita : kMotivoScelta) + g.card}});
+    if (nuove == prima) return false;
+    if (nuove.empty()) calendario.erase("sospensioni");
+    else calendario["sospensioni"] = nuove;
+    return true;
+}
+
+Lettura con_conti(const Lettura& l) {
+    const auto it = l.documenti.find("calendari.json");
+    if (it == l.documenti.end() || !it->second.contains("calendari")) return l;
+    const kzero::CardCounting conti(l.pacchetto);
+    std::map<kzero::Code, const kzero::CardVersion*> per_calendario;
+    for (const kzero::ServiceCard& s : l.pacchetto.service_cards)
+        for (const kzero::CardVersion& v : s.versions)
+            if (!v.calendar.empty()) per_calendario[v.calendar] = &v;
+    JsonDati calendari = it->second;
+    bool cambiato = false;
+    for (JsonDati& c : calendari["calendari"]) {
+        const auto v = per_calendario.find(c.at("codice").get<std::string>());
+        if (v != per_calendario.end()) cambiato = aggiungi_conti(c, *v->second, conti) || cambiato;
+    }
+    if (!cambiato) return l;
+    return con_documenti(l, {{"calendari.json", calendari}});
+}
 
 namespace {
 
@@ -364,7 +411,7 @@ std::map<std::string, JsonDati> documenti_dopo(const Lettura& vecchia, const std
         const kzero::CardProfile* pr = s ? idx.card_profile(s->profile.code) : nullptr;
         if (!v || !pr || v->valid.to != f.to) throw std::logic_error("calendario accorciato senza la sua versione");
         for (JsonDati& c : calendari["calendari"])
-            if (c.at("codice").get<std::string>() == f.calendar) c = elementi(*s, *v, *pr, idx).calendario;
+            if (c.at("codice").get<std::string>() == f.calendar) c = elementi(*s, *v, pr, idx).calendario;
     }
     // Gli elementi delle versioni nuove.
     for (const auto& [codice, numero] : aggiunte) {
@@ -377,7 +424,7 @@ std::map<std::string, JsonDati> documenti_dopo(const Lettura& vecchia, const std
             if (x.number == numero) v = &x;
         const kzero::CardProfile* pr = idx.card_profile(s->profile.code);
         if (!v || !pr) throw std::logic_error("versione aggiunta o profilo che non c'e'");
-        const Elementi e = elementi(*s, *v, *pr, idx);
+        const Elementi e = elementi(*s, *v, pr, idx);
         servizi["servizi"].push_back(e.servizio);
         corse["corse"].push_back(e.corsa);
         calendari["calendari"].push_back(e.calendario);
@@ -435,12 +482,16 @@ std::string primo_diverso(const JsonDati& a, const JsonDati& b) {
 std::vector<kzero::Problem> controlla_elementi(const Lettura& l) {
     std::vector<kzero::Problem> out;
     const kzero::Index idx(l.pacchetto);
+    const kzero::CardCounting conti(l.pacchetto);
     for (std::size_t i = 0; i < l.pacchetto.service_cards.size(); ++i) {
         const kzero::ServiceCard& s = l.pacchetto.service_cards[i];
         const kzero::CardProfile* pr = idx.card_profile(s.profile.code);
-        if (!pr) continue;   // il riferimento che manca lo dice K-CTR-010
+        if (!pr && !s.company()) continue;   // il riferimento che manca lo dice K-CTR-010
         for (const kzero::CardVersion& v : s.versions) {
-            const Elementi e = elementi(s, v, *pr, idx);
+            // K-029: una versione della ditta ha gli elementi solo da accettata, finche' conta in qualche giorno.
+            if (s.company() && !kzero::company_version_counts_somewhere(v)) continue;
+            Elementi e = elementi(s, v, pr, idx);
+            aggiungi_conti(e.calendario, v, conti);   // le sospensioni dei conti (K-029)
             struct Cosa {
                 const char* nome;
                 const char* file;

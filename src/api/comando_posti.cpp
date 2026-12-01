@@ -233,11 +233,14 @@ std::string periodo_testo(const kzero::SeatsPeriod& pe) {
                           : " dal " + kzero::text_from_day(d.front()) + " al " + kzero::text_from_day(d.back()) + " (" + std::to_string(d.size()) + " giorni)");
 }
 
-std::string limite_testo(const kzero::SeatLimit& l) {
+std::string limite_testo(const kzero::SeatLimit& l, bool via_legame = false) {
     std::string t = "limite " + std::to_string(l.seats) + " (";
     switch (l.level) {
         case kzero::SeatLimitLevel::Giro: t += "del giro"; break;
-        case kzero::SeatLimitLevel::Service: t += "del servizio " + l.service_number + " di " + l.client.code; break;
+        case kzero::SeatLimitLevel::Service:
+            // K-029 (D5): per una scheda della ditta il limite del servizio vale attraverso il legame, e l'uscita lo dice sempre.
+            t += (via_legame ? "dal servizio " : "del servizio ") + l.service_number + " di " + l.client.code + (via_legame ? ", attraverso il legame" : "");
+            break;
         case kzero::SeatLimitLevel::Vehicle: t += "del mezzo " + l.vehicle.code; break;
     }
     return t + ")";
@@ -283,12 +286,12 @@ std::string periodo_righe(const kzero::SeatsPeriod& pe, const Nomi& nomi) {
     }
     if (g.state == kzero::SeatsState::NotComputable) {
         t += " Posti non calcolabili (mezzo della scheda non riconosciuto)";
-        if (g.limit) t += "; " + limite_testo(*g.limit);
+        if (g.limit) t += "; " + limite_testo(*g.limit, g.limit_via_link);
         t += ".";
     } else {
         if (g.standing > 0) t += " In piedi ammessi: " + std::to_string(g.standing) + ".";
         else if (g.standing_needed) t += std::string(" In piedi non ammessi: ") + testo_rifiuto(g.standing_refusal) + ".";
-        t += " Capienza " + std::to_string(*g.capacity) + (g.limit ? " (" + limite_testo(*g.limit) + ")" : " (i posti del mezzo)") + "; liberi " +
+        t += " Capienza " + std::to_string(*g.capacity) + (g.limit ? " (" + limite_testo(*g.limit, g.limit_via_link) + ")" : " (i posti del mezzo)") + "; liberi " +
              std::to_string(*g.free_prudent);
         if (g.free_standing > 0) t += ", di cui " + std::to_string(g.free_standing) + " in piedi";
         if (g.prudent_from == kzero::PrudentFrom::Card && g.points)
@@ -350,7 +353,7 @@ Json periodo_json(const kzero::SeatsPeriod& pe, const Nomi& nomi) {
         limite = {{"posti", g.limit->seats}, {"livello", nome_livello_limite(g.limit->level)},
                   {"servizio", g.limit->level == kzero::SeatLimitLevel::Service ? Json(g.limit->service_number) : Json(nullptr)},
                   {"dal", kzero::text_from_day(g.limit->from)}, {"al", g.limit->to ? Json(kzero::text_from_day(*g.limit->to)) : Json(nullptr)},
-                  {"riferimento", g.limit->mark.reference}};
+                  {"riferimento", g.limit->mark.reference}, {"attraverso_il_legame", g.limit_via_link}};
     Json scelta = nullptr;
     if (g.choice)
         scelta = {{"strada", nome_strada(g.choice->way)}, {"mezzo", g.choice->vehicle ? Json(g.choice->vehicle->code) : Json(nullptr)},
@@ -441,7 +444,8 @@ Risultato esegui_posti_liberi(const DefinizioneComando& comando, const Parametri
                           {"targa", v.vehicle ? Json(v.vehicle->plate) : Json(nullptr)},
                           {"posti", v.vehicle ? Json(v.vehicle->seats) : Json(nullptr)},
                           {"posti_in_piedi", v.vehicle ? Json(v.vehicle->standing) : Json(nullptr)}};
-            vj.push_back({{"scheda", v.card->code}, {"id", v.card->id}, {"nr", k.nr}, {"versione", v.version->number},
+            vj.push_back({{"scheda", v.card->code}, {"id", v.card->id}, {"origine", v.card->company() ? "ditta" : "committente"},
+                          {"nr", v.card->company() ? Json(nullptr) : Json(k.nr)}, {"versione", v.version->number},
                           {"verso", k.direction == kzero::Direction::Outbound ? "andata" : "ritorno"}, {"servizio", k.service_text},
                           {"dal", kzero::text_from_day(v.version->valid.from)}, {"al", kzero::text_from_day(v.version->valid.to)},
                           {"mezzo", mezzo}, {"numeri_che_non_tornano", v.giri.numbers_wrong}, {"giri", giri}});
@@ -461,7 +465,9 @@ Risultato esegui_posti_liberi(const DefinizioneComando& comando, const Parametri
                     "quelli del mezzo scritto sulla scheda, non del mezzo dei turni. Il programma non cambia la scheda e non sceglie.\n";
     for (const kzero::SeatsVersion& v : r.versions) {
         const kzero::Card& k = v.version->card;
-        t += "Scheda " + v.card->code + " (" + k.nr + ", " + k.service_text + "), versione " + std::to_string(v.version->number) + ", dal " +
+        // K-029: una scheda della ditta non ha il Nr del committente.
+        t += "Scheda " + v.card->code + " (" + (v.card->company() ? std::string("della ditta") : k.nr) +
+             (k.service_text.empty() ? std::string() : ", " + k.service_text) + "), versione " + std::to_string(v.version->number) + ", dal " +
              kzero::text_from_day(v.version->valid.from) + " al " + kzero::text_from_day(v.version->valid.to) + ": ";
         if (v.vehicle)
             t += "mezzo della scheda " + v.vehicle->code + " (" + v.vehicle->plate + "), " + std::to_string(v.vehicle->seats) + " posti a sedere" +
@@ -583,7 +589,7 @@ kzero::SeatLimit cosa_del_limite(const kzero::Package& p, const kzero::Index& id
         bool c_e = false;
         for (const kzero::ServiceCard& s : p.service_cards)
             if (s.client.code == par.committente)
-                for (const kzero::CardVersion& v : s.versions) c_e = c_e || kzero::card_service_of(s, v, idx) == par.servizio;
+                for (const kzero::CardVersion& v : s.versions) c_e = c_e || kzero::card_service_of(p, s, v, idx) == par.servizio;
         if (!c_e) non_ammesso(a, "nessuna scheda del committente " + par.committente + " e' del servizio " + par.servizio + " (il Nr prima della barra)");
         l.client = kzero::Ref{par.committente, {}};
         l.service_number = par.servizio;
@@ -610,7 +616,7 @@ void mai_sopra_i_posti(const kzero::Package& p, const kzero::Index& idx, const k
         for (const kzero::CardVersion& v : s.versions) {
             if (!periodi_in_comune(l.from, l.to, v.valid.from, v.valid.to)) continue;
             const bool tocca = l.level == kzero::SeatLimitLevel::Service
-                                   ? s.client.code == l.client.code && kzero::card_service_of(s, v, idx) == l.service_number
+                                   ? s.client.code == l.client.code && kzero::card_service_of(p, s, v, idx) == l.service_number
                                    : s.id == l.giro.card_id;
             if (!tocca) continue;
             const kzero::Vehicle* m = nullptr;
@@ -630,7 +636,7 @@ std::set<kzero::Code> schede_del_limite(const kzero::Package& p, const kzero::In
                     tocca = kzero::card_vehicle_state(v, idx, &m) == kzero::SeatsVehicle::Recognized && m->code == l.vehicle.code;
                     break;
                 }
-                case kzero::SeatLimitLevel::Service: tocca = s.client.code == l.client.code && kzero::card_service_of(s, v, idx) == l.service_number; break;
+                case kzero::SeatLimitLevel::Service: tocca = s.client.code == l.client.code && kzero::card_service_of(p, s, v, idx) == l.service_number; break;
                 case kzero::SeatLimitLevel::Giro: tocca = s.id == l.giro.card_id; break;
             }
             if (tocca) out.insert(s.code);

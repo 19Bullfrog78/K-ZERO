@@ -52,5 +52,25 @@ Risultato esegui_confronta_schede(const DefinizioneComando& c, const Parametri& 
 Risultato esegui_posti_liberi(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_limite_posti(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_scelta_giro(const DefinizioneComando& c, const Parametri& p);
+// K-029: le schede della ditta (comando_schede_ditta.cpp).
+Risultato esegui_nuova_scheda_ditta(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_cambia_scheda_ditta(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_stato_scheda_ditta(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_lega_scheda_ditta(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_quale_vale(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_togli_scheda_ditta(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_schede_ditta(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_riepilogo_scheda(const DefinizioneComando& c, const Parametri& p);
+// K-029: il calcolo di un comando che scrive le schede della ditta su un pacchetto gia' letto (le prove interne: un pacchetto in memoria,
+// senza cassaforte): il pacchetto nuovo e l'uscita (come senza --scrivi, ma con "scritto" vero). righe: i valori dell'ingresso standard.
+struct SchedaDittaSu {
+    Lettura nuova;
+    Risultato uscita;
+};
+SchedaDittaSu scheda_ditta_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia,
+                              const std::vector<std::string>& righe);
+// K-029: kzero riepilogo-scheda e kzero schede-ditta su un pacchetto gia' letto.
+Risultato riepilogo_scheda_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
+Risultato schede_ditta_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 
 }  // namespace kzero::api

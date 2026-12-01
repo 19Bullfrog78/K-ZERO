@@ -752,7 +752,7 @@ std::vector<DefinizioneComando> comandi_punti() {
                      "chi sale e chi scende a ogni passaggio (attivi e sospesi sbloccati quel giorno, meno chi non frequenta) contro St. Car. e "
                      "St. Scar. (l'accompagnatore tolto), anche alla scuola di scarico; i \"doppi\"; chi non frequenta e chi non e' contato; gli "
                      "avvisi (in testa gli utenti con diritto senza punto). Non corregge niente.",
-                     cartella, p, Schema{"confronto_schede", 1}, esegui_confronta_schede});
+                     cartella, p, Schema{"confronto_schede", 2}, esegui_confronta_schede});
     }
     return c;
 }
@@ -836,7 +836,7 @@ std::vector<DefinizioneComando> comandi_posti() {
                      "secondo i punti degli utenti (attivi, sbloccati, doppie, accompagnatore, da altre schede), i posti liberi (tutti e due, "
                      "e il numero piu' prudente) e lo stato (dentro, da decidere, deciso, grave, non calcolabili), con gli avvisi. Legge "
                      "soltanto; i nomi solo con --includi-dati-personali.",
-                     cartella, p, Schema{"posti_liberi", 1}, esegui_posti_liberi});
+                     cartella, p, Schema{"posti_liberi", 2}, esegui_posti_liberi});
     }
     {
         auto p = base_scrittura("del limite");
@@ -871,6 +871,191 @@ std::vector<DefinizioneComando> comandi_posti() {
                      "giorno; con --togli e --dal toglie una scelta scritta per errore. Serve chi ha i dati personali e particolari; senza "
                      "--scrivi mostra soltanto cosa cambierebbe.",
                      cartella, p, Schema{"decisione_giro", 1}, esegui_scelta_giro});
+    }
+    return c;
+}
+
+// K-029: le schede della ditta. I comandi che scrivono come quelli dei punti e dei posti (pacchetto chiuso, i permessi dei dati personali e
+// particolari, i valori sull'ingresso standard, --riferimento e --data obbligatori, anteprima senza --scrivi); l'elenco e il riepilogo
+// leggono soltanto.
+std::vector<DefinizioneComando> comandi_ditta() {
+    std::vector<DefinizioneComando> c;
+    const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
+    const Schema uscita{"scheda_ditta", 1};
+    const auto scheda = [](bool obbligatorio, std::string descrizione) {
+        return parametro_codice("--scheda", std::move(descrizione), obbligatorio, [](Parametri& par, const std::string& v) { par.scheda = v; });
+    };
+    const auto versione = [&](std::string descrizione) {
+        DefinizioneParametro d = parametro_codice("--versione", std::move(descrizione), false,
+                                                  [](Parametri& par, const std::string& v) {
+                                                      const bool cifre = !v.empty() && v.size() <= 5 &&
+                                                                         std::all_of(v.begin(), v.end(), [](char x) { return x >= '0' && x <= '9'; });
+                                                      par.versione = cifre ? std::stoi(v) : -1;
+                                                      if (par.versione == 0) par.versione = -1;
+                                                  });
+        return d;
+    };
+    const auto dal = [](bool obbligatorio, std::string descrizione) {
+        return parametro_data_valore("--dal", obbligatorio, std::move(descrizione),
+                                     [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); });
+    };
+    const auto base_scrittura = [](const std::string& di_che) {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa dell'argomento: con --scrivi si scrive nella "
+                                                  "cassaforte; senza, si vede soltanto (anteprima).");
+        s.obbligatorio = false;
+        p.push_back(s);
+        DefinizioneParametro r;
+        r.nome = "--riferimento";
+        r.tipo = TipoParametro::Valore;
+        r.forma = FormaValore::Testo;
+        r.obbligatorio = true;
+        r.descrizione = "Il riferimento " + di_che + " (es. la mail, la riunione, la telefonata). Dato comune: senza nomi di persone.";
+        r.applica = [](Parametri& par, const std::string& v) { par.riferimento = v; };
+        p.push_back(r);
+        p.push_back(parametro_data_valore("--data", true, "La data scritta da chi lo scrive (il programma non usa l'orologio).",
+                                          [](Parametri& par, const std::string& v) { par.data_sblocco = kzero::day_from_text(v); }));
+        return p;
+    };
+    {
+        auto p = base_scrittura("della scheda nuova");
+        p.push_back(parametro_codice("--contratto", "Il contratto della scheda (contratti.json): il committente e l'azienda vengono da li'.", true,
+                                     [](Parametri& par, const std::string& v) { par.contratto = v; }));
+        p.push_back(parametro_codice("--copia", "La scheda da copiare (codice o ID): una scheda del committente o un'altra scheda della ditta. Senza, "
+                                     "la scheda si scrive da zero con tutti i valori sull'ingresso standard.",
+                                     false, [](Parametri& par, const std::string& v) { par.copia = v; }));
+        p.push_back(versione("Con --copia: la versione da copiare (senza: l'ultima)."));
+        c.push_back({"nuova-scheda-ditta",
+                     "Scrive una scheda nuova della ditta, versione 1 in bozza, dentro un contratto: da zero (tutti i valori sull'ingresso standard, "
+                     "una riga per valore: verso, scuole, periodo, cadenza, giorni o date, calendario, liberta, tipo, le fermate) oppure copiando "
+                     "una versione di una scheda del committente o di un'altra scheda della ditta (--copia), con le modifiche sull'ingresso. Il "
+                     "codice (SD-000001...) lo da' il programma. La copia e' indipendente e scrive da dove viene; il legame con la scheda del "
+                     "committente non lo scrive mai (kzero lega-scheda-ditta). Una scheda che non torna non si scrive. Serve chi ha i dati "
+                     "personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_nuova_scheda_ditta});
+    }
+    {
+        auto p = base_scrittura("della modifica");
+        p.push_back(scheda(true, "La scheda della ditta (codice, es. SD-000001)."));
+        p.push_back(versione("Solo per aprire una versione nuova: la versione da copiare (senza: l'ultima, anche respinta o ritirata)."));
+        c.push_back({"cambia-scheda-ditta",
+                     "Cambia a mano una scheda della ditta, anche a pezzi (una fermata aggiunta, tolta, spostata; un orario; i numeri; i km; il "
+                     "mezzo; i giorni; il periodo), con i valori sull'ingresso standard. Su una versione in bozza la cambia; su una mandata rifiuta "
+                     "(prima ritirata, poi una versione nuova); se non c'e' una versione aperta, apre una versione nuova della stessa scheda in "
+                     "bozza, copia dell'ultima (o di --versione). I giorni in cui conta una versione accettata non cambiano. Una scheda che non "
+                     "torna non si scrive. Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_cambia_scheda_ditta});
+    }
+    {
+        auto p = base_scrittura("del passaggio di stato");
+        p.push_back(scheda(true, "La scheda della ditta (codice, es. SD-000001)."));
+        DefinizioneParametro st = parametro_codice("--stato", "Il nuovo stato della versione aperta: mandata, accettata (con --dal), respinta, "
+                                                   "ritirata.", false, [](Parametri& par, const std::string& v) { par.stato = v; });
+        st.incompatibili = {"--togli"};
+        p.push_back(st);
+        p.push_back(dal(false, "Con lo stato accettata: da quando vale (dentro il periodo della scheda; anche prima della data della decisione, e "
+                               "l'anteprima dice quante giornate cambiano)."));
+        DefinizioneParametro t;
+        t.nome = "--togli";
+        t.tipo = TipoParametro::Interruttore;
+        t.incompatibili = {"--stato"};
+        t.descrizione = "Toglie l'ultimo stato scritto per errore (mai la bozza: per quella c'e' kzero togli-scheda-ditta).";
+        t.applica = [](Parametri& par, const std::string&) { par.togli = true; };
+        p.push_back(t);
+        c.push_back({"stato-scheda-ditta",
+                     "Scrive il passaggio di stato della versione aperta di una scheda della ditta, scelto sempre a mano: bozza -> mandata (sull'"
+                     "ingresso \"come: ...\" e \"a chi: ...\"), accettata (con --dal, e \"come: ...\"), ritirata; mandata -> accettata, "
+                     "respinta, ritirata. Respinta e ritirata sono finali per la versione (dopo si apre una versione nuova). Conta nei conti solo "
+                     "una versione accettata, dal giorno da cui vale: se e' legata, da quel giorno prende il posto della scheda del committente "
+                     "(che non cambia, ed esce dai conti in quei giorni); l'anteprima lo dice. Nessuno stato cambia da solo. Serve chi ha i dati "
+                     "personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_stato_scheda_ditta});
+    }
+    {
+        auto p = base_scrittura("del legame");
+        p.push_back(scheda(true, "La scheda della ditta (codice, es. SD-000001)."));
+        p.push_back(parametro_codice("--committente", "La scheda del committente di cui prende il posto (codice del registro o ID).", true,
+                                     [](Parametri& par, const std::string& v) { par.committente = v; }));
+        p.push_back(dal(false, "Su una scheda gia' accettata: da quando ne prende il posto (con --togli: da quando non piu')."));
+        DefinizioneParametro t;
+        t.nome = "--togli";
+        t.tipo = TipoParametro::Interruttore;
+        t.descrizione = "Toglie il legame (su una scheda accettata dal giorno --dal).";
+        t.applica = [](Parametri& par, const std::string&) { par.togli = true; };
+        p.push_back(t);
+        c.push_back({"lega-scheda-ditta",
+                     "Scrive a mano il legame: questa scheda della ditta prende il posto di quella scheda del committente (stesso committente, stessa "
+                     "azienda, stesso verso). Mai indovinato. Su una scheda in bozza o mandata vale da quando sara' accettata; su una accettata da "
+                     "--dal. Mostra le differenze tra le due schede. Senza legame la scheda della ditta e' un giro in piu'. Serve chi ha i dati "
+                     "personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_lega_scheda_ditta});
+    }
+    {
+        auto p = base_scrittura("della scelta");
+        p.push_back(scheda(true, "La scheda della ditta (codice, es. SD-000001)."));
+        p.push_back(parametro_codice("--committente", "La scheda del committente legata (codice del registro o ID).", true,
+                                     [](Parametri& par, const std::string& v) { par.committente = v; }));
+        p.push_back(dal(true, "Da quando vale la scelta (i giorni prima non cambiano)."));
+        c.push_back({"quale-vale",
+                     "Sceglie quale scheda vale tra due schede legate negli stessi giorni (avviso K-CTR-201: una versione della scheda del "
+                     "committente letta dopo), da --dal: \"vale: ditta\" (continua la scheda della ditta) o \"vale: committente\" (la scheda della "
+                     "ditta esce dai conti e tornano le schede del committente di cui prendeva il posto) sull'ingresso standard. Mai una scelta "
+                     "automatica; fino alla scelta conta la scheda della ditta. Serve chi ha i dati personali e particolari; senza --scrivi mostra "
+                     "soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_quale_vale});
+    }
+    {
+        auto p = base_scrittura("del togliere");
+        p.push_back(scheda(true, "La scheda della ditta (codice, es. SD-000001)."));
+        DefinizioneParametro t;
+        t.nome = "--tutte";
+        t.tipo = TipoParametro::Interruttore;
+        t.descrizione = "Toglie tutte le versioni della scheda (senza: solo l'ultima, e la versione accettata di prima riprende la sua fine).";
+        t.applica = [](Parametri& par, const std::string&) { par.tutte = true; };
+        p.push_back(t);
+        c.push_back({"togli-scheda-ditta",
+                     "Toglie una scheda della ditta scritta per errore: l'ultima versione (con il suo servizio, gruppo, corsa e calendario, se era "
+                     "accettata), e la versione accettata di prima riprende la fine che aveva; con --tutte tutte le versioni. Il codice non si da' "
+                     "piu'. Non toglie una corsa usata da un turno o da un blocco. Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_togli_scheda_ditta});
+    }
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        p.push_back(parametro_codice("--contratto", "Solo le schede di questo contratto.", false,
+                                     [](Parametri& par, const std::string& v) { par.contratto = v; }));
+        p.push_back(parametro_codice("--stato", "Solo le schede con l'ultima versione in questo stato: bozza, mandata, accettata, respinta, ritirata.",
+                                     false, [](Parametri& par, const std::string& v) { par.stato = v; }));
+        c.push_back({"schede-ditta",
+                     "L'elenco delle schede della ditta: per ognuna il contratto, da dove viene, i legami, le scelte e, per ogni versione, gli stati "
+                     "(con le date) e i giorni in cui conta. Bozza, mandata, respinta e ritirata non contano mai. Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_schede_ditta", 1}, esegui_schede_ditta});
+    }
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        p.push_back(scheda(true, "La scheda (della ditta o del committente): codice o ID."));
+        p.push_back(versione("La versione (senza: quella in vigore il giorno --dal, o l'ultima)."));
+        p.push_back(parametro_codice("--confronta", "Un'altra scheda (o la stessa, con --versione-confronto): solo cosa cambia.", false,
+                                     [](Parametri& par, const std::string& v) { par.confronta = v; }));
+        p.push_back(parametro_codice("--versione-confronto", "La versione della scheda di --confronta (senza: quella in vigore, o l'ultima).", false,
+                                     [](Parametri& par, const std::string& v) {
+                                         const bool cifre = !v.empty() && v.size() <= 5 &&
+                                                            std::all_of(v.begin(), v.end(), [](char x) { return x >= '0' && x <= '9'; });
+                                         par.versione_confronto = cifre ? std::stoi(v) : -1;
+                                         if (par.versione_confronto == 0) par.versione_confronto = -1;
+                                     }));
+        p.push_back(dal(false, "Primo giorno dei giri e dei punti del riepilogo (con --al); senza, il periodo della versione."));
+        p.push_back(parametro_data_valore("--al", false, "Ultimo giorno (con --dal).",
+                                          [](Parametri& par, const std::string& v) { par.al = kzero::day_from_text(v); }));
+        c.push_back({"riepilogo-scheda",
+                     "Il riepilogo di una scheda (della ditta o del committente) da copiare in una mail: verso, giorni, periodo, mezzo; le fermate "
+                     "in ordine con orario, salgono e scendono; per giro a bordo e posti liberi; stato e legame. Con --confronta solo cosa cambia. "
+                     "Con --includi-dati-personali, per ogni fermata gli utenti con il punto li' (nome, via, scuola, tratta). Per una versione non "
+                     "accettata i giri e i posti \"come se fosse accettata\". Nessun invio, nessun modulo, nessun testo di mail: solo i dati. "
+                     "Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"riepilogo_scheda", 1}, esegui_riepilogo_scheda});
     }
     return c;
 }
@@ -937,6 +1122,7 @@ std::vector<DefinizioneComando> crea_comandi() {
     for (DefinizioneComando& x : comandi_schede()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_punti()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_posti()) c.push_back(std::move(x));
+    for (DefinizioneComando& x : comandi_ditta()) c.push_back(std::move(x));
     for (auto& comando : c)
         std::sort(comando.parametri.begin(), comando.parametri.end(),
                   [](const DefinizioneParametro& a, const DefinizioneParametro& b) { return a.nome < b.nome; });
@@ -979,7 +1165,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"elenco", 1},        {"sblocco", 1},
         {"schede", 1},        {"schede", 2},        {"schede", 3},        {"schede", 4},
         {"giornata", 1},      {"giornata", 2},      {"giornata", 3},  {"giornata", 4},  {"giornata", 5},
-        {"ore", 1},           {"ore", 2}};
+        {"ore", 1},           {"ore", 2},
+        {"posti_liberi", 1},  {"confronto_schede", 1}};   // K-029: l'origine della scheda e il Nr vuoto per le schede della ditta
     return s;
 }
 

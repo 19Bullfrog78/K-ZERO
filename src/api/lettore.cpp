@@ -2425,6 +2425,195 @@ void schede_servizi(const JsonDati& d, Package& pk) {
     }
 }
 
+// --- Schede della ditta (K-029) -------------------------------------------------------------------------------------------
+
+ManualMark segno_di(const Conversione& c, const JsonDati& o) { return ManualMark{o.at("riferimento").get<std::string>(), c.data(o.at("data"))}; }
+
+CompanyCardState stato_ditta(const std::string& s) {
+    if (s == "mandata") return CompanyCardState::Sent;
+    if (s == "accettata") return CompanyCardState::Accepted;
+    if (s == "respinta") return CompanyCardState::Rejected;
+    if (s == "ritirata") return CompanyCardState::Withdrawn;
+    return CompanyCardState::Draft;
+}
+
+void schede_ditta(const JsonDati& d, Package& pk) {
+    const Conversione c("schede_ditta.json");
+    pk.has_company_cards = true;
+    pk.company_cards_last_number = d.at("ultimo_numero").get<int>();
+    const auto& v = d.at("schede");
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        const auto& o = v[i];
+        const std::string p = indice("/schede", i);
+        ServiceCard x;
+        x.origin = CardOrigin::Company;
+        x.code = o.at("codice").get<std::string>();
+        x.id = x.code;   // il codice fa da ID nei punti e nei giri
+        x.name = c.testo(o, "nome");
+        x.contract = c.ref(o, "contratto", p);
+        // Il committente e' quello del contratto (contratti.json si legge prima: l'ordine dei file del pacchetto). Un contratto che non c'e'
+        // lo dice il controllo dei riferimenti (K-CTR-010).
+        for (const Contract& ct : pk.contracts)
+            if (ct.code == x.contract.code) x.client = Ref{ct.client.code, x.contract.src};
+        if (o.contains("origine")) {
+            const auto& g = o.at("origine");
+            CompanyCardCopy y;
+            y.from_client = g.at("da").get<std::string>() == "committente";
+            y.card = g.at("scheda").get<std::string>();
+            y.id = c.testo(g, "id");
+            y.version = g.at("versione").get<int>();
+            y.mark = segno_di(c, g);
+            y.user = g.at("utente").get<std::string>();
+            x.copied = y;
+        }
+        const auto& legami = Conversione::elenco(o, "legami");
+        for (std::size_t j = 0; j < legami.size(); ++j) {
+            const auto& l = legami[j];
+            CompanyCardLink y;
+            y.card_id = l.at("scheda").get<std::string>();
+            y.from = c.data_opz(l, "dal");
+            y.to = c.data_opz(l, "al");
+            y.known = l.at("versione_nota").get<int>();
+            y.mark = segno_di(c, l);
+            y.user = l.at("utente").get<std::string>();
+            y.src = c.src(indice(p + "/legami", j));
+            x.links.push_back(std::move(y));
+        }
+        const auto& scelte = Conversione::elenco(o, "scelte");
+        for (std::size_t j = 0; j < scelte.size(); ++j) {
+            const auto& w = scelte[j];
+            CompanyCardWhich y;
+            y.card_id = w.at("scheda").get<std::string>();
+            y.from = c.data(w.at("dal"));
+            y.company = w.at("vale").get<std::string>() == "ditta";
+            y.known = w.at("versione_nota").get<int>();
+            y.mark = segno_di(c, w);
+            y.user = w.at("utente").get<std::string>();
+            y.src = c.src(indice(p + "/scelte", j));
+            x.which.push_back(std::move(y));
+        }
+        const auto& versioni = o.at("versioni");
+        for (std::size_t j = 0; j < versioni.size(); ++j) {
+            const auto& w = versioni[j];
+            const std::string pv = indice(p + "/versioni", j);
+            CardVersion y;
+            CompanyVersion cv;
+            y.number = w.at("numero").get<int>();
+            cv.from_version = w.contains("da_versione") ? w.at("da_versione").get<int>() : 0;
+            if (w.contains("sostituita_da")) cv.replaced_by = w.at("sostituita_da").get<int>();
+            const auto& stati = w.at("stati");
+            for (std::size_t q = 0; q < stati.size(); ++q) {
+                const auto& e = stati[q];
+                CompanyCardStateEntry z;
+                z.state = stato_ditta(e.at("stato").get<std::string>());
+                z.mark = segno_di(c, e);
+                z.user = e.at("utente").get<std::string>();
+                z.how = c.testo(e, "come");
+                z.to_whom = c.testo(e, "a_chi");   // personale: manca a chi non puo' leggerlo
+                z.valid_from = c.data_opz(e, "vale_dal");
+                z.src = c.src(indice(pv + "/stati", q));
+                cv.states.push_back(std::move(z));
+            }
+            for (const auto& m : Conversione::elenco(w, "modifiche")) {
+                CompanyCardEdit z;
+                z.mark = segno_di(c, m);
+                z.user = m.at("utente").get<std::string>();
+                z.what = Conversione::testi(m, "cosa");
+                cv.edits.push_back(std::move(z));
+            }
+            // Il periodo in cui conta: solo una versione accettata con dal e al; altrimenti vuoto (non conta mai).
+            y.valid = DateRange{1, 0};
+            if (w.contains("dal") && w.contains("al") && !stati.empty() && stati.back().at("stato").get<std::string>() == "accettata" && !cv.replaced_by)
+                y.valid = DateRange{c.data(w.at("dal")), c.data(w.at("al"))};
+            else if (w.contains("dal") && w.contains("al"))
+                y.valid = DateRange{c.data(w.at("dal")), c.data(w.at("al"))};   // incoerente: lo dice K-CTR-202 (variante 2)
+            y.previous_end = c.data_opz(w, "al_prima");
+            for (const auto& n : c.elenco(w, "tolte")) y.removed.push_back(n.get<int>());
+            if (w.contains("elementi")) {
+                const auto& el = w.at("elementi");
+                y.service = el.at("servizio").get<std::string>();
+                y.group = el.at("gruppo").get<std::string>();
+                y.trip = el.at("corsa").get<std::string>();
+                y.calendar = el.at("calendario").get<std::string>();
+            }
+            const auto& s = w.at("scheda");
+            Card& k = y.card;
+            k.direction = s.at("verso").get<std::string>() == "ritorno" ? Direction::Return : Direction::Outbound;
+            k.service_text = c.testo(s, "momento");
+            k.schools = c.testi(s, "scuole");
+            k.from = c.data(s.at("attivazione"));
+            k.to = c.data(s.at("disattivazione"));
+            k.days = c.giorni(s.at("giorni"));
+            k.base_calendar = s.at("calendario_base").get<std::string>();
+            k.cadence_form = s.at("forma_cadenza").get<std::string>() == "date_elencate" ? CadenceForm::ListedDates : CadenceForm::MarkedDays;
+            for (const auto& g : c.elenco(s, "date")) k.dates.push_back(c.data(g));
+            for (const auto& g : c.elenco(s, "interruzioni")) k.breaks.push_back({c.data(g.at("dal")), c.data(g.at("al"))});
+            if (s.contains("mezzo")) {
+                CardVehicle m;
+                m.code = s.at("mezzo").at("codice").get<std::string>();
+                k.vehicle = m;
+            }
+            const auto& lib = s.at("liberta_oraria");
+            cv.freedom = lib.at("tipo").get<std::string>() == "libera" ? TimeFreedom::Free : TimeFreedom::Fixed;
+            cv.agree_threshold_min = c.intero(lib, "soglia_da_concordare_minuti");
+            const auto& fermate = s.at("fermate");
+            for (std::size_t q = 0; q < fermate.size(); ++q) {
+                const auto& f = fermate[q];
+                CardStop z;
+                z.time = c.orario(f.at("orario"));
+                z.place = f.at("luogo").get<std::string>();
+                const std::string r = f.at("riconosciuto").get<std::string>();
+                z.match = r == "scuola" ? CardStopMatch::School : r == "casa" ? CardStopMatch::Home : CardStopMatch::ExternalCode;
+                z.boarding = f.at("salgono").get<int>();
+                z.alighting = f.at("scendono").get<int>();
+                z.loaded_km = c.decimale(f, "km_pieni");
+                z.empty_km = c.decimale(f, "km_vuoti");
+                const std::string a = c.testo(f, "accompagnatore");
+                z.escort = a == "sale" ? AssistantMove::Boards : a == "scende" ? AssistantMove::Alights : AssistantMove::None;
+                z.src = c.src(indice(pv + "/scheda/fermate", q));
+                k.stops.push_back(std::move(z));
+            }
+            // I totali li calcola il programma (come la scrittura).
+            double pieni = 0, vuoti = 0;
+            for (const CardStop& z : k.stops) {
+                k.pupils += z.boarding;
+                pieni += z.loaded_km.value_or(0.0);
+                vuoti += z.empty_km.value_or(0.0);
+            }
+            k.total_loaded_km = std::round(pieni * 1000.0) / 1000.0;
+            k.total_empty_km = std::round(vuoti * 1000.0) / 1000.0;
+            // Dati particolari: mancano a chi non puo' leggerli.
+            if (s.contains("tipo")) {
+                if (const auto kk = tipo_scheda(c, s.at("tipo"))) {
+                    Card::ChosenKind ck;
+                    ck.kind = *kk;
+                    k.chosen = ck;
+                }
+            }
+            if (s.contains("individualizzato")) k.individual = s.at("individualizzato").get<bool>();
+            if (s.contains("attrezzato")) k.equipped = s.at("attrezzato").get<bool>();
+            if (s.contains("disabili")) k.disabled = s.at("disabili").get<int>();
+            y.company = std::move(cv);
+            y.src = c.src(pv);
+            x.versions.push_back(std::move(y));
+        }
+        x.src = c.src(p);
+        pk.service_cards.push_back(std::move(x));
+    }
+    const auto& tolte = c.elenco(d, "tolte");
+    for (std::size_t i = 0; i < tolte.size(); ++i) {
+        const auto& o = tolte[i];
+        RemovedCardVersions x;
+        x.card = o.at("scheda").get<std::string>();
+        x.id = x.card;
+        for (const auto& n : o.at("versioni")) x.versions.push_back(n.get<int>());
+        x.reference = o.at("riferimento").get<std::string>();
+        x.date = c.data(o.at("data"));
+        x.src = c.src(indice("/tolte", i));
+        pk.removed_company_cards.push_back(std::move(x));
+    }
+}
+
 // --- Stradari delle aziende (K-027) ----------------------------------------------------------------------------------------
 
 void stradari(const JsonDati& d, Package& pk) {
@@ -2528,7 +2717,7 @@ void converti(const std::string& file, const JsonDati& d, Package& pk) {
         {"turni.json", turni}, {"rotazioni.json", rotazioni}, {"servizi_fissi.json", servizi_fissi},
         {"assegnazioni.json", assegnazioni}, {"blocchi.json", blocchi}, {"profili_elenchi.json", profili_elenchi},
         {"elenco_utenti.json", elenco_utenti}, {"profili_schede.json", profili_schede}, {"schede_servizi.json", schede_servizi},
-        {"stradari.json", stradari}, {"giri.json", giri}};
+        {"stradari.json", stradari}, {"giri.json", giri}, {"schede_ditta.json", schede_ditta}};
     for (const auto& [nome, f] : conversioni)
         if (file == nome) return f(d, pk);
     throw std::logic_error("file del formato senza conversione: " + file);

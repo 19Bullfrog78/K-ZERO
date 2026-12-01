@@ -1,0 +1,670 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - posti_liberi, versione 2",
+  "description": "Uscita di 'kzero posti-liberi --formato json' (K-028): per ogni versione di scheda, giro, giorni della settimana e periodo, chi e' a bordo (secondo la scheda e secondo i punti), i posti del mezzo della scheda, il limite dell'azienda, i posti liberi (tutti e due e il piu' prudente, per la Provincia) e lo stato; poi gli avvisi. Il programma non cambia la scheda e non sceglie. I nomi solo con --includi-dati-personali, entro i permessi; dalla versione 2 (K-029) anche le schede della ditta accettate (origine 'ditta', senza Nr) e, per il limite del servizio, se vale attraverso il legame.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "dal",
+    "al",
+    "scheda",
+    "versioni",
+    "problemi"
+  ],
+  "properties": {
+    "schema": {
+      "const": "posti_liberi"
+    },
+    "schema_versione": {
+      "const": 2
+    },
+    "comando": {
+      "const": "posti-liberi"
+    },
+    "dal": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "al": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "scheda": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "versioni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda",
+          "id",
+          "origine",
+          "nr",
+          "versione",
+          "verso",
+          "servizio",
+          "dal",
+          "al",
+          "mezzo",
+          "numeri_che_non_tornano",
+          "giri"
+        ],
+        "properties": {
+          "scheda": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "nr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Il Nr del committente; null per una scheda della ditta."
+          },
+          "versione": {
+            "type": "integer"
+          },
+          "verso": {
+            "enum": [
+              "andata",
+              "ritorno"
+            ]
+          },
+          "servizio": {
+            "type": "string"
+          },
+          "dal": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "al": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "mezzo": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stato",
+              "scritto",
+              "codice",
+              "targa",
+              "posti",
+              "posti_in_piedi"
+            ],
+            "properties": {
+              "stato": {
+                "enum": [
+                  "riconosciuto",
+                  "non_scritto",
+                  "non_riconosciuto",
+                  "non_piu_nel_pacchetto"
+                ]
+              },
+              "scritto": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "codice": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "targa": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "posti": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "posti_in_piedi": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "numeri_che_non_tornano": {
+            "type": "boolean"
+          },
+          "giri": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giro",
+                "partenza",
+                "arrivo",
+                "prima_riga",
+                "ultima_riga",
+                "senza_scuola",
+                "periodi"
+              ],
+              "properties": {
+                "giro": {
+                  "type": "integer"
+                },
+                "partenza": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2}:[0-9]{2}$"
+                },
+                "arrivo": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2}:[0-9]{2}$"
+                },
+                "prima_riga": {
+                  "type": "integer"
+                },
+                "ultima_riga": {
+                  "type": "integer"
+                },
+                "senza_scuola": {
+                  "type": "boolean"
+                },
+                "periodi": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "giorni_settimana",
+                      "dal",
+                      "al",
+                      "giorni",
+                      "a_bordo",
+                      "utenti",
+                      "altre_schede",
+                      "posti",
+                      "limite",
+                      "capienza",
+                      "liberi",
+                      "stato",
+                      "motivo",
+                      "scelta"
+                    ],
+                    "properties": {
+                      "giorni_settimana": {
+                        "description": "I giorni della settimana uniti (stesso risultato, stesse settimane: D9).",
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "lunedi",
+                            "martedi",
+                            "mercoledi",
+                            "giovedi",
+                            "venerdi",
+                            "sabato",
+                            "domenica"
+                          ]
+                        }
+                      },
+                      "dal": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "al": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "giorni": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      },
+                      "a_bordo": {
+                        "description": "Chi e' a bordo (il massimo sui tratti del giro): secondo la scheda e secondo i punti (null senza l'elenco del committente); attivi, sbloccati, doppie, accompagnatore e da altre schede nel tratto piu' carico.",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "scheda",
+                          "punti",
+                          "attivi",
+                          "sbloccati",
+                          "doppie",
+                          "accompagnatore",
+                          "altre_schede",
+                          "con_diritto",
+                          "prudente",
+                          "prudente_da",
+                          "forse_incompleto",
+                          "schede_sconosciute"
+                        ],
+                        "properties": {
+                          "scheda": {
+                            "type": "integer"
+                          },
+                          "punti": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "attivi": {
+                            "type": "integer"
+                          },
+                          "sbloccati": {
+                            "type": "integer"
+                          },
+                          "doppie": {
+                            "type": "integer"
+                          },
+                          "accompagnatore": {
+                            "type": "integer"
+                          },
+                          "altre_schede": {
+                            "type": "integer"
+                          },
+                          "con_diritto": {
+                            "type": "integer",
+                            "description": "Il piu' prudente tra la scheda e i punti senza sbloccati e doppie."
+                          },
+                          "prudente": {
+                            "type": "integer",
+                            "description": "Il piu' prudente tra la scheda e i punti (il numero per la Provincia)."
+                          },
+                          "prudente_da": {
+                            "enum": [
+                              "scheda",
+                              "punti",
+                              "uguali"
+                            ]
+                          },
+                          "forse_incompleto": {
+                            "type": "boolean"
+                          },
+                          "schede_sconosciute": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "utenti": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "attivi",
+                          "sbloccati",
+                          "doppie"
+                        ],
+                        "properties": {
+                          "attivi": {
+                            "description": "Codici degli utenti dell'elenco; il nome solo con --includi-dati-personali (entro i permessi), altrimenti null.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "utente_elenco",
+                                "nome"
+                              ],
+                              "properties": {
+                                "utente_elenco": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "sbloccati": {
+                            "description": "Codici degli utenti dell'elenco; il nome solo con --includi-dati-personali (entro i permessi), altrimenti null.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "utente_elenco",
+                                "nome"
+                              ],
+                              "properties": {
+                                "utente_elenco": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "doppie": {
+                            "description": "Codici degli utenti dell'elenco; il nome solo con --includi-dati-personali (entro i permessi), altrimenti null.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "utente_elenco",
+                                "nome"
+                              ],
+                              "properties": {
+                                "utente_elenco": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "altre_schede": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "scheda",
+                            "persone",
+                            "coincidenza"
+                          ],
+                          "properties": {
+                            "scheda": {
+                              "type": "string"
+                            },
+                            "persone": {
+                              "type": "integer"
+                            },
+                            "coincidenza": {
+                              "type": "boolean"
+                            }
+                          }
+                        }
+                      },
+                      "posti": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "a_sedere",
+                          "in_piedi_ammessi",
+                          "in_piedi_servirebbero",
+                          "in_piedi"
+                        ],
+                        "properties": {
+                          "a_sedere": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "in_piedi_ammessi": {
+                            "type": "integer"
+                          },
+                          "in_piedi_servirebbero": {
+                            "type": "boolean"
+                          },
+                          "in_piedi": {
+                            "description": "Con in_piedi_servirebbero: ammessi o perche' no.",
+                            "enum": [
+                              null,
+                              "ammessi",
+                              "nessuna_regola",
+                              "mezzo_senza_posti_in_piedi",
+                              "grado",
+                              "durata",
+                              "km",
+                              "km_non_noti",
+                              "uso_del_mezzo"
+                            ]
+                          }
+                        }
+                      },
+                      "limite": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "posti",
+                              "livello",
+                              "servizio",
+                              "dal",
+                              "al",
+                              "riferimento",
+                              "attraverso_il_legame"
+                            ],
+                            "properties": {
+                              "posti": {
+                                "type": "integer"
+                              },
+                              "livello": {
+                                "enum": [
+                                  "giro",
+                                  "servizio",
+                                  "mezzo"
+                                ]
+                              },
+                              "servizio": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "dal": {
+                                "type": "string",
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                              },
+                              "al": {
+                                "oneOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                                  }
+                                ]
+                              },
+                              "riferimento": {
+                                "type": "string"
+                              },
+                              "attraverso_il_legame": {
+                                "type": "boolean",
+                                "description": "K-029 (D5): il limite del servizio vale per una scheda della ditta attraverso il legame."
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "capienza": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "liberi": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "scheda",
+                          "punti",
+                          "prudente",
+                          "di_cui_in_piedi"
+                        ],
+                        "properties": {
+                          "scheda": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "punti": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "prudente": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "di_cui_in_piedi": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "stato": {
+                        "enum": [
+                          "dentro",
+                          "da_decidere",
+                          "deciso",
+                          "grave",
+                          "non_calcolabili"
+                        ]
+                      },
+                      "motivo": {
+                        "enum": [
+                          null,
+                          "attivi_oltre_il_limite",
+                          "sbloccati_o_doppie_oltre_il_limite",
+                          "oltre_i_posti_del_mezzo"
+                        ]
+                      },
+                      "scelta": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "strada",
+                              "mezzo",
+                              "dal",
+                              "al",
+                              "riferimento",
+                              "data",
+                              "utente",
+                              "vale"
+                            ],
+                            "properties": {
+                              "strada": {
+                                "enum": [
+                                  "secondo_giro",
+                                  "mezzo_piu_grande",
+                                  "salgono_tutti"
+                                ]
+                              },
+                              "mezzo": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "dal": {
+                                "type": "string",
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                              },
+                              "al": {
+                                "oneOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                                  }
+                                ]
+                              },
+                              "riferimento": {
+                                "type": "string"
+                              },
+                              "data": {
+                                "type": "string",
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                              },
+                              "utente": {
+                                "type": "string"
+                              },
+                              "vale": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "origine": {
+            "enum": [
+              "committente",
+              "ditta"
+            ],
+            "description": "Una scheda del committente (schede_servizi.json) o della ditta (schede_ditta.json, K-029)."
+          }
+        }
+      }
+    },
+    "problemi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "livello",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string",
+            "pattern": "^K-CTR-[0-9]{3}$"
+          },
+          "livello": {
+            "enum": [
+              "errore",
+              "avviso"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

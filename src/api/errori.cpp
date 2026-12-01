@@ -97,6 +97,9 @@ const std::vector<DefinizioneErrore>& catalogo_errori() {
             {Errore::NonFrequentaNonAmmesso, "K-ERR-058", CodiceUscita::ErroreParametri, "Periodo \"non frequenta\" non ammesso"},
             {Errore::LimitePostiNonAmmesso, "K-ERR-059", CodiceUscita::ErroreParametri, "Limite dei posti non ammesso"},
             {Errore::SceltaGiroNonAmmessa, "K-ERR-060", CodiceUscita::ErroreParametri, "Scelta sul giro non ammessa"},
+            {Errore::SchedaDittaNonAmmessa, "K-ERR-061", CodiceUscita::ErroreParametri, "Scheda della ditta non ammessa"},
+            {Errore::StatoSchedaNonAmmesso, "K-ERR-062", CodiceUscita::ErroreParametri, "Passaggio di stato non ammesso"},
+            {Errore::LegameNonAmmesso, "K-ERR-063", CodiceUscita::ErroreParametri, "Legame o scelta non ammessi"},
         };
         std::sort(c.begin(), c.end(), [](const DefinizioneErrore& a, const DefinizioneErrore& b) {
             return a.codice < b.codice;

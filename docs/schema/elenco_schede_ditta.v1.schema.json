@@ -1,0 +1,306 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - elenco_schede_ditta, versione 1",
+  "description": "Uscita di 'kzero schede-ditta' con --formato json (K-029): le schede della ditta, con il contratto, da dove vengono, i legami, le scelte e, per ogni versione, la storia degli stati e i giorni in cui conta (solo le accettate).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "schede"
+  ],
+  "properties": {
+    "schema": {
+      "const": "elenco_schede_ditta"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "const": "schede-ditta"
+    },
+    "schede": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda",
+          "nome",
+          "contratto",
+          "committente",
+          "origine",
+          "legami",
+          "scelte",
+          "versioni"
+        ],
+        "properties": {
+          "scheda": {
+            "type": "string"
+          },
+          "nome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contratto": {
+            "type": "string"
+          },
+          "committente": {
+            "type": "string"
+          },
+          "origine": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "scheda",
+                  "versione",
+                  "da"
+                ],
+                "properties": {
+                  "scheda": {
+                    "type": "string"
+                  },
+                  "versione": {
+                    "type": "integer"
+                  },
+                  "da": {
+                    "enum": [
+                      "committente",
+                      "ditta"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "legami": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheda",
+                "id",
+                "dal",
+                "al"
+              ],
+              "properties": {
+                "scheda": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "dal": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  ]
+                },
+                "al": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "scelte": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheda",
+                "dal",
+                "vale"
+              ],
+              "properties": {
+                "scheda": {
+                  "type": "string"
+                },
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "vale": {
+                  "enum": [
+                    "ditta",
+                    "committente"
+                  ]
+                }
+              }
+            }
+          },
+          "versioni": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "versione",
+                "stato",
+                "stati",
+                "da_versione",
+                "conta",
+                "fuori_dai_conti"
+              ],
+              "properties": {
+                "versione": {
+                  "type": "integer"
+                },
+                "stato": {
+                  "enum": [
+                    "bozza",
+                    "mandata",
+                    "accettata",
+                    "respinta",
+                    "ritirata"
+                  ]
+                },
+                "stati": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "stato",
+                      "data",
+                      "riferimento",
+                      "utente",
+                      "come",
+                      "vale_dal"
+                    ],
+                    "properties": {
+                      "stato": {
+                        "enum": [
+                          "bozza",
+                          "mandata",
+                          "accettata",
+                          "respinta",
+                          "ritirata"
+                        ]
+                      },
+                      "data": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "riferimento": {
+                        "type": "string"
+                      },
+                      "utente": {
+                        "type": "string"
+                      },
+                      "come": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "vale_dal": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                          }
+                        ]
+                      },
+                      "a_chi": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Mandata: a chi (dato personale: null senza --includi-dati-personali)."
+                      }
+                    }
+                  }
+                },
+                "da_versione": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "conta": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "dal",
+                        "al"
+                      ],
+                      "properties": {
+                        "dal": {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        },
+                        "al": {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "fuori_dai_conti": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "dal",
+                      "al",
+                      "vale"
+                    ],
+                    "properties": {
+                      "dal": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "al": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "vale": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

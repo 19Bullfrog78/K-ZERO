@@ -92,6 +92,9 @@ enum class Errore {
     NonFrequentaNonAmmesso,  // K-027: un periodo "non frequenta" che non si puo' scrivere (kzero non-frequenta)
     LimitePostiNonAmmesso,   // K-028: un limite dei posti che non si puo' scrivere (kzero limite-posti)
     SceltaGiroNonAmmessa,    // K-028: una scelta per un giro che non si puo' scrivere (kzero scelta-giro)
+    SchedaDittaNonAmmessa,   // K-029: una scheda della ditta che non si puo' scrivere o cambiare (kzero nuova-scheda-ditta, cambia-...)
+    StatoSchedaNonAmmesso,   // K-029: un passaggio di stato non ammesso (kzero stato-scheda-ditta)
+    LegameNonAmmesso,        // K-029: un legame o una scelta non ammessi (kzero lega-scheda-ditta, quale-vale)
 };
 
 struct DefinizioneErrore {

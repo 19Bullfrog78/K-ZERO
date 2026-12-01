@@ -56,7 +56,7 @@ int card_occurrence(const Card& k, std::size_t row) {
 int card_boarding(const CardStop& s) { return s.boarding - (s.escort == AssistantMove::Boards ? 1 : 0); }
 int card_alighting(const CardStop& s) { return s.alighting - (s.escort == AssistantMove::Alights ? 1 : 0); }
 
-PointsCalendar::PointsCalendar(const Package& p, const Index& idx) : idx_(idx) {
+PointsCalendar::PointsCalendar(const Package& p, const Index& idx) : idx_(idx), conti_(p) {
     // D4: i giorni di scuola sono i giorni dei calendari di base delle schede della scuola (la parola che il committente scrive sulla
     // scheda, es. SCOLASTICO, MATERNA), per il committente.
     for (const ServiceCard& s : p.service_cards)
@@ -67,6 +67,7 @@ PointsCalendar::PointsCalendar(const Package& p, const Index& idx) : idx_(idx) {
 
 bool PointsCalendar::runs(const CardVersion& v, Day d) const {
     if (d < v.valid.from || d > v.valid.to) return false;
+    if (!conti_.counts(v, d)) return false;   // K-029: sostituita da una scheda della ditta, o fuori per una scelta
     const auto k = std::make_pair(&v, d);
     const auto it = gira_.find(k);
     if (it != gira_.end()) return it->second;
@@ -569,7 +570,16 @@ private:
                     continue;
                 }
                 if (!cal_.runs(*v, d)) {
-                    if (viaggia == Travel::Yes) add(Check::PointsNotValid, 1, r->src, {user_param(u), tr, sp, number_param("versione", v->number), days_param("giorni", d)});
+                    if (viaggia != Travel::Yes) continue;
+                    // K-029: la scheda del committente sostituita da una scheda della ditta (4), la scheda della ditta fuori per una scelta (5).
+                    if (const ServiceCard* x = s.company() ? nullptr : cal_.counting().replaced_by(s, d))
+                        add(Check::PointsNotValid, 4, r->src, {user_param(u), tr, sp, ref_param("ditta", Element::ServiceCard, x->code), days_param("giorni", d)});
+                    else if (const CompanyCardWhich* w = s.company() ? cal_.counting().out_by_choice(s, d) : nullptr) {
+                        const ServiceCard* c = cal_.counting().client_card(w->card_id);
+                        add(Check::PointsNotValid, 5, r->src,
+                            {user_param(u), tr, sp, ref_param("committente", Element::ServiceCard, c ? c->code : w->card_id), days_param("giorni", d)});
+                    } else
+                        add(Check::PointsNotValid, 1, r->src, {user_param(u), tr, sp, number_param("versione", v->number), days_param("giorni", d)});
                     continue;
                 }
                 const auto g = giorni_.find(v);

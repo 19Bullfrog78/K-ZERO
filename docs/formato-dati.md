@@ -60,6 +60,7 @@ Solo il manifesto e' obbligatorio; un file che manca vuol dire "nessun elemento 
 | `schede_servizi.json` | no | (K-021) Registro delle schede dei servizi lette: le versioni di ogni scheda, con la copia letta e gli elementi fatti dalla scheda |
 | `stradari.json` | no | (K-027) Stradari delle aziende: per ogni via il punto di raccolta degli utenti che abitano li', per tutti, per un grado o per una scuola |
 | `giri.json` | no | (K-028) Decisioni dell'azienda sui giri delle schede: i limiti dei posti (per mezzo, per servizio del committente, per giro) e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti) |
+| `schede_ditta.json` | no | (K-029) Schede della ditta: le schede che la ditta scrive a mano (da zero o copiando una scheda), dentro un contratto, con gli stati di ogni versione, i legami con le schede del committente di cui prendono il posto e le scelte tra due schede legate |
 
 Un file con un nome diverso da questi non viene letto (avviso K-CTR-008): di solito e' un nome scritto male.
 
@@ -1480,7 +1481,7 @@ senza i campi nuovi: gli sblocchi di prima valgono "sempre").
 | `...sblocchi[].chi` | no | personale | (versione 3) Sblocco a voce: chi l'ha detto (spesso il nome di una persona: nella cassaforte) |
 | `elenchi[].utenti[].punti[]` | no | comune | (versione 3, K-027) Per ogni `tratta` della nostra azienda la `storia` dei punti (sotto, "Punti degli utenti") |
 | `...punti[].storia[]` | si' | comune | Le voci, in ordine di `dal`: `dal`, `data` (scritta dall'utente di K-Zero), `riferimento`, `origine` (`proposta` confermata o `a_mano`), `fonte` (con la proposta: `fermata_indicata` o `stradario`), `consenso` (doppia tratta), `regole[]` (vuoto = da quel giorno nessun punto), `sostituita` (`data` e `riferimento` della voce che l'ha sostituita) |
-| `...storia[].regole[]` | si' | comune | `scheda` (l'ID della scheda, mai il Nr), `luogo` e `volta` (il passaggio), `versione` (quella su cui si e' confermato), `giorni` (manca = sempre) |
+| `...storia[].regole[]` | si' | comune | `scheda` (l'ID della scheda, mai il Nr; dal K-029 anche il codice di una scheda della ditta), `luogo` e `volta` (il passaggio), `versione` (quella su cui si e' confermato), `giorni` (manca = sempre) |
 | `elenchi[].utenti[].non_frequenta[]` | no | comune | (versione 3, K-027) I periodi in cui l'utente non usa il servizio: `dal`, `al` (manca = senza fine), `tratte` (manca = tutte quelle della nostra azienda), `motivo` (`famiglia`, `altro_mezzo`, `assente`, `altro`), `riferimento` (chi l'ha detto), `data` |
 | `...non_frequenta[].nota` | no | personale | Una nota facoltativa |
 | `elenchi[].utenti[].fuori_elenco` | no | comune | `true` = non e' piu' nell'elenco del committente, resta solo per uno sblocco |
@@ -1957,7 +1958,7 @@ scheda e nessun giro e' deciso. Schema: [docs/schema/giri.v1.schema.json](schema
 | `scelte[].giro` | si' | comune | Il giro (sotto) |
 | `scelte[].strada` | si' | comune | `secondo_giro`, `mezzo_piu_grande` (con `mezzo` facoltativo: un mezzo dell'azienda o in prestito a lei, non ipotetico, con abbastanza posti), `salgono_tutti` (per ora salgono tutti: mai oltre i posti del mezzo) |
 | `scelte[].dal`, `al`, `riferimento`, `data`, `utente` | si' (`al` no) | comune | Il periodo, il riferimento, la data scritta e l'utente di K-Zero che l'ha scritta (il codice: D4) |
-| `...giro` | | comune | `scheda` (l'ID del committente, mai il Nr), `giro` (da 1), `versione` (quella su cui e' stato scritto) e `giri` (quanti giri aveva): in un'altra versione e' lo stesso giro solo con lo stesso numero di giri, altrimenti un avviso (K-CTR-198) e **mai riagganciato** (come il passaggio dei punti del K-027) |
+| `...giro` | | comune | `scheda` (l'ID del committente, mai il Nr; dal K-029 anche il codice di una scheda della ditta), `giro` (da 1), `versione` (quella su cui e' stato scritto) e `giri` (quanti giri aveva): in un'altra versione e' lo stesso giro solo con lo stesso numero di giri, altrimenti un avviso (K-CTR-198) e **mai riagganciato** (come il passaggio dei punti del K-027) |
 
 **Chi vince**: giorno per giorno il limite piu' preciso, giro, poi servizio, poi mezzo (come chi fa un turno); a pari livello il piu' basso.
 Senza limite valgono i posti del mezzo. La capienza di un giro e' il limite, mai oltre i posti ammessi quel giro (a sedere, piu' in piedi
@@ -1988,6 +1989,131 @@ versione 1](schema/decisione_giro.v1.schema.json)):
    `da_decidere` (oltre il limite, K-CTR-194; o, con gli sbloccati e le doppie, K-CTR-196: salgono solo sugli avanzi), `deciso` (c'e' una
    scelta), `dentro`, `non_calcolabili`. "Per ora salgono tutti" non vale oltre i posti del mezzo.
 I giorni della settimana con lo stesso risultato e le stesse settimane stanno in una riga sola (D9).
+
+### schede_ditta.json
+
+(K-029) Le **schede della ditta**: la ditta scrive a mano le sue schede, per proporle al committente o perche' il committente (un privato, un
+comune, una scuola) non manda schede. Ogni committente lavora in modo diverso (firme, mail, telefono, moduli, niente): K-Zero non suppone
+nessuno di questi modi, e **decide sempre l'utente, a mano, con la data, il riferimento e il suo codice**. Lo scrivono solo i comandi
+(`kzero nuova-scheda-ditta`, `cambia-scheda-ditta`, `stato-scheda-ditta`, `lega-scheda-ditta`, `quale-vale`, `togli-scheda-ditta`, sotto);
+facoltativo. Schema: [docs/schema/schede_ditta.v1.schema.json](schema/schede_ditta.v1.schema.json). Il registro del committente
+(`schede_servizi.json`) non lo scrive mai nessun comando della ditta, e la lettura delle schede del committente non tocca mai le schede della
+ditta.
+
+| Campo | Obbl. | Classe | Significato |
+|---|---|---|---|
+| `ultimo_numero` | si' | comune | Il numero dell'ultimo codice dato (`SD-000001` = 1): i codici non si riusano mai |
+| `schede[].codice` | si' | comune | `SD-000001`, dato dal programma in ordine. Fa anche da **ID** della scheda nei punti degli utenti (`regole[].scheda`) e nei giri (`giri.json`): una scheda del committente con l'ID uguale si ferma nella lettura (K-CTR-160 variante 51), e in `kzero controlla` e' un errore (K-CTR-202) |
+| `schede[].nome` | no | comune | Un nome scelto dall'utente (testo comune, senza nomi di persone: entra nell'avviso sui nomi liberi) |
+| `schede[].contratto` | si' | comune | Il contratto, come per ogni servizio: il committente (un ente o un privato) e l'azienda vengono da li'. Il modello dei servizi e dei contratti non cambia |
+| `schede[].origine` | no | comune | Copiata da: `da` (`committente` o `ditta`), `scheda`, `id` (del committente), `versione`, la data, il riferimento e l'utente. **Un fatto, non un legame** |
+| `schede[].legami[]` | no | comune | Le schede del committente di cui prende il posto (sotto): `scheda` (l'ID), `dal` e `al` (scritto o tolto su una scheda gia' accettata), `versione_nota`, la data, il riferimento, l'utente |
+| `schede[].scelte[]` | no | comune | Quale vale tra due schede legate negli stessi giorni (sotto): `scheda` (l'ID), `dal`, `vale` (`ditta` o `committente`), `versione_nota`, la data, il riferimento, l'utente |
+| `schede[].versioni[].numero`, `da_versione` | si' (`da_versione` no) | comune | Il numero (mai ridato, anche dopo un togli) e, per una versione aperta dopo un'altra, di quale e' la copia |
+| `...versioni[].stati[]` | si' | comune | La storia degli stati, in ordine (la prima e' la bozza): `stato`, `data` (scritta dall'utente di K-Zero), `riferimento`, `utente`, `come` (mandata, accettata, respinta: testo libero, es. "mail", "documento firmato", "a voce"), `vale_dal` (accettata) |
+| `...stati[].a_chi` | no | personale | Mandata: a chi (spesso il nome di una persona, D8 dell'arbitro): nella cassaforte |
+| `...versioni[].modifiche[]` | no | comune | Le modifiche fatte in bozza: la data, il riferimento, l'utente e **quali** cose sono cambiate (mai i valori; "dati_particolari" per il tipo e le caselle) |
+| `...versioni[].dal`, `al`, `al_prima`, `tolte[]`, `sostituita_da` | no | comune | Solo da accettata: i giorni in cui conta (dal giorno da cui vale alla fine, accorciata da una versione accettata dopo), la fine di prima, le versioni accettate che ha tolto dai conti, o da quale versione e' stata tolta |
+| `...versioni[].elementi` | no | comune | Solo da accettata: servizio, gruppo, corsa e calendario fatti dalla versione (`S-SD-000001`, `G-`, `C-`, `CAL-`, poi `-V2`...) |
+| `...versioni[].scheda` | si' | comune | Il contenuto, con la stessa forma della copia di una scheda del committente (sotto) |
+| `...scheda.tipo`, `individualizzato`, `attrezzato`, `disabili` | no | particolare | Come nel registro del committente (K-024) |
+| `tolte[]` | no | comune | Le versioni tolte con `kzero togli-scheda-ditta`: `scheda`, `versioni[]`, `riferimento`, `data` |
+
+**La forma della scheda** e' quella della copia di una scheda del committente, senza Nr e senza le parole del profilo: `verso` (andata,
+ritorno), `momento` (facoltativo), `scuole` (almeno una scuola o centro, D10), `attivazione` e `disattivazione` (il periodo), `giorni`,
+`calendario_base` (il codice del calendario), `forma_cadenza` (`giorni_segnati` o `date_elencate`, con le `date`), `interruzioni`, il
+`mezzo` (facoltativo: un mezzo dell'azienda del contratto o in prestito a lei in tutti i giorni del periodo, mai ipotetico; senza mezzo i
+posti sono "non calcolabili", K-CTR-192, mai inventati), la `liberta_oraria` del servizio, le `fermate` in ordine (orario, luogo, `riconosciuto`
+= `scuola`, `casa` o `luogo`, salgono e scendono con l'accompagnatore compreso, km pieni e vuoti scritti sulla riga, accompagnatore). **I
+totali li calcola il programma** (Totali alunni = somma delle salite, km = somma dei km scritti, Tot Giorni = i giorni del calendario). Una
+scheda della ditta che non torna **non si scrive**: le stesse regole della lettura delle schede del committente, in una regola sola
+(`card_content_fault`): almeno due righe, la riga di ogni scuola (tranne la coincidenza del K-023), orari che non tornano indietro,
+l'accompagnatore, nessuno scende se non e' a bordo, alla fine nessuno a bordo, interruzioni e date dentro il periodo, i disabili non piu' delle
+persone.
+
+**Come si crea.** `kzero nuova-scheda-ditta <pacchetto> --contratto CT [--copia SCHEDA [--versione N]] --riferimento ... --data ... --utente U
+[--scrivi <pacchetto>]`: da zero (tutti i valori sull'ingresso standard), oppure copiando una versione di una scheda del committente o di
+un'altra scheda della ditta. La copia e' **indipendente** (cambiarla non tocca mai l'originale) e scrive da dove viene; l'uscita **suggerisce**
+il legame con la scheda del committente copiata, ma non lo scrive mai. La versione 1 nasce in **bozza**.
+
+**I valori sull'ingresso standard** (come il K-020: mai come argomenti; una riga per valore, `campo: valore`, al massimo 64 righe di 8.192 byte;
+scritti male: K-ERR-050). I codici sono quelli del pacchetto, nessuna parola di un committente: `nome`, `verso: andata|ritorno`, `momento`,
+`scuole: SC-A, SC-B`, `periodo: AAAA-MM-GG AAAA-MM-GG`, `cadenza: giorni_segnati|date_elencate`, `giorni: lunedi, martedi`, `date:
+AAAA-MM-GG, ...`, `interruzioni: AAAA-MM-GG AAAA-MM-GG; ...` (o `nessuna`), `calendario: CODICE`, `mezzo: CODICE|nessuno`, `liberta:
+libera|fissa [minuti]`, `tipo: scolastico / studenti` (con `altro: descrizione`), `individualizzato: si|no`, `attrezzato: si|no`, `disabili:
+N|non scritto`, e le fermate intere `fermata: HH:MM / LUOGO [/ sale N] [/ scende N] [/ km N] [/ km vuoti N] [/ accompagnatore sale|scende]`
+(il luogo e' un luogo o una scuola). **A pezzi** (`kzero cambia-scheda-ditta`), le fermate indicate come il passaggio dei punti, LUOGO[/VOLTA]
+(la volta solo se il luogo c'e' piu' volte), sempre com'erano **prima** del comando: `togli fermata: RIF`, `aggiungi fermata dopo RIF:
+<fermata>` (o `prima`), `sposta fermata: RIF dopo|prima RIF`, `orario: RIF HH:MM`, `salgono: RIF N`, `scendono: RIF N`, `km: RIF pieni|vuoti
+N|-`, `accompagnatore: RIF sale|scende|nessuno`. Le fermate intere non vanno insieme alle modifiche a pezzi; due righe sulla stessa fermata che si
+contraddicono sono un errore (K-ERR-061).
+
+**Gli stati** (`kzero stato-scheda-ditta --stato ...`; ogni passaggio con `--data`, mai prima della data dello stato di prima, `--riferimento`
+e l'utente):
+
+| da \ a | mandata | accettata | respinta | ritirata |
+|---|---|---|---|---|
+| bozza | si' | si' (accordo a voce, committente che non manda schede) | no | si' |
+| mandata | no | si' | si' | si' |
+| accettata, respinta, ritirata | no | no | no | no |
+
+Mandata: `come: ...` e `a chi: ...` sull'ingresso; accettata: `--dal` (da quando vale, dentro il periodo della scheda; anche prima della data
+della decisione, mai di base: l'anteprima dice quante giornate cambiano, D1) e `come: ...`. **Respinta e ritirata sono finali per la
+versione, non per la scheda**: dopo si apre una versione nuova della stessa scheda (stesso codice) con `kzero cambia-scheda-ditta`, copia
+dell'ultima versione (anche respinta o ritirata) o, con `--versione N`, di un'altra; una copia nuova (un codice nuovo) solo per una scheda
+diversa. **Una versione aperta alla volta** (in bozza o mandata). Una versione in **bozza** si cambia; una **mandata** no (e' quello che il
+committente ha visto, D2): `kzero cambia-scheda-ditta` la rifiuta e dice i due passi (ritirata, poi una versione nuova). Una scheda
+**accettata** cambia o finisce solo con una versione nuova (accettata da un giorno: la versione accettata che vale il giorno prima finisce il
+giorno prima, quelle da quel giorno in poi escono dai conti, **i giorni prima non cambiano mai**) o con `kzero togli-scheda-ditta` (scritta per
+errore). I passaggi impossibili sono errori (K-ERR-062), mai corretti da soli; `--togli` toglie l'ultimo stato scritto per errore. **Nessuno
+stato cambia da solo**: nemmeno quando il committente manda una scheda uguale alla proposta.
+
+**I conti delle schede** (una regola sola, `CardCounting` nel nucleo): per ogni versione di ogni scheda, del committente e della ditta, i
+giorni in cui conta. Una versione della ditta conta **solo da accettata**, dal giorno da cui vale alla sua fine; bozza, mandata, respinta,
+ritirata **mai** (sono visibili in `kzero schede-ditta` con lo stato). Una versione del committente conta nei giorni in cui vale nel registro,
+**meno** quelli in cui una scheda della ditta accettata e legata ne prende il posto. La usano tutti: i punti degli utenti (K-027), i posti (K-028),
+i controlli, gli elementi, il riepilogo. Gli **elementi** (servizio, gruppo, corsa, calendario) di una versione della ditta ci sono solo da
+accettata; la scheda del committente sostituita tiene i suoi, e nel calendario prende una **sospensione** con il motivo fisso "Sostituita dalla
+scheda della ditta SD-..." nei giorni sostituiti (la scheda della ditta fuori per una scelta: "Fuori dai conti: vale la scheda del committente
+..."); solo queste sospensioni si riscrivono quando cambiano i conti (K-CTR-170 le confronta). **I turni non cambiano da soli**: la corsa della
+ditta e' "corsa senza turno" (K-CTR-080) finche' una persona non la mette in un turno.
+
+**Il legame** (`kzero lega-scheda-ditta --scheda SD --committente SCHEDA [--dal] [--togli]`): "questa scheda della ditta prende il posto di
+quella scheda del committente", sempre scritto a mano, **mai indovinato** (ne' dal Nr, ne' dagli orari, ne' dal mezzo): solo con una scheda del
+committente dello stesso committente, della stessa azienda e dello stesso verso (D11). **Senza legame la scheda della ditta e' un giro in piu'**
+(contano tutte e due; copiata e negli stessi giorni del suo originale: l'avviso K-CTR-203). Uno a piu' (un giro diviso in due schede della ditta):
+due schede con il legame alla stessa scheda del committente; piu' a uno (giri uniti): una scheda con piu' legami. Su una scheda in bozza o
+mandata il legame vale da quando sara' accettata: **accettarla e' la scelta esplicita** che dal giorno da cui vale prende il posto della scheda
+del committente, che **non cambia mai** ed esce dai conti in quei giorni (l'anteprima lo dice, con gli utenti che hanno il punto sulla scheda
+che esce: il programma non li sposta). Su una scheda gia' accettata il legame vuole `--dal`. L'uscita mostra le differenze tra le due schede
+(fermata per fermata).
+
+**Due schede legate negli stessi giorni** (`kzero quale-vale --scheda SD --committente SCHEDA --dal ...`, `vale: ditta|committente`
+sull'ingresso). Ogni scelta esplicita (accettare, legare una scheda accettata, scegliere) ricorda l'ultima versione della scheda del committente
+che si conosceva (`versione_nota`). Una versione **nuova** della scheda del committente, letta dopo, che vale in giorni in cui la scheda della
+ditta conta: **mai contate tutte e due, mai una scelta automatica**; fino alla scelta resta nei conti quella gia' in vigore, la scheda della
+ditta, e l'avviso K-CTR-201 lo dice (anche nell'uscita di `kzero leggi-schede`). "Vale il committente" dal giorno Z toglie dai conti tutta la
+scheda della ditta (e tornano le schede del committente di cui prendeva il posto); "vale la ditta" conferma. I giorni prima di Z non cambiano.
+
+**Punti e posti.** I punti degli utenti (K-027) valgono tra l'elenco di un committente e le schede **dello stesso committente** con il contratto
+della ditta della tratta: anche quelle della ditta accettate (nessuna regola "solo schede del committente" c'era da togliere: cambia solo che
+conta la versione nei conti). Un punto su una scheda non accettata non si scrive (D4: un punto nuovo chiuderebbe quello di prima). I posti (K-028)
+con le stesse regole: il limite per servizio del committente vale per una scheda della ditta **attraverso il legame** (le schede di cui prende il
+posto sono di quel servizio, D5), e l'uscita lo dice sempre.
+
+**Il riepilogo da copiare** (`kzero riepilogo-scheda <pacchetto> --scheda SCHEDA [--versione N] [--confronta SCHEDA [--versione-confronto N]]
+[--dal --al]`, uscita [riepilogo_scheda versione 1](schema/riepilogo_scheda.v1.schema.json)), per una scheda della ditta o del committente:
+verso, giorni, periodo, mezzo; le fermate con orario, salgono e scendono; per giro a bordo e posti liberi; stato e legame; con `--confronta` solo
+cosa cambia (le fermate allineate per luogo, in ordine: aggiunte, tolte, spostate, orari, numeri, km). Con `--includi-dati-personali` sotto ogni
+fermata gli utenti con il punto li' (nome, via, scuola, tratta); per una versione non accettata e legata quelli con il punto nello stesso luogo
+sulle schede del committente legate, "ora su ...: non spostato" (D4: solo calcolato, niente scritto). Per una versione non accettata i giri e i
+posti "come se fosse accettata" dal primo giorno del suo periodo (D6), **mai** nel resoconto dei posti liberi ne' in `kzero controlla`. Un
+testo semplice, da incollare in una mail: **nessun invio, nessun modulo, nessun testo di mail scritto dal programma**.
+
+Uscite: [scheda_ditta versione 1](schema/scheda_ditta.v1.schema.json) (i comandi che scrivono), [elenco_schede_ditta versione
+1](schema/elenco_schede_ditta.v1.schema.json) (`kzero schede-ditta`), riepilogo_scheda versione 1; dal K-029 [posti_liberi versione
+2](schema/posti_liberi.v2.schema.json) e [confronto_schede versione 2](schema/confronto_schede.v2.schema.json) (l'origine della scheda e il Nr
+vuoto per la ditta; le versioni 1 tra quelle non piu' prodotte).
 
 ## Ricerca dei luoghi per nome o codice esterno
 

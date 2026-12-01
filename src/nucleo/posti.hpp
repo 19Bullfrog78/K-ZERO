@@ -59,8 +59,9 @@ SeatsVehicle card_vehicle_state(const CardVersion& v, const Index& idx, const Ve
 // Il limite e la scelta riguardano questo giro di questa versione? (Stessa scheda, stesso numero del giro, la versione ha lo stesso numero
 // di giri di quella su cui sono stati scritti: mai riagganciati.)
 bool giro_ref_matches(const GiroRef& r, const ServiceCard& s, int giro, int giri);
-// Il numero del servizio della versione (il Nr prima del separatore del profilo), vuoto se il profilo non c'e'.
-std::string card_service_of(const ServiceCard& s, const CardVersion& v, const Index& idx);
+// Il numero del servizio della versione (il Nr prima del separatore del profilo), vuoto se il profilo non c'e'. K-029 (D5): per una scheda
+// della ditta attraverso il legame (card_service_number_of, schede_ditta.hpp).
+std::string card_service_of(const Package& p, const ServiceCard& s, const CardVersion& v, const Index& idx);
 // Il limite che vale quel giorno per un giro di una versione: il piu' preciso (giro, servizio, mezzo); a pari livello il piu' basso
 // (periodi che si sovrappongono sono un errore di dato, K-CTR-197 variante 1). nullptr = nessun limite.
 const SeatLimit* seat_limit_for(const Package& p, const Index& idx, const ServiceCard& s, const CardVersion& v, int giro, int giri,
@@ -106,6 +107,7 @@ struct GiroSeats {
     bool standing_needed = false;          // a bordo piu' persone dei posti a sedere
     StandingRefusal standing_refusal = StandingRefusal::None;
     const SeatLimit* limit = nullptr;      // il limite che vale (con il suo livello)
+    bool limit_via_link = false;           // K-029 (D5): il limite del servizio vale per una scheda della ditta attraverso il legame
     std::optional<int> capacity;           // il limite, o i posti (a sedere e in piedi ammessi), mai oltre i posti ammessi
     std::optional<int> free_card, free_points, free_prudent;   // liberi: capienza - a bordo (sotto 0 come sono)
     int free_standing = 0;                 // di cui in piedi (D3)

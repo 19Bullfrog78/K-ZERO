@@ -23,6 +23,7 @@
 #include "riservatezza.hpp"
 #include "schede.hpp"
 #include "schede_scrittura.hpp"
+#include "schede_ditta.hpp"
 
 namespace kzero::api {
 
@@ -242,9 +243,25 @@ Calcolo calcola(Lettura vecchia, const Parametri& par, const Tabelle& t, const s
                               : "Nella prima riga del foglio \"" + c.letto.fault_sheet + "\" la colonna \"" + c.letto.fault_title +
                                     "\" del profilo " + pr.code + " c'e' piu' di una volta: non si sa quale leggere. Niente e' stato letto.");
     c.confronto = kzero::merge_cards(vecchia.pacchetto, pr, par.contratto, *par.data_sblocco, par.riferimento, scelte_di(par, pr), c.letto);
-    c.nuova = schede::con_documenti(vecchia, schede::documenti_dopo(vecchia, c.confronto.cards, vecchia.pacchetto.removed_cards,
-                                                                   c.confronto.added, c.confronto.removed, c.confronto.cuts,
-                                                                   c.confronto.new_homes));
+    // K-029: le sospensioni dei conti rifatte sul pacchetto nuovo (una versione nuova di una scheda sostituita da una scheda della ditta
+    // resta fuori dai conti nei giorni della ditta, finche' una persona sceglie quale vale), e l'avviso K-CTR-201 nella lettura.
+    c.nuova = schede::con_conti(schede::con_documenti(vecchia, schede::documenti_dopo(vecchia, c.confronto.cards, vecchia.pacchetto.removed_cards,
+                                                                                    c.confronto.added, c.confronto.removed, c.confronto.cuts,
+                                                                                    c.confronto.new_homes)));
+    {
+        std::set<kzero::Code> scritte;
+        for (const auto& [codice, numero] : c.confronto.added) scritte.insert(codice);
+        std::vector<kzero::Problem> ditta;
+        kzero::check_company_cards(c.nuova.pacchetto, kzero::Index(c.nuova.pacchetto), ditta);
+        for (kzero::Problem& x : ditta) {
+            if (x.check != kzero::Check::CompanyCardsToDecide) continue;
+            for (const kzero::Param& q : x.params)
+                if (q.name == "committente" && scritte.count(q.text)) {
+                    c.confronto.problems.push_back(std::move(x));
+                    break;
+                }
+        }
+    }
     c.vecchia = std::move(vecchia);
     return c;
 }
@@ -622,7 +639,10 @@ struct Togli {
 
 Togli calcola_togli(const Lettura& vecchia, const Parametri& par, const std::string& cartella) {
     pacchetto_valido(vecchia, cartella, par.utente);
-    std::vector<kzero::ServiceCard> schede = vecchia.pacchetto.service_cards;
+    // K-029: solo il registro del committente (le schede della ditta si tolgono con kzero togli-scheda-ditta).
+    std::vector<kzero::ServiceCard> schede;
+    for (const kzero::ServiceCard& s : vecchia.pacchetto.service_cards)
+        if (!s.company()) schede.push_back(s);
     std::vector<kzero::RemovedCardVersions> tolte = vecchia.pacchetto.removed_cards;
     std::string codice;
     for (const kzero::ServiceCard& s : schede) {
@@ -651,7 +671,8 @@ Togli calcola_togli(const Lettura& vecchia, const Parametri& par, const std::str
     }
     std::vector<kzero::CardsMerge::Cut> fini;
     if (t.esito.restored) fini.push_back(*t.esito.restored);
-    t.nuova = schede::con_documenti(vecchia, schede::documenti_dopo(vecchia, schede, tolte, {}, t.esito.removed, fini, {}));
+    // K-029: le sospensioni dei conti (sostituita da una scheda della ditta) rifatte sul pacchetto nuovo.
+    t.nuova = schede::con_conti(schede::con_documenti(vecchia, schede::documenti_dopo(vecchia, schede, tolte, {}, t.esito.removed, fini, {})));
     return t;
 }
 

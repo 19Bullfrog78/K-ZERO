@@ -986,5 +986,10 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::GiriRefNotValid).codice, "K-CTR-198");
     EXPECT_EQ(api::definizione_controllo(Check::SeatsWheelchairs).codice, "K-CTR-199");
     EXPECT_EQ(api::definizione_controllo(Check::SeatsCoincidence).codice, "K-CTR-200");
-    EXPECT_EQ(api::catalogo_controlli().size(), 200u);
+    // K-029: le schede della ditta.
+    EXPECT_EQ(api::definizione_controllo(Check::CompanyCardsToDecide).codice, "K-CTR-201");
+    EXPECT_EQ(api::definizione_controllo(Check::CompanyCardsInvalid).codice, "K-CTR-202");
+    EXPECT_EQ(api::definizione_controllo(Check::CompanyCardMaybeLink).codice, "K-CTR-203");
+    EXPECT_EQ(api::definizione_controllo(Check::CompanyCardLinkVoid).codice, "K-CTR-204");
+    EXPECT_EQ(api::catalogo_controlli().size(), 204u);
 }

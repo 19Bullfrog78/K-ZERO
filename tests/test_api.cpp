@@ -885,7 +885,8 @@ TEST(Api, classi_marcate_negli_schemi) {
                     p == "rotazioni/rotazioni/*/nota" || p == "servizi_fissi/servizi_fissi/*/nota" ||
                     p == "assegnazioni/assegnazioni/*/nota" || modo_corse_personale(p) ||
                     p == "committenti/committenti_privati/*/nome" || p == "committenti/committenti_privati/*/nota" ||
-                    p.rfind("elenco_utenti/elenchi/*/utenti/*/", 0) == 0)
+                    p.rfind("elenco_utenti/elenchi/*/utenti/*/", 0) == 0 ||
+                    p == "schede_ditta/schede/*/versioni/*/stati/*/a_chi")   // K-029 (D8): a chi e' stata mandata la proposta
             << p;
     // K-019: dell'elenco utenti sono personali nome, casa, classe e sezione (D1), la nota dello stato e il testo di una fermata non
     // riconosciuta; nient'altro (codice, scuola, stato, tratte, orari, sblocchi sono comuni). K-020: i valori di prima delle
@@ -940,6 +941,14 @@ TEST(Api, classi_marcate_negli_schemi) {
         "schede_servizi/schede/*/versioni/*/scheda/tipo/tipo_gruppo_descrizione",
         "schede_servizi/schede/*/versioni/*/scheda/tipo/da",
         "schede_servizi/schede/*/versioni/*/scheda/tipo/regola",
+        // K-029: il tipo e le caselle della scheda della ditta, come nel registro del committente.
+        "schede_ditta/schede/*/versioni/*/scheda/attrezzato",
+        "schede_ditta/schede/*/versioni/*/scheda/individualizzato",
+        "schede_ditta/schede/*/versioni/*/scheda/disabili",
+        "schede_ditta/schede/*/versioni/*/scheda/tipo/tipo",
+        "schede_ditta/schede/*/versioni/*/scheda/tipo/tipo_descrizione",
+        "schede_ditta/schede/*/versioni/*/scheda/tipo/tipo_gruppo",
+        "schede_ditta/schede/*/versioni/*/scheda/tipo/tipo_gruppo_descrizione",
         "profili_schede/profili/*/servizio/tipo",
         "profili_schede/profili/*/servizio/tipo_descrizione",
         "profili_schede/profili/*/servizio/tipo_gruppo",
