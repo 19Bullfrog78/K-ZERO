@@ -1140,7 +1140,8 @@
   sabotaggio. La Z2 ha trovato un guasto: con due avvisi K-CTR-201 diversi negli stessi giorni `kzero controlla` ne dava uno per giorno (398);
   corretto su indicazione dell'arbitro (DECISIONI.md, K-030). Z8: "scuole:" vuoto e' gia' K-ERR-050 e da zero senza scuole K-ERR-061, quindi il
   controllo NoSchools si prova sul nucleo. Tolta `company_open_version`, mai usata. Verifiche: gcc con gli avvisi come errori, 1396 prove su
-  1396; 8 sabotaggi, ognuno con tutte le prove, tutti presi solo dalle prove nuove.
+  1396; 8 sabotaggi, ognuno con tutte le prove, tutti presi solo dalle prove nuove; clang con i sanitizer e gli avvisi come errori: nessun
+  avviso, 174 prove su 174 delle parti toccate (schede della ditta, posti, punti, sul nucleo e sul programma).
 ## Bug e limiti noti
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
