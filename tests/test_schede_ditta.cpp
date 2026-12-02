@@ -601,7 +601,9 @@ std::vector<int> fermate_con(const std::string& testo, const std::string& nome) 
 
 // Z2 (K-CTR-201 v1): la scheda del committente presa da due schede della ditta; per una sola (SD-000001) la scelta "vale il committente" dal 26:
 // SD-000001 esce dai conti, ma la versione 2 della scheda del committente resta fuori perche' ne prende ancora il posto SD-000002; l'avviso
-// K-CTR-201 v1 lo dice. Sabotaggio: in CardCounting::conflicts la variante 1 mai aggiunta.
+// K-CTR-201 v1 lo dice; in piu' K-CTR-201 v0 per SD-000002 (la sua scelta manca). Due avvisi, ognuno con il suo periodo (guasto trovato dal
+// K-030: i due si alternavano e uscivano un giorno per volta). Sabotaggi: in CardCounting::conflicts la variante 1 mai aggiunta; un giorno unito
+// solo all'ultimo avviso scritto.
 TEST(SchedeDitta, SceltaCheNonBastaConDueSchedeDellaDitta) {
     PacchettoInMemoria m = con_la_seconda_copia(con_la_copia(base(), true));
     m = legata(m, "SD-000002", "SCH-4000911-1");
@@ -616,11 +618,20 @@ TEST(SchedeDitta, SceltaCheNonBastaConDueSchedeDellaDitta) {
         EXPECT_TRUE(conta(p, "SD-000002", 1, d)) << d;
         EXPECT_FALSE(conta(p, "SCH-4000911-1", 2, d)) << d;
     }
+    // Due avvisi, ognuno con il suo periodo (mai uno per giorno): v0 per SD-000002 (nessuna scelta conosce la versione 2), v1 per SD-000001.
     const std::vector<std::string> v = controlla(m, Check::CompanyCardsToDecide);
-    EXPECT_TRUE(contiene(v, "K-CTR-201 v1: Per la scheda della ditta SD-000001 e' stato scelto che valga la scheda del committente SCH-4000911-1, "
-                            "ma dal 2026-11-26 al 2027-06-12 SCH-4000911-1 resta fuori dai conti: ne prende ancora il posto la scheda della ditta "
-                            "SD-000002."))
-        << ::testing::PrintToString(v);
+    ASSERT_EQ(v.size(), 2u) << ::testing::PrintToString(std::vector<std::string>(v.begin(), v.begin() + std::min<std::size_t>(v.size(), 4)));
+    EXPECT_EQ(v[0].rfind("K-CTR-201 v0: La scheda della ditta SD-000002 prende il posto della scheda del committente SCH-4000911-1, ma la versione 2 "
+                         "di SCH-4000911-1, che nessuna scelta conosceva (letta dopo), vale anche dal 2026-11-26 al 2027-06-12: conta SD-000002",
+                         0),
+              0u)
+        << v[0];
+    EXPECT_EQ(v[1].rfind("K-CTR-201 v1: Per la scheda della ditta SD-000001 e' stato scelto che valga la scheda del committente SCH-4000911-1, ma "
+                         "dal 2026-11-26 al 2027-06-12 SCH-4000911-1 resta fuori dai conti: ne prende ancora il posto la scheda della ditta "
+                         "SD-000002.",
+                         0),
+              0u)
+        << v[1];
 }
 
 // Z4 (D5): una scheda della ditta legata a due schede del committente di servizi diversi (4000911 e 4000912, tutti e due con un limite) non
