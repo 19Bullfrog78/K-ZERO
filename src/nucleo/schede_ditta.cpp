@@ -6,6 +6,7 @@
 #include <cmath>
 #include <set>
 #include <sstream>
+#include <tuple>
 
 #include "ricerca.hpp"
 
@@ -108,13 +109,20 @@ std::vector<CardCountGap> CardCounting::gaps(const CardVersion& v) const {
 
 std::vector<CardConflict> CardCounting::conflicts() const {
     std::vector<CardConflict> out;
+    // Un giorno si unisce all'avviso con la stessa chiave (variante, scheda della ditta, scheda del committente, versione, altra scheda) il cui
+    // periodo finisce il giorno prima, anche se non e' l'ultimo scritto (K-030): due avvisi diversi negli stessi giorni si alternano
+    // nell'elenco. L'ordine resta quello in cui ogni avviso compare la prima volta.
+    using Chiave = std::tuple<int, const ServiceCard*, const ServiceCard*, const CardVersion*, const ServiceCard*>;
+    std::map<Chiave, std::size_t> ultimo;   // per ogni chiave, l'avviso piu' recente
     const auto aggiungi = [&](CardConflict c, Day d) {
-        if (!out.empty() && out.back().variant == c.variant && out.back().company == c.company && out.back().client == c.client &&
-            out.back().client_version == c.client_version && out.back().other == c.other && out.back().range.to + 1 == d) {
-            out.back().range.to = d;
+        const Chiave k{c.variant, c.company, c.client, c.client_version, c.other};
+        const auto it = ultimo.find(k);
+        if (it != ultimo.end() && out[it->second].range.to + 1 == d) {
+            out[it->second].range.to = d;
             return;
         }
         c.range = {d, d};
+        ultimo[k] = out.size();
         out.push_back(c);
     };
     for (const ServiceCard& c : p_.service_cards) {
@@ -155,12 +163,6 @@ bool company_transition_allowed(CompanyCardState from, CompanyCardState to) {
         case CompanyCardState::Withdrawn: return false;
     }
     return false;
-}
-
-const CardVersion* company_open_version(const ServiceCard& s) {
-    for (const CardVersion& v : s.versions)
-        if (v.company && (v.company->state() == CompanyCardState::Draft || v.company->state() == CompanyCardState::Sent)) return &v;
-    return nullptr;
 }
 
 // --- Il contenuto -----------------------------------------------------------------------------------------------------------
