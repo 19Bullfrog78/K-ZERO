@@ -172,7 +172,8 @@ riga e il campo, mai il valore. Un bersaglio di fuzzing (`elenco-campi`) prova l
 allo stesso modo i punti degli utenti (`kzero assegna-punto`, le righe pronte di `kzero conferma-punti`), il motivo e la nota di
 `kzero non-frequenta` e chi ha detto uno sblocco a voce (`kzero sblocco --a-voce`), con la stessa lettura e gli stessi limiti (K-ERR-050) e
 il loro bersaglio di fuzzing (`punti-campi`); dal K-028 i posti e la nota di `kzero limite-posti`, la strada e il mezzo di `kzero
-scelta-giro` (bersaglio `giri-campi`). Resta
+scelta-giro` (bersaglio `giri-campi`); dal K-029 i valori delle schede della ditta (`kzero nuova-scheda-ditta`, `cambia-scheda-ditta`,
+`stato-scheda-ditta`, `quale-vale`: bersaglio `ditta-campi`). Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -459,6 +460,15 @@ non ha una password; non protegge da tutto. Detto onestamente:
   (K-CTR-199) rivela un dato particolare: senza il permesso si conta soltanto. (4) I posti liberi detti alla Provincia sono quelli del
   mezzo scritto sulla scheda, non del mezzo dei turni, e senza le carrozzine: il numero puo' essere piu' alto del vero (lo dicono il testo
   del resoconto e K-CTR-199).
+- **Le schede della ditta e il riepilogo** (K-029). La scheda della ditta (`schede_ditta.json`) ha la stessa forma della copia di una
+  scheda del committente: il tipo, "individualizzato", "attrezzato" e il numero dei disabili sono particolari (nella cassaforte, legati per
+  codice della scheda e numero della versione), "a chi" dello stato mandata e' personale (D8: spesso e' il nome di una persona); il resto e'
+  comune, e il nome, il riferimento e il "come" entrano nell'avviso sui nomi liberi (K-018). **Rischi che restano**: (1) il riepilogo con
+  `--includi-dati-personali` mette i nomi e le vie dei bambini sotto ogni fermata, in chiaro, per copiarlo in una mail: da li' in poi e'
+  fuori dalla cassaforte (come `kzero esporta`); il programma lo stampa solo con il parametro e i permessi, e chi lo manda deve mandarlo a
+  chi ne ha diritto (il committente) e non conservarlo altrove. Senza il parametro solo i numeri. (2) "A chi" e' nella cassaforte, ma chi
+  lo scrive in un altro campo comune (es. il riferimento: "mail a Rossi") lo lascia nel file normale: l'avviso sui nomi liberi (K-CTR-136)
+  lo dice. (3) Il codice dell'utente di K-Zero che scrive stati, legami e scelte resta nel file, come per il K-028: codici senza nomi.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

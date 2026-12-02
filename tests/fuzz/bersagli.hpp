@@ -78,12 +78,20 @@ void scrivi_semi_giri(const std::string& cartella);
 // Anche il seme di giri.json (tests/fuzz/semi) nel suo bersaglio.
 int prova_semi_giri();
 
+// K-029: le righe delle schede della ditta scritte sull'ingresso (nuova-, cambia-, stato-scheda-ditta, quale-vale): mai un'eccezione, la stessa
+// lettura due volte, mai valori di un altro comando accettati; poi, da zero sul demo: mai una scheda che non torna scritta, mai una scheda
+// cambiata se rifiutata.
+void prova_ditta_campi(const std::uint8_t* dati, std::size_t n);
+void scrivi_semi_ditta(const std::string& cartella);
+// Anche il seme di schede_ditta.json (tests/fuzz/semi) nel suo bersaglio.
+int prova_semi_ditta();
+
 // I file del formato, cioe' i bersagli "pacchetto-<file>".
 std::vector<std::string> file_del_formato();
 
 // Esegue il bersaglio con quel nome ("pacchetto-corse.json", "parametri", "date-e-orari", "cassaforte",
 // "cassaforte-voci", "registro", "registro-voci", "password", "elenco-archivio", "elenco-foglio", "elenco-righe", "elenco-campi", "schede-righe",
-// "punti-campi", "giri-campi"); false se non esiste.
+// "punti-campi", "giri-campi", "ditta-campi"); false se non esiste.
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n);
 
 }  // namespace kzero::fuzz

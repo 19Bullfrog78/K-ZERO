@@ -25,6 +25,7 @@
 #include "controlli.hpp"
 #include "domain_models.hpp"
 #include "pacchetto.hpp"
+#include "schede_ditta.hpp"
 
 namespace kzero {
 
@@ -32,7 +33,9 @@ namespace kzero {
 
 // La scheda del registro con quell'ID del committente (nullptr se non c'e').
 const ServiceCard* card_by_id(const Package& p, const std::string& id);
-// La versione che vale quel giorno in K-Zero (nullptr se nessuna) e la versione con quel numero (nullptr se tolta o mai scritta).
+// La versione che vale quel giorno in K-Zero (nullptr se nessuna) e la versione con quel numero (nullptr se tolta o mai scritta). Per una
+// scheda della ditta (K-029) solo una versione accettata: le altre hanno il periodo vuoto. Se conta davvero quel giorno lo dicono i conti
+// delle schede (PointsCalendar::runs, CardCounting).
 const CardVersion* card_version_on(const ServiceCard& s, Day d);
 const CardVersion* card_version_number(const ServiceCard& s, int number);
 // Quante volte la scheda passa da un luogo, e la riga della volta "occurrence" (da 1).
@@ -49,14 +52,17 @@ int card_alighting(const CardStop& s);
 class PointsCalendar {
 public:
     PointsCalendar(const Package& p, const Index& idx);
-    // La versione vale quel giorno e il suo calendario (con le interruzioni) gira.
+    // La versione conta quel giorno (K-029: i conti delle schede, schede_ditta.hpp) e il suo calendario (con le interruzioni) gira.
     bool runs(const CardVersion& v, Day d) const;
+    // K-029: i conti delle schede del pacchetto.
+    const CardCounting& counting() const { return conti_; }
     // Giorno di scuola per gli utenti di quella scuola del committente: nessun valore se nessuna scheda del committente passa dalla
     // scuola (i giorni di scuola non si sanno).
     std::optional<bool> school_day(const Code& client, const Code& school, Day d) const;
 
 private:
     const Index& idx_;
+    CardCounting conti_;
     mutable std::map<const CardVersion*, Calendar> calendari_;
     mutable std::map<std::pair<const CardVersion*, Day>, bool> gira_;
     std::map<std::pair<Code, Code>, std::set<Code>> basi_;   // (committente, scuola) -> calendari di base

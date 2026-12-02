@@ -398,6 +398,7 @@ campi controllati, ultima versione di ogni file (una prova li confronta con il p
 | `profili_schede.json` | `profili[].codice`, `profili[].codici_esterni.sistema`, `profili[].codici_esterni.tipo_calendario`, `profili[].codici_esterni.tipo_fermata`, `profili[].codici_esterni.tipo_nr`, `profili[].codici_esterni.tipo_scheda`, `profili[].codici_esterni.tipo_scuola`, `profili[].codici_esterni.tipo_servizio`, `profili[].nome`, `profili[].nota`, `profili[].regole_tipo[].codice` |
 | `schede_servizi.json` | `schede[].codice`, `schede[].id`, `schede[].versioni[].riferimento`, `schede[].versioni[].scheda.cadenza`, `schede[].versioni[].scheda.calendario`, `schede[].versioni[].scheda.mezzo.aggiunte[].riferimento`, `schede[].versioni[].scheda.mezzo.scritto`, `schede[].versioni[].scheda.nr`, `schede[].versioni[].scheda.servizio`, `tolte[].id`, `tolte[].riferimento` |
 | `stradari.json` | `stradari[].righe[].comune`, `stradari[].righe[].frazione`, `stradari[].righe[].nota`, `stradari[].righe[].via` |
+| `schede_ditta.json` | `schede[].codice`, `schede[].legami[].riferimento`, `schede[].legami[].scheda`, `schede[].nome`, `schede[].origine.id`, `schede[].origine.riferimento`, `schede[].scelte[].riferimento`, `schede[].scelte[].scheda`, `schede[].versioni[].modifiche[].riferimento`, `schede[].versioni[].scheda.momento`, `schede[].versioni[].stati[].come`, `schede[].versioni[].stati[].riferimento`, `tolte[].riferimento` |
 | `giri.json` | `limiti[].giro.scheda`, `limiti[].nota`, `limiti[].riferimento`, `limiti[].servizio.numero`, `scelte[].giro.scheda`, `scelte[].riferimento` |
 <!-- campi dei testi comuni: fine -->
 
@@ -554,7 +555,9 @@ nuova senza nessun giorno di servizio, o versione di prima che, accorciata, rest
 controlla` darebbe poi K-CTR-015); dal K-024, particolari (senza il permesso si contano soltanto): 49 numero dei disabili scritto male
 (non intero, negativo, testo, cella illeggibile; nell'intestazione, dopo Totali alunni), 50 piu' disabili delle persone a bordo (Totali
 alunni, accompagnatore escluso; dopo i totali e i km), 48 due regole del tipo del profilo che scattano sulla stessa scheda con tipi diversi
-(per ultima: le regole si guardano sulla scheda letta tutta; il messaggio dice i codici delle regole, mai i tipi).
+(per ultima: le regole si guardano sulla scheda letta tutta; il messaggio dice i codici delle regole, mai i tipi); dal K-029, 51 l'ID della
+scheda e' il codice di una scheda della ditta (`SD-000001`): nei punti e nei giri l'ID dice la scheda, e due schede con lo stesso ID non
+si distinguerebbero.
 
 **K-CTR-171** usa la regola che il regolamento del contratto ha gia' nei dati (`assistente_a_bordo`, con le sue condizioni e la sua
 fonte; nel demo R-TN: infanzia sui mezzi con piu' di 8 posti per i passeggeri, testo unico 1.C1.9): se in un tratto con qualcuno a
@@ -625,6 +628,33 @@ Gli avvisi (dati comuni, tranne K-CTR-199), con i giorni raggruppati come K-CTR-
 - **K-CTR-197** (errore): limiti e scelte incoerenti; **K-CTR-198**: limite o scelta di un giro che in una versione non vale (mai
   riagganciato); **K-CTR-199** (particolare): scheda attrezzata, le carrozzine non sono contate; **K-CTR-200**: la coincidenza del K-023 non
   contata dalla scheda che prosegue (contata tra le altre schede), o nessuna scheda che prosegue.
+
+## Schede della ditta (K-029)
+
+Le schede che la ditta scrive a mano (formato-dati.md, "schede_ditta.json"): conta nei conti solo una versione **accettata**, dal giorno da cui
+vale; la scheda del committente legata (il legame lo scrive una persona) esce dai conti in quei giorni e non cambia mai. **Mai due schede
+legate contate negli stessi giorni, mai una scelta automatica.** Gli avvisi e gli errori (dati comuni):
+- **K-CTR-201** (avviso): due schede legate negli stessi giorni, da decidere. Variante 0: una versione della scheda del committente che nessuna
+  scelta esplicita conosceva (letta dopo con `kzero leggi-schede`) vale in giorni in cui la scheda della ditta conta: conta la scheda della
+  ditta, gia' in vigore, e la versione del committente resta fuori finche' una persona sceglie (`kzero quale-vale`); anche nell'uscita di
+  `kzero leggi-schede`. Variante 1: e' stato scelto che valga la scheda del committente, ma la scheda resta fuori perche' un'altra scheda
+  della ditta ne prende ancora il posto (un giro diviso in due schede della ditta, e solo una esce);
+- **K-CTR-202** (errore): `schede_ditta.json` incoerente (lo scrivono i comandi: cambiato a mano). Varianti: 0 un passaggio di stato non
+  ammesso (o la versione non comincia in bozza); 1 la data di uno stato prima di quella dello stato di prima; 2 una versione accettata
+  senza il giorno da cui vale dentro il suo periodo, o che conta fuori dal periodo, o una non accettata che conta; 3 piu' di una versione
+  aperta; 4 due versioni accettate che contano negli stessi giorni; 5 un legame non ammesso (con un'altra scheda della ditta, un altro
+  committente, un'altra azienda o l'altro verso); 6 il codice uguale all'ID di una scheda del committente; 7 un codice fuori dalla forma
+  `SD-000001` o oltre `ultimo_numero`; 8 una scheda che non torna (le regole della lettura delle schede);
+- **K-CTR-203** (avviso, D7 dell'arbitro, solo questa variante): una scheda della ditta accettata, copiata da una scheda del committente,
+  senza legame con lei, che conta negli stessi giorni del suo originale: e' un giro in piu', contano tutte e due. Un suggerimento, mai un
+  legame (la variante sulla numerazione delle schede di un committente no: dipende da come un committente le numera);
+- **K-CTR-204** (avviso): un legame con una scheda che non e' (piu') nel registro del committente: non toglie niente dai conti.
+Nel confronto dei punti (K-027) **K-CTR-184** ha due varianti nuove: 4 la scheda del punto e' sostituita da una scheda della ditta in quei
+giorni (il punto non conta, il programma non lo sposta: `kzero proponi-punti`); 5 la scheda della ditta del punto e' fuori dai conti per una
+scelta "vale il committente". Una scheda della ditta **senza legame** che si sovrappone a una del committente sullo stesso mezzo passa dai
+posti del K-028 (a bordo "da altre schede"): un avviso solo se si va oltre il limite o i posti (K-CTR-194 ... 196). **K-CTR-170** confronta
+anche gli elementi delle versioni della ditta accettate e le sospensioni dei conti nei calendari ("Sostituita dalla scheda della ditta ...",
+"Fuori dai conti: vale la scheda del committente ...").
 
 ## Elenco completo
 
@@ -817,7 +847,7 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-181 | avviso | Numeri della scheda diversi dagli utenti con il punto | (K-027) In `kzero controlla` e `kzero confronta-schede`, una per versione di scheda: in uno o piu' passaggi St. Car. o St. Scar. della scheda (l'accompagnatore tolto) sono diversi da quanti utenti con il punto li' salgono o scendono, nei giorni detti; variante 1: alla scuola (scuola di scarico), contando chi va in quella scuola. Il primo passaggio e il rimando a `kzero confronta-schede`. | Guardare il dettaglio (`kzero confronta-schede`): manca un punto, la scheda e' vecchia o l'elenco non e' aggiornato. Il programma non corregge niente. |
 | K-CTR-182 | avviso | Passaggio con persone sulla scheda e nessun utente con il punto | (K-027) Un passaggio dove la scheda ha delle salite (andata) o delle discese (ritorno), l'accompagnatore escluso, e nessun utente ha il punto li', nei giorni detti. | Forse manca un punto: `kzero proponi-punti`. |
 | K-CTR-183 | avviso | Utente con diritto al servizio senza un punto | (K-027, D5 dell'arbitro: "grave", ha diritto; in testa agli avvisi del confronto) Un utente attivo (variante 0) o sospeso sbloccato (1) con una tratta della nostra azienda non ha un punto nei giorni in cui viaggia (dai suoi orari, nei giorni di scuola); variante 2: senza orari per la tratta e senza nessun punto. | `kzero proponi-punti`, poi `kzero conferma-punti` o `kzero assegna-punto`. |
-| K-CTR-184 | avviso | Punto che non vale | (K-027) Il punto non vale nei giorni detti: la versione in vigore della scheda non ha quella volta del luogo (0), la scheda quel giorno non gira e l'utente viaggia (1), non ha una versione in vigore (2), non e' nel registro (3). Non contato. | Scrivere il punto giusto (`kzero assegna-punto`). |
+| K-CTR-184 | avviso | Punto che non vale | (K-027) Il punto non vale nei giorni detti: la versione in vigore della scheda non ha quella volta del luogo (0), la scheda quel giorno non gira e l'utente viaggia (1), non ha una versione in vigore (2), non e' nel registro (3); dal K-029 la scheda e' sostituita da una scheda della ditta (4), la scheda della ditta e' fuori dai conti per una scelta (5). Non contato. | Scrivere il punto giusto (`kzero assegna-punto`). |
 | K-CTR-185 | avviso | Passaggio del punto forse cambiato tra le versioni della scheda | (K-027, D2) Il luogo del punto c'e' un numero diverso di volte nella versione in vigore rispetto alla versione su cui si e' confermato (0), o quella versione non c'e' piu' (1): forse e' un altro passaggio. Mai riagganciato: non contato. | Confermare di nuovo il punto sulla versione nuova (`kzero assegna-punto`). |
 | K-CTR-186 | avviso | Utente sospeso con un punto, senza sblocco | (K-027) Un utente sospeso ha un punto, ma nei giorni detti non e' sbloccato per la tratta (uno sblocco puo' valere solo in alcuni giorni o in un periodo): non contato. | Se il committente lo sblocca: `kzero sblocco`. |
 | K-CTR-187 | avviso | Doppia tratta senza il consenso del committente | (K-027, D7) Una voce dei punti ha luoghi diversi (doppia tratta, es. due case) senza il consenso del committente. | Riscrivere il punto con il consenso (`kzero assegna-punto`, riga "consenso:"). |
@@ -834,3 +864,7 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-198 | avviso | Limite o scelta di un giro che in una versione non vale | (K-028) Un limite o una scelta per un giro e' stato scritto su una versione con un numero di giri, e una versione della scheda nel suo periodo ne ha un altro (0): forse e' un altro giro, **mai riagganciato**, in quella versione non vale; 1: la scheda non c'e' nel registro (forse tolta). | Riscriverlo per la versione nuova. |
 | K-CTR-199 | avviso | Scheda attrezzata: le carrozzine non sono contate nei posti | (K-028, D8) Una versione di scheda e' attrezzata (serve la pedana): i posti a sedere persi per le carrozzine non sono contati nei posti liberi (arriveranno con le schede persona), quindi i liberi veri possono essere meno. Rivela un dato particolare: senza il permesso si conta soltanto; richiede i dati particolari (senza, non verificato). | Tenerne conto nel numero detto alla Provincia. |
 | K-CTR-200 | avviso | Coincidenza non contata sulla scheda che prosegue | (K-028, correzione dell'arbitro a P4) Nella coincidenza del K-023 chi scende dalla scheda A al punto di trasbordo (l'accompagnatore escluso) si confronta con i St. Car. della scheda B che passa da li' dopo (al ritorno: con i St. Scar. di quella che passa prima): se B ne ha meno, la differenza e' a bordo di B dal trasbordo alla fine (al ritorno: dall'inizio al trasbordo), tra le altre schede (0 andata, 1 ritorno); anche con mezzi diversi; 2: nessuna scheda passa da li' quel giorno. B: una scheda dello stesso verso che passa dal punto di trasbordo, prima quelle che portano alla scuola della coincidenza (al ritorno: che ne vengono), poi la piu' vicina nel tempo; alla pari, tutte. | Vedere a mano; la scheda del committente non si corregge. |
+| K-CTR-201 | avviso | Schede legate negli stessi giorni: da decidere | (K-029) Una scheda della ditta accettata prende il posto di una scheda del committente, ma una versione del committente che nessuna scelta esplicita conosceva (letta dopo) vale negli stessi giorni (0): conta la scheda della ditta, gia' in vigore, e la versione del committente resta fuori dai conti finche' una persona sceglie; mai contate tutte e due. Variante 1: e' stato scelto che valga il committente, ma la sua scheda resta fuori perche' un'altra scheda della ditta ne prende ancora il posto. | `kzero quale-vale` (vale: ditta, o vale: committente). |
+| K-CTR-202 | errore | Schede della ditta incoerenti | (K-029) `schede_ditta.json` cambiato a mano: passaggio di stato non ammesso (0), date degli stati all'indietro (1), giorni in cui conta che non tornano con lo stato o il periodo (2), piu' versioni aperte (3), versioni accettate negli stessi giorni (4), legame non ammesso (5), codice uguale all'ID di una scheda del committente (6), codice fuori forma o oltre l'ultimo numero (7), scheda che non torna (8). | Il file lo scrivono i comandi: rimetterlo com'era. |
+| K-CTR-203 | avviso | Forse da legare | (K-029, D7) Una scheda della ditta accettata, copiata da una scheda del committente, senza legame con lei, conta negli stessi giorni del suo originale: e' un giro in piu', contano tutte e due. Mai un legame indovinato. | Se deve prenderne il posto: `kzero lega-scheda-ditta`. |
+| K-CTR-204 | avviso | Legame che non toglie niente | (K-029) Il legame di una scheda della ditta nomina una scheda che non e' (piu') nel registro del committente: non toglie niente dai conti. | Controllare il legame (`kzero lega-scheda-ditta --togli`). |

@@ -1,0 +1,713 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - file di dati schede_ditta.json, versione 1",
+  "description": "Le schede che la ditta scrive a mano (K-029): da zero o copiando una scheda, sempre dentro un contratto. Ogni versione ha la sua storia degli stati (bozza, mandata, accettata, respinta, ritirata), scelti a mano con data, riferimento e utente; conta nei conti solo una versione accettata, dal giorno da cui vale. Il legame dice di quali schede del committente prende il posto; le scelte dicono quale vale tra due schede legate negli stessi giorni. Dati comuni, tranne il tipo, le caselle e i disabili (particolari) e 'a chi' (personale).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "ultimo_numero",
+    "schede"
+  ],
+  "properties": {
+    "schema": {
+      "const": "schede_ditta",
+      "x-kzero-classe": "comune"
+    },
+    "schema_versione": {
+      "const": 1,
+      "x-kzero-classe": "comune"
+    },
+    "ultimo_numero": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999,
+      "description": "Il numero dell'ultimo codice dato (SD-000001 = 1): i codici non si riusano mai.",
+      "x-kzero-classe": "comune"
+    },
+    "schede": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "contratto",
+          "versioni"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice",
+            "description": "Il codice della scheda della ditta (SD-000001), dato dal programma: fa anche da ID nei punti e nei giri.",
+            "x-kzero-classe": "comune"
+          },
+          "nome": {
+            "$ref": "#/definitions/testo",
+            "description": "Facoltativo, scelto dall'utente: un testo comune (senza nomi di persone).",
+            "x-kzero-classe": "comune"
+          },
+          "contratto": {
+            "$ref": "#/definitions/codice",
+            "description": "Il contratto (contratti.json): il committente e l'azienda vengono da li'.",
+            "x-kzero-classe": "comune"
+          },
+          "origine": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "da",
+              "scheda",
+              "versione",
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "description": "Da quale scheda e versione e' stata copiata: un fatto, non un legame.",
+            "properties": {
+              "da": {
+                "enum": [
+                  "committente",
+                  "ditta"
+                ]
+              },
+              "scheda": {
+                "$ref": "#/definitions/codice"
+              },
+              "id": {
+                "$ref": "#/definitions/testo",
+                "description": "L'ID della scheda del committente copiata."
+              },
+              "versione": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "data": {
+                "$ref": "#/definitions/data",
+                "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+              },
+              "riferimento": {
+                "$ref": "#/definitions/testo"
+              },
+              "utente": {
+                "$ref": "#/definitions/codice",
+                "description": "L'utente di K-Zero che l'ha scritto."
+              }
+            },
+            "x-kzero-classe": "comune"
+          },
+          "legami": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheda",
+                "versione_nota",
+                "data",
+                "riferimento",
+                "utente"
+              ],
+              "properties": {
+                "scheda": {
+                  "$ref": "#/definitions/testo",
+                  "description": "L'ID della scheda del committente di cui prende il posto (schede_servizi.json)."
+                },
+                "dal": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritto su una scheda gia' accettata: da quando ne prende il posto (manca = da quando conta)."
+                },
+                "al": {
+                  "$ref": "#/definitions/data",
+                  "description": "Tolto da un giorno: l'ultimo giorno in cui ne prende il posto."
+                },
+                "versione_nota": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000,
+                  "description": "L'ultima versione della scheda del committente conosciuta all'ultima scelta esplicita: una versione nuova letta dopo e' 'da decidere' (K-CTR-201)."
+                },
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto."
+                }
+              }
+            },
+            "x-kzero-classe": "comune"
+          },
+          "scelte": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheda",
+                "dal",
+                "vale",
+                "versione_nota",
+                "data",
+                "riferimento",
+                "utente"
+              ],
+              "properties": {
+                "scheda": {
+                  "$ref": "#/definitions/testo",
+                  "description": "L'ID della scheda del committente legata."
+                },
+                "dal": {
+                  "$ref": "#/definitions/data"
+                },
+                "vale": {
+                  "enum": [
+                    "ditta",
+                    "committente"
+                  ]
+                },
+                "versione_nota": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                },
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto."
+                }
+              }
+            },
+            "x-kzero-classe": "comune"
+          },
+          "versioni": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "x-kzero-chiave": [
+                "numero"
+              ],
+              "required": [
+                "numero",
+                "stati",
+                "scheda"
+              ],
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "da_versione": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Aperta come copia di questa versione della stessa scheda."
+                },
+                "stati": {
+                  "description": "La storia degli stati, in ordine: la prima e' la bozza. Una voce per stato.",
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "stato",
+                      "data",
+                      "riferimento",
+                      "utente"
+                    ],
+                    "properties": {
+                      "stato": {
+                        "enum": [
+                          "bozza",
+                          "mandata",
+                          "accettata",
+                          "respinta",
+                          "ritirata"
+                        ]
+                      },
+                      "data": {
+                        "$ref": "#/definitions/data",
+                        "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                      },
+                      "riferimento": {
+                        "$ref": "#/definitions/testo"
+                      },
+                      "utente": {
+                        "$ref": "#/definitions/codice",
+                        "description": "L'utente di K-Zero che l'ha scritto."
+                      },
+                      "come": {
+                        "$ref": "#/definitions/testo",
+                        "description": "Come (mandata, accettata, respinta): testo libero, es. 'mail', 'documento firmato', 'a voce'."
+                      },
+                      "a_chi": {
+                        "$ref": "#/definitions/testo",
+                        "description": "A chi e' stata mandata: dato personale (spesso il nome di una persona).",
+                        "x-kzero-classe": "personale"
+                      },
+                      "vale_dal": {
+                        "$ref": "#/definitions/data",
+                        "description": "Accettata: da quando vale."
+                      }
+                    },
+                    "x-kzero-chiave": [
+                      "stato"
+                    ]
+                  }
+                },
+                "modifiche": {
+                  "description": "Le modifiche a mano fatte in bozza: quali cose sono cambiate (mai i valori).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "data",
+                      "riferimento",
+                      "utente",
+                      "cosa"
+                    ],
+                    "properties": {
+                      "data": {
+                        "$ref": "#/definitions/data",
+                        "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                      },
+                      "riferimento": {
+                        "$ref": "#/definitions/testo"
+                      },
+                      "utente": {
+                        "$ref": "#/definitions/codice",
+                        "description": "L'utente di K-Zero che l'ha scritto."
+                      },
+                      "cosa": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "nome",
+                            "momento",
+                            "verso",
+                            "scuole",
+                            "periodo",
+                            "cadenza",
+                            "giorni",
+                            "date",
+                            "interruzioni",
+                            "calendario",
+                            "mezzo",
+                            "liberta",
+                            "fermate",
+                            "orari",
+                            "numeri",
+                            "km",
+                            "accompagnatore",
+                            "dati_particolari"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                },
+                "dal": {
+                  "$ref": "#/definitions/data",
+                  "description": "Solo da accettata: il primo giorno in cui conta (il giorno da cui vale)."
+                },
+                "al": {
+                  "$ref": "#/definitions/data",
+                  "description": "Solo da accettata: l'ultimo giorno in cui conta (la disattivazione, o il giorno prima di una versione accettata dopo)."
+                },
+                "al_prima": {
+                  "$ref": "#/definitions/data",
+                  "description": "Se questa versione ha accorciato quella di prima: la fine che aveva."
+                },
+                "tolte": {
+                  "description": "Le versioni accettate che questa ha tolto dai conti (cominciavano dalla sua data in poi).",
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  }
+                },
+                "sostituita_da": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Accettata, poi tolta dai conti da questa versione accettata dopo."
+                },
+                "elementi": {
+                  "description": "Solo da accettata: gli elementi del pacchetto fatti dalla versione.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "servizio",
+                    "gruppo",
+                    "corsa",
+                    "calendario"
+                  ],
+                  "properties": {
+                    "servizio": {
+                      "$ref": "#/definitions/codice"
+                    },
+                    "gruppo": {
+                      "$ref": "#/definitions/codice"
+                    },
+                    "corsa": {
+                      "$ref": "#/definitions/codice"
+                    },
+                    "calendario": {
+                      "$ref": "#/definitions/codice"
+                    }
+                  }
+                },
+                "scheda": {
+                  "description": "Il contenuto della versione: la stessa forma della copia di una scheda del committente, senza Nr ne' parole del profilo; i totali li calcola il programma.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "verso",
+                    "scuole",
+                    "attivazione",
+                    "disattivazione",
+                    "giorni",
+                    "calendario_base",
+                    "forma_cadenza",
+                    "liberta_oraria",
+                    "fermate"
+                  ],
+                  "properties": {
+                    "verso": {
+                      "enum": [
+                        "andata",
+                        "ritorno"
+                      ]
+                    },
+                    "momento": {
+                      "$ref": "#/definitions/testo",
+                      "description": "Facoltativo: il momento (es. 'Mattino'), testo comune."
+                    },
+                    "scuole": {
+                      "description": "Le scuole o i centri della scheda (scuole.json): almeno uno.",
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "$ref": "#/definitions/codice"
+                      }
+                    },
+                    "attivazione": {
+                      "$ref": "#/definitions/data",
+                      "description": "Il primo giorno del periodo della scheda."
+                    },
+                    "disattivazione": {
+                      "$ref": "#/definitions/data",
+                      "description": "L'ultimo giorno del periodo della scheda."
+                    },
+                    "giorni": {
+                      "description": "I giorni segnati.",
+                      "type": "array",
+                      "minItems": 0,
+                      "uniqueItems": true,
+                      "items": {
+                        "enum": [
+                          "lunedi",
+                          "martedi",
+                          "mercoledi",
+                          "giovedi",
+                          "venerdi",
+                          "sabato",
+                          "domenica"
+                        ]
+                      }
+                    },
+                    "calendario_base": {
+                      "$ref": "#/definitions/codice",
+                      "description": "Il calendario di base del pacchetto (calendari.json)."
+                    },
+                    "forma_cadenza": {
+                      "enum": [
+                        "giorni_segnati",
+                        "date_elencate"
+                      ]
+                    },
+                    "date": {
+                      "description": "Con la cadenza a date elencate: le date, una per una.",
+                      "type": "array",
+                      "uniqueItems": true,
+                      "items": {
+                        "$ref": "#/definitions/data"
+                      }
+                    },
+                    "interruzioni": {
+                      "description": "Versione 2: le interruzioni della scheda, in ordine: periodi (primo e ultimo giorno compresi) in cui il servizio non si fa. Nel calendario della versione sono sospensioni, tagliate al periodo in cui la versione vale.",
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "dal",
+                          "al"
+                        ],
+                        "properties": {
+                          "dal": {
+                            "$ref": "#/definitions/data"
+                          },
+                          "al": {
+                            "$ref": "#/definitions/data"
+                          }
+                        }
+                      }
+                    },
+                    "mezzo": {
+                      "description": "Il mezzo della scheda (mezzi.json): dell'azienda del contratto o in prestito a lei; manca = nessun mezzo (i posti non si calcolano).",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "codice"
+                      ],
+                      "properties": {
+                        "codice": {
+                          "$ref": "#/definitions/codice"
+                        }
+                      }
+                    },
+                    "liberta_oraria": {
+                      "description": "La liberta' oraria del servizio, come in servizi.json.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "tipo"
+                      ],
+                      "properties": {
+                        "tipo": {
+                          "enum": [
+                            "libera",
+                            "fissa"
+                          ]
+                        },
+                        "soglia_da_concordare_minuti": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1440
+                        }
+                      }
+                    },
+                    "fermate": {
+                      "description": "Le righe della scheda, nell'ordine.",
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "orario",
+                          "luogo",
+                          "riconosciuto",
+                          "salgono",
+                          "scendono"
+                        ],
+                        "properties": {
+                          "orario": {
+                            "$ref": "#/definitions/orario"
+                          },
+                          "luogo": {
+                            "$ref": "#/definitions/codice",
+                            "description": "Il luogo (luoghi.json): il luogo di una scuola, un luogo pubblico o una casa porta a porta."
+                          },
+                          "riconosciuto": {
+                            "description": "Come e' riconosciuta la riga: 'scuola' (il luogo di una scuola della scheda), 'casa' (un luogo privato porta a porta), 'luogo' (un altro luogo del pacchetto).",
+                            "enum": [
+                              "scuola",
+                              "casa",
+                              "luogo"
+                            ]
+                          },
+                          "salgono": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "scendono": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 10000
+                          },
+                          "km_pieni": {
+                            "$ref": "#/definitions/km",
+                            "description": "Km a pieno scritti su questa riga: coprono il tratto dalla riga prima che ha dei km (una cella vuota = non scritto, mai 0)."
+                          },
+                          "km_vuoti": {
+                            "$ref": "#/definitions/km",
+                            "description": "Km a vuoto scritti su questa riga, come sopra."
+                          },
+                          "accompagnatore": {
+                            "description": "L'accompagnatore sale o scende qui (compreso nei numeri della riga, come sulle schede del committente).",
+                            "enum": [
+                              "sale",
+                              "scende"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "tipo": {
+                      "description": "Il tipo del servizio e del gruppo, scelto dall'utente (o copiato dalla scheda di partenza). Dato particolare: dice il tipo del servizio.",
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "tipo",
+                        "tipo_gruppo"
+                      ],
+                      "properties": {
+                        "tipo": {
+                          "description": "Il tipo del servizio fatto dalla versione.",
+                          "enum": [
+                            "linea",
+                            "scolastico",
+                            "disabili",
+                            "ncc",
+                            "altro"
+                          ]
+                        },
+                        "tipo_descrizione": {
+                          "$ref": "#/definitions/testo",
+                          "description": "Con il tipo 'altro'."
+                        },
+                        "tipo_gruppo": {
+                          "description": "Il tipo del gruppo dei passeggeri fatto dalla versione.",
+                          "enum": [
+                            "studenti",
+                            "disabili",
+                            "utenti_linea",
+                            "adulti_autorizzati",
+                            "altro"
+                          ]
+                        },
+                        "tipo_gruppo_descrizione": {
+                          "$ref": "#/definitions/testo",
+                          "description": "Con il tipo del gruppo 'altro'."
+                        }
+                      },
+                      "x-kzero-classe": "particolare"
+                    },
+                    "individualizzato": {
+                      "description": "La casella 'Servizio Individualizzato' (servizio fatto per un solo utente): dato particolare.",
+                      "type": "boolean",
+                      "x-kzero-classe": "particolare"
+                    },
+                    "attrezzato": {
+                      "description": "La casella 'Attrezzato' (serve il mezzo con la pedana): dato particolare, come la pedana obbligatoria del servizio.",
+                      "type": "boolean",
+                      "x-kzero-classe": "particolare"
+                    },
+                    "disabili": {
+                      "description": "Il numero dei disabili a bordo, se scritto (manca = non scritto, mai 0). Dato particolare.",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000,
+                      "x-kzero-classe": "particolare"
+                    }
+                  }
+                }
+              }
+            },
+            "x-kzero-classe": "comune"
+          }
+        }
+      }
+    },
+    "tolte": {
+      "description": "Le versioni tolte con kzero togli-scheda-ditta (scritte per errore): i loro numeri non si danno piu'.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda",
+          "versioni",
+          "riferimento",
+          "data"
+        ],
+        "properties": {
+          "scheda": {
+            "$ref": "#/definitions/codice"
+          },
+          "versioni": {
+            "description": "Le versioni tolte.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente."
+          }
+        }
+      },
+      "x-kzero-classe": "comune"
+    }
+  },
+  "definitions": {
+    "codice": {
+      "description": "Codice K-Zero: scelto da chi scrive i dati, unico per tipo di elemento. Lettere senza accenti, cifre, '-', '_' e '.'; inizia con una lettera o una cifra; al massimo 64 caratteri.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "testo": {
+      "description": "Testo di una riga, non vuoto (al massimo 300 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S"
+    },
+    "parola": {
+      "description": "Una parola o un titolo del file del committente, come lo scrive lui (titolo di colonna, sigla, parola dello stato): si confronta senza maiuscole, accenti, punteggiatura e spazi doppi. Non e' un testo libero sulle persone: non entra nell'avviso sui nomi liberi (K-018).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S"
+    },
+    "data": {
+      "description": "Data AAAA-MM-GG che esiste nel calendario (es. 2026-09-14; il 29 febbraio solo negli anni bisestili).",
+      "type": "string",
+      "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$"
+    },
+    "orario": {
+      "description": "Orario HH:MM, ora locale del fuso del pacchetto. Dopo mezzanotte si continua a contare come in GTFS: 24:15 = 00:15 del giorno dopo; al massimo 47:59.",
+      "type": "string",
+      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+    },
+    "km": {
+      "description": "Km, come li scrive il committente (al massimo 10.000).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000
+    }
+  }
+}

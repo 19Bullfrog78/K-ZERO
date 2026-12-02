@@ -8,6 +8,7 @@
 
 #include "elenco.hpp"
 #include "schede.hpp"
+#include "schede_ditta.hpp"
 #include "orari.hpp"
 #include "pacchetto.hpp"
 #include "punti.hpp"
@@ -676,8 +677,31 @@ private:
         return false;
     }
 
+    // K-029: il calendario di una versione di una scheda senza le sospensioni dei conti (i giorni in cui la versione non conta perche'
+    // vale una scheda della ditta, o una scelta): per K-CTR-015 conta il calendario della scheda, non i conti. Le sospensioni dei conti
+    // hanno il periodo di un buco dei conti (CardCounting::gaps); se ne toglie una per buco, cosi' un'interruzione della scheda con lo
+    // stesso periodo resta.
+    Calendar without_counting_gaps(const Calendar& c, const std::map<Code, const CardVersion*>& by_calendar,
+                                   const CardCounting& counting) const {
+        const auto v = by_calendar.find(c.code);
+        if (v == by_calendar.end()) return c;
+        Calendar out = c;
+        for (const CardCountGap& g : counting.gaps(*v->second))
+            for (auto s = out.suspensions.begin(); s != out.suspensions.end(); ++s)
+                if (s->range.from == g.range.from && s->range.to == g.range.to) {
+                    out.suspensions.erase(s);
+                    break;
+                }
+        return out;
+    }
+
     void calendars() {
         const DateRange period = p_.manifest.period;
+        const CardCounting counting(p_);
+        std::map<Code, const CardVersion*> by_calendar;
+        for (const ServiceCard& s : p_.service_cards)
+            for (const CardVersion& v : s.versions)
+                if (!v.calendar.empty()) by_calendar[v.calendar] = &v;
         for (const Calendar& c : p_.calendars) {
             const bool inverted = c.range.to < c.range.from;
             const auto outside = [&c](Day d) { return d < c.range.from || d > c.range.to; };
@@ -714,7 +738,8 @@ private:
             if (cycle) add(Check::CalendarCycle, c.base->src, {cal});
             const Source* combined = cycle ? nullptr : combination_cycle(c);
             if (combined) add(Check::CalendarCombinationCycle, *combined, {cal});
-            if (!inverted && !cycle && !combined && period.from <= period.to && !uses_cycle(c) && !first_active_day(c, period, idx_))
+            if (!inverted && !cycle && !combined && period.from <= period.to && !uses_cycle(c) &&
+                !first_active_day(without_counting_gaps(c, by_calendar, counting), period, idx_))
                 add(Check::CalendarWithoutDays, c.src, {cal, date_param("dal", period.from), date_param("al", period.to)});
         }
     }

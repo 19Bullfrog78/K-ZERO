@@ -275,6 +275,7 @@ add_library(kzero_nucleo STATIC
   src/nucleo/posti.cpp
   src/nucleo/ricerca.cpp
   src/nucleo/schede.cpp
+  src/nucleo/schede_ditta.cpp
   src/nucleo/tempo.cpp
   src/nucleo/turni.cpp
 )
@@ -312,6 +313,7 @@ add_library(kzero_api STATIC
   src/api/comando_ore.cpp
   src/api/comando_punti.cpp
   src/api/comando_posti.cpp
+  src/api/comando_schede_ditta.cpp
   src/api/comando_versione.cpp
   src/api/controlli_catalogo.cpp
   src/api/controllo.cpp

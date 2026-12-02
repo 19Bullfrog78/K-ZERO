@@ -1,0 +1,6 @@
+{
+  "descrizione": "K-029: un comune inventato che non manda schede (dati inventati). Si aggiunge in coda ai committenti del pacchetto di prova.",
+  "committenti": [
+    {"codice": "COM-VF", "nome": "Comune di Valfonda (inventato)"}
+  ]
+}

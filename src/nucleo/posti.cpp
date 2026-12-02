@@ -10,6 +10,7 @@
 
 #include "ricerca.hpp"
 #include "schede.hpp"
+#include "schede_ditta.hpp"
 
 namespace kzero {
 
@@ -123,9 +124,8 @@ bool giro_ref_matches(const GiroRef& r, const ServiceCard& s, int giro, int giri
     return r.card_id == s.id && r.giro == giro && r.giri == giri;
 }
 
-std::string card_service_of(const ServiceCard& s, const CardVersion& v, const Index& idx) {
-    const CardProfile* pr = idx.card_profile(s.profile.code);
-    return pr ? card_service_number(v.card.nr, *pr) : std::string();
+std::string card_service_of(const Package& p, const ServiceCard& s, const CardVersion& v, const Index& idx) {
+    return card_service_number_of(p, s, v, idx).number;
 }
 
 namespace {
@@ -149,7 +149,7 @@ const SeatLimit* seat_limit_for(const Package& p, const Index& idx, const Servic
             case SeatLimitLevel::Giro: vale = giro_ref_matches(l.giro, s, giro, giri); break;
             case SeatLimitLevel::Service:
                 if (l.client.code != s.client.code) break;
-                if (!servizio) servizio = card_service_of(s, v, idx);
+                if (!servizio) servizio = card_service_of(p, s, v, idx);
                 vale = !servizio->empty() && pulito(l.service_number) == *servizio;
                 break;
             case SeatLimitLevel::Vehicle: vale = vehicle && l.vehicle.code == vehicle->code; break;
@@ -266,7 +266,7 @@ std::string firma(const GiroSeats& g) {
     o << '|' << g.active_load << '|' << g.prudent << '|' << static_cast<int>(g.prudent_from) << '|' << g.maybe_incomplete << '|';
     lista(g.unknown_cards);
     o << (g.seats ? std::to_string(*g.seats) : "-") << '|' << g.standing << '|' << g.standing_needed << '|' << static_cast<int>(g.standing_refusal)
-      << '|' << static_cast<const void*>(g.limit) << '|' << (g.capacity ? std::to_string(*g.capacity) : "-") << '|'
+      << '|' << static_cast<const void*>(g.limit) << '|' << g.limit_via_link << '|' << (g.capacity ? std::to_string(*g.capacity) : "-") << '|'
       << (g.free_card ? std::to_string(*g.free_card) : "-") << '|' << (g.free_points ? std::to_string(*g.free_points) : "-") << '|'
       << (g.free_prudent ? std::to_string(*g.free_prudent) : "-") << '|' << g.free_standing << '|' << static_cast<int>(g.state) << '|'
       << static_cast<int>(g.reason) << '|' << static_cast<const void*>(g.choice) << '|' << g.choice_invalid;
@@ -684,6 +684,7 @@ private:
                 };
                 const int ammessi = m.seats + r.standing;
                 r.limit = seat_limit_for(p_, idx_, *x.s, *x.v, giro.number, n_giri, &m, d);
+                r.limit_via_link = r.limit && r.limit->level == SeatLimitLevel::Service && x.s->company();
                 r.capacity = r.limit ? std::min(r.limit->seats, ammessi) : ammessi;
                 r.free_card = *r.capacity - r.card;
                 if (r.points) r.free_points = *r.capacity - *r.points;
@@ -986,7 +987,7 @@ private:
                 for (const ServiceCard& s : p_.service_cards) {
                     if (s.client.code != l.client.code) continue;
                     for (const CardVersion& v : s.versions) {
-                        if (card_service_of(s, v, idx_) != pulito(l.service_number) || !periodi_in_comune(l.from, l.to, v.valid.from, v.valid.to)) continue;
+                        if (card_service_of(p_, s, v, idx_) != pulito(l.service_number) || !periodi_in_comune(l.from, l.to, v.valid.from, v.valid.to)) continue;
                         const Vehicle* m = nullptr;
                         if (card_vehicle_state(v, idx_, &m) == SeatsVehicle::Recognized) sopra(*m, &s);
                     }

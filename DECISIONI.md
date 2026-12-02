@@ -690,3 +690,65 @@ Formato: data - decisione - perche'.
   `decisione_giro` 1. Controlli K-CTR-191 ... 200 (197 errore, 199 particolare, gli altri avvisi comuni), errori K-ERR-059 e 060. In `kzero
   controlla` il periodo del pacchetto: con le schede di oggi senza mezzo riconosciuto compaiono gli avvisi K-CTR-192 (es. nei pacchetti di
   prova del K-024), e tra i controlli "non verificati" senza i dati particolari anche K-CTR-199.
+- 2026-12-01 - K-029 - **Le schede della ditta** (P1, P2, P3; risposte dell'arbitro): un file nuovo e facoltativo, `schede_ditta.json`
+  (versione 1); il registro del committente (`schede_servizi.json`) resta "quello che il committente ha mandato" e nessun comando della ditta
+  lo scrive. In memoria sono schede come quelle del committente, con l'origine "ditta", nello stesso elenco: punti (K-027), posti (K-028) e
+  `kzero controlla` le trattano con le stesse regole. Codice `SD-000001`, dato dal programma in ordine, mai riusato (`ultimo_numero`), che fa
+  da ID nei punti e nei giri (`elenco_utenti.json` e `giri.json` non cambiano forma); una scheda del committente con l'ID uguale a un codice
+  della ditta si ferma nella lettura (K-CTR-160 v51) ed e' un errore in `kzero controlla` (K-CTR-202). La copia ha la forma della copia del
+  registro senza Nr ne' parole del profilo; codici del pacchetto; i totali li calcola il programma; il contenuto passa dalle stesse regole
+  della lettura del committente (una funzione sola, `card_content_fault`): una scheda che non torna non si scrive (K-ERR-061). La copia
+  (`--copia`, da una scheda del committente o della ditta) e' indipendente e scrive da dove viene: un fatto, mai un legame.
+- 2026-12-01 - K-029 - **Il mezzo** (correzione 1 dell'arbitro): `mezzo: nessuno` e' ammesso, anche su una scheda accettata; senza mezzo i
+  posti sono "non calcolabili" con l'avviso del K-028 (K-CTR-192), mai un numero inventato. Un mezzo scritto e' un mezzo dell'azienda del
+  contratto o in prestito a lei nei giorni di servizio, mai ipotetico (regola del K-026).
+- 2026-12-01 - K-029 - **Gli stati** (P6, D2 A): bozza, mandata, accettata, respinta, ritirata, sempre scritti da una persona (`kzero
+  stato-scheda-ditta`) con data, riferimento e utente; passaggi ammessi: bozza -> mandata, accettata, ritirata; mandata -> accettata,
+  respinta, ritirata; gli altri sono rifiutati (K-ERR-062) e, scritti a mano nel file, un errore (K-CTR-202 v1). Nessuno stato cambia da
+  solo, nemmeno se il committente manda una scheda uguale. Una versione mandata non si cambia: `cambia-scheda-ditta` la rifiuta (niente
+  scritto) e dice i due passi (ritirata, poi una versione nuova). `--togli` toglie solo l'ultimo stato scritto. "A chi" dello stato mandata
+  e' un dato personale (D8 A).
+- 2026-12-01 - K-029 - **Le versioni** (P7, correzione 2 dell'arbitro, D3 A): respinta e ritirata sono finali per la VERSIONE, non per la
+  scheda. Dopo, `cambia-scheda-ditta` apre una versione nuova della STESSA scheda (stesso codice), anche se non e' mai stata accettata:
+  copia dell'ultima versione (anche respinta o ritirata) o di `--versione N`, e l'uscita dice di quale. Una copia nuova (un codice nuovo)
+  solo per una scheda diversa. Sempre una versione aperta alla volta (bozza o mandata). Accettata dal giorno Y: la versione accettata di prima
+  finisce il giorno prima, i giorni prima di Y non cambiano mai; una versione (o quella di prima accorciata) senza giorni non si accetta.
+  Finire una scheda: solo con una versione nuova o con il togli (D12 A).
+- 2026-12-01 - K-029 - **"Vale dal" prima della decisione** (D1 A): ammesso, mai di base: `--dal` e' obbligatorio e l'anteprima dice quante
+  giornate prima della data della decisione cambiano.
+- 2026-12-01 - K-029 - **I conti delle schede** (P8): una regola sola nel nucleo, `CardCounting` (src/nucleo/schede_ditta.hpp). Una versione
+  del committente conta nei giorni in cui vale nel registro, meno quelli in cui una scheda della ditta accettata e legata ne prende il posto;
+  una versione della ditta solo da accettata, dal suo "vale dal" alla sua fine, meno i giorni di una scelta "vale il committente". La usano i
+  punti (`PointsCalendar`), i posti, i controlli, gli elementi e il riepilogo.
+- 2026-12-01 - K-029 - **Gli elementi** (P9): servizio, gruppo, corsa e calendario solo per le versioni della ditta accettate; la scheda del
+  committente sostituita tiene i suoi elementi e nel calendario prende una sospensione con un motivo fisso ("Sostituita dalla scheda della
+  ditta SD-..." o "Fuori dai conti: vale la scheda del committente ..."): solo queste sospensioni si riscrivono a ogni cambio dei conti
+  (anche dopo `leggi-schede` e `togli-scheda`), il resto degli elementi mai (regola del K-021). K-CTR-170 le confronta. I turni non cambiano
+  da soli. K-CTR-015 ("calendario senza giorni") guarda il calendario della scheda senza le sospensioni dei conti: una versione del
+  committente tutta sostituita non e' un calendario sbagliato (scoperto con la prova sul programma "da decidere").
+- 2026-12-01 - K-029 - **Il legame** (P10, D11 A): "questa scheda della ditta prende il posto di quella del committente", sempre scritto a
+  mano (`kzero lega-scheda-ditta`), mai dallo stesso Nr, dagli orari o dal mezzo; solo con una scheda dello stesso committente, della stessa
+  azienda e dello stesso verso (K-ERR-063). Su una bozza o mandata senza `--dal` (vale da quando sara' accettata: accettare e' la scelta);
+  su una accettata con `--dal`. Ogni scelta ricorda l'ultima versione conosciuta della scheda del committente.
+- 2026-12-01 - K-029 - **Da decidere** (P11, D13): una versione nuova della scheda del committente letta dopo, che vale in giorni in cui la
+  scheda della ditta conta: mai contate tutte e due, mai una scelta automatica; resta nei conti quella in vigore (la ditta) e l'avviso
+  K-CTR-201 v0 lo dice (anche nell'uscita di `leggi-schede`). La scelta con `kzero quale-vale` (`vale: ditta` o `vale: committente`, dal
+  giorno Z; i giorni prima di Z non cambiano). "Vale il committente" toglie dai conti tutta la scheda della ditta; se la scheda del
+  committente resta fuori per un'altra scheda della ditta: K-CTR-201 v1.
+- 2026-12-01 - K-029 - **Suggerimento del legame** (P12, D7 B): l'arbitro ha corretto il mandato (P12: lo stesso mezzo negli stessi orari
+  da' un avviso del K-028 solo oltre il limite o i posti). Solo la variante 0 di K-CTR-203: una scheda della ditta accettata, copiata da una
+  scheda del committente, senza legame, che conta negli stessi giorni del suo originale. Mai un legame.
+- 2026-12-01 - K-029 - **Punti** (P13, D4 A): punti solo su una scheda della ditta in conti quel giorno (non in bozza). Un punto su una
+  scheda sostituita in quei giorni: K-CTR-184 v4 (v5 se la scheda della ditta e' fuori per una scelta); mai spostato da solo. Nel riepilogo
+  di una versione NON accettata e legata, con `--includi-dati-personali`, sotto ogni fermata gli utenti con il punto in quel luogo sulle
+  schede del committente legate, nei giorni del riepilogo, scritti "ora su <scheda>: non spostato": solo calcolato, niente scritto.
+- 2026-12-01 - K-029 - **Limite per servizio attraverso il legame** (P14, D5 A): vale per la scheda della ditta se tutte le schede del
+  committente di cui prende il posto sono di quel servizio; l'uscita dice sempre da dove viene ("dal servizio ... di ..., attraverso il
+  legame"), anche nelle anteprime.
+- 2026-12-01 - K-029 - **Il riepilogo** (P15, D6 A, D10 A): `kzero riepilogo-scheda`, per una scheda della ditta o del committente, legge
+  soltanto; solo i dati, nessun testo di mail. Per una versione non accettata i giri e i posti "come se fosse accettata" dal primo giorno del
+  periodo, con le schede legate fuori, scritti cosi'; mai nel resoconto `posti-liberi` ne' in `kzero controlla`. Almeno una scuola (o
+  centro) su ogni scheda. Schede da un file Excel della ditta: non in questo mandato (D9 A).
+- 2026-12-01 - K-029 - **Codici e schemi** (P17, P18): K-CTR-201 ... 204, K-CTR-160 v51, K-CTR-184 v4 e v5; K-ERR-061 ... 063. Dati
+  `schede_ditta` 1; uscite `scheda_ditta` 1, `elenco_schede_ditta` 1 (non "schede_ditta" come in P18: e' gia' il nome dello schema dei dati),
+  `riepilogo_scheda` 1, `posti_liberi` 2 e `confronto_schede` 2 (con `origine` e `nr` null per la ditta; le versioni 1 non piu' prodotte).

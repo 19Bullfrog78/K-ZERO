@@ -1,0 +1,267 @@
+{
+  "schede": [
+    {
+      "codice": "SD-000001",
+      "contratto": "CT-SCU",
+      "legami": [
+        {
+          "data": "2026-11-20",
+          "riferimento": "proposta del 20/11",
+          "scheda": "8e3b1d20-28bb-4c5f-9d00-000000000911",
+          "utente": "TITOLARE",
+          "versione_nota": 1
+        }
+      ],
+      "nome": "Pradello, giro diviso",
+      "origine": {
+        "da": "committente",
+        "data": "2026-11-20",
+        "id": "8e3b1d20-28bb-4c5f-9d00-000000000911",
+        "riferimento": "proposta del 20/11",
+        "scheda": "SCH-4000911-1",
+        "utente": "TITOLARE",
+        "versione": 1
+      },
+      "scelte": [
+        {
+          "dal": "2027-01-11",
+          "data": "2027-01-09",
+          "riferimento": "telefonata del consorzio del 9/1",
+          "scheda": "8e3b1d20-28bb-4c5f-9d00-000000000911",
+          "utente": "TITOLARE",
+          "vale": "committente",
+          "versione_nota": 2
+        }
+      ],
+      "versioni": [
+        {
+          "al": "2027-06-12",
+          "dal": "2026-12-01",
+          "elementi": {
+            "calendario": "CAL-SD-000001",
+            "corsa": "C-SD-000001",
+            "gruppo": "G-SD-000001",
+            "servizio": "S-SD-000001"
+          },
+          "numero": 1,
+          "scheda": {
+            "attivazione": "2026-09-14",
+            "calendario_base": "CAL-SCUOLA",
+            "disattivazione": "2027-06-12",
+            "fermate": [
+              {
+                "km_pieni": 3.0,
+                "luogo": "F-CASTELROVO",
+                "orario": "07:00",
+                "riconosciuto": "luogo",
+                "salgono": 6,
+                "scendono": 0
+              },
+              {
+                "km_vuoti": 6.0,
+                "luogo": "F-PRADELLO",
+                "orario": "07:08",
+                "riconosciuto": "luogo",
+                "salgono": 8,
+                "scendono": 0
+              },
+              {
+                "km_pieni": 5.5,
+                "luogo": "L-PRIM",
+                "orario": "07:15",
+                "riconosciuto": "scuola",
+                "salgono": 0,
+                "scendono": 14
+              },
+              {
+                "km_vuoti": 4.0,
+                "luogo": "F-LAGOBELLO",
+                "orario": "07:22",
+                "riconosciuto": "luogo",
+                "salgono": 10,
+                "scendono": 0
+              },
+              {
+                "km_pieni": 4.0,
+                "luogo": "L-PRIM",
+                "orario": "07:30",
+                "riconosciuto": "scuola",
+                "salgono": 0,
+                "scendono": 10
+              },
+              {
+                "km_pieni": 2.5,
+                "luogo": "F-MONTEBRINO",
+                "orario": "07:38",
+                "riconosciuto": "luogo",
+                "salgono": 6,
+                "scendono": 0
+              },
+              {
+                "km_pieni": 4.0,
+                "luogo": "L-PRIM",
+                "orario": "07:45",
+                "riconosciuto": "scuola",
+                "salgono": 0,
+                "scendono": 6
+              },
+              {
+                "km_vuoti": 5.0,
+                "luogo": "F-PRADELLO",
+                "orario": "07:52",
+                "riconosciuto": "luogo",
+                "salgono": 5,
+                "scendono": 0
+              },
+              {
+                "km_pieni": 5.0,
+                "luogo": "L-PRIM",
+                "orario": "08:00",
+                "riconosciuto": "scuola",
+                "salgono": 0,
+                "scendono": 5
+              }
+            ],
+            "forma_cadenza": "giorni_segnati",
+            "giorni": [
+              "lunedi",
+              "martedi",
+              "mercoledi",
+              "giovedi",
+              "venerdi"
+            ],
+            "liberta_oraria": {
+              "soglia_da_concordare_minuti": 10,
+              "tipo": "libera"
+            },
+            "mezzo": {
+              "codice": "ALFA-17"
+            },
+            "momento": "Andata Mattino",
+            "scuole": [
+              "SC-PRIM"
+            ],
+            "verso": "andata",
+            "tipo": {
+              "tipo": "scolastico",
+              "tipo_gruppo": "studenti"
+            },
+            "individualizzato": false,
+            "attrezzato": false
+          },
+          "stati": [
+            {
+              "data": "2026-11-20",
+              "riferimento": "proposta del 20/11",
+              "stato": "bozza",
+              "utente": "TITOLARE"
+            },
+            {
+              "come": "mail",
+              "data": "2026-11-21",
+              "riferimento": "mail del 21/11",
+              "stato": "mandata",
+              "utente": "TITOLARE",
+              "a_chi": "ufficio di prova"
+            },
+            {
+              "come": "mail di risposta",
+              "data": "2026-11-27",
+              "riferimento": "mail del consorzio del 27/11",
+              "stato": "accettata",
+              "utente": "TITOLARE",
+              "vale_dal": "2026-12-01"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "codice": "SD-000002",
+      "contratto": "CT-SCU",
+      "nome": "Lagobello, giro in piu",
+      "origine": {
+        "da": "committente",
+        "data": "2026-11-25",
+        "id": "8e3b1d20-28bb-4c5f-9d00-000000000912",
+        "riferimento": "accordo a voce del 25/11",
+        "scheda": "SCH-4000912-1",
+        "utente": "TITOLARE",
+        "versione": 1
+      },
+      "versioni": [
+        {
+          "al": "2027-06-12",
+          "dal": "2026-12-01",
+          "elementi": {
+            "calendario": "CAL-SD-000002",
+            "corsa": "C-SD-000002",
+            "gruppo": "G-SD-000002",
+            "servizio": "S-SD-000002"
+          },
+          "numero": 1,
+          "scheda": {
+            "attivazione": "2026-09-21",
+            "calendario_base": "CAL-INFANZIA",
+            "disattivazione": "2027-06-12",
+            "fermate": [
+              {
+                "luogo": "F-LAGOBELLO",
+                "orario": "07:12",
+                "riconosciuto": "luogo",
+                "salgono": 2,
+                "scendono": 0
+              },
+              {
+                "luogo": "L-INFANZIA",
+                "orario": "07:40",
+                "riconosciuto": "scuola",
+                "salgono": 0,
+                "scendono": 2
+              }
+            ],
+            "forma_cadenza": "giorni_segnati",
+            "giorni": [
+              "lunedi",
+              "martedi",
+              "mercoledi",
+              "giovedi",
+              "venerdi"
+            ],
+            "liberta_oraria": {
+              "soglia_da_concordare_minuti": 10,
+              "tipo": "libera"
+            },
+            "mezzo": {
+              "codice": "ALFA-01"
+            },
+            "momento": "Andata Mattino",
+            "scuole": [
+              "SC-INFANZIA"
+            ],
+            "verso": "andata"
+          },
+          "stati": [
+            {
+              "data": "2026-11-25",
+              "riferimento": "accordo a voce del 25/11",
+              "stato": "bozza",
+              "utente": "TITOLARE"
+            },
+            {
+              "come": "a voce",
+              "data": "2026-11-25",
+              "riferimento": "accordo a voce del 25/11",
+              "stato": "accettata",
+              "utente": "TITOLARE",
+              "vale_dal": "2026-12-01"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "schema": "schede_ditta",
+  "schema_versione": 1,
+  "ultimo_numero": 2
+}

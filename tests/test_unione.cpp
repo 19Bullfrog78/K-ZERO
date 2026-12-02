@@ -35,6 +35,7 @@
 #include "tempo.hpp"
 #include "turni.hpp"
 #include "vista.hpp"
+#include "ditta_prove.hpp"
 
 using namespace kzero::api;
 using kzero::Check;
@@ -1172,6 +1173,18 @@ TEST(Unione, OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve) {
                         pu::utente(l, "NERI MARCO").not_attending.push_back(n);
                     }).file;
         pacchetti.push_back({"k027-punti", k027});
+    }
+    {
+        // K-029: le schede della ditta, con "a chi" (personale) e il tipo, le caselle e i disabili della scheda (particolari).
+        namespace di = kzero::prove::ditta;
+        InMemoria k029;
+        Parametri p = di::par("prova", "2026-11-20");
+        p.scheda = "SD-000001";
+        di::PacchettoInMemoria m = di::con_la_copia(di::base(), true);
+        m = di::passo(m, "cambia-scheda-ditta", p, {"individualizzato: no", "attrezzato: no", "disabili: 0", "tipo: altro: navetta di prova / altro: gruppo di prova"}).m;
+        m = di::stato(m, "SD-000001", "mandata", "2026-11-21", std::nullopt, {"come: mail", "a chi: ufficio di prova"});
+        k029.file = m.file;
+        pacchetti.push_back({"k029-ditta", k029});
     }
     for (const PacchettoDiProva& p : pacchetti)
         for (const auto& [file, testo] : p.chiaro.file) {

@@ -88,6 +88,8 @@ enum class CardFault {
     RulesDisagree = 48,         // due regole del tipo del profilo scattano sulla stessa scheda e danno tipi diversi
     BadDisabledNumber = 49,     // il numero dei disabili e' scritto male (non intero, negativo, testo, cella illeggibile)
     TooManyDisabled = 50,       // piu' disabili dei Totali alunni, accompagnatore escluso
+    // K-029: l'ID della scheda e' il codice di una scheda della ditta.
+    IdIsCompanyCode = 51,
 };
 
 struct CardRead {
@@ -121,6 +123,18 @@ std::string card_service_number(const std::string& nr, const CardProfile& p);
 // K-025: i Nr del foglio delle schede (chiavi di card_nr_key, celle che si leggono), per confrontarli con --validita-scheda prima della
 // password. nullopt se il foglio non ha la riga dei titoli o la colonna del Nr (manca o c'e' due volte): lo dira' read_cards.
 std::optional<std::set<std::string>> card_nr_keys(const Table& cards, const CardProfile& profile);
+
+// K-029: i controlli sul contenuto di una scheda intera (le righe gia' lette), una regola sola per la lettura del committente e per le schede
+// della ditta: almeno due righe, la riga di ogni scuola (tranne la coincidenza del K-023), orari che non tornano indietro, l'accompagnatore,
+// nessuno scende se non e' a bordo, alla fine nessuno a bordo; con check_totals i totali della scheda (Totali alunni, Tot Km); i disabili non
+// piu' delle persone. stop: la riga del motivo (indice in k.stops), -1 = la scheda; field: la colonna.
+enum class CardField { Nr, Schools, Pupils, TotalLoadedKm, TotalEmptyKm, Disabled, Time, LoadedKm, EmptyKm, Escort, Boarding, Alighting };
+struct CardContentFault {
+    CardFault fault = CardFault::TooFewStops;
+    int stop = -1;
+    CardField field = CardField::Nr;
+};
+std::optional<CardContentFault> card_content_fault(const Card& k, const Index& idx, bool check_totals);
 
 // Legge le tre tabelle con il profilo. date1904: la cartella di lavoro usa il sistema delle date del 1904 (le date che Excel ha
 // trasformato in numeri).

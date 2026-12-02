@@ -1,0 +1,7 @@
+{
+  "descrizione": "K-029: il contratto della ditta ALFA con il comune inventato (dati inventati). Si aggiunge in coda ai contratti del pacchetto di prova.",
+  "contratti": [
+    {"codice": "CT-COMUNE", "nome": "Trasporto scolastico comunale (inventato)", "committente": "COM-VF", "azienda": "ALFA", "regolamento": "R-TN",
+     "valido_dal": "2026-09-01", "valido_al": "2027-08-31", "assistente_fornito_da": "committente"}
+  ]
+}

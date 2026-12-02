@@ -37,7 +37,8 @@ inline schede::Righe righe_k028(const std::string& file) {
 inline schede::Fogli fogli_k028() { return {righe_k028("schede.tsv"), righe_k028("fermate.tsv"), righe_k028("date.tsv"), {}}; }
 
 // La lettura delle schede con la scelta "attivazione"; ogni scheda del file deve leggersi (una scheda ferma e' un errore della prova).
-inline PacchettoInMemoria con_tutte_le_schede(const PacchettoInMemoria& m, const schede::Fogli& f, const std::string& presa) {
+inline PacchettoInMemoria con_tutte_le_schede(const PacchettoInMemoria& m, const schede::Fogli& f, const std::string& presa,
+                                              const std::string& contratto = "CT-SCU") {
     const Lettura l = kzero::api::leggi_pacchetto(m);
     const Index idx(l.pacchetto);
     const CardProfile* pr = idx.card_profile("PS-CVA");
@@ -46,7 +47,17 @@ inline PacchettoInMemoria con_tutte_le_schede(const PacchettoInMemoria& m, const
         if (c.fault)
             throw std::logic_error("scheda di prova che non si legge: " + c.nr + " (variante " + std::to_string(static_cast<int>(*c.fault)) + ", " +
                                    c.fault_sheet + " riga " + std::to_string(c.fault_row) + ", " + c.fault_column + ")");
-    return schede::con_schede(m, f, presa);
+    return schede::con_schede(m, f, presa, contratto);
+}
+
+// Il pacchetto delle schede del K-026 con i mezzi in piu' del K-028 (senza schede ne' elenco: per le prove che cambiano le schede).
+inline PacchettoInMemoria base_k028() {
+    PacchettoInMemoria m = schede::pacchetto_k026();
+    JsonDati mezzi = JsonDati::parse(m.file.at("mezzi.json"));
+    const JsonDati in_piu = JsonDati::parse(elenco_a_mano::leggi_testo(kCartella28 + "/mezzi_in_piu.json"));
+    for (const JsonDati& x : in_piu.at("mezzi")) mezzi.at("mezzi").push_back(x);
+    m.file["mezzi.json"] = mezzi.dump(2);
+    return m;
 }
 
 // Il pacchetto di prova: il mezzo da 17 posti, le schede lette, gli utenti letti dal testo dell'elenco (lettura completa).

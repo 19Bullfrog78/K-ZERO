@@ -2023,6 +2023,42 @@ struct Card {
 };
 enum class ChoiceMode { Activation, TakenInCharge, Date };   // attivazione, presa in carico, un'altra data
 enum class ChoiceFrom { None, File, Card };                   // nessuna scelta serviva, --validita, --validita-scheda
+
+// --- Schede della ditta (K-029) --------------------------------------------------------------------------------------------
+// La ditta scrive a mano le sue schede (schede_ditta.json), da zero o copiando una scheda: stessa forma delle schede del committente.
+// Ogni versione ha la sua storia degli stati, scelti sempre a mano (data, riferimento, utente): bozza, mandata, accettata, respinta,
+// ritirata. Conta nei conti solo una versione accettata, dal giorno da cui vale. Nessuno stato cambia da solo.
+enum class CompanyCardState { Draft, Sent, Accepted, Rejected, Withdrawn };   // bozza, mandata, accettata, respinta, ritirata
+struct CompanyCardStateEntry {
+    CompanyCardState state = CompanyCardState::Draft;
+    ManualMark mark;                   // la data scritta dall'utente di K-Zero e il riferimento
+    Code user;                         // l'utente di K-Zero che l'ha scritto (dato comune)
+    std::string how;                   // come (mandata, accettata, respinta): testo comune
+    std::string to_whom;               // a chi (mandata): dato personale, vuoto a chi non puo' leggerlo (o non scritto)
+    std::optional<Day> valid_from;     // accettata: da quando vale
+    Source src;
+};
+// Una modifica a mano di una versione in bozza: quali cose sono cambiate (mai i valori: "dati_particolari" per il tipo e le caselle).
+struct CompanyCardEdit {
+    ManualMark mark;
+    Code user;
+    std::vector<std::string> what;
+    Source src;
+};
+struct CompanyVersion {
+    std::vector<CompanyCardStateEntry> states;   // in ordine; la prima e' sempre la bozza (quando la versione e' nata)
+    std::vector<CompanyCardEdit> edits;
+    int from_version = 0;              // aperta come copia di questa versione della stessa scheda (0 = la prima versione)
+    std::optional<int> replaced_by;    // accettata, poi tolta dai conti da una versione accettata dopo con un dal uguale o prima
+    TimeFreedom freedom = TimeFreedom::Free;   // la liberta' oraria del servizio (dato comune)
+    std::optional<int> agree_threshold_min;
+    CompanyCardState state() const { return states.empty() ? CompanyCardState::Draft : states.back().state; }
+    const CompanyCardStateEntry* entry(CompanyCardState s) const {
+        for (const CompanyCardStateEntry& e : states)
+            if (e.state == s) return &e;
+        return nullptr;
+    }
+};
 struct CardVersion {
     int number = 1;
     DateRange valid;                     // dove vale in K-Zero
@@ -2034,14 +2070,57 @@ struct CardVersion {
     ChoiceFrom from = ChoiceFrom::None;
     Code service, group, trip, calendar;
     Card card;
+    // K-029: solo per le versioni delle schede della ditta. Il periodo "valid" e' quello in cui conta (dal giorno da cui vale alla fine,
+    // accorciata da una versione accettata dopo); per una versione non accettata, o tolta, e' vuoto (from > to): non conta mai.
+    std::optional<CompanyVersion> company;
     Source src;
 };
+// K-029: da dove viene una scheda della ditta copiata (un fatto, non un legame).
+struct CompanyCardCopy {
+    bool from_client = true;   // da una scheda del committente (o da un'altra scheda della ditta)
+    Code card;                 // il codice della scheda copiata
+    std::string id;            // il suo ID (per una scheda del committente)
+    int version = 1;
+    ManualMark mark;
+    Code user;
+};
+// K-029: il legame "questa scheda della ditta prende il posto di quella scheda del committente", scritto a mano. Senza dal: da quando la
+// scheda della ditta conta (scritto prima dell'accettazione); con dal e al: scritto su una scheda gia' accettata, o tolto da un giorno.
+// known: l'ultima versione della scheda del committente conosciuta all'ultima scelta esplicita (accettazione, legame, quale vale): una
+// versione nuova letta dopo e' "da decidere" (K-CTR-201).
+struct CompanyCardLink {
+    std::string card_id;       // l'ID della scheda del committente
+    std::optional<Day> from, to;
+    int known = 0;
+    ManualMark mark;
+    Code user;
+    Source src;
+    bool covers(Day d) const { return (!from || d >= *from) && (!to || d <= *to); }
+};
+// K-029: la scelta tra due schede legate negli stessi giorni (kzero quale-vale): dal giorno from vale la ditta (company) o il committente.
+struct CompanyCardWhich {
+    std::string card_id;       // l'ID della scheda del committente
+    Day from = 0;
+    bool company = true;
+    int known = 0;             // l'ultima versione della scheda del committente conosciuta alla scelta
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+enum class CardOrigin { Client, Company };   // del committente (schede_servizi.json), della ditta (schede_ditta.json, K-029)
 struct ServiceCard {
     Code code;
-    std::string id;   // l'ID della scheda del committente
-    Ref client, profile, contract;
+    std::string id;   // l'ID della scheda del committente; per una scheda della ditta il suo codice (K-029)
+    Ref client, profile, contract;   // per una scheda della ditta: il committente del contratto, nessun profilo
     std::vector<CardVersion> versions;
+    // K-029: le schede della ditta.
+    CardOrigin origin = CardOrigin::Client;
+    std::string name;                         // nome facoltativo (comune)
+    std::optional<CompanyCardCopy> copied;
+    std::vector<CompanyCardLink> links;
+    std::vector<CompanyCardWhich> which;
     Source src;
+    bool company() const { return origin == CardOrigin::Company; }
 };
 // Versioni tolte con kzero togli-scheda (scritte per errore): restano scritte con il riferimento e la data; i loro numeri non si
 // danno piu'.
@@ -2151,8 +2230,12 @@ struct Package {
     int list_last_number = 0;    // ultimo numero dei codici degli utenti dell'elenco dato dal programma
     // K-021: profili delle schede dei servizi e registro delle schede lette.
     std::vector<CardProfile> card_profiles;
-    std::vector<ServiceCard> service_cards;
+    std::vector<ServiceCard> service_cards;   // dal K-029 anche le schede della ditta (origin Company), dopo quelle del committente
     std::vector<RemovedCardVersions> removed_cards;
+    // K-029: schede_ditta.json (il numero dell'ultimo codice dato, le versioni tolte per errore).
+    bool has_company_cards = false;
+    int company_cards_last_number = 0;
+    std::vector<RemovedCardVersions> removed_company_cards;
     // K-027: gli stradari delle aziende.
     std::vector<StreetTable> street_tables;
     // K-028: le decisioni dell'azienda sui giri delle schede (giri.json).

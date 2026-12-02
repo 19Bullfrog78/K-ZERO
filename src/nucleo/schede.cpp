@@ -1,5 +1,6 @@
 // K-Zero - schede dei servizi del committente (vedi schede.hpp).
 #include "schede.hpp"
+#include "schede_ditta.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -336,6 +337,57 @@ std::optional<std::set<std::string>> card_nr_keys(const Table& cards, const Card
 }
 
 // --- Lettura ------------------------------------------------------------------------------------------------------------
+
+std::optional<CardContentFault> card_content_fault(const Card& k, const Index& idx, bool check_totals) {
+    const auto su_scheda = [](CardFault f, CardField c) { return CardContentFault{f, -1, c}; };
+    const auto su_riga = [](CardFault f, std::size_t j, CardField c) { return CardContentFault{f, static_cast<int>(j), c}; };
+    if (k.stops.size() < 2) return su_scheda(CardFault::TooFewStops, CardField::Nr);
+    // Una scuola senza la sua riga ferma la scheda, tranne la coincidenza (K-023: una scuola sola, la corsa che finisce o comincia in un
+    // punto di trasbordo autorizzato con qualcuno che prosegue).
+    const std::optional<CardTransferEnd> coincidenza = card_transfer_end(k, idx);
+    for (const Code& sc : k.schools) {
+        const School* s = idx.school(sc);
+        const bool c_e = std::any_of(k.stops.begin(), k.stops.end(),
+                                     [&](const CardStop& f) { return f.match == CardStopMatch::School && s && f.place == s->place.code; });
+        if (!c_e && !(coincidenza && coincidenza->school == sc)) return su_scheda(CardFault::SchoolRowMissing, CardField::Schools);
+    }
+    int a_bordo = 0;
+    bool accompagnatore = false;
+    int salgono = 0, scendono = 0;
+    double km_pieni = 0, km_vuoti = 0;
+    for (std::size_t j = 0; j < k.stops.size(); ++j) {
+        const CardStop& s = k.stops[j];
+        if (j > 0 && s.time < k.stops[j - 1].time) return su_riga(CardFault::TimeBackwards, j, CardField::Time);
+        // Due righe di fila nello stesso luogo alla stessa ora sono un passaggio solo (C5): la seconda non ha km.
+        const bool stesso = j > 0 && s.place == k.stops[j - 1].place && s.time == k.stops[j - 1].time;
+        if (stesso && (s.loaded_km || s.empty_km)) return su_riga(CardFault::SameStopKm, j, s.loaded_km ? CardField::LoadedKm : CardField::EmptyKm);
+        if (stesso && s.escort != AssistantMove::None && k.stops[j - 1].escort != AssistantMove::None)
+            return su_riga(CardFault::EscortSamePassage, j, CardField::Escort);
+        if (s.escort == AssistantMove::Boards && s.boarding == 0) return su_riga(CardFault::EscortZero, j, CardField::Boarding);
+        if (s.escort == AssistantMove::Alights && s.alighting == 0) return su_riga(CardFault::EscortZero, j, CardField::Alighting);
+        if ((s.escort == AssistantMove::Boards && accompagnatore) || (s.escort == AssistantMove::Alights && !accompagnatore))
+            return su_riga(CardFault::EscortOrder, j, CardField::Escort);
+        if (s.escort == AssistantMove::Boards) accompagnatore = true;
+        if (s.escort == AssistantMove::Alights) accompagnatore = false;
+        a_bordo += s.boarding;
+        if (s.alighting > a_bordo) return su_riga(CardFault::MoreAlightingThanOnBoard, j, CardField::Alighting);
+        a_bordo -= s.alighting;
+        salgono += s.boarding;
+        scendono += s.alighting;
+        km_pieni += s.loaded_km.value_or(0.0);
+        km_vuoti += s.empty_km.value_or(0.0);
+    }
+    if (accompagnatore) return su_riga(CardFault::EscortStillOnBoard, k.stops.size() - 1, CardField::Escort);
+    if (check_totals) {
+        if (salgono != k.pupils) return su_scheda(CardFault::TotalsBoarding, CardField::Pupils);
+        if (scendono != k.pupils) return su_scheda(CardFault::TotalsAlighting, CardField::Pupils);
+        if (!stessi_km(km_pieni, k.total_loaded_km)) return su_scheda(CardFault::TotalLoadedKm, CardField::TotalLoadedKm);
+        if (!stessi_km(km_vuoti, k.total_empty_km)) return su_scheda(CardFault::TotalEmptyKm, CardField::TotalEmptyKm);
+    }
+    // K-024: piu' disabili delle persone a bordo (Totali alunni comprende l'accompagnatore).
+    if (k.disabled && *k.disabled > card_passengers(k)) return su_scheda(CardFault::TooManyDisabled, CardField::Disabled);
+    return std::nullopt;
+}
 
 CardsRead read_cards(const CardTables& tab, const CardProfile& pr, const Index& idx, bool date1904) {
     CardsRead out;
@@ -793,75 +845,26 @@ CardsRead read_cards(const CardTables& tab, const CardProfile& pr, const Index& 
             x.fault_row = riga;
             x.fault_column = colonna;
         };
-        if (k.stops.size() < 2) {
-            ferma_su(CardFault::TooFewStops, pr.sheet_cards, x.row, cs.nr);
-            continue;
+        // K-029: i controlli sulla scheda intera sono una regola sola con le schede della ditta (card_content_fault).
+        if (const std::optional<CardContentFault> cf_ = card_content_fault(k, idx, true)) {
+            if (cf_->stop < 0) {
+                const std::string& col = cf_->field == CardField::Nr               ? cs.nr
+                                         : cf_->field == CardField::Schools        ? cs.schools
+                                         : cf_->field == CardField::Pupils         ? cs.pupils
+                                         : cf_->field == CardField::TotalLoadedKm  ? cs.total_loaded_km
+                                         : cf_->field == CardField::TotalEmptyKm   ? cs.total_empty_km
+                                                                                   : cs.disabled;
+                ferma_su(cf_->fault, pr.sheet_cards, x.row, col);
+            } else {
+                const std::string& col = cf_->field == CardField::Time        ? cf.time
+                                         : cf_->field == CardField::LoadedKm  ? cf.loaded_km
+                                         : cf_->field == CardField::EmptyKm   ? cf.empty_km
+                                         : cf_->field == CardField::Boarding  ? cf.boarding
+                                         : cf_->field == CardField::Alighting ? cf.alighting
+                                                                              : cf.escort;
+                ferma_su(cf_->fault, pr.sheet_stops, k.stops[static_cast<std::size_t>(cf_->stop)].row, col);
+            }
         }
-        // Una scuola senza la sua riga ferma la scheda, tranne la coincidenza (K-023: una scuola sola, la corsa che finisce o comincia
-        // in un punto di trasbordo autorizzato con qualcuno che prosegue).
-        const std::optional<CardTransferEnd> coincidenza = card_transfer_end(k, idx);
-        for (const Code& sc : k.schools) {
-            const School* s = idx.school(sc);
-            const bool c_e = std::any_of(k.stops.begin(), k.stops.end(), [&](const CardStop& f) {
-                return f.match == CardStopMatch::School && s && f.place == s->place.code;
-            });
-            if (!c_e && !x.fault && !(coincidenza && coincidenza->school == sc))
-                ferma_su(CardFault::SchoolRowMissing, pr.sheet_cards, x.row, cs.schools);
-        }
-        if (x.fault) continue;
-        int a_bordo = 0;
-        bool accompagnatore = false;
-        int salgono = 0, scendono = 0;
-        double km_pieni = 0, km_vuoti = 0;
-        for (std::size_t j = 0; j < k.stops.size() && !x.fault; ++j) {
-            const CardStop& s = k.stops[j];
-            if (j > 0 && s.time < k.stops[j - 1].time) {
-                ferma_su(CardFault::TimeBackwards, pr.sheet_stops, s.row, cf.time);
-                break;
-            }
-            // Due righe di fila nello stesso luogo alla stessa ora sono un passaggio solo (C5): la seconda non ha km.
-            const bool stesso = j > 0 && s.place == k.stops[j - 1].place && s.time == k.stops[j - 1].time;
-            if (stesso && (s.loaded_km || s.empty_km)) {
-                ferma_su(CardFault::SameStopKm, pr.sheet_stops, s.row, s.loaded_km ? cf.loaded_km : cf.empty_km);
-                break;
-            }
-            if (stesso && s.escort != AssistantMove::None && k.stops[j - 1].escort != AssistantMove::None) {
-                ferma_su(CardFault::EscortSamePassage, pr.sheet_stops, s.row, cf.escort);
-                break;
-            }
-            if (s.escort == AssistantMove::Boards && s.boarding == 0) {
-                ferma_su(CardFault::EscortZero, pr.sheet_stops, s.row, cf.boarding);
-                break;
-            }
-            if (s.escort == AssistantMove::Alights && s.alighting == 0) {
-                ferma_su(CardFault::EscortZero, pr.sheet_stops, s.row, cf.alighting);
-                break;
-            }
-            if ((s.escort == AssistantMove::Boards && accompagnatore) || (s.escort == AssistantMove::Alights && !accompagnatore)) {
-                ferma_su(CardFault::EscortOrder, pr.sheet_stops, s.row, cf.escort);
-                break;
-            }
-            if (s.escort == AssistantMove::Boards) accompagnatore = true;
-            if (s.escort == AssistantMove::Alights) accompagnatore = false;
-            a_bordo += s.boarding;
-            if (s.alighting > a_bordo) {
-                ferma_su(CardFault::MoreAlightingThanOnBoard, pr.sheet_stops, s.row, cf.alighting);
-                break;
-            }
-            a_bordo -= s.alighting;
-            salgono += s.boarding;
-            scendono += s.alighting;
-            km_pieni += s.loaded_km.value_or(0.0);
-            km_vuoti += s.empty_km.value_or(0.0);
-        }
-        if (x.fault) continue;
-        if (accompagnatore) ferma_su(CardFault::EscortStillOnBoard, pr.sheet_stops, k.stops.back().row, cf.escort);
-        else if (salgono != k.pupils) ferma_su(CardFault::TotalsBoarding, pr.sheet_cards, x.row, cs.pupils);
-        else if (scendono != k.pupils) ferma_su(CardFault::TotalsAlighting, pr.sheet_cards, x.row, cs.pupils);
-        else if (!stessi_km(km_pieni, k.total_loaded_km)) ferma_su(CardFault::TotalLoadedKm, pr.sheet_cards, x.row, cs.total_loaded_km);
-        else if (!stessi_km(km_vuoti, k.total_empty_km)) ferma_su(CardFault::TotalEmptyKm, pr.sheet_cards, x.row, cs.total_empty_km);
-        // K-024: piu' disabili delle persone a bordo (Totali alunni comprende l'accompagnatore).
-        else if (k.disabled && *k.disabled > card_passengers(k)) ferma_su(CardFault::TooManyDisabled, pr.sheet_cards, x.row, cs.disabled);
         if (x.fault) continue;
 
         // K-024: il tipo della scheda, dopo che la scheda e' stata letta tutta (P3): le regole del profilo che scattano (tutta la cella,
@@ -1243,7 +1246,9 @@ Code libero(const std::string& base, std::set<Code>& usati) {
 CardsMerge merge_cards(const Package& p, const CardProfile& pr, const Code& contract, Day taken, const std::string& reference,
                        const DateChoices& choices, const CardsRead& read) {
     CardsMerge out;
-    out.cards = p.service_cards;
+    // K-029: il registro e' solo quello del committente; le schede della ditta stanno in schede_ditta.json e la lettura non le tocca mai.
+    for (const ServiceCard& s : p.service_cards)
+        if (!s.company()) out.cards.push_back(s);
     const Index idx(p);
     std::set<Code> usati = all_codes(p, true);
     for (const ServiceCard& s : p.service_cards)
@@ -1313,6 +1318,12 @@ CardsMerge merge_cards(const Package& p, const CardProfile& pr, const Code& cont
             continue;
         }
         const Card& k = r.card;
+        // K-029: un ID uguale al codice di una scheda della ditta si ferma (nei punti e nei giri l'ID dice la scheda).
+        if (std::any_of(p.service_cards.begin(), p.service_cards.end(), [&](const ServiceCard& s) { return s.company() && s.code == r.id; })) {
+            ferma(CardFault::IdIsCompanyCode, pr.sheet_cards, r.row, pr.card_cols.id);
+            out.outcomes.push_back(o);
+            continue;
+        }
         // La scheda nel registro, dall'ID (mai dal Nr).
         ServiceCard* esistente = nullptr;
         for (ServiceCard& s : out.cards)
@@ -1739,14 +1750,18 @@ void check_cards(const Package& p, const Index& idx, std::vector<Problem>& out) 
     for (const ServiceCard& s : p.service_cards) {
         if (const auto [it, nuovo] = schede.emplace(s.code, &s.src); !nuovo)
             add(Check::DuplicateCode, s.src, {text_param("codice", s.code), elements_param("elementi", Element::ServiceCard), prima(it->second)});
-        const auto [it, nuovo] = per_id.emplace(chiave_id(s.id), s.code);
-        if (!nuovo) add(Check::CardRegisterInvalid, s.src, {ref_param("scheda", Element::ServiceCard, s.code), ref_param("altra", Element::ServiceCard, it->second)}, 0);
+        // K-029: le schede della ditta non hanno profilo e le loro versioni hanno regole loro (K-CTR-202, check_company_cards).
+        if (!s.company()) {
+            const auto [it, nuovo] = per_id.emplace(chiave_id(s.id), s.code);
+            if (!nuovo) add(Check::CardRegisterInvalid, s.src, {ref_param("scheda", Element::ServiceCard, s.code), ref_param("altra", Element::ServiceCard, it->second)}, 0);
+            ref(s.profile, Element::CardProfile, idx.card_profile(s.profile.code) != nullptr);
+        }
         ref(s.client, Element::Client, idx.client(s.client.code) != nullptr);
-        ref(s.profile, Element::CardProfile, idx.card_profile(s.profile.code) != nullptr);
         ref(s.contract, Element::Contract, idx.contract(s.contract.code) != nullptr);
         for (std::size_t i = 0; i < s.versions.size(); ++i) {
             const CardVersion& v = s.versions[i];
-            if (v.valid.to < v.valid.from || (i > 0 && (v.number <= s.versions[i - 1].number || v.valid.from <= s.versions[i - 1].valid.to)))
+            if (!s.company() &&
+                (v.valid.to < v.valid.from || (i > 0 && (v.number <= s.versions[i - 1].number || v.valid.from <= s.versions[i - 1].valid.to))))
                 add(Check::CardRegisterInvalid, v.src, {ref_param("scheda", Element::ServiceCard, s.code), number_param("versione", v.number)}, 1);
             const Card& k = v.card;
             for (const Code& sc : k.schools) ref(Ref{sc, v.src}, Element::School, idx.school(sc) != nullptr);
@@ -1855,6 +1870,7 @@ void check_cards(const Package& p, const Index& idx, std::vector<Problem>& out) 
     // o il punto niente 176 (lo dice gia' K-CTR-010: sarebbero falsi). D5: un avviso per scheda quando piu' versioni danno lo stesso
     // risultato (stesso controllo, variante e numeri), sulla piu' recente, con le versioni nel messaggio; risultati diversi restano separati.
     for (const ServiceCard& s : p.service_cards) {
+        if (s.company()) continue;   // K-029: avvisi che descrivono la copia del committente
         struct Avviso {
             Check check;
             int variant;
@@ -1955,6 +1971,8 @@ void check_cards(const Package& p, const Index& idx, std::vector<Problem>& out) 
                 add(Check::CardTripPartKmUnknown, it.src, {ref_param("turno", Element::Shift, sh.code), ref_param("corsa", Element::Trip, t->code)},
                     k.ends_without_km == 2 ? 1 : 0);
         }
+    // K-029: le schede della ditta (K-CTR-201 ... 204).
+    check_company_cards(p, idx, out);
 }
 
 }  // namespace kzero

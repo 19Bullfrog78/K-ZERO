@@ -1,0 +1,357 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - riepilogo_scheda, versione 1",
+  "description": "Uscita di 'kzero riepilogo-scheda' con --formato json (K-029): il riepilogo di una scheda (della ditta o del committente) da copiare in una mail: verso, giorni, periodo, mezzo; le fermate con orario, salgono e scendono e gli utenti con il punto (i nomi solo con --includi-dati-personali); i giri con a bordo e posti liberi (per una versione non accettata come se fosse accettata); stato e legame; con --confronta solo cosa cambia. Nessun testo di mail.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "scheda",
+    "origine",
+    "nr",
+    "versione",
+    "contratto",
+    "stato",
+    "stato_testo",
+    "legami",
+    "verso",
+    "scuole",
+    "giorni",
+    "periodo",
+    "calendario",
+    "mezzo",
+    "fermate",
+    "giri",
+    "come_se_fosse_accettata",
+    "confronta",
+    "differenze"
+  ],
+  "properties": {
+    "schema": {
+      "const": "riepilogo_scheda"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "const": "riepilogo-scheda"
+    },
+    "scheda": {
+      "type": "string"
+    },
+    "origine": {
+      "enum": [
+        "committente",
+        "ditta"
+      ]
+    },
+    "nr": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "versione": {
+      "type": "integer"
+    },
+    "contratto": {
+      "type": "string"
+    },
+    "stato": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "enum": [
+            "bozza",
+            "mandata",
+            "accettata",
+            "respinta",
+            "ritirata"
+          ]
+        }
+      ]
+    },
+    "stato_testo": {
+      "type": "string"
+    },
+    "legami": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "verso": {
+      "enum": [
+        "andata",
+        "ritorno"
+      ]
+    },
+    "scuole": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "giorni": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "lunedi",
+          "martedi",
+          "mercoledi",
+          "giovedi",
+          "venerdi",
+          "sabato",
+          "domenica"
+        ]
+      }
+    },
+    "periodo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dal",
+        "al"
+      ],
+      "properties": {
+        "dal": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "al": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      }
+    },
+    "calendario": {
+      "type": "string"
+    },
+    "mezzo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "posti",
+        "posti_in_piedi"
+      ],
+      "properties": {
+        "codice": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "posti": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "posti_in_piedi": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "fermate": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "riga",
+          "orario",
+          "luogo",
+          "salgono",
+          "scendono",
+          "utenti"
+        ],
+        "properties": {
+          "riga": {
+            "type": "integer"
+          },
+          "orario": {
+            "type": "string"
+          },
+          "luogo": {
+            "type": "string"
+          },
+          "salgono": {
+            "type": "integer"
+          },
+          "scendono": {
+            "type": "integer"
+          },
+          "utenti": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "utente",
+                "nome",
+                "via",
+                "scuola",
+                "tratta",
+                "non_spostato_da"
+              ],
+              "properties": {
+                "utente": {
+                  "type": "string"
+                },
+                "nome": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Dato personale: null senza --includi-dati-personali."
+                },
+                "via": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scuola": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tratta": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "non_spostato_da": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "D4: una versione non accettata e legata: il punto e' ancora sulla scheda del committente."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "giri": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "giro",
+          "partenza",
+          "arrivo",
+          "giorni",
+          "dal",
+          "al",
+          "a_bordo",
+          "posti",
+          "liberi"
+        ],
+        "properties": {
+          "giro": {
+            "type": "integer"
+          },
+          "partenza": {
+            "type": "string"
+          },
+          "arrivo": {
+            "type": "string"
+          },
+          "giorni": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dal": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "al": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "a_bordo": {
+            "type": "integer"
+          },
+          "posti": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "liberi": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "come_se_fosse_accettata": {
+      "type": "boolean",
+      "description": "D6: una versione non accettata: i giri e i posti come se fosse accettata dal primo giorno del suo periodo (mai nel resoconto dei posti liberi ne' in controlla)."
+    },
+    "confronta": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scheda",
+            "versione"
+          ],
+          "properties": {
+            "scheda": {
+              "type": "string"
+            },
+            "versione": {
+              "type": "integer"
+            }
+          }
+        }
+      ]
+    },
+    "differenze": {
+      "description": "Solo cosa cambia; senza i dati particolari una voce sola 'dati_particolari', riservata.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cosa",
+          "prima",
+          "dopo"
+        ],
+        "properties": {
+          "cosa": {
+            "type": "string"
+          },
+          "prima": {
+            "type": "string"
+          },
+          "dopo": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

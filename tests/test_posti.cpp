@@ -285,6 +285,38 @@ TEST(Posti, CoincidenzaAlRitorno) {
     for (const OtherOnBoard& o : giro_di(r, "SCH-4000915-1", 2, kLunedi).posti->others_from) EXPECT_NE(o.card, "SCH-4000920-1");
 }
 
+// K-028 (Y7 dell'arbitro, correzione a P4): la scheda che prosegue la coincidenza e' solo una scheda dello stesso verso. La 4000912/1 (andata)
+// passa da Croce di Pradello alle 07:11, prima che arrivi la 4000919/1 (07:12): nessuna scheda di andata dopo. La 4000921/1 (ritorno,
+// inventata) passa da li' alle 07:30 senza discese, ma va nell'altro verso: mai presa come scheda dopo. K-CTR-200 v2 ("va visto a mano") sulla
+// 4000919/1 e nessuno in piu' a bordo della 4000921/1. Sabotaggio: il verso ignorato nella ricerca della scheda B.
+TEST(Posti, CoincidenzaSenzaSchedaDelloStessoVerso) {
+    prove::schede::Fogli f = fogli_k028();
+    for (auto& x : f.fermate)
+        if (x.at(0) == "4000912 / 1" && x.at(1) == "07:15") x.at(1) = "07:11";
+    std::vector<std::string> s = f.schede.at(5);   // la 4000915/1 (ritorno) come modello
+    ASSERT_EQ(s.at(0), "4000915 / 1");
+    s.at(0) = "4000921 / 1";
+    s.at(1) = "8e3b1d20-28bb-4c5f-9d00-000000000921";
+    s.at(13) = "#2";
+    s.at(17) = "2,5";
+    s.at(18) = "1,0";
+    s.at(23) = "";
+    f.schede.push_back(s);
+    f.fermate.push_back({"4000921 / 1", "07:20", "Scuola primaria Valfonda", "", "#2", "", "", "1,0", ""});
+    f.fermate.push_back({"4000921 / 1", "07:30", "Croce di Pradello, parcheggio", "", "", "", "1,5", "", ""});
+    f.fermate.push_back({"4000921 / 1", "07:40", "Castelrovo, Bivio", "", "", "#2", "1,0", "", ""});
+    const Lettura l = punti::lettura(con_tutte_le_schede(base_k028(), f, "2026-09-10"));
+    const SeatsReport r = posti_di(l);
+    const std::vector<std::string> m = messaggi(l, r.problems, Check::SeatsCoincidence);
+    ASSERT_EQ(m.size(), 1u) << (m.empty() ? std::string() : m.front());
+    EXPECT_EQ(m[0].rfind("K-CTR-200 v2: Scheda SCH-4000919-1 (versione 1)", 0), 0u) << m[0];
+    const GiroSeats& b = *giro_di(r, "SCH-4000921-1", 1, kLunedi).posti;
+    EXPECT_EQ(b.card, 2);
+    EXPECT_TRUE(b.others_from.empty());
+    for (int n : {1, 2})
+        for (const OtherOnBoard& o : giro_di(r, "SCH-4000912-1", n, kLunedi).posti->others_from) EXPECT_NE(o.card, "SCH-4000919-1") << n;
+}
+
 // K-028 (P2, P3, P8): la scheda ha piu' persone dei punti (le due persone per il centro non hanno un punto): a bordo secondo la scheda 6 e 7,
 // secondo i punti 4 e 5 (accompagnatore compreso); per la Provincia vale la scheda (meno liberi). Sabotaggio: i posti liberi dai soli punti.
 TEST(Posti, IlNumeroPiuPrudente) {
@@ -545,6 +577,39 @@ TEST(Posti, PostiInPiediConLUsoDelMezzo) {
     EXPECT_EQ(giro_di(posti_di(l), "SCH-4000917-1", 1, kLunedi).posti->standing_refusal, StandingRefusal::KmUnknown);
 }
 
+// K-028 (Y5 dell'arbitro, P6): i posti in piedi non oltre la durata massima del regolamento. La media (4000917/1) con l'arrivo a scuola alle
+// 07:58 invece che alle 07:48: 38 a bordo per 14 minuti, oltre i 10 di R-TN (i km restano 1,5): in piedi non ammessi, oltre i 35 posti a
+// sedere: grave (K-CTR-195). Con l'arrivo alle 07:54 (10 minuti, non oltre) sono ammessi. Sabotaggio: tolto il controllo della durata in
+// in_piedi.
+TEST(Posti, PostiInPiediNonOltreLaDurata) {
+    const auto con_arrivo = [](const char* ora) {
+        prove::schede::Fogli f = fogli_k028();
+        for (auto& x : f.fermate)
+            if (x.at(0) == "4000917 / 1" && x.at(1) == "07:48") x.at(1) = ora;
+        return punti::lettura(con_tutte_le_schede(base_k028(), f, "2026-09-10"));
+    };
+    {
+        const Lettura l = con_arrivo("07:58");
+        const SeatsReport r = posti_di(l);
+        const GiroSeats& x = *giro_di(r, "SCH-4000917-1", 1, kLunedi).posti;
+        EXPECT_TRUE(x.standing_needed);
+        EXPECT_EQ(x.standing_refusal, StandingRefusal::Duration);
+        EXPECT_EQ(x.standing, 0);
+        EXPECT_EQ(x.capacity, 35);
+        EXPECT_EQ(x.state, SeatsState::Serious);
+        EXPECT_EQ(x.reason, SeatsReason::OverVehicle);
+        EXPECT_TRUE(contiene(messaggi(l, r.problems, Check::SeatsSerious), "K-CTR-195 v0: Scheda SCH-4000917-1 (versione 1), 1o giro"));
+    }
+    {
+        const Lettura l = con_arrivo("07:54");
+        const SeatsReport r = posti_di(l);   // il resoconto in una variabile: x punta dentro di lui
+        const GiroSeats& x = *giro_di(r, "SCH-4000917-1", 1, kLunedi).posti;
+        EXPECT_EQ(x.standing_refusal, StandingRefusal::None);
+        EXPECT_EQ(x.standing, 20);
+        EXPECT_EQ(x.state, SeatsState::Inside);
+    }
+}
+
 // K-028 (P5, D2): senza il mezzo riconosciuto i posti non si calcolano, anche con un limite scritto (non si puo' controllare contro i posti):
 // "non calcolabili" (K-CTR-192 v1), a bordo si vede lo stesso. Sabotaggio: i posti inventati senza mezzo riconosciuto.
 TEST(Posti, SenzaMezzoRiconosciutoNonCalcolabili) {
@@ -605,6 +670,42 @@ TEST(Posti, ABordoForseIncompleto) {
     EXPECT_TRUE(contiene(messaggi(l, r.problems, Check::SeatsMaybeIncomplete), "Scheda SCH-4000911-1 (versione 1), 2o giro: le schede SCH-4000916-1"));
 }
 
+// K-028 (Y9 dell'arbitro, D6): "a bordo forse incompleto" solo per le schede della stessa azienda. La 4000916/1 spostata alle 07:30 come in
+// ABordoForseIncompleto, ma letta con il contratto dell'asilo (CT-ASILO, ditta BETA): una scheda di un'altra azienda, con il mezzo non
+// riconosciuto, non puo' essere sul mezzo della 4000911/1 (ALFA): nessun K-CTR-193. Sabotaggio: tolta la condizione "stessa azienda".
+TEST(Posti, SchedaDiUnAltraAziendaNonRendeIncompleto) {
+    prove::schede::Fogli f = fogli_k028();
+    for (auto& x : f.fermate) {
+        if (x.at(0) == "4000916 / 1" && x.at(1) == "09:00") x.at(1) = "07:30";
+        if (x.at(0) == "4000916 / 1" && x.at(1) == "09:20") x.at(1) = "07:50";
+    }
+    // Due letture: le altre schede con il contratto CT-SCU, la 4000916/1 con CT-ASILO.
+    const auto parte = [](const prove::schede::Righe& v, bool sola) {
+        prove::schede::Righe out{v.at(0)};
+        for (std::size_t i = 1; i < v.size(); ++i)
+            if ((v[i].at(0) == "4000916 / 1") == sola) out.push_back(v[i]);
+        return out;
+    };
+    const prove::schede::Fogli altre{parte(f.schede, false), parte(f.fermate, false), f.date, {}};
+    const prove::schede::Fogli sola{parte(f.schede, true), parte(f.fermate, true), f.date, {}};
+    ASSERT_EQ(sola.schede.size(), 2u);
+    PacchettoInMemoria m = con_tutte_le_schede(base_k028(), altre, "2026-09-10");
+    m = con_tutte_le_schede(m, sola, "2026-09-10", "CT-ASILO");
+    const Lettura l = punti::lettura(m);
+    for (const ServiceCard& s : l.pacchetto.service_cards) {
+        if (s.code == "SCH-4000916-1") {
+            EXPECT_EQ(s.contract.code, "CT-ASILO");
+        }
+    }
+    const SeatsReport r = posti_di(l);
+    for (int n : {2, 3}) {
+        const GiroSeats& x = *giro_di(r, "SCH-4000911-1", n, kLunedi).posti;
+        EXPECT_FALSE(x.maybe_incomplete) << n;
+        EXPECT_TRUE(x.unknown_cards.empty()) << n;
+    }
+    EXPECT_TRUE(messaggi(l, r.problems, Check::SeatsMaybeIncomplete).empty());
+}
+
 // --- Le scelte -----------------------------------------------------------------------------------------------------------------
 
 // K-028: mai una scelta automatica. Senza scelta il 2o giro della 4000911/1 resta "da decidere" (anche se ci starebbero tutti nei posti del
@@ -631,6 +732,33 @@ TEST(Posti, SalgonoTuttiSoloConLaScelta) {
     ASSERT_EQ(v.size(), 1u);
     EXPECT_NE(v[0].find("K-CTR-194 v1"), std::string::npos);
     EXPECT_NE(v[0].find("Deciso (riunione del 10/9 (prova), 2026-09-10): per ora salgono tutti."), std::string::npos) << v[0];
+}
+
+// K-028 (Y2 dell'arbitro): una scelta con la fine ("al") vale solo nel suo periodo. "Per ora salgono tutti" sul 2o giro della 4000911/1 dal 14/09
+// al 24/11: lunedi' 23 e martedi' 24 "deciso" (K-CTR-194 v1); da mercoledi' 25 il giro torna "da decidere" e l'avviso torna (K-CTR-194 v0).
+// Sabotaggio: giro_choice_for senza le date della scelta.
+TEST(Posti, SceltaConLaFineValeSoloNelPeriodo) {
+    const PacchettoInMemoria base = pacchetto_dimostrazione();
+    const Package p = punti::lettura(base).pacchetto;
+    const JsonDati limiti = JsonDati::parse(base.file.at("giri.json")).at("limiti");
+    JsonDati s = scelta(giro_ref(p, "SCH-4000911-1", 2), "salgono_tutti");
+    s["al"] = "2026-11-24";
+    const Lettura l = punti::lettura(con_giri(base, limiti, JsonDati::array({s})));
+    const SeatsReport r = posti_di(l);
+    for (const char* d : {"2026-11-23", "2026-11-24"}) {
+        const GiroSeats& x = *giro_di(r, "SCH-4000911-1", 2, g(d)).posti;
+        EXPECT_EQ(x.state, SeatsState::Decided) << d;
+        EXPECT_TRUE(x.choice) << d;
+    }
+    for (const char* d : {"2026-11-25", "2026-11-26", "2026-11-27"}) {
+        const GiroSeats& x = *giro_di(r, "SCH-4000911-1", 2, g(d)).posti;
+        EXPECT_EQ(x.state, SeatsState::ToDecide) << d;
+        EXPECT_FALSE(x.choice) << d;
+    }
+    const std::vector<std::string> v = messaggi(l, r.problems, Check::SeatsToDecide);
+    ASSERT_EQ(v.size(), 2u);
+    EXPECT_TRUE(contiene(v, "K-CTR-194 v1: Scheda SCH-4000911-1 (versione 1), 2o giro")) << v[0] << "\n" << v[1];
+    EXPECT_TRUE(contiene(v, "K-CTR-194 v0: Scheda SCH-4000911-1 (versione 1), 2o giro")) << v[0] << "\n" << v[1];
 }
 
 // K-028: "per ora salgono tutti" non vale oltre i posti del mezzo: sulla 4000918/1 (grave) la scelta resta scritta ma non vale (stato grave,

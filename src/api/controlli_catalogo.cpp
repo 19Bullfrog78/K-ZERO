@@ -240,7 +240,9 @@ void aggiungi_schede(std::vector<DefinizioneControllo>& c) {
                   dove + "le regole del tipo {regole} del profilo scattano tutte su questa scheda e danno tipi diversi: il programma non "
                          "sceglie quale vale" + ferma + " Se la copia e' giusta, correggere le regole del profilo (profili_schede.json).",
                   dove + "il numero dei disabili e' scritto male (un numero intero da 0 in su; la cella vuota vuol dire \"non scritto\")" + ferma,
-                  dove + "i disabili sono piu' delle persone a bordo (Totali alunni, accompagnatore escluso)" + ferma},
+                  dove + "i disabili sono piu' delle persone a bordo (Totali alunni, accompagnatore escluso)" + ferma,
+                  // K-029: l'ID di una scheda del committente uguale al codice di una scheda della ditta.
+                  dove + "l'ID e' il codice di una scheda della ditta: non si saprebbe di quale scheda si parla nei punti e nei giri" + ferma},
                  {{48, PA}, {49, PA}, {50, PA}}});
     c.push_back({Check::CardRowWithoutCard, "K-CTR-161", E, N, "Riga senza la sua scheda",
                  {"Foglio \"{foglio}\", riga {riga}: il Nr e' vuoto o non e' il Nr di una scheda del foglio delle schede: la riga non "
@@ -490,7 +492,12 @@ void aggiungi_punti(std::vector<DefinizioneControllo>& c) {
                   chi + "la scheda {scheda} del suo punto non ha una versione in vigore {giorni}, e lui viaggia (dai suoi orari): in quei "
                         "giorni e' senza punto." + riscrivere,
                   chi + "il punto e' su una scheda con l'ID \"{id}\", che non e' nel registro delle schede (forse tolta): il punto non vale." +
-                        riscrivere}});
+                        riscrivere,
+                  // K-029: la scheda del committente sostituita da una scheda della ditta, e la scheda della ditta fuori per una scelta.
+                  chi + "la scheda {scheda} del suo punto e' sostituita dalla scheda della ditta {ditta} {giorni}: in quei giorni il punto "
+                        "non conta, e lui viaggia (dai suoi orari). Il programma non lo sposta." + riscrivere,
+                  chi + "la scheda della ditta {scheda} del suo punto e' fuori dai conti {giorni} (vale la scheda del committente "
+                        "{committente}): in quei giorni e' senza punto." + riscrivere}});
     c.push_back({Check::PointsPassageChanged, "K-CTR-185", A, N, "Passaggio del punto forse cambiato tra le versioni della scheda",
                  {chi + "il punto e' a {luogo} ({volta}a volta) sulla scheda {scheda}, confermato sulla versione {confermata}, che passa da li' "
                         "{volte_prima:# volta|# volte}; la versione {versione} ci passa {volte:# volta|# volte}: forse e' un altro passaggio. Il "
@@ -535,6 +542,42 @@ void aggiungi_punti(std::vector<DefinizioneControllo>& c) {
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
 // codici degli utenti), tranne la scheda attrezzata (K-CTR-199: dato particolare). Il programma non sceglie mai una strada e non cambia
 // mai la scheda: le scelte le scrive una persona (kzero scelta-giro).
+// K-029: le schede della ditta (schede_ditta.json): i conti, il legame, la scelta tra due schede legate. Tutti dati comuni.
+void aggiungi_schede_ditta(std::vector<DefinizioneControllo>& c) {
+    const Livello E = Livello::Errore, A = Livello::Avviso;
+    const Classe N = Classe::Comune;
+    const std::string sd = "Scheda della ditta {scheda}";
+    const std::string comandi = " Il file lo scrivono i comandi (kzero nuova-scheda-ditta e gli altri): va rimesso com'era.";
+    c.push_back({Check::CompanyCardsToDecide, "K-CTR-201", A, N, "Schede legate negli stessi giorni: da decidere",
+                 {"La scheda della ditta {scheda} prende il posto della scheda del committente {committente}, ma la versione {versione} di "
+                  "{committente}, che nessuna scelta conosceva (letta dopo), vale anche dal {dal} al {al}: conta {scheda}, gia' in vigore; la "
+                  "versione {versione} di {committente} resta fuori dai conti finche' una persona non sceglie quale vale (kzero quale-vale). "
+                  "Mai contate tutte e due, mai una scelta automatica.",
+                  "Per la scheda della ditta {scheda} e' stato scelto che valga la scheda del committente {committente}, ma dal {dal} al {al} "
+                  "{committente} resta fuori dai conti: ne prende ancora il posto la scheda della ditta {altra}. In quei giorni non conta ne' "
+                  "{scheda} ne' {committente}: va visto a mano."}});
+    c.push_back({Check::CompanyCardsInvalid, "K-CTR-202", E, N, "Schede della ditta incoerenti",
+                 {sd + " (versione {versione}): un passaggio di stato non ammesso, o la versione non comincia in bozza." + comandi,
+                  sd + " (versione {versione}): la data di uno stato e' prima di quella dello stato di prima." + comandi,
+                  sd + " (versione {versione}): accettata senza il giorno da cui vale dentro il suo periodo, o con i giorni in cui conta fuori "
+                       "dal periodo della scheda; oppure non accettata, con dei giorni in cui conta." + comandi,
+                  sd + ": piu' di una versione aperta (in bozza o mandata); ce ne puo' essere una sola." + comandi,
+                  sd + ": la versione {versione}, accettata, conta in giorni in cui conta anche un'altra versione accettata." + comandi,
+                  sd + ": il legame con la scheda \"{id}\" non e' ammesso (un'altra scheda della ditta, un altro committente, un'altra "
+                       "azienda o l'altro verso)." + comandi,
+                  sd + ": il codice e' anche l'ID di una scheda del committente: non si saprebbe di quale scheda si parla nei punti e nei giri.",
+                  sd + ": il codice non e' nella forma SD-000001, o e' oltre l'ultimo numero dato (ultimo_numero)." + comandi,
+                  sd + " (versione {versione}): la scheda non torna (le regole della lettura delle schede: orari, persone a bordo, "
+                       "accompagnatore, scuole, periodo, date, interruzioni)." + comandi}});
+    c.push_back({Check::CompanyCardMaybeLink, "K-CTR-203", A, N, "Forse da legare",
+                 {"La scheda della ditta {scheda} e' copiata dalla scheda del committente {committente} e conta negli stessi giorni (dal "
+                  "{dal} al {al}) senza un legame: e' un giro in piu', contano tutte e due. Se deve prenderne il posto: kzero "
+                  "lega-scheda-ditta. Il programma non lega mai da solo."}});
+    c.push_back({Check::CompanyCardLinkVoid, "K-CTR-204", A, N, "Legame che non toglie niente",
+                 {"La scheda della ditta {scheda} ha il legame con la scheda \"{id}\", che non e' nel registro delle schede del committente "
+                  "(forse tolta): non toglie niente dai conti."}});
+}
+
 void aggiungi_posti(std::vector<DefinizioneControllo>& c) {
     const Livello E = Livello::Errore, A = Livello::Avviso;
     const Classe N = Classe::Comune, PA = Classe::Particolare;
@@ -1628,6 +1671,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_schede(c);
         aggiungi_punti(c);
         aggiungi_posti(c);
+        aggiungi_schede_ditta(c);
         // Controlli che usano dati personali o particolari per giudicare altro (K-010, "non verificato" per chi non li puo'
         // aprire). P = personali, Q = particolari.
         struct Richiede {
