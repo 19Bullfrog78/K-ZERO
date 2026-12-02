@@ -2254,6 +2254,69 @@ kzero_ditta(ditta_togli accettata USCITA 0 FORMATO testo
 kzero_ditta(ditta_controlla accettata USCITA 0 FORMATO testo
             NON_CONTIENE "Errore" "K-CTR-170" "K-CTR-201" "K-CTR-202"
             ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# K-030: le prove mancanti del K-029 (Z2, Z4-Z9; le prove sul nucleo in tests/test_schede_ditta.cpp).
+# Z2: due schede della ditta legate alla 4000911/1, "vale il committente" solo per SD-000001: due avvisi K-CTR-201, ognuno con il suo periodo.
+kzero_ditta(ditta_due_schede_controlla due_ditta USCITA 0 FORMATO testo
+            CONTIENE "La scheda della ditta SD-000002 prende il posto della scheda del committente SCH-4000911-1, ma la versione 2 di SCH-4000911-1, che nessuna scelta conosceva (letta dopo), vale anche dal 2026-11-26 al 2027-06-12"
+                     "Per la scheda della ditta SD-000001 e' stato scelto che valga la scheda del committente SCH-4000911-1, ma dal 2026-11-26 al 2027-06-12 SCH-4000911-1 resta fuori dai conti: ne prende ancora il posto la scheda della ditta SD-000002."
+            NON_CONTIENE "Errore" "K-CTR-170" "dal 2026-11-26 al 2026-11-26" "dal 2026-11-27 al 2026-11-27"
+            ARGOMENTI controlla @PACCHETTO@)
+# Z4: legata anche alla 4000912/1 (un altro servizio): nessun limite del servizio attraverso il legame, la capienza e' dei posti del mezzo.
+kzero_ditta(ditta_due_servizi_posti accettata USCITA 0 FORMATO testo
+            PREPARA lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000912-1 --dal 2026-11-25 ${K029_RIF} --utente TITOLARE
+                    --password-da-ingresso --scrivi @PACCHETTO@
+            PREPARA_INGRESSO "${PW_K028}"
+            CONTIENE "Scheda SD-000001 (della ditta, Andata Mattino), versione 1" "Capienza 17 (i posti del mezzo)"
+            NON_CONTIENE "attraverso il legame" "dal servizio" "limite 15"
+            ARGOMENTI posti-liberi @PACCHETTO@ --scheda SD-000001 --dal 2026-11-25 --al 2026-11-27)
+# Z5: "vale: ditta" scritto: kzero controlla senza K-CTR-201; nei posti conta SD-000001, non la versione 2 della 4000911/1.
+kzero_ditta(ditta_vale_ditta_controlla da_decidere USCITA 0 FORMATO testo
+            PREPARA quale-vale @PACCHETTO@ --scheda SD-000001 --committente SCH-4000911-1 --dal 2026-11-26 ${K029_RIF} --utente TITOLARE
+                    --password-da-ingresso --scrivi @PACCHETTO@
+            PREPARA_INGRESSO "${PW_K028}" "vale: ditta"
+            NON_CONTIENE "Errore" "K-CTR-201" "K-CTR-170"
+            ARGOMENTI controlla @PACCHETTO@)
+kzero_ditta(ditta_vale_ditta_posti da_decidere USCITA 0 FORMATO testo
+            PREPARA quale-vale @PACCHETTO@ --scheda SD-000001 --committente SCH-4000911-1 --dal 2026-11-26 ${K029_RIF} --utente TITOLARE
+                    --password-da-ingresso --scrivi @PACCHETTO@
+            PREPARA_INGRESSO "${PW_K028}" "vale: ditta"
+            CONTIENE "Scheda SD-000001 (della ditta, Andata Mattino), versione 1, dal 2026-11-25 al 2027-06-12"
+            NON_CONTIENE "Scheda SCH-4000911-1"
+            ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-11-26 --al 2026-11-27)
+# Z6: il legame tolto dal 2026-11-26 (accettata dal 2026-11-25): la 4000911/1 torna nei conti dal 26; il 25 resta sostituita.
+kzero_ditta(ditta_legame_tolto_posti accettata USCITA 0 FORMATO testo
+            PREPARA lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000911-1 --togli --dal 2026-11-26 ${K029_RIF}
+                    --utente TITOLARE --password-da-ingresso --scrivi @PACCHETTO@
+            PREPARA_INGRESSO "${PW_K028}"
+            CONTIENE "giovedi, venerdi dal 2026-11-26 al 2026-11-27 (2 giorni)"
+            NON_CONTIENE "mercoledi"
+            ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4000911-1 --dal 2026-11-25 --al 2026-11-27)
+kzero_ditta(ditta_legame_tolto_controlla accettata USCITA 0 FORMATO testo
+            PREPARA lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000911-1 --togli --dal 2026-11-26 ${K029_RIF}
+                    --utente TITOLARE --password-da-ingresso --scrivi @PACCHETTO@
+            PREPARA_INGRESSO "${PW_K028}"
+            CONTIENE "la scheda SCH-4000911-1 del suo punto e' sostituita dalla scheda della ditta SD-000001 il 2026-11-25:"
+            NON_CONTIENE "Errore" "K-CTR-170" "SD-000001 dal 2026-11-25"
+            ARGOMENTI controlla @PACCHETTO@)
+# Z7: il legame con una scheda del committente dell'altro verso: K-ERR-063, niente scritto.
+kzero_ditta(ditta_legame_altro_verso bozza USCITA 2 FORMATO testo ERRORE K-ERR-063
+            CONTIENE "la scheda SCH-4000915-1 e' dell'altro verso"
+            ARGOMENTI lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000915-1 ${K029_RIF} --scrivi @PACCHETTO@)
+# Z8: senza scuole: da zero manca il valore (K-ERR-061); "scuole:" vuoto e' una riga scritta male (K-ERR-050).
+kzero_ditta(ditta_da_zero_senza_scuole posti USCITA 2 FORMATO testo ERRORE K-ERR-061
+            RIGHE "verso: andata" "periodo: 2026-11-23 2027-06-12" "cadenza: giorni_segnati" "giorni: lunedi, martedi, mercoledi, giovedi, venerdi"
+                  "calendario: CAL-INFANZIA" "mezzo: nessuno" "liberta: fissa" "tipo: scolastico / studenti"
+                  "fermata: 07:30 / F-PRADELLO / sale 4 / km vuoti 5,0" "fermata: 07:50 / F-LAGOBELLO / scende 4 / km 6,5"
+            CONTIENE "da zero serve anche \"scuole: ...\""
+            ARGOMENTI nuova-scheda-ditta @PACCHETTO@ --contratto CT-COMUNE ${K029_RIF} --scrivi @PACCHETTO@)
+kzero_ditta(ditta_scuole_vuote bozza USCITA 2 FORMATO testo ERRORE K-ERR-050
+            RIGHE "scuole:"
+            ARGOMENTI cambia-scheda-ditta @PACCHETTO@ --scheda SD-000001 ${K029_RIF} --scrivi @PACCHETTO@)
+# Z9: nel riepilogo della bozza legata AMBRA LUCA sta sotto la sua fermata (Pradello la 2a volta, riga 8), non sotto la prima.
+kzero_ditta(ditta_riepilogo_fermata_giusta bozza USCITA 0 FORMATO testo
+            CONTIENE "  8  07:52  Pradello, Piazza (F-PRADELLO)  salgono 5\n       AMBRA LUCA, via dei Tigli 1"
+                     "  1  07:00  Castelrovo, Bivio (F-CASTELROVO)  salgono 6\n       LILLA NINO"
+            ARGOMENTI riepilogo-scheda @PACCHETTO@ --scheda SD-000001 --dal 2026-11-23 --al 2026-11-27 --includi-dati-personali)
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"

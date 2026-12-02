@@ -114,7 +114,8 @@ passo(limite-giro RIGHE "posti: 5" "nota: il terzo giro passa da una strada stre
       ARGOMENTI limite-posti "${P}" --scheda SCH-4000911-1 --giro 3 --dal 2026-09-14 --riferimento "decisione del titolare del 10/9" --data 2026-09-10)
 # K-029 (-DDITTA): le schede della ditta sulla copia "posti", con i comandi del programma: la copia "bozza" (la 4000911/1 copiata con il 2o
 # giro diviso e Castelrovo spostato, legata), la copia "mandata", la copia "accettata" (accettata dal 2026-11-25) e la copia "da_decidere" (in
-# piu' la versione 2 della 4000911/1 letta dopo, dal 2026-11-26; il file Excel k029-schede.xlsx resta per le prove).
+# piu' la versione 2 della 4000911/1 letta dopo, dal 2026-11-26; il file Excel k029-schede.xlsx resta per le prove); dal K-030 la copia
+# "due_ditta" (due schede della ditta legate alla 4000911/1, la versione 2 e la scelta "vale il committente" solo per una).
 if(DEFINED DITTA)
   function(passo_in cartella nome)
     cmake_parse_arguments(A "" "" "RIGHE;ARGOMENTI" ${ARGN})
@@ -169,4 +170,24 @@ if(DEFINED DITTA)
   if(NOT r EQUAL 0 OR NOT o MATCHES "1 versione nuova")
     message(FATAL_ERROR "kzero leggi-schede k029: ${r} ${o}")
   endif()
+  # K-030: la copia "due_ditta": una seconda copia della 4000911/1 (SD-000002), legata e accettata dal 2026-11-25 come SD-000001; poi la
+  # versione 2 della 4000911/1 letta dopo (dal 2026-11-26) e, solo per SD-000001, la scelta "vale il committente" dal 2026-11-26.
+  file(COPY "${USCITA}/accettata/" DESTINATION "${USCITA}/due_ditta")
+  set(P "${USCITA}/due_ditta")
+  passo_in("${P}" seconda RIGHE "nome: Pradello, seconda proposta"
+        ARGOMENTI nuova-scheda-ditta "${P}" --contratto CT-SCU --copia SCH-4000911-1 ${RIF})
+  passo_in("${P}" lega-seconda ARGOMENTI lega-scheda-ditta "${P}" --scheda SD-000002 --committente SCH-4000911-1 ${RIF})
+  passo_in("${P}" accettata-seconda RIGHE "come: mail di risposta"
+        ARGOMENTI stato-scheda-ditta "${P}" --scheda SD-000002 --stato accettata --dal 2026-11-25 --riferimento "mail del consorzio del 24/11"
+                  --data 2026-11-24)
+  execute_process(COMMAND "${KZERO}" leggi-schede "${USCITA}/k029-schede.xlsx" "${P}" --profilo PS-CVA --contratto CT-SCU --data 2026-11-24
+                          --riferimento "schede di dopo" --validita-scheda "4000911/1=2026-11-26" --scrivi "${P}" --utente TITOLARE
+                          --password-da-ingresso
+                  INPUT_FILE "${USCITA}/pw" RESULT_VARIABLE r OUTPUT_VARIABLE o)
+  if(NOT r EQUAL 0 OR NOT o MATCHES "1 versione nuova")
+    message(FATAL_ERROR "kzero leggi-schede k030: ${r} ${o}")
+  endif()
+  passo_in("${P}" vale-committente RIGHE "vale: committente"
+        ARGOMENTI quale-vale "${P}" --scheda SD-000001 --committente SCH-4000911-1 --dal 2026-11-26 --riferimento "telefonata del 25/11"
+                  --data 2026-11-25)
 endif()

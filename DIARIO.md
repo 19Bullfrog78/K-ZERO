@@ -1135,6 +1135,13 @@
   dimostrazione del mandato rifatta con il programma finale (nel resoconto per l'arbitro): `kzero controlla` 0 errori; il demo come prima
   (0 errori, 32 avvisi). Nel controllo GitHub due giri sono caduti prima di cominciare, per un errore del server nello scaricare le
   librerie (libsodium, poi CLI11): non dipende dal codice.
+- 2026-12-02 - K-030 (programma, proposta "K-030: prove mancanti del K-029"). Sette prove sulle schede della ditta (Z2, Z4-Z9 dell'arbitro),
+  sul nucleo (tests/test_schede_ditta.cpp, 27 prove) e sul programma (11 nuove `ditta_*`, con la copia di prova `due_ditta`), ognuna con il suo
+  sabotaggio. La Z2 ha trovato un guasto: con due avvisi K-CTR-201 diversi negli stessi giorni `kzero controlla` ne dava uno per giorno (398);
+  corretto su indicazione dell'arbitro (DECISIONI.md, K-030). Z8: "scuole:" vuoto e' gia' K-ERR-050 e da zero senza scuole K-ERR-061, quindi il
+  controllo NoSchools si prova sul nucleo. Tolta `company_open_version`, mai usata. Verifiche: gcc con gli avvisi come errori, 1396 prove su
+  1396; 8 sabotaggi, ognuno con tutte le prove, tutti presi solo dalle prove nuove; clang con i sanitizer e gli avvisi come errori: nessun
+  avviso, 174 prove su 174 delle parti toccate (schede della ditta, posti, punti, sul nucleo e sul programma).
 ## Bug e limiti noti
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole

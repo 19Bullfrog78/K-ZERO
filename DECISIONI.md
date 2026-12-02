@@ -752,3 +752,9 @@ Formato: data - decisione - perche'.
 - 2026-12-01 - K-029 - **Codici e schemi** (P17, P18): K-CTR-201 ... 204, K-CTR-160 v51, K-CTR-184 v4 e v5; K-ERR-061 ... 063. Dati
   `schede_ditta` 1; uscite `scheda_ditta` 1, `elenco_schede_ditta` 1 (non "schede_ditta" come in P18: e' gia' il nome dello schema dei dati),
   `riepilogo_scheda` 1, `posti_liberi` 2 e `confronto_schede` 2 (con `origine` e `nr` null per la ditta; le versioni 1 non piu' prodotte).
+- 2026-12-02 - K-030 - **Gli avvisi "da decidere" con il loro periodo** (arbitro, guasto trovato dalla prova Z2): in `CardCounting::conflicts` un
+  giorno si unisce all'avviso K-CTR-201 con la stessa chiave (variante, scheda della ditta, scheda del committente, versione, altra scheda) il
+  cui periodo finisce il giorno prima, anche se non e' l'ultimo scritto; prima si univa solo all'ultimo, e con le varianti 0 e 1 negli stessi
+  giorni (due schede della ditta legate alla stessa scheda del committente, "vale il committente" per una sola) `kzero controlla` dava un
+  avviso per giorno. L'ordine degli avvisi resta quello in cui ognuno compare la prima volta (lo stesso di prima con una variante sola). I
+  conti non cambiano.

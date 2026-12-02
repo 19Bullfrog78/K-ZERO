@@ -4,9 +4,14 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cctype>
 #include <functional>
+#include <optional>
 #include <set>
+#include <sstream>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "controlli_catalogo.hpp"
@@ -531,4 +536,292 @@ TEST(SchedeDitta, IdUgualeAlCodiceDiUnaSchedaDellaDitta) {
     ASSERT_EQ(x.outcomes.size(), 1u);
     EXPECT_EQ(x.outcomes[0].kind, CardOutcome::Kind::Stopped);
     EXPECT_EQ(x.outcomes[0].fault, CardFault::IdIsCompanyCode);
+}
+
+// --- Prove mancanti del K-029 (K-030) ------------------------------------------------------------------------------------------
+// Sette punti in cui il programma era giusto ma nessuna prova se ne sarebbe accorta se si rompeva; ognuna dice il suo sabotaggio.
+
+namespace {
+
+// Lega una scheda della ditta a una scheda del committente (con --dal se la scheda della ditta e' gia' accettata).
+PacchettoInMemoria legata(const PacchettoInMemoria& m, const char* ditta, const char* committente, std::optional<const char*> dal = std::nullopt) {
+    Parametri q = par("legame (prova)", "2026-11-22");
+    q.scheda = ditta;
+    q.committente = committente;
+    if (dal) q.dal = g(*dal);
+    return passo(m, "lega-scheda-ditta", q).m;
+}
+// Una seconda copia della 4000911/1 (la stessa proposta): SD-000002.
+PacchettoInMemoria con_la_seconda_copia(const PacchettoInMemoria& m) {
+    Parametri p = par("seconda proposta (prova)", "2026-11-20");
+    p.contratto = "CT-SCU";
+    p.copia = "SCH-4000911-1";
+    return passo(m, "nuova-scheda-ditta", p, kGiroDiviso).m;
+}
+PacchettoInMemoria con_la_scelta(const PacchettoInMemoria& m, const char* ditta, const char* dal, const char* vale) {
+    Parametri p = par("telefonata del consorzio (prova)", "2026-11-25");
+    p.scheda = ditta;
+    p.committente = "SCH-4000911-1";
+    p.dal = g(dal);
+    return passo(m, "quale-vale", p, {std::string("vale: ") + vale}).m;
+}
+// Il riepilogo in testo di una scheda (con o senza i dati personali).
+std::string riepilogo_di(const PacchettoInMemoria& m, const char* codice, bool personali, DateRange r = kSettimana) {
+    Parametri p;
+    p.scheda = codice;
+    p.dal = r.from;
+    p.al = r.to;
+    p.includi_dati_personali = personali;
+    accesso::LetturaPerComando lc;
+    lc.lettura = punti::lettura(m);
+    lc.visibilita = Visibilita{personali, false};
+    return riepilogo_scheda_su(*trova_comando("riepilogo-scheda"), p, lc).uscita;
+}
+// Le righe delle fermate del riepilogo sotto cui c'e' quel nome (il numero della riga della fermata).
+std::vector<int> fermate_con(const std::string& testo, const std::string& nome) {
+    std::vector<int> out;
+    std::istringstream in(testo);
+    std::string riga;
+    int fermata = 0;
+    bool fermate = false;
+    while (std::getline(in, riga)) {
+        if (riga == "Fermate:") {
+            fermate = true;
+            continue;
+        }
+        if (!fermate) continue;
+        if (riga.rfind("  ", 0) != 0) break;   // fine delle fermate
+        if (riga.size() > 2 && std::isdigit(static_cast<unsigned char>(riga[2]))) fermata = std::stoi(riga.substr(2));
+        else if (riga.find(nome) != std::string::npos) out.push_back(fermata);
+    }
+    return out;
+}
+
+}  // namespace
+
+// Z2 (K-CTR-201 v1): la scheda del committente presa da due schede della ditta; per una sola (SD-000001) la scelta "vale il committente" dal 26:
+// SD-000001 esce dai conti, ma la versione 2 della scheda del committente resta fuori perche' ne prende ancora il posto SD-000002; l'avviso
+// K-CTR-201 v1 lo dice; in piu' K-CTR-201 v0 per SD-000002 (la sua scelta manca). Due avvisi, ognuno con il suo periodo (guasto trovato dal
+// K-030: i due si alternavano e uscivano un giorno per volta). Sabotaggi: in CardCounting::conflicts la variante 1 mai aggiunta; un giorno unito
+// solo all'ultimo avviso scritto.
+TEST(SchedeDitta, SceltaCheNonBastaConDueSchedeDellaDitta) {
+    PacchettoInMemoria m = con_la_seconda_copia(con_la_copia(base(), true));
+    m = legata(m, "SD-000002", "SCH-4000911-1");
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    m = stato(m, "SD-000002", "accettata", "2026-11-24", "2026-11-25");
+    m = con_la_versione_nuova(m, "2026-11-24", "2026-11-26");
+    m = con_la_scelta(m, "SD-000001", "2026-11-26", "committente");
+    const Package p = punti::lettura(m).pacchetto;
+    EXPECT_TRUE(conta(p, "SD-000001", 1, "2026-11-25"));
+    for (const char* d : {"2026-11-26", "2026-11-27"}) {
+        EXPECT_FALSE(conta(p, "SD-000001", 1, d)) << d;
+        EXPECT_TRUE(conta(p, "SD-000002", 1, d)) << d;
+        EXPECT_FALSE(conta(p, "SCH-4000911-1", 2, d)) << d;
+    }
+    // Due avvisi, ognuno con il suo periodo (mai uno per giorno): v0 per SD-000002 (nessuna scelta conosce la versione 2), v1 per SD-000001.
+    const std::vector<std::string> v = controlla(m, Check::CompanyCardsToDecide);
+    ASSERT_EQ(v.size(), 2u) << ::testing::PrintToString(std::vector<std::string>(v.begin(), v.begin() + std::min<std::size_t>(v.size(), 4)));
+    EXPECT_EQ(v[0].rfind("K-CTR-201 v0: La scheda della ditta SD-000002 prende il posto della scheda del committente SCH-4000911-1, ma la versione 2 "
+                         "di SCH-4000911-1, che nessuna scelta conosceva (letta dopo), vale anche dal 2026-11-26 al 2027-06-12: conta SD-000002",
+                         0),
+              0u)
+        << v[0];
+    EXPECT_EQ(v[1].rfind("K-CTR-201 v1: Per la scheda della ditta SD-000001 e' stato scelto che valga la scheda del committente SCH-4000911-1, ma "
+                         "dal 2026-11-26 al 2027-06-12 SCH-4000911-1 resta fuori dai conti: ne prende ancora il posto la scheda della ditta "
+                         "SD-000002.",
+                         0),
+              0u)
+        << v[1];
+}
+
+// Z4 (D5): una scheda della ditta legata a due schede del committente di servizi diversi (4000911 e 4000912, tutti e due con un limite) non
+// eredita il limite di nessun servizio: il 1o giro senza limite (i posti del mezzo), il 2o con il limite del giro; mai "attraverso il legame"
+// (il testo di kzero posti-liberi: la prova sul programma ditta_due_servizi_posti). Con il solo legame alla 4000911/1 il limite del servizio
+// arriva attraverso il legame (il controllo della prova). Sabotaggio: in card_service_number_of tolto il controllo "servizi diversi".
+TEST(SchedeDitta, DueServiziDiversiNessunLimiteAttraversoIlLegame) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "accettata", "2026-11-20", "2026-11-23");
+    GiroRef r;
+    r.card_id = "SD-000001";
+    r.giro = 2;
+    r.version = 1;
+    r.giri = 4;
+    JsonDati limiti = JsonDati::parse(m.file.at("giri.json")).at("limiti");
+    limiti.push_back(limite_servizio("4000912", 12));
+    limiti.push_back(limite_giro(r, 8));
+    m = con_giri(m, limiti);
+    // I primi due giri della scheda della ditta (la lettura resta viva: il limite punta nei suoi dati).
+    {
+        // Il controllo: un legame solo, il limite 15 del servizio 4000911 attraverso il legame.
+        const Lettura l = punti::lettura(m);
+        const SeatsReport s = compute_seats(l.pacchetto, Index(l.pacchetto), kSettimana, "SD-000001");
+        ASSERT_EQ(s.versions.size(), 1u);
+        const GiroSeats& g1 = s.versions[0].per_giro.at(0).periods.at(0).seats;
+        ASSERT_TRUE(g1.limit);
+        EXPECT_EQ(g1.limit->level, SeatLimitLevel::Service);
+        EXPECT_EQ(g1.limit->seats, 15);
+        EXPECT_TRUE(g1.limit_via_link);
+    }
+    m = legata(m, "SD-000001", "SCH-4000912-1", "2026-11-23");
+    const Lettura l = punti::lettura(m);
+    const Package& p = l.pacchetto;
+    EXPECT_TRUE(card_service_number_of(p, scheda(p, "SD-000001"), versione(p, "SD-000001", 1), Index(p)).number.empty());
+    const SeatsReport s = compute_seats(p, Index(p), kSettimana, "SD-000001");
+    ASSERT_EQ(s.versions.size(), 1u);
+    for (const SeatsGiro& sg : s.versions[0].per_giro)
+        for (const SeatsPeriod& pe : sg.periods) {
+            EXPECT_FALSE(pe.seats.limit_via_link);
+            if (pe.seats.limit) {
+                EXPECT_NE(pe.seats.limit->level, SeatLimitLevel::Service);
+            }
+        }
+    const GiroSeats& g1 = s.versions[0].per_giro.at(0).periods.at(0).seats;
+    const GiroSeats& g2 = s.versions[0].per_giro.at(1).periods.at(0).seats;
+    EXPECT_FALSE(g1.limit) << "limite inatteso sul 1o giro";
+    EXPECT_EQ(g1.capacity, 17);   // i posti del mezzo ALFA-17
+    ASSERT_TRUE(g2.limit);
+    EXPECT_EQ(g2.limit->level, SeatLimitLevel::Giro);
+    EXPECT_EQ(g2.capacity, 8);
+}
+
+// Z5 (P11): dopo "vale: ditta" scritto (la scelta conosce la versione 2 della scheda del committente) l'avviso K-CTR-201 sparisce e conta la
+// scheda della ditta; la versione 2 della scheda del committente resta fuori. Sabotaggio: CardCounting::known ignora la versione conosciuta
+// dalla scelta (solo quella del legame).
+TEST(SchedeDitta, ValeLaDittaTogliIlDaDecidere) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    m = con_la_versione_nuova(m, "2026-11-24", "2026-11-26");
+    ASSERT_FALSE(controlla(m, Check::CompanyCardsToDecide).empty());   // prima della scelta: da decidere
+    m = con_la_scelta(m, "SD-000001", "2026-11-26", "ditta");
+    const Package p = punti::lettura(m).pacchetto;
+    for (const char* d : {"2026-11-26", "2026-11-27"}) {
+        EXPECT_TRUE(conta(p, "SD-000001", 1, d)) << d;
+        EXPECT_FALSE(conta(p, "SCH-4000911-1", 2, d)) << d;
+    }
+    const std::vector<std::string> v = controlla(m, Check::CompanyCardsToDecide);
+    EXPECT_TRUE(v.empty()) << ::testing::PrintToString(v);
+    EXPECT_TRUE(controlla(m, Check::CardElementChanged).empty());
+    const std::vector<std::string> np = nei_posti(p);
+    EXPECT_TRUE(contiene(np, "SD-000001 v1: 25 26 27")) << ::testing::PrintToString(np);
+    EXPECT_FALSE(contiene(np, "SCH-4000911-1 v2")) << ::testing::PrintToString(np);
+}
+
+// Z6 (P10): il legame tolto con --togli --dal 25 su una scheda accettata dal 23: il 23 e il 24 la scheda del committente e' ancora fuori dai
+// conti (sostituita), dal 25 ci torna (e la scheda della ditta resta, come giro in piu'); la sospensione del calendario copre solo il 23 e il 24
+// e i punti sulla scheda del committente sono "sostituita" solo in quei giorni. Sabotaggio: in CardCounting::replaced_by tolto
+// legame->covers(d).
+TEST(SchedeDitta, LegameToltoDalGiornoX) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "accettata", "2026-11-20", "2026-11-23");
+    Parametri q = par("fine del legame (prova)", "2026-11-24");
+    q.scheda = "SD-000001";
+    q.committente = "SCH-4000911-1";
+    q.togli = true;
+    q.dal = g("2026-11-25");
+    m = passo(m, "lega-scheda-ditta", q).m;
+    const Lettura l = punti::lettura(m);
+    const Package& p = l.pacchetto;
+    for (const char* d : {"2026-11-23", "2026-11-24"}) EXPECT_FALSE(conta(p, "SCH-4000911-1", 1, d)) << d;
+    for (const char* d : {"2026-11-25", "2026-11-26", "2026-11-27"}) EXPECT_TRUE(conta(p, "SCH-4000911-1", 1, d)) << d;
+    for (const char* d : {"2026-11-23", "2026-11-27"}) EXPECT_TRUE(conta(p, "SD-000001", 1, d)) << d;
+    const std::vector<std::string> np = nei_posti(p);
+    EXPECT_TRUE(contiene(np, "SCH-4000911-1 v1: 25 26 27")) << ::testing::PrintToString(np);
+    EXPECT_TRUE(contiene(np, "SD-000001 v1: 23 24 25 26 27")) << ::testing::PrintToString(np);
+    // Il calendario della scheda del committente: la sospensione dei conti solo il 23 e il 24.
+    std::vector<std::string> sospensioni;
+    const JsonDati cal = JsonDati::parse(m.file.at("calendari.json"));
+    for (const JsonDati& c : cal.at("calendari"))
+        if (c.at("codice") == "CAL-4000911-1" && c.contains("sospensioni"))
+            for (const JsonDati& x : c.at("sospensioni"))
+                if (x.at("motivo").get<std::string>().rfind("Sostituita", 0) == 0)
+                    sospensioni.push_back(x.at("dal").get<std::string>() + " " + x.at("al").get<std::string>());
+    EXPECT_EQ(sospensioni, (std::vector<std::string>{"2026-11-23 2026-11-24"}));
+    EXPECT_TRUE(controlla(m, Check::CardElementChanged).empty());
+    // I punti sulla scheda del committente: sostituita solo il 23 e il 24.
+    const std::vector<std::string> pv = messaggi(l, compare_points(p, Index(p), kSettimana).problems, Check::PointsNotValid);
+    std::vector<std::string> sostituita;
+    for (const std::string& x : pv)
+        if (x.find("e' sostituita dalla scheda della ditta SD-000001") != std::string::npos) sostituita.push_back(x);
+    ASSERT_FALSE(sostituita.empty());
+    for (const std::string& x : sostituita) {
+        EXPECT_EQ(x.find("2026-11-25"), std::string::npos) << x;
+        EXPECT_EQ(x.find("2026-11-27"), std::string::npos) << x;
+    }
+}
+
+// Z7 (D11): il legame con una scheda del committente dell'altro verso (la 4000915/1, ritorno, dello stesso committente e della stessa azienda) e'
+// rifiutato (K-ERR-063) e niente si scrive; con una scheda dello stesso verso (4000912/1) il legame si scrive. Sabotaggio: tolto il controllo
+// del verso in lega-scheda-ditta.
+TEST(SchedeDitta, LegameDellAltroVersoRifiutato) {
+    const PacchettoInMemoria m = con_la_copia(base(), false);
+    Parametri q = par("legame (prova)", "2026-11-22");
+    q.scheda = "SD-000001";
+    q.committente = "SCH-4000915-1";
+    std::optional<Passo> x;
+    const std::string e = errore([&] { x = passo(m, "lega-scheda-ditta", q); });
+    EXPECT_EQ(e.rfind("K-ERR-063", 0), 0u) << e;
+    EXPECT_NE(e.find("e' dell'altro verso"), std::string::npos) << e;
+    EXPECT_FALSE(x.has_value());   // niente scritto: nessun pacchetto nuovo
+    EXPECT_TRUE(scheda(punti::lettura(m).pacchetto, "SD-000001").links.empty());
+    // Lo stesso verso: il legame si scrive (la prova rifiuta per il verso, non per altro).
+    q.committente = "SCH-4000912-1";
+    const Package p = punti::lettura(passo(m, "lega-scheda-ditta", q).m).pacchetto;
+    ASSERT_EQ(scheda(p, "SD-000001").links.size(), 1u);
+}
+
+// Z8 (D10): una scheda della ditta senza scuole non si scrive mai. Dal programma non ci si arriva: da zero senza "scuole:" e' un valore che manca
+// (K-ERR-061, "da zero serve anche"), "scuole:" vuoto e' una riga scritta male (K-ERR-050) e il file ha "minItems": 1. Il controllo del nucleo
+// (CompanyCardFault::NoSchools, che il programma traduce in K-ERR-061) si prova direttamente sulle righe. Sabotaggio: tolto il controllo
+// NoSchools in company_card_prepare.
+TEST(SchedeDitta, SchedaSenzaScuoleNonSiScrive) {
+    Parametri n = par("delibera del comune (prova)", "2026-11-18");
+    n.contratto = "CT-COMUNE";
+    const std::vector<std::string> senza = {"verso: andata", "periodo: 2026-11-23 2027-06-12", "cadenza: giorni_segnati",
+                                            "giorni: lunedi, martedi, mercoledi, giovedi, venerdi", "calendario: CAL-INFANZIA", "mezzo: nessuno",
+                                            "liberta: fissa", "tipo: scolastico / studenti", "fermata: 07:30 / F-PRADELLO / sale 4 / km vuoti 5,0",
+                                            "fermata: 07:50 / F-LAGOBELLO / scende 4 / km 6,5"};
+    const std::string e1 = errore([&] { passo(base(), "nuova-scheda-ditta", n, senza); });
+    EXPECT_EQ(e1.rfind("K-ERR-061", 0), 0u) << e1;
+    EXPECT_NE(e1.find("da zero serve anche \"scuole: ...\""), std::string::npos) << e1;
+    const PacchettoInMemoria m = con_la_copia(base(), false);
+    Parametri c = par("prova", "2026-11-21");
+    c.scheda = "SD-000001";
+    const std::string e2 = errore([&] { passo(m, "cambia-scheda-ditta", c, {"scuole:"}); });
+    EXPECT_EQ(e2.rfind("K-ERR-050", 0), 0u) << e2;
+    // Il nucleo: le righe con le scuole vuote, sulla bozza (da zero e no), e la scheda preparata senza scuole.
+    const Package p = punti::lettura(m).pacchetto;
+    const Index idx(p);
+    const CardVersion& v = versione(p, "SD-000001", 1);
+    for (const bool da_zero : {false, true}) {
+        CompanyCardLines in = parse_company_card_lines(da_zero ? senza : std::vector<std::string>{}, CompanyLinesMode::Card);
+        ASSERT_EQ(in.fault, CompanyLinesFault::None);
+        in.schools = std::vector<Code>{};
+        Card k = da_zero ? Card{} : v.card;
+        CompanyVersion cv = *v.company;
+        std::string nome = "prova";
+        const Card prima = k;
+        const CompanyCardApply a = apply_company_card_lines(k, cv, nome, in, da_zero, "ALFA", idx);
+        EXPECT_EQ(a.refusal, CompanyCardApply::Refusal::Content) << da_zero;
+        EXPECT_EQ(a.fault.kind, CompanyCardFault::Kind::NoSchools) << da_zero;
+        EXPECT_EQ(k.schools, prima.schools) << da_zero;   // niente cambia
+        EXPECT_EQ(k.stops.size(), prima.stops.size()) << da_zero;
+    }
+    Card k = v.card;
+    k.schools.clear();
+    EXPECT_EQ(company_card_prepare(k, idx).kind, CompanyCardFault::Kind::NoSchools);
+}
+
+// Z9 (D4): il riepilogo di una versione non accettata e legata, con --includi-dati-personali: AMBRA LUCA (punto sulla 4000911/1 a Pradello, la
+// 2a volta) sta sotto la SUA fermata, Pradello la 2a volta (riga 8), non sotto la prima fermata (Castelrovo) ne' sotto Pradello la 1a volta;
+// LILLA NINO (Castelrovo e Pradello la 1a volta) sotto le righe 1 e 2, PERLA GINO (Castelrovo e Lagobello) sotto le righe 1 e 4. Sabotaggio:
+// gli utenti messi sotto la prima fermata.
+TEST(SchedeDitta, RiepilogoUtentiSottoLaLoroFermata) {
+    const PacchettoInMemoria m = con_la_copia(base(), true);
+    const std::string t = riepilogo_di(m, "SD-000001", true);
+    EXPECT_NE(t.find("  1  07:00  "), std::string::npos) << t;
+    EXPECT_NE(t.find("(F-CASTELROVO)"), std::string::npos) << t;
+    EXPECT_EQ(fermate_con(t, "AMBRA LUCA,"), (std::vector<int>{8})) << t;
+    EXPECT_NE(t.find("AMBRA LUCA, via dei Tigli 1, Pradello, Scuola primaria di Valfonda, tratta AM (ora su SCH-4000911-1: non spostato)"),
+              std::string::npos)
+        << t;
+    EXPECT_EQ(fermate_con(t, "LILLA NINO,"), (std::vector<int>{1, 2})) << t;
+    EXPECT_EQ(fermate_con(t, "PERLA GINO,"), (std::vector<int>{1, 4})) << t;
 }

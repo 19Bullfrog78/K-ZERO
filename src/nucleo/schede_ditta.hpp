@@ -83,8 +83,6 @@ private:
 
 // Il passaggio di stato e' ammesso (tabella di P6): bozza -> mandata, accettata, ritirata; mandata -> accettata, respinta, ritirata.
 bool company_transition_allowed(CompanyCardState from, CompanyCardState to);
-// La versione aperta della scheda (in bozza o mandata), se c'e'.
-const CardVersion* company_open_version(const ServiceCard& s);
 // Il periodo in cui una versione della ditta accettata conta, scritto nella versione (vuoto se non conta mai).
 inline bool company_version_counts_somewhere(const CardVersion& v) { return v.valid.from <= v.valid.to; }
 
