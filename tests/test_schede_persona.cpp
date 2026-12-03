@@ -54,8 +54,8 @@ bool contiene(const std::string& t, const std::string& x) { return t.find(x) != 
 // Le colonne del file di prova (da 0): A Anno, B Numero, D Dal, G Att., H Acc. PAT, I Perpetuo, J Partenza, L Part. Via, Q Arrivo,
 // X ... AK i giorni (Partenza e Arrivo), AM Noleggiatori. Le righe: 0 e 1 i titoli, 2 la 1001 ... 6 la 1005, 7 la riga dei testi vuoti.
 // (Nelle prove sul programma i testi attesi non hanno il ";", che in CMake separa due testi.)
-constexpr int kAtt = 6, kLunArrivo = 24, kNoleggiatori = 38;
-constexpr int r1001 = 2;
+constexpr int kDal = 3, kAl = 4, kAtt = 6, kLunPartenza = 23, kLunArrivo = 24, kNoleggiatori = 38;
+constexpr int r1001 = 2, r1002 = 3;
 Righe con(Righe r, int riga, int colonna, const std::string& valore) {
     r.at(static_cast<std::size_t>(riga)).at(static_cast<std::size_t>(colonna)) = valore;
     return r;
@@ -219,6 +219,57 @@ TEST(SchedePersona, LoStessoNumeroDueVolteFermaLeDueRighe) {
     const Passo x = leggi(base(), file_k031(r), "2026-09-10", la_1005);
     EXPECT_TRUE(contiene(x.uscita, "lo stesso Numero, con lo stesso anno, e' su piu' righe")) << x.uscita;
     for (const PersonCard& c : pacchetto(x.m).person_cards) EXPECT_NE(c.number, "1001");
+}
+
+// K-032, punto 0 (A11 dell'arbitro): una riga di andata con un'ora di partenza ma senza l'ora di arrivo di quel giorno (o di ritorno con
+// l'arrivo ma senza la partenza) si ferma: manca l'ora di riferimento (K-CTR-205 variante 10); le altre righe vanno avanti. Un giorno senza
+// nessuna ora e' solo un giorno senza viaggio. Sabotaggio: il giorno senza l'ora di riferimento tenuto (o saltato) invece di fermare la riga.
+TEST(SchedePersona, SenzaLOraDiRiferimentoLaRigaSiFerma) {
+    const std::string manca = "un giorno ha un'ora, ma non quella di riferimento";
+    // L'andata (1001): il lunedi' con la partenza e senza l'arrivo.
+    const Passo a = leggi(base(), file_k031(con(con(righe_k031(), r1001, kLunArrivo, "\"\""), r1001, kLunPartenza, "#36526.34375")), "2026-09-10", la_1005);
+    EXPECT_TRUE(contiene(a.uscita, "Riga 3 del file (scheda 1001): " + manca)) << a.uscita;
+    const Package pa = pacchetto(a.m);
+    EXPECT_EQ(pa.person_cards.size(), 4u);
+    for (const PersonCard& c : pa.person_cards) EXPECT_NE(c.number, "1001");
+    // Il ritorno (1002): il lunedi' con l'arrivo e senza la partenza.
+    const Passo r = leggi(base(), file_k031(con(con(righe_k031(), r1002, kLunPartenza, "\"\""), r1002, kLunArrivo, "#36526.6875")), "2026-09-10", la_1005);
+    EXPECT_TRUE(contiene(r.uscita, "Riga 4 del file (scheda 1002): " + manca)) << r.uscita;
+    const Package pr = pacchetto(r.m);
+    EXPECT_EQ(pr.person_cards.size(), 4u);
+    for (const PersonCard& c : pr.person_cards) EXPECT_NE(c.number, "1002");
+    // Il lunedi' della 1001 senza nessuna ora: la riga si legge, senza il lunedi'.
+    const Passo v = leggi(base(), file_k031(con(righe_k031(), r1001, kLunArrivo, "\"\"")), "2026-09-10", la_1005);
+    EXPECT_FALSE(contiene(v.uscita, "K-CTR-205")) << v.uscita;
+    EXPECT_FALSE(contenuto(pacchetto(v.m), "SP-000001").has_day(Weekday::Monday));
+    EXPECT_TRUE(contenuto(pacchetto(v.m), "SP-000001").has_day(Weekday::Tuesday));
+}
+
+// K-032, punto 0 (A12 dell'arbitro): un periodo che esce dagli anni della scheda (prima del 1 gennaio del primo anno o dopo il 31 dicembre
+// del secondo) ferma la riga (K-CTR-205 variante 6); al bordo si legge. Lo stesso per una scheda scritta a mano (K-ERR-065). Sabotaggio: il
+// controllo del periodo sugli anni tolto (la riga, o la scheda a mano, entrano).
+TEST(SchedePersona, IlPeriodoFuoriDagliAnniFermaLaRiga) {
+    const std::string fuori = "il periodo esce dagli anni della scheda";
+    // Il Dal il 2025-12-31 (prima del 2026) e l'Al il 2028-01-01 (dopo il 2027), su due righe diverse.
+    Righe r = con(righe_k031(), r1001, kDal, "#46022");
+    r = con(r, r1002, kAl, "#46753");
+    const Passo x = leggi(base(), file_k031(r), "2026-09-10", la_1005);
+    EXPECT_TRUE(contiene(x.uscita, "Riga 3 del file (scheda 1001): " + fuori)) << x.uscita;
+    EXPECT_TRUE(contiene(x.uscita, "Riga 4 del file (scheda 1002): " + fuori)) << x.uscita;
+    const Package p = pacchetto(x.m);
+    EXPECT_EQ(p.person_cards.size(), 3u);
+    for (const PersonCard& c : p.person_cards) EXPECT_TRUE(c.number != "1001" && c.number != "1002") << c.number;
+    // Al bordo (l'Al il 2027-12-31): si legge.
+    const Passo b = leggi(base(), file_k031(con(righe_k031(), r1002, kAl, "#46752")), "2026-09-10", la_1005);
+    EXPECT_FALSE(contiene(b.uscita, fuori)) << b.uscita;
+    EXPECT_EQ(contenuto(pacchetto(b.m), "SP-000002").period.to, g("2027-12-31"));
+    // A mano: anno 2026 (due anni: 2026 e 2027) e il Dal nel 2025.
+    Parametri n = par("telefonata (prova)", "2026-09-25");
+    n.contratto = "CT-PERSONE";
+    const std::vector<std::string> righe = {"nome: Gialli, Paolo", "numero: 2001", "anno: 2026", "dal: 2025-12-31", "al: 2027-06-30",
+                                            "partenza: casa", "arrivo: L-CENTRO", "lunedi: 09:00"};
+    const std::string e = errore([&] { passo(letto(), "nuova-scheda-persona", n, righe); });
+    EXPECT_TRUE(contiene(e, "K-ERR-065")) << e;
 }
 
 // D7: chi fa i viaggi, dalla regola del profilo: una ditta che e' la nostra = nostra; due ditte = da decidere; nessuna = la regola
@@ -494,6 +545,41 @@ TEST(SchedePersona, StessaPersonaODiverseAMano) {
     const PacchettoInMemoria b = passo(m, "stessa-persona", s).m;
     EXPECT_TRUE(problemi(b, Check::PersonMaybeSame).empty());
     EXPECT_EQ(scheda(pacchetto(b), "SP-000004").person, "PT-000003");
+}
+
+// K-032, punto 0 (A09 dell'arbitro): una sospensione per persona scritta PRIMA di "stessa persona" vale anche sulle schede spostate dopo
+// l'unione, in tutti e due i modi: sospesa la persona che resta (PT-000002: vale anche sulla SP-000004, che le arriva dall'unione) o quella
+// unita (PT-000003: segue la sua persona, vale sulla SP-000004 spostata e sulla SP-000003). Solo nel periodo della sospensione. Sabotaggio: la
+// sospensione per persona confrontata con la persona scritta sulla scheda, senza seguire l'unione (person_now).
+TEST(SchedePersona, LaSospensionePerPersonaSegueLUnione) {
+    const PacchettoInMemoria m = letto();
+    const auto sospesa = [&](const char* chi) {
+        Parametri s = par("ricovero (prova)", "2026-09-15");
+        s.persona = chi;
+        s.dal = day_from_text("2026-10-05");
+        s.al = day_from_text("2026-10-16");
+        return passo(m, "sospendi-schede-persona", s, {"motivo: assenza"}).m;
+    };
+    const auto unite = [&](const PacchettoInMemoria& x) {
+        Parametri s = par("verificato con il committente (prova)", "2026-09-20");
+        s.persona = "PT-000003";
+        s.come = "PT-000002";
+        return pacchetto(passo(x, "stessa-persona", s).m);
+    };
+    // 2026-10-06 martedi', 2026-10-08 giovedi': i giorni della SP-000003 (andata) e della SP-000004 (ritorno); 2026-10-20 dopo l'al.
+    for (const char* chi : {"PT-000002", "PT-000003"}) {
+        const Package p = unite(sospesa(chi));
+        EXPECT_EQ(scheda(p, "SP-000004").person, "PT-000002") << chi;
+        for (const char* sp : {"SP-000003", "SP-000004"}) {
+            const std::optional<PersonTripDay> t = person_trip(p, scheda(p, sp), g("2026-10-06"));
+            ASSERT_TRUE(t) << chi << " " << sp;
+            EXPECT_NE(t->suspension, nullptr) << chi << " " << sp;
+            EXPECT_NE(person_trip(p, scheda(p, sp), g("2026-10-08"))->suspension, nullptr) << chi << " " << sp;
+            EXPECT_EQ(person_trip(p, scheda(p, sp), g("2026-10-20"))->suspension, nullptr) << chi << " " << sp;
+        }
+        // Le schede di un'altra persona no.
+        EXPECT_EQ(person_trip(p, scheda(p, "SP-000001"), g("2026-10-06"))->suspension, nullptr) << chi;
+    }
 }
 
 // --- La riservatezza --------------------------------------------------------------------------------------------------------------

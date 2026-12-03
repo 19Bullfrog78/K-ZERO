@@ -1172,6 +1172,15 @@
   clang con i sanitizer e gli avvisi come errori, nessun avviso (le prove con i sanitizer nel resoconto per l'arbitro); fuzzing: i 50
   bersagli per 20 secondi (i due guasti del codice di prova sopra), poi 5 minuti su persone-righe, persone-campi, schede_persona.json,
   profili_schede_persona.json ed elenco-foglio: nessun guasto. Le uscite "Mostrami" rifatte con il programma finale (nel resoconto).
+- 2026-12-03 - K-032 punto 0 (prove, proposta "K-032: finestre dei centri e calendario"). Le tre prove mancanti del K-031, in
+  tests/test_schede_persona.cpp: A09 `LaSospensionePerPersonaSegueLUnione` (una sospensione per persona scritta prima di `kzero stessa-persona`
+  vale anche sulle schede spostate dall'unione; la scheda dell'altra persona no); A11 `SenzaLOraDiRiferimentoLaRigaSiFerma` (una riga di andata
+  senza l'ora di arrivo, o di ritorno senza la partenza, si ferma con il suo messaggio; un giorno senza nessuna ora si salta e la riga si legge);
+  A12 `IlPeriodoFuoriDagliAnniFermaLaRiga` (Dal prima dell'anno o Al dopo l'anno dopo: la riga si ferma; Al all'ultimo giorno ammesso: si legge;
+  a mano K-ERR-065). Il programma non cambia: le prove passano sul codice del K-031. Sabotaggi, ognuno ricompilato e provato da solo, tutti
+  presi solo dalla prova nuova: 5 (A09 la sospensione per la persona scritta sulla scheda e non sulla persona di oggi; A11 il controllo
+  dell'ora di riferimento tolto, una volta tenendo il giorno e una saltandolo; A12 il periodo fuori dagli anni tolto dalla lettura e dai
+  comandi a mano). Verifiche: gcc con gli avvisi come errori, nessun avviso, 1460 prove su 1460 (comprese le 237 degli schemi).
 ## Bug e limiti noti
 - (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo periodo
   (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una sospensione (es. la
