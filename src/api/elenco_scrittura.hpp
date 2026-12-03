@@ -22,9 +22,12 @@ inline constexpr const char* kFile = "elenco_utenti.json";
 inline constexpr int kVersione = 3;   // la versione che scrivono i comandi (K-027); la 1 e la 2 si leggono ancora
 
 // Il controllo dei permessi dell'elenco, in un punto solo (oggi: tutti e due).
-void permessi(const cassaforte::Permessi& p, const std::string& utente, const std::string& comando);
+// cosa: quello che il comando scrive (per il messaggio); di base i nomi e le case degli utenti dell'elenco.
+void permessi(const cassaforte::Permessi& p, const std::string& utente, const std::string& comando,
+              const std::string& cosa = "nomi e case degli utenti dell'elenco");
 // Prima della password, dall'intestazione ancora da autenticare: solo per fermarsi subito (si ricontrolla dopo l'apertura).
-void permessi_prima_della_password(const std::filesystem::path& cartella, const std::string& utente, const std::string& comando);
+void permessi_prima_della_password(const std::filesystem::path& cartella, const std::string& utente, const std::string& comando,
+                                   const std::string& cosa = "nomi e case degli utenti dell'elenco");
 // --scrivi deve nominare la cartella del pacchetto (stessa cartella, anche scritta in un altro modo): K-ERR-046.
 void stessa_cartella(const std::string& pacchetto, const std::string& scrivi);
 // Il pacchetto non ha errori nella forma dei file ed e' di livello completo (K-ERR-031, K-ERR-047).

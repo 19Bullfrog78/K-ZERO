@@ -1143,6 +1143,12 @@
   1396; 8 sabotaggi, ognuno con tutte le prove, tutti presi solo dalle prove nuove; clang con i sanitizer e gli avvisi come errori: nessun
   avviso, 174 prove su 174 delle parti toccate (schede della ditta, posti, punti, sul nucleo e sul programma).
 ## Bug e limiti noti
+- (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo periodo
+  (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una sospensione (es. la
+  chiusura del centro) non le toglie; il calendario e il legame con i giri sono del K-032. K-CTR-208 resta su ogni viaggio della nostra ditta
+  finche' l'orario non e' confermato o cambiato (e' voluto: l'orario del committente e' provvisorio). K-CTR-206 dice "finisce prima del
+  periodo" anche per una scheda che finisce a giugno in un pacchetto che arriva ad agosto. Le colonne senza titolo del file vero (accanto a
+  "Via") non si leggono: se tengono il numero civico, l'indirizzo letto resta senza (da chiedere all'arbitro).
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
   sulla salute che non sono negli elenchi, i numeri dei codici esterni (scelta del supervisore del 12/11). Un nome uguale a

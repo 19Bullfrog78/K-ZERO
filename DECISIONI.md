@@ -758,3 +758,45 @@ Formato: data - decisione - perche'.
   giorni (due schede della ditta legate alla stessa scheda del committente, "vale il committente" per una sola) `kzero controlla` dava un
   avviso per giorno. L'ordine degli avvisi resta quello in cui ognuno compare la prima volta (lo stesso di prima con una variante sola). I
   conti non cambiano.
+- 2026-12-03 - K-031 - **Le schede persona** (P1, P2, D1 A, D2 A, risposte dell'arbitro sul file vero): la domanda di trasporto di una persona
+  (di solito con disabilita'), **una scheda per verso** (una riga del file per scheda e verso; andata e ritorno hanno Numeri diversi), con le sue
+  versioni; la persona e' un'entita' sua (`PT-000001`), senza legame con l'elenco utenti in questo mandato; la scheda `SP-000001`. Due file nuovi
+  e facoltativi: `profili_schede_persona.json` e `schede_persona.json` (schemi 1), solo nel livello "completo" (K-CTR-019 v11). Nessun
+  elemento del piano (servizi, corse, calendari): e' la domanda; il legame con i giri e' del K-032. Il demo non cambia.
+- 2026-12-03 - K-031 - **Il file vero** (arbitro): foglio "Sheet1", titoli su due righe (sopra il titolo o il giorno, sotto niente,
+  "Arrivo" o "Partenza"), le colonne semplici unite in verticale e i giorni in orizzontale. **Le caselle unite** si leggono con una funzione
+  nuova, `excel::leggi_foglio_con_unioni` (il valore della prima casella vale per tutta la zona, come lo vede chi guarda il foglio); la
+  lettura dell'elenco e delle schede dei giri resta `leggi_foglio`, che non le guarda (le loro uscite non cambiano; una prova lo controlla).
+  Le colonne senza titolo non si leggono; le Note mai (P3). Vero/falso dalle caselle di Excel o dalle parole del profilo; **una cella
+  vuota, anche il testo vuoto "", e' "non scritto"**, mai "no" (P4). Le ore come data e ora: con la data finta del profilo un'altra data
+  ferma la riga (D12).
+- 2026-12-03 - K-031 - **Il verso e l'ora di riferimento**: il verso viene dai lati (la casa, cella vuota o parola del profilo, in partenza =
+  andata, in arrivo = ritorno; da una parte sola, altrimenti la riga si ferma); l'ora di riferimento e' l'arrivo all'andata, la partenza al
+  ritorno. Le scelte sull'orario e su chi fa sono quindi **per giorno della settimana** (il verso e' della scheda), non per giorno e verso come
+  in P17.
+- 2026-12-03 - K-031 - **Riservatezza** (D3 A, P25): ogni persona e ogni scheda sono **legate** (la scheda stessa dice la disabilita'): il
+  nome, i testi e gli indirizzi dei lati si vedono solo con i dati personali e particolari insieme (parametri e permessi) e stanno nella
+  sezione dei legati della cassaforte; attrezzato, accompagnatore, di chi, il tipo e le eccezioni alla consegna sono particolari. **Scrivere**
+  le schede persona vuole tutti e due i permessi (come l'elenco). Nei messaggi dei controlli **mai un nome**, solo i codici PT e SP: K-CTR-210 e
+  K-CTR-215 rivelano un dato personale (i codici), non i nomi nemmeno con i parametri (P23 li mostrava con i parametri: scelta piu' prudente,
+  i nomi si leggono nell'elenco `kzero schede-persona`). K-CTR-210 richiede i dati personali e particolari (senza, non verificato).
+- 2026-12-03 - K-031 - **Riconoscere la scheda e la persona** (D4 A, P12, P13, P15, D10 A): la scheda dal committente, dal Numero e
+  dall'anno; uguale all'ultima versione = niente (prima di ogni scelta di data, come il K-025); diversa = versione nuova dalla data scelta,
+  i giorni prima non cambiano; il Dal prima della presa in carico senza scelta ferma la riga. Mai togliere per lettura. Una scheda nuova fa
+  nascere una persona nuova; **mai unite per nome**: lo stesso nome o un nome simile sono un avviso (K-CTR-210), la persona si conferma con
+  `--stessa-persona` nella lettura (anche **tra due righe dello stesso file**, `"1002=1001"`) o dopo con `kzero stessa-persona` (`--no`: persone
+  diverse, l'avviso non torna). Unire: le schede passano, il codice non torna mai. Il nome diverso su una scheda gia' nota: avviso K-CTR-215,
+  si corregge con `kzero cambia-persona`, **solo il nome** (P16 diceva "nome e casa": con D1 A la casa sta nei lati di ogni scheda e si cambia
+  con `kzero cambia-scheda-persona`).
+- 2026-12-03 - K-031 - **Chi fa i viaggi** (P18, D5 A, D7): la regola del profilo, scritta nella versione: una ditta sola ed e' la nostra =
+  nostra; una sola e non e' la nostra = un'altra ditta (K-CTR-212); piu' ditte = da decidere, anche se una e' la nostra; nessuna = `senza_ditte`
+  del profilo (obbligatorio: la regola non e' nel programma). A mano `kzero chi-fa-viaggio`, che vince sulla regola; se il committente cambia
+  le ditte dopo la scelta, la scelta resta con l'avviso K-CTR-209 v1. Lo stesso per l'orario (`kzero orario-persona`, P17, K-CTR-209 v0).
+- 2026-12-03 - K-031 - **Sospensioni e consegna** (P19, D8 A, D11 A): sospensione per scheda, persona o luogo (una voce sola, vale anche per
+  le schede lette dopo), motivo a scelta fissa. La consegna di base e' sempre a un responsabile; un'eccezione solo a mano, con documento, chi
+  l'ha autorizzata e la fine (`al` obbligatorio), dato particolare.
+- 2026-12-03 - K-031 - **Modifica a mano e file** (D9 A): il file uguale a quello di prima della modifica a mano la lascia (K-CTR-216 v0); un
+  file diverso da tutti e due vince (v1), la modifica resta nella storia.
+- 2026-12-03 - K-031 - **Codici e schemi** (P22-P24): K-CTR-205 ... 218 (218: il profilo che non torna, non previsto in P23), K-CTR-019 v11;
+  K-ERR-064 ... 069. Dati `profili_schede_persona` 1 e `schede_persona` 1; uscite `lettura_schede_persona` 1, `scheda_persona` 1,
+  `elenco_schede_persona` 1. Un pacchetto "solo numeri" non prende schede persona: K-ERR-065.

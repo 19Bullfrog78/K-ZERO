@@ -40,6 +40,9 @@ namespace {
 
 namespace fs = std::filesystem;
 constexpr const char* kFile = "schede_persona.json";
+// Per il messaggio dei permessi (K-ERR-023): quello che scrivono i comandi delle schede persona (D3: ogni persona e ogni scheda sono
+// legate ai dati sulla salute).
+constexpr const char* kCosaScritta = "le schede persona (nomi e case delle persone, legati ai loro dati particolari)";
 
 // --- I nomi dei valori ----------------------------------------------------------------------------------------------------------
 
@@ -763,10 +766,10 @@ Risultato uscita_lettura(const DefinizioneComando& comando, const Parametri& par
         t += " versione " + std::to_string(o.version) + ", dal " + kzero::text_from_day(o.valid.from) + " al " + kzero::text_from_day(o.valid.to);
         if (ver) t += ", " + std::string(nome_verso(ver->content.direction));
         t += ", persona " + o.person + (o.new_person ? " (nuova)" : "") + (nome.empty() ? "" : " (" + nome + ")");
-        if (ver) t += "; i viaggi li fa: " + chi_testo(ver->content.who);
-        if (!o.changes.empty()) t += "; cambia: " + elenco_testo(o.changes);
-        if (!o.removed.empty()) t += "; versioni tolte: " + numeri_testo(o.removed);
-        if (o.choice_unused) t += "; la scelta --validita-scheda non serviva";
+        if (ver) t += ". Chi fa i viaggi: " + chi_testo(ver->content.who);
+        if (!o.changes.empty()) t += ". Cambia: " + elenco_testo(o.changes);
+        if (!o.removed.empty()) t += ". Versioni tolte: " + numeri_testo(o.removed);
+        if (o.choice_unused) t += ". La scelta --validita-scheda non serviva";
         t += ".\n";
     }
     t += problemi_testo(problemi);
@@ -1412,7 +1415,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                     if (*x.stato == kzero::PersonTimeState::Changed) t += " " + ora_opz(x.orario);
                     if (*x.stato == kzero::PersonTimeState::Confirmed) t += " " + ora_opz(x.committente);
                 }
-                if (x.chi) t += ", il viaggio lo fa " + chi_testo(*x.chi);
+                if (x.chi) t += ", chi fa il viaggio: " + chi_testo(*x.chi);
                 t += ".\n";
             }
             break;
@@ -1438,7 +1441,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                 const kzero::DeliveryException& e = *u.consegna;
                 t += " (" + std::string(nome_verso(e.direction)) + "): scende senza un responsabile " + (e.home ? std::string("a casa") : "in " + e.place) +
                      ", dal " + kzero::text_from_day(e.range.from) + " al " + kzero::text_from_day(e.range.to) + ", documento \"" + e.document + "\"" +
-                     (nomi ? ", autorizzata da " + e.authorized_by : std::string()) + ". Fuori dal periodo la consegna e' a un responsabile";
+                     (nomi ? ", chi l'ha autorizzata: " + e.authorized_by : std::string()) + ". Fuori dal periodo la consegna e' a un responsabile";
             } else {
                 t += " (i dettagli sono dati particolari: --includi-dati-particolari)";
             }
@@ -1494,7 +1497,7 @@ Risultato esegui_scrittura(Azione azione, const DefinizioneComando& comando, con
     const bool scrivere = !par.scrivi.empty();
     if (scrivere) elenco::stessa_cartella(cartella.string(), par.scrivi);
     const ManifestoLetto manifesto = accesso::manifesto_con_cassaforte(cartella);
-    elenco::permessi_prima_della_password(cartella, par.utente, comando.nome);
+    elenco::permessi_prima_della_password(cartella, par.utente, comando.nome, kCosaScritta);
     const auto ingresso = accesso::ingresso(par);
     const cripto::Segreto password = accesso::chiedi_password(*ingresso, par.utente);
     cripto::niente_core_dump();
@@ -1506,7 +1509,7 @@ Risultato esegui_scrittura(Azione azione, const DefinizioneComando& comando, con
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
                                             Visibilita{par.includi_dati_personali, par.includi_dati_particolari}, "anteprima delle " + nota,
                                             accesso::ambiente());
-        elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome);
+        elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome, kCosaScritta);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
         const Calcolo c = calcola(azione, leggi_pacchetto(CartellaSuDisco(cartella), &v), par, righe, cartella.string());
         const cassaforte::Riepilogo r = a.cassaforte.riepilogo();
@@ -1550,7 +1553,7 @@ std::string lato_testo(const kzero::PersonSide& s, bool nomi) {
     switch (s.kind) {
         case kzero::PersonSideKind::Home: t = "casa"; break;
         case kzero::PersonSideKind::Place: t = s.place; break;
-        case kzero::PersonSideKind::Text: t = nomi ? "\"" + s.text + "\" (non riconosciuto)" : std::string("non riconosciuto"); break;
+        case kzero::PersonSideKind::Text: t = nomi ? "\"" + s.text + "\" (non riconosciuto)" : std::string("un luogo non riconosciuto (il testo e' riservato)"); break;
     }
     if (nomi && s.address && !s.address->empty()) {
         std::vector<std::string> a;
@@ -1573,7 +1576,7 @@ Risultato esegui_leggi_schede_persona(const DefinizioneComando& comando, const P
     // Prima il file (e i suoi errori), senza password: un file rovinato non apre niente.
     const FileExcel file = leggi_file(percorso_file);
     const ManifestoLetto manifesto = accesso::manifesto_con_cassaforte(cartella);
-    elenco::permessi_prima_della_password(cartella, par.utente, comando.nome);
+    elenco::permessi_prima_della_password(cartella, par.utente, comando.nome, kCosaScritta);
     // Il profilo, il contratto e i luoghi sono dati comuni (file normali): i titoli e le scelte si controllano prima della password.
     const Lettura senza_valori = leggi_pacchetto(CartellaSuDisco(cartella));
     pacchetto_pronto(senza_valori, cartella.string(), par.utente);
@@ -1595,7 +1598,7 @@ Risultato esegui_leggi_schede_persona(const DefinizioneComando& comando, const P
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
                                             Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
                                             "anteprima della lettura delle " + nota_base, accesso::ambiente());
-        elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome);
+        elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome, kCosaScritta);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
         const Lettura_ c = calcola_lettura(leggi_pacchetto(CartellaSuDisco(cartella), &v), par, foglio, scelte, cartella.string());
         const cassaforte::Riepilogo r = a.cassaforte.riepilogo();
@@ -1780,7 +1783,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
             for (const kzero::PersonDayTimes& d : k.days) g.push_back(giorno_testo(d.day) + " " + ora_opz(k.reference(d.day)));
             t += "  Versione " + std::to_string(x.number) + (x.origin == kzero::PersonVersionOrigin::Manual ? " (a mano)" : "") + ": vale dal " +
                  kzero::text_from_day(x.valid.from) + " al " + kzero::text_from_day(x.valid.to) + "; " + nome_verso(k.direction) + " da " +
-                 lato_testo(k.departure, nomi) + " a " + lato_testo(k.arrival, nomi) + "; " + elenco_testo(g) + "; i viaggi li fa " + chi_testo(k.who) + ".\n";
+                 lato_testo(k.departure, nomi) + " a " + lato_testo(k.arrival, nomi) + "; " + elenco_testo(g) + "; chi fa i viaggi: " + chi_testo(k.who) + ".\n";
             if (v.particolari && (k.equipped || k.escort || k.kind)) {
                 std::vector<std::string> pp;
                 if (k.equipped) pp.push_back(std::string("mezzo attrezzato ") + (*k.equipped ? "si'" : "no"));
@@ -1801,7 +1804,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
             } else {
                 t += "  Il " + kzero::text_from_day(*giorno) + ": orario del committente " + ora_opz(vg.t->client_time) + ", della ditta " +
                      nome_stato_orario(vg.t->state) + (vg.t->company_time ? " " + kzero::text_from_minutes(*vg.t->company_time) : std::string()) +
-                     "; lo fa " + chi_testo(vg.t->who) +
+                     "; chi lo fa: " + chi_testo(vg.t->who) +
                      (vg.t->suspension ? std::string("; sospeso (") + nome_motivo(vg.t->suspension->reason) + ")" : std::string()) + "; consegna " +
                      (vg.consegna == "riservata" ? "riservata (--includi-dati-particolari)"
                                                  : vg.consegna == "eccezione" ? "con l'eccezione scritta" : "a un responsabile") +
@@ -1820,7 +1823,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
                 if (e.known)
                     t += "Eccezione alla consegna: " + e.person + " (" + nome_verso(e.direction) + "), " + (e.home ? std::string("a casa") : "in " + e.place) +
                          ", dal " + kzero::text_from_day(e.range.from) + " al " + kzero::text_from_day(e.range.to) + ", documento \"" + e.document + "\"" +
-                         (nomi && !e.authorized_by.empty() ? ", autorizzata da " + e.authorized_by : std::string()) + ".\n";
+                         (nomi && !e.authorized_by.empty() ? ", chi l'ha autorizzata: " + e.authorized_by : std::string()) + ".\n";
         }
     }
     (void)consegne_note;

@@ -1,7 +1,8 @@
 // K-Zero - fuzzing (libFuzzer): l'elenco utenti del committente (K-019). Il bersaglio si sceglie con la variabile KZERO_BERSAGLIO:
 // "elenco-archivio" (un file .xlsx intero), "elenco-foglio" (la parte XML di un foglio), "elenco-righe" (le righe del file); K-020 "elenco-campi" (i campi di una modifica a mano);
 // K-021 "schede-righe" (le tre tabelle delle schede dei servizi); K-027 "punti-campi" (le righe dei punti degli utenti); K-028 "giri-campi" (le
-// righe dei limiti dei posti e delle scelte sui giri); K-029 "ditta-campi" (le righe delle schede della ditta).
+// righe dei limiti dei posti e delle scelte sui giri); K-029 "ditta-campi" (le righe delle schede della ditta); K-031 "persone-righe" (il foglio
+// delle schede persona) e "persone-campi" (le righe dei comandi a mano delle schede persona).
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>

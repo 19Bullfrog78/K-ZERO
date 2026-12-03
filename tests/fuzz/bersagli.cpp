@@ -40,6 +40,7 @@
 #include "campi_ingresso.hpp"
 #include "posti.hpp"
 #include "schede_ditta.hpp"
+#include "schede_persona.hpp"
 #include "punti.hpp"
 #include "../xlsx_prove.hpp"
 
@@ -480,6 +481,32 @@ void prova_elenco_foglio(const std::uint8_t* dati, std::size_t n) {
         const excel::Foglio s = excel::foglio_da_xml(x, {"uno", "due", "tre"});
         for (std::size_t i = 1; i < s.righe.size(); ++i)
             if (s.righe[i].numero <= s.righe[i - 1].numero) guasto("righe fuori ordine");
+        if (!s.unioni.empty()) guasto("caselle unite lette senza chiederle");
+    } catch (const excel::ErroreExcel&) {
+    }
+    // K-031: le caselle unite (solo le schede persona). Zone in ordine di prima casella, mai sovrapposte, dentro i limiti; ogni casella di
+    // una zona si vede con il valore della prima (o senza valore); le stesse celle di senza le unioni.
+    try {
+        const excel::Foglio s = excel::foglio_da_xml(x, {"uno", "due", "tre"}, excel::limiti(), true);
+        const excel::Limiti& li = excel::limiti();
+        for (std::size_t i = 0; i < s.unioni.size(); ++i) {
+            const excel::Unione& u = s.unioni[i];
+            if (u.riga1 < 1 || u.colonna1 < 1 || u.riga2 < u.riga1 || u.colonna2 < u.colonna1 || u.riga2 > li.righe || u.colonna2 > li.colonne)
+                guasto("zona di caselle unite rovesciata o fuori dai limiti");
+            if (i && std::make_pair(u.riga1, u.colonna1) <= std::make_pair(s.unioni[i - 1].riga1, s.unioni[i - 1].colonna1))
+                guasto("zone di caselle unite fuori ordine");
+            for (std::size_t j = 0; j < i; ++j) {
+                const excel::Unione& v = s.unioni[j];
+                if (u.riga1 <= v.riga2 && v.riga1 <= u.riga2 && u.colonna1 <= v.colonna2 && v.colonna1 <= u.colonna2)
+                    guasto("zone di caselle unite sovrapposte");
+            }
+            const excel::Cella* prima = excel::cella_vista(s, u.riga1, u.colonna1);
+            for (std::uint32_t r = u.riga1; r <= u.riga2 && r < u.riga1 + 4; ++r)
+                for (std::uint32_t c = u.colonna1; c <= u.colonna2 && c < u.colonna1 + 4; ++c)
+                    if (excel::cella_vista(s, r, c) != prima) guasto("casella di una zona unita con un valore diverso dalla prima");
+        }
+        const excel::Foglio senza = excel::foglio_da_xml(x, {"uno", "due", "tre"});
+        if (senza.righe.size() != s.righe.size()) guasto("le caselle unite cambiano le righe lette");
     } catch (const excel::ErroreExcel&) {
     }
 }
@@ -566,6 +593,31 @@ void prova_elenco_campi(const std::uint8_t* dati, std::size_t n) {
     }
 }
 
+// K-031: le righe e le zone unite del foglio delle schede persona di prova (tests/esempi/k031-persone), come le legge tests/xlsx_prove.hpp.
+std::vector<std::vector<std::string>> righe_tsv_k031() {
+    std::vector<std::vector<std::string>> out;
+    std::istringstream in(testo_di(std::string(KZERO_SORGENTI) + "/tests/esempi/k031-persone/schede.tsv"));
+    for (std::string r; std::getline(in, r);) {
+        std::vector<std::string> x;
+        std::size_t a = 0;
+        for (;;) {
+            const std::size_t b = std::min(r.find('\t', a), r.size());
+            x.push_back(r.substr(a, b - a));
+            if (b >= r.size()) break;
+            a = b + 1;
+        }
+        out.push_back(x);
+    }
+    return out;
+}
+std::vector<std::string> unioni_k031() {
+    std::vector<std::string> out;
+    std::istringstream in(testo_di(std::string(KZERO_SORGENTI) + "/tests/esempi/k031-persone/unioni.txt"));
+    for (std::string r; std::getline(in, r);)
+        if (!r.empty()) out.push_back(r);
+    return out;
+}
+
 void scrivi_semi_elenco(const std::string& cartella) {
     namespace fs = std::filesystem;
     const std::string k019 = std::string(KZERO_SORGENTI) + "/tests/esempi/k019-elenco/";
@@ -605,6 +657,10 @@ void scrivi_semi_elenco(const std::string& cartella) {
                 else if (p.nome == "xl/sharedStrings.xml" && metodo == 0) scrivi("elenco-foglio", std::string("seme-") + nome + "-testi", p.dati);
         }
     }
+    // K-031: il foglio delle schede persona di prova, con le caselle unite (tests/esempi/k031-persone).
+    const std::string k031 = std::string(KZERO_SORGENTI) + "/tests/esempi/k031-persone/";
+    for (const kzero::prove::xlsx::Parte& p : kzero::prove::xlsx::parti_xlsx({kzero::prove::xlsx::Foglio{"Sheet1", righe_tsv_k031(), false, unioni_k031()}}, 0))
+        if (p.nome == "xl/worksheets/sheet1.xml") scrivi("elenco-foglio", "seme-schede-persona-foglio", p.dati);
 }
 
 int prova_semi_elenco() {
@@ -1308,6 +1364,302 @@ int prova_semi_ditta() {
     return n;
 }
 
+// --- K-031: le schede persona ------------------------------------------------------------------------------------------------------
+
+namespace {
+
+// Il pacchetto di prova delle schede persona: quello dell'elenco (demo con i codici esterni del K-019), il contratto CT-PERSONE e il profilo
+// PSP-CVA di tests/esempi/k031-persone.
+const Lettura& lettura_persone() {
+    static const Lettura l = [] {
+        PacchettoInMemoria m;
+        for (const auto& [f, d] : lettura_elenco().documenti) m.file[f] = chiusura::testo_file(d);
+        const std::string k031 = std::string(KZERO_SORGENTI) + "/tests/esempi/k031-persone/";
+        JsonDati c = JsonDati::parse(m.file.at("contratti.json"));
+        for (const JsonDati& x : JsonDati::parse(testo_di(k031 + "contratti_in_piu.json")).at("contratti")) c.at("contratti").push_back(x);
+        m.file["contratti.json"] = c.dump(2);
+        m.file["profili_schede_persona.json"] = testo_di(k031 + "profili_schede_persona.json");
+        Lettura x = leggi_pacchetto(m);
+        if (!x.forma_valida() || x.pacchetto.person_profiles.size() != 1) guasto("pacchetto di prova delle schede persona con errori di forma");
+        return x;
+    }();
+    return l;
+}
+
+// Il foglio dal testo (dopo le caselle unite, come lo vede chi lo guarda): righe separate da "a capo", celle da tabulazioni; "#..." un
+// numero, "?1" e "?0" una casella vero/falso, "!" una cella che non si legge, "\"\"" un testo vuoto, niente = nessuna cella. Le prime due
+// righe sono i titoli; dopo, solo le righe con almeno un valore.
+kzero::PersonSheet foglio_persone(const std::string& t) {
+    kzero::PersonSheet s;
+    std::vector<std::vector<std::optional<kzero::PersonSheetCell>>> righe;
+    std::size_t a = 0;
+    while (a <= t.size() && righe.size() < 2000) {
+        const std::size_t b = std::min(t.find('\n', a), t.size());
+        const std::string riga = t.substr(a, b - a);
+        std::vector<std::optional<kzero::PersonSheetCell>> x;
+        std::size_t c = 0;
+        while (x.size() < 200) {
+            const std::size_t d = std::min(riga.find('\t', c), riga.size());
+            const std::string v = riga.substr(c, d - c);
+            std::optional<kzero::PersonSheetCell> cella;
+            if (!v.empty()) {
+                kzero::PersonSheetCell z;
+                if (v == "!") z.kind = kzero::PersonSheetCell::Kind::Unreadable;
+                else if (v[0] == '#') z = {kzero::PersonSheetCell::Kind::Number, v.substr(1)};
+                else if (v == "?1" || v == "?0") z = {kzero::PersonSheetCell::Kind::Bool, v.substr(1)};
+                else z = {kzero::PersonSheetCell::Kind::Text, v == "\"\"" ? std::string() : v};
+                cella = z;
+            }
+            x.push_back(cella);
+            if (d >= riga.size()) break;
+            c = d + 1;
+        }
+        righe.push_back(std::move(x));
+        if (b == t.size()) break;
+        a = b + 1;
+    }
+    std::size_t colonne = 0;
+    for (const auto& r : righe) colonne = std::max(colonne, r.size());
+    s.has_titles = !righe.empty();
+    const auto titolo = [&](std::size_t r, std::size_t c) {
+        if (r >= righe.size() || c >= righe[r].size() || !righe[r][c] || righe[r][c]->kind == kzero::PersonSheetCell::Kind::Unreadable)
+            return std::string();
+        return kzero::clean_cell(righe[r][c]->text);
+    };
+    for (std::size_t c = 0; c < colonne; ++c) s.titles.emplace_back(titolo(0, c), titolo(1, c));
+    for (std::size_t r = 2; r < righe.size(); ++r) {
+        const bool suo = std::any_of(righe[r].begin(), righe[r].end(), [](const std::optional<kzero::PersonSheetCell>& c) {
+            return c && (c->kind != kzero::PersonSheetCell::Kind::Text || !kzero::clean_cell(c->text).empty());
+        });
+        if (!suo) continue;
+        kzero::PersonSheet::Row x;
+        x.number = static_cast<int>(r + 1);
+        x.cells = righe[r];
+        x.cells.resize(colonne);
+        s.rows.push_back(std::move(x));
+    }
+    return s;
+}
+
+// Il foglio di prova come lo vede chi lo guarda: il testo di tests/esempi/k031-persone/schede.tsv con il valore della prima casella di ogni zona
+// unita (unioni.txt, es. "X1:Y1") copiato nelle altre caselle della zona.
+std::string foglio_k031_visto() {
+    std::vector<std::vector<std::string>> r = righe_tsv_k031();
+    const auto ref = [](const std::string& t, std::size_t& riga, std::size_t& col) {
+        std::size_t i = 0;
+        col = 0;
+        while (i < t.size() && t[i] >= 'A' && t[i] <= 'Z') col = col * 26 + static_cast<std::size_t>(t[i++] - 'A' + 1);
+        riga = static_cast<std::size_t>(std::stoul(t.substr(i)));
+    };
+    for (const std::string& u : unioni_k031()) {
+        const std::size_t due = u.find(':');
+        std::size_t r1 = 0, c1 = 0, r2 = 0, c2 = 0;
+        ref(u.substr(0, due), r1, c1);
+        ref(u.substr(due + 1), r2, c2);
+        for (std::size_t a = r1; a <= r2; ++a)
+            for (std::size_t b = c1; b <= c2; ++b) {
+                if (r.size() < a) r.resize(a);
+                if (r[a - 1].size() < b) r[a - 1].resize(b);
+                if (r[r1 - 1].size() < c1) r[r1 - 1].resize(c1);
+                r[a - 1][b - 1] = r[r1 - 1][c1 - 1];
+            }
+    }
+    std::string t;
+    for (const auto& x : r) {
+        for (std::size_t i = 0; i < x.size(); ++i) t += (i ? "\t" : "") + x[i];
+        t += "\n";
+    }
+    return t;
+}
+
+bool stessa_lettura(const kzero::PersonCardsRead& a, const kzero::PersonCardsRead& b) {
+    if (a.fault != b.fault || a.rows.size() != b.rows.size()) return false;
+    for (std::size_t i = 0; i < a.rows.size(); ++i)
+        if (a.rows[i].fault != b.rows[i].fault || a.rows[i].number != b.rows[i].number || a.rows[i].name != b.rows[i].name ||
+            !kzero::same_person_content(a.rows[i].content, b.rows[i].content))
+            return false;
+    return true;
+}
+
+}  // namespace
+
+void prova_persone_righe(const std::uint8_t* dati, std::size_t n) {
+    const Lettura& l = lettura_persone();
+    const kzero::Package& p = l.pacchetto;
+    const kzero::PersonProfile& pr = p.person_profiles.at(0);
+    const kzero::PersonSheet foglio = foglio_persone(std::string(reinterpret_cast<const char*>(dati), n));
+    for (const bool date1904 : {false, true}) {
+        kzero::PersonSheet f = foglio;
+        f.date1904 = date1904;
+        const kzero::PersonCardsRead r = kzero::read_person_cards(f, pr, p, "ALFA");
+        if (!stessa_lettura(r, kzero::read_person_cards(f, pr, p, "ALFA"))) guasto("lo stesso foglio letto in due modi diversi");
+        if (r.fault != kzero::PersonTitleFault::None) continue;
+        if (r.rows.size() != f.rows.size()) guasto("righe perse o inventate nella lettura");
+        // Una riga letta torna sempre: Numero e persona scritti, periodo in ordine, la casa da un lato solo e il verso da li', almeno un
+        // giorno, ogni giorno con l'ora di riferimento, chi fa i viaggi come dice la regola del profilo.
+        for (const kzero::PersonRowRead& x : r.rows) {
+            if (x.fault != kzero::PersonRowFault::None) continue;
+            const kzero::PersonCardContent& k = x.content;
+            if (x.number.empty() || x.name.empty() || x.year < 1900 || x.year > 2100) guasto("riga senza Numero, persona o anno accettata");
+            if (k.period.to < k.period.from) guasto("periodo rovesciato accettato");
+            const bool casa_p = k.departure.kind == kzero::PersonSideKind::Home, casa_a = k.arrival.kind == kzero::PersonSideKind::Home;
+            if (casa_p == casa_a) guasto("la casa non da un lato solo accettata");
+            if ((k.direction == kzero::Direction::Outbound) != casa_p) guasto("verso diverso da quello dei lati");
+            if (k.days.empty()) guasto("riga senza giorni accettata");
+            for (std::size_t i = 0; i < k.days.size(); ++i) {
+                if (i && k.days[i].day <= k.days[i - 1].day) guasto("giorni fuori ordine o ripetuti");
+                const auto o = k.reference(k.days[i].day);
+                if (!o || *o < 0 || *o >= 48 * 60) guasto("giorno senza l'ora di riferimento accettato");
+            }
+            if (k.who != kzero::person_who_from(k.companies, "ALFA", pr.without_companies)) guasto("chi fa i viaggi diverso dalla regola del profilo");
+        }
+        // La lettura nel pacchetto, poi la stessa riletta: mai una scheda nuova o una versione nuova la seconda volta (uguali o ferme).
+        for (const kzero::PersonDateChoice::Kind scelta : {kzero::PersonDateChoice::Kind::None, kzero::PersonDateChoice::Kind::Activation}) {
+            kzero::PersonReading lr;
+            lr.contract = "CT-PERSONE";
+            lr.company = "ALFA";
+            lr.client = "CVA";
+            lr.profile = pr.code;
+            lr.taken = *kzero::day_from_text("2026-09-10");
+            lr.reference = "prova";
+            lr.user = "TITOLARE";
+            lr.file_choice.kind = scelta;
+            const kzero::PersonCardsMerge m = kzero::merge_person_cards(p, lr, r);
+            if (m.outcomes.size() != r.rows.size()) guasto("esiti diversi dalle righe");
+            std::set<kzero::Code> codici;
+            for (const kzero::PersonCard& c : m.cards)
+                if (!codici.insert(c.code).second) guasto("codice di scheda ripetuto");
+            kzero::Package q = p;
+            q.person_cards = m.cards;
+            q.transported = m.persons;
+            q.persons_last_number = m.persons_last;
+            q.person_cards_last_number = m.cards_last;
+            const kzero::PersonCardsMerge d = kzero::merge_person_cards(q, lr, r);
+            for (std::size_t i = 0; i < d.outcomes.size(); ++i) {
+                const auto k = d.outcomes[i].kind;
+                if (k == kzero::PersonCardOutcome::Kind::New || k == kzero::PersonCardOutcome::Kind::NewVersion)
+                    guasto("lo stesso file riletto fa ancora una scheda o una versione nuova");
+            }
+            if (d.cards.size() != m.cards.size() || d.persons.size() != m.persons.size()) guasto("la rilettura cambia le schede o le persone");
+        }
+    }
+}
+
+void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
+    const campi::Righe r = campi::leggi_testo(std::string(reinterpret_cast<const char*>(dati), n));
+    if (r.motivo != campi::Motivo::Nessuno) {
+        if (r.riga < 1) guasto("riga fuori dai limiti senza numero");
+        return;
+    }
+    const int righe = static_cast<int>(r.righe.size());
+    const Lettura& l = lettura_persone();
+    const kzero::Index idx(l.pacchetto);
+    using Modo = kzero::PersonLinesMode;
+    for (const Modo modo : {Modo::Card, Modo::Name, Modo::Times, Modo::Who, Modo::Suspension, Modo::Delivery}) {
+        const kzero::PersonLines a = kzero::parse_person_lines(r.righe, modo);
+        const kzero::PersonLines b = kzero::parse_person_lines(r.righe, modo);
+        if (a.fault != b.fault || a.line != b.line || a.field != b.field || a.days.size() != b.days.size() || a.name != b.name)
+            guasto("le stesse righe delle schede persona lette in due modi diversi");
+        if (a.line < 0 || a.line > righe) guasto("riga del problema fuori dalle righe");
+        if (a.fault != kzero::PersonLinesFault::None) continue;
+        if (modo != Modo::Card && (a.departure || a.arrival || a.companies || a.kind || a.number || a.year))
+            guasto("valori della scheda in un altro comando");
+        if (modo != Modo::Card && modo != Modo::Times && modo != Modo::Who && !a.days.empty()) guasto("giorni in un comando senza giorni");
+        if (modo == Modo::Delivery && a.place && a.home) guasto("casa e luogo insieme nella consegna");
+        if ((a.name && a.name->size() > 300) || (a.document && a.document->size() > 300) || (a.authorized_by && a.authorized_by->size() > 300))
+            guasto("testo troppo lungo accettato");
+        bool tutti = false, uno = false;
+        for (const kzero::PersonDayLine& d : a.days) {
+            (d.all ? tutti : uno) = true;
+            if (d.time && (*d.time < 0 || *d.time >= 48 * 60)) guasto("ora fuori dai limiti accettata");
+        }
+        if (tutti && uno) guasto("\"tutti\" insieme a un giorno accettato");
+        if (modo != Modo::Card) continue;
+        // Una scheda nuova scritta a mano sul pacchetto di prova: se si scrive, torna (la casa da un lato solo, il verso dai lati, i giorni
+        // con l'ora di riferimento, il periodo in ordine).
+        const kzero::PersonEdit e = kzero::apply_person_lines(nullptr, a, l.pacchetto, idx, nullptr, "ALFA", a.year.value_or(0));
+        if (e.fault != kzero::PersonEditFault::None) continue;
+        const kzero::PersonCardContent& k = e.content;
+        const bool casa_p = k.departure.kind == kzero::PersonSideKind::Home, casa_a = k.arrival.kind == kzero::PersonSideKind::Home;
+        if (casa_p == casa_a || (k.direction == kzero::Direction::Outbound) != casa_p) guasto("scheda a mano con i lati che non tornano");
+        if (k.period.to < k.period.from) guasto("scheda a mano con il periodo rovesciato");
+        if (k.days.empty()) guasto("scheda a mano senza giorni");
+        for (const kzero::PersonDayTimes& d : k.days)
+            if (!k.reference(d.day)) guasto("scheda a mano con un giorno senza l'ora di riferimento");
+        for (const kzero::PersonSide* s : {&k.departure, &k.arrival})
+            if (s->kind == kzero::PersonSideKind::Place && !idx.place(s->place)) guasto("scheda a mano con un luogo che non c'e'");
+    }
+}
+
+void scrivi_semi_persone(const std::string& cartella) {
+    namespace fs = std::filesystem;
+    const auto scrivi = [&](const std::string& b, const std::string& nome, const std::string& testo) {
+        fs::create_directories(fs::path(cartella) / b);
+        std::ofstream(fs::path(cartella) / b / nome, std::ios::binary) << testo;
+    };
+    // Il foglio di prova (dati inventati), come lo vede chi lo guarda (con le caselle unite), con le convenzioni di foglio_persone.
+    scrivi("persone-righe", "seme-schede", foglio_k031_visto());
+    // Le righe dei comandi, come nelle prove.
+    scrivi("persone-campi", "seme-nuova", "nome: Gialli, Paolo\nnumero: 2001\nanno: 2026\ndal: 2026-10-01\nal: 2027-06-30\npartenza: casa\n"
+                                          "via: Via dei Pini 3\ncitta: Pradello\narrivo: L-CENTRO\nlunedi: 09:00\nmercoledi: 09:00\nfa: nostra\n"
+                                          "attrezzato: si\naccompagnatore: no\ntipo: disabili / disabili\n");
+    scrivi("persone-campi", "seme-orario", "lunedi: confermato\nvenerdi: 08:20\n");
+    scrivi("persone-campi", "seme-chi", "tutti: ditta BETA\n");
+    scrivi("persone-campi", "seme-sospensione", "motivo: chiusura\n");
+    scrivi("persone-campi", "seme-consegna", "verso: ritorno\nluogo: casa\ndocumento: modulo di prova\nautorizzata da: genitore di prova\n");
+    scrivi("persone-campi", "seme-nome", "nome: Bianchi, Luca\n");
+}
+
+int prova_semi_persone() {
+    namespace fs = std::filesystem;
+    const fs::path cartella = fs::temp_directory_path() / ("kzero-semi-persone-" + std::to_string(::getpid()));
+    scrivi_semi_persone(cartella.string());
+    int n = 0;
+    for (const char* b : {"persone-righe", "persone-campi"})
+        for (const auto& x : fs::directory_iterator(cartella / b)) {
+            const std::string t = testo_di(x.path().string());
+            prova(b, reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+            ++n;
+        }
+    std::error_code ec;
+    fs::remove_all(cartella, ec);
+    // I semi devono essere buoni: il foglio di prova si legge (cinque righe, quattro buone e la 1005 che vuole una scelta) e la scheda a mano
+    // si scrive.
+    const Lettura& l = lettura_persone();
+    const kzero::PersonCardsRead r = kzero::read_person_cards(
+        foglio_persone(foglio_k031_visto()), l.pacchetto.person_profiles.at(0), l.pacchetto,
+        "ALFA");
+    int buone = 0;
+    for (const kzero::PersonRowRead& x : r.rows) buone += x.fault == kzero::PersonRowFault::None ? 1 : 0;
+    if (r.fault != kzero::PersonTitleFault::None || r.rows.size() != 5 || buone != 5) {
+        std::string d;
+        for (const kzero::PersonRowRead& x : r.rows) d += " " + x.number + ":" + std::to_string(static_cast<int>(x.fault)) + "@" + x.column_title;
+        guasto("il seme del foglio delle schede persona non si legge come atteso (titoli " + std::to_string(static_cast<int>(r.fault)) + " " +
+               r.fault_title + ", righe" + d + ")");
+    }
+    const auto righe = [](const std::string& t) { return campi::leggi_testo(t).righe; };
+    const kzero::PersonLines z = kzero::parse_person_lines(
+        righe("dal: 2026-10-01\nal: 2027-06-30\npartenza: casa\narrivo: L-CENTRO\nlunedi: 09:00\n"), kzero::PersonLinesMode::Card);
+    if (z.fault != kzero::PersonLinesFault::None ||
+        kzero::apply_person_lines(nullptr, z, l.pacchetto, kzero::Index(l.pacchetto), nullptr, "ALFA", 0).fault != kzero::PersonEditFault::None)
+        guasto("il seme delle schede persona a mano non si scrive come atteso");
+    // I semi dei due file nel bersaglio del pacchetto: si leggono, con le schede e le persone.
+    for (const char* f : {"profili_schede_persona.json", "schede_persona.json"}) {
+        const std::string semi = std::string(KZERO_SORGENTI) + "/tests/fuzz/semi/pacchetto-" + f + "/";
+        for (const auto& x : fs::directory_iterator(semi)) {
+            const std::string t = testo_di(x.path().string());
+            prova(std::string("pacchetto-") + f, reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+            ++n;
+            Lettura b = base_senza(f);
+            leggi_file(f, t, b);
+            const bool ok = std::string(f) == "schede_persona.json" ? b.pacchetto.person_cards.size() == 5 && b.pacchetto.transported.size() == 4
+                                                                     : b.pacchetto.person_profiles.size() == 1;
+            if (!b.usato(f) || !ok) guasto(std::string("il seme di ") + f + " non si legge come atteso: " + x.path().filename().string());
+        }
+    }
+    return n;
+}
+
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n) {
     if (bersaglio == "cassaforte") prova_cassaforte(dati, n);
     else if (bersaglio == "cassaforte-voci") prova_cassaforte_voci(dati, n);
@@ -1324,6 +1676,8 @@ bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n
     else if (bersaglio == "punti-campi") prova_punti_campi(dati, n);
     else if (bersaglio == "giri-campi") prova_giri_campi(dati, n);
     else if (bersaglio == "ditta-campi") prova_ditta_campi(dati, n);
+    else if (bersaglio == "persone-righe") prova_persone_righe(dati, n);
+    else if (bersaglio == "persone-campi") prova_persone_campi(dati, n);
     else if (bersaglio.rfind("pacchetto-", 0) == 0 && file_dati_per_nome(bersaglio.substr(10)))
         prova_file_del_pacchetto(bersaglio.substr(10), dati, n);
     else return false;

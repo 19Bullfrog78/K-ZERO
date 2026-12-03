@@ -36,6 +36,7 @@
 #include "turni.hpp"
 #include "vista.hpp"
 #include "ditta_prove.hpp"
+#include "persone_prove.hpp"
 
 using namespace kzero::api;
 using kzero::Check;
@@ -846,6 +847,49 @@ TEST(Unione, CommittentiPrivatiNellaCassaforte) {
 // K-019: l'elenco utenti nella cassaforte. Nome, casa, classe, sezione, nota dello stato e testo della fermata sono personali;
 // di chi va in un luogo sensibile (la scuola al centro diurno) nome e casa stanno tra i legati. Nei file normali solo codici,
 // stato, scuola, tratte, orari, sblocchi. Ogni utente della cassaforte legge solo quello che puo'.
+// K-031 (D3): nella cassaforte ogni dato personale delle schede persona (nome, testi e indirizzi dei lati, chi ha autorizzato una consegna)
+// sta tra i legati, i dati particolari (attrezzato, accompagnatore, tipo, consegne) tra i particolari; niente di tutto questo nel file
+// normale. Chi apre solo i dati personali non riceve i nomi. Sabotaggio: le persone non legate (LegameSensibile senza le persone).
+TEST(Unione, SchedePersonaNellaCassaforte) {
+    namespace pe = kzero::prove::persone;
+    Parametri c = pe::par("modulo di prova", "2026-09-12");
+    c.persona = "PT-000001";
+    c.dal = kzero::day_from_text("2026-09-14");
+    c.al = kzero::day_from_text("2026-12-22");
+    InMemoria chiaro;
+    chiaro.file = pe::passo(pe::letto(), "consegna-persona", c, {"verso: ritorno", "luogo: casa", "documento: modulo di prova",
+                                                                 "autorizzata da: genitore di prova"}).m.file;
+    const Chiuso z = chiudi(chiaro);
+    std::set<std::string> classi;
+    int voci = 0;
+    for (const Voce& v : z.voci) {
+        if (v.file != "schede_persona.json") continue;
+        ++voci;
+        const std::string campo = v.campo.empty() ? std::string("(elemento)") : v.campo;
+        if (v.classe == Classe::Personale) ADD_FAILURE() << "dato personale non legato: " << campo << " " << v.percorso.dump();
+        classi.insert(campo + (v.legato ? " legato" : " particolare"));
+    }
+    EXPECT_GT(voci, 0);
+    EXPECT_TRUE(classi.count("nome legato")) << voci;
+    EXPECT_TRUE(classi.count("indirizzo legato"));
+    EXPECT_TRUE(classi.count("testo legato"));
+    EXPECT_TRUE(classi.count("attrezzato particolare"));
+    const std::string normale = z.normali.file.at("schede_persona.json");
+    for (const char* x : {"Rossi", "Bianchi", "Tigli", "Pradello", "Arcobaleno", "genitore di prova", "modulo di prova", "\"attrezzato\""})
+        EXPECT_EQ(normale.find(x), std::string::npos) << x;
+    for (const auto& [v, nomi] : std::vector<std::pair<Visibilita, std::string>>{
+             {Visibilita{true, true}, "PT-000001:Rossi, Anna PT-000002:Bianchi, Luca PT-000003:Bianchi, Lucca PT-000004:Verdi, Marta "},
+             {Visibilita{true, false}, "PT-000001: PT-000002: PT-000003: PT-000004: "},
+             {Visibilita{false, true}, "PT-000001: PT-000002: PT-000003: PT-000004: "}}) {
+        const ValoriCassaforte x = valori(z, v);
+        const Lettura lv = leggi_pacchetto(z.normali, &x);
+        ASSERT_TRUE(lv.forma_valida()) << elenco_problemi(lv.problemi);
+        std::string visti;
+        for (const kzero::TransportedPerson& t : lv.pacchetto.transported) visti += t.code + ":" + t.name + " ";
+        EXPECT_EQ(visti, nomi);
+    }
+}
+
 TEST(Unione, ElencoUtentiNellaCassaforte) {
     const InMemoria chiaro = pacchetto_k019();
     const Lettura l = leggi_pacchetto(chiaro);
@@ -1185,6 +1229,35 @@ TEST(Unione, OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve) {
         m = di::stato(m, "SD-000001", "mandata", "2026-11-21", std::nullopt, {"come: mail", "a chi: ufficio di prova"});
         k029.file = m.file;
         pacchetti.push_back({"k029-ditta", k029});
+    }
+    {
+        // K-031: le schede persona lette dal file (nomi, case, il testo e l'indirizzo di una partenza e di un arrivo non riconosciuti,
+        // attrezzato, accompagnatore e di chi) con il tipo "altro" del profilo (descrizioni comprese) e due eccezioni alla consegna (a casa
+        // e in un luogo, con chi l'ha autorizzata).
+        namespace pe = kzero::prove::persone;
+        pe::PacchettoInMemoria m = pe::base();
+        JsonDati pr = JsonDati::parse(m.file.at("profili_schede_persona.json"));
+        pr.at("profili").at(0)["tipo"] = JsonDati{{"tipo", "altro"}, {"tipo_descrizione", "servizio di prova"}, {"tipo_gruppo", "altro"},
+                                                  {"tipo_gruppo_descrizione", "gruppo di prova"}};
+        m.file["profili_schede_persona.json"] = pr.dump(2);
+        pe::Righe righe = pe::righe_k031();
+        righe.at(5).at(9) = "Biblioteca di prova";   // 1004, ritorno: la partenza non si riconosce
+        righe.at(5).at(11) = "Via di prova 1";
+        m = pe::leggi(m, pe::file_k031(righe), "2026-09-10", [](Parametri& p) {
+                p.validita_schede = "1005=presa-in-carico";
+                p.stessa_persona = "1002=1001";
+            }).m;
+        Parametri c = pe::par("autorizzazione di prova", "2026-09-12");
+        c.persona = "PT-000001";
+        c.dal = kzero::day_from_text("2026-09-14");
+        c.al = kzero::day_from_text("2026-12-22");
+        m = pe::passo(m, "consegna-persona", c, {"verso: ritorno", "luogo: casa", "documento: modulo di prova", "autorizzata da: genitore di prova"}).m;
+        c.persona = "PT-000003";
+        m = pe::passo(m, "consegna-persona", c, {"verso: andata", "luogo: L-SOSTA-VALFONDA", "documento: modulo di prova 2",
+                                                 "autorizzata da: tutore di prova"}).m;
+        InMemoria k031;
+        k031.file = m.file;
+        pacchetti.push_back({"k031-persone", k031});
     }
     for (const PacchettoDiProva& p : pacchetti)
         for (const auto& [file, testo] : p.chiaro.file) {

@@ -86,12 +86,23 @@ void scrivi_semi_ditta(const std::string& cartella);
 // Anche il seme di schede_ditta.json (tests/fuzz/semi) nel suo bersaglio.
 int prova_semi_ditta();
 
+// K-031: le schede persona. "persone-righe": il foglio (dopo le caselle unite: testo con le colonne separate da tabulazioni, "#" un numero,
+// "?1"/"?0" una casella vero/falso, "!" una cella che non si legge) letto con il profilo di prova a due righe dei titoli: mai una riga che non
+// torna accettata (la casa da un lato solo e il verso da li', i giorni con l'ora di riferimento, chi fa come la regola del profilo), la stessa
+// lettura due volte, e lo stesso file riletto nel pacchetto mai una scheda o una versione nuova. "persone-campi": le righe di tutti i comandi
+// a mano, mai un'eccezione, la stessa lettura due volte, mai valori di un altro comando; una scheda a mano scritta torna sempre.
+void prova_persone_righe(const std::uint8_t* dati, std::size_t n);
+void prova_persone_campi(const std::uint8_t* dati, std::size_t n);
+void scrivi_semi_persone(const std::string& cartella);
+// Anche i semi di profili_schede_persona.json e schede_persona.json (tests/fuzz/semi) nei loro bersagli.
+int prova_semi_persone();
+
 // I file del formato, cioe' i bersagli "pacchetto-<file>".
 std::vector<std::string> file_del_formato();
 
 // Esegue il bersaglio con quel nome ("pacchetto-corse.json", "parametri", "date-e-orari", "cassaforte",
 // "cassaforte-voci", "registro", "registro-voci", "password", "elenco-archivio", "elenco-foglio", "elenco-righe", "elenco-campi", "schede-righe",
-// "punti-campi", "giri-campi", "ditta-campi"); false se non esiste.
+// "punti-campi", "giri-campi", "ditta-campi", "persone-righe", "persone-campi"); false se non esiste.
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n);
 
 }  // namespace kzero::fuzz

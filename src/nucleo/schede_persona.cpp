@@ -488,12 +488,12 @@ PersonTimeRead person_time(const PersonSheetCell& c, const std::string& sep, std
     if (!n) return out;
     const long long minuti = std::llround(n->second * 1440.0);
     if (minuti >= 1440) return out;   // arrotondata al giorno dopo: non e' un'ora di quel giorno
-    if (n->first != 0) {
-        // La parte della data: deve essere la data finta del profilo.
+    if (n->first != 0 && fake_date) {
+        // La parte della data (D12): con la data finta del profilo deve essere quella, altrimenti la riga si ferma; senza, si ignora.
         std::optional<Day> giorno;
         if (date1904) giorno = day_from_ymd(1904, 1, 1) + static_cast<Day>(n->first);
         else if (n->first >= 61) giorno = day_from_ymd(1899, 12, 30) + static_cast<Day>(n->first);
-        if (!giorno || !fake_date || *giorno != *fake_date) {
+        if (!giorno || *giorno != *fake_date) {
             out.other_date = true;
             return out;
         }

@@ -1,0 +1,50 @@
+{
+  "schema": "profili_schede_persona",
+  "schema_versione": 1,
+  "profili": [
+    {
+      "codice": "PSP-CVA",
+      "nome": "Schede persona del committente inventato (forma del file vero, dati inventati)",
+      "committente": "CVA",
+      "foglio": "Sheet1",
+      "righe_titoli": 2,
+      "codici_esterni": { "sistema": "Consorzio Valle Alta", "tipo_scuola": "scuola", "tipo_luogo": "fermata" },
+      "colonne": {
+        "numero": "Numero",
+        "anno": "Anno",
+        "dal": "Dal",
+        "al": "Al",
+        "persona": "Utente",
+        "partenza": "Partenza",
+        "arrivo": "Arrivo",
+        "attrezzato": "Att.",
+        "accompagnatore": "Acc. PAT",
+        "rinnovo": "Perpetuo",
+        "ditte": "Noleggiatori"
+      },
+      "indirizzo_partenza": { "via": "Part. Via", "via2": "Part. Via2", "citta": "Part. Città", "valle": "Part. C. di valle" },
+      "indirizzo_arrivo": { "via": "Arr. Via", "via2": "Arr. Via2", "citta": "Arr. Città", "valle": "Arr. C. di valle" },
+      "giorni": [
+        { "titolo": "Lunedì", "giorno": "lunedi" },
+        { "titolo": "Martedì", "giorno": "martedi" },
+        { "titolo": "Mercoledì", "giorno": "mercoledi" },
+        { "titolo": "Giovedì", "giorno": "giovedi" },
+        { "titolo": "Venerdì", "giorno": "venerdi" },
+        { "titolo": "Sabato", "giorno": "sabato" },
+        { "titolo": "Domenica", "giorno": "domenica" }
+      ],
+      "ora_arrivo": "Arrivo",
+      "ora_partenza": "Partenza",
+      "data_finta": "2000-01-01",
+      "anno": { "forma": "due_anni" },
+      "accompagnatore_di": "committente",
+      "separatore_ditte": ";",
+      "senza_ditte": "da_decidere",
+      "ditte": [
+        { "testo": "Autoservizi Alfa", "azienda": "ALFA" },
+        { "testo": "Trasporti Beta", "azienda": "BETA" }
+      ],
+      "tipo": { "tipo": "disabili", "tipo_gruppo": "disabili" }
+    }
+  ]
+}

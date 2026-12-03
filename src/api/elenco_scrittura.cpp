@@ -14,18 +14,18 @@ namespace kzero::api::elenco {
 
 namespace fs = std::filesystem;
 
-void permessi(const cassaforte::Permessi& p, const std::string& utente, const std::string& comando) {
+void permessi(const cassaforte::Permessi& p, const std::string& utente, const std::string& comando, const std::string& cosa) {
     // Oggi: tutti e due (i comandi scrivono nella cassaforte nomi e case degli utenti dell'elenco, e un utente legato a un luogo
     // sensibile sta tra i legati, che si cifrano con le due chiavi). Domani la scrittura con i soli dati personali passera' da qui:
     // riscrivere la sola sezione dei personali, copiare cosi' come sono quelle dei particolari e dei legati, e chiedere ancora
     // tutti e due i permessi se una novita' tocca un utente legato.
     if (p.tutti()) return;
-    throw ErroreKZero(Errore::PermessoMancante, "kzero " + comando + " scrive nella cassaforte nomi e case degli utenti dell'elenco: "
+    throw ErroreKZero(Errore::PermessoMancante, "kzero " + comando + " scrive nella cassaforte " + cosa + ": "
                                                 "per ora lo puo' fare solo chi ha i dati personali e particolari (l'utente " + utente +
                                                 " ha " + cassaforte::testo_permessi(p) + ").");
 }
 
-void permessi_prima_della_password(const fs::path& cartella, const std::string& utente, const std::string& comando) {
+void permessi_prima_della_password(const fs::path& cartella, const std::string& utente, const std::string& comando, const std::string& cosa) {
     std::vector<cassaforte::UtenteVisibile> utenti;
     try {
         utenti = cassaforte::leggi_intestazione(leggi_dal_disco(cartella, cassaforte::kFile, kMassimoByteFile).testo).utenti;
@@ -33,7 +33,7 @@ void permessi_prima_della_password(const fs::path& cartella, const std::string& 
         return;   // lo dira' l'apertura
     }
     for (const cassaforte::UtenteVisibile& u : utenti)
-        if (u.codice == utente) permessi(u.permessi, utente, comando);
+        if (u.codice == utente) permessi(u.permessi, utente, comando, cosa);
 }
 
 void stessa_cartella(const std::string& pacchetto, const std::string& scrivi) {
