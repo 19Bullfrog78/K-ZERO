@@ -1376,7 +1376,9 @@ const Lettura& lettura_persone() {
         for (const auto& [f, d] : lettura_elenco().documenti) m.file[f] = chiusura::testo_file(d);
         const std::string k031 = std::string(KZERO_SORGENTI) + "/tests/esempi/k031-persone/";
         JsonDati c = JsonDati::parse(m.file.at("contratti.json"));
-        for (const JsonDati& x : JsonDati::parse(testo_di(k031 + "contratti_in_piu.json")).at("contratti")) c.at("contratti").push_back(x);
+        // (il documento in una variabile: un ciclo su un pezzo di un temporaneo lo leggerebbe dopo averlo liberato)
+        const JsonDati in_piu = JsonDati::parse(testo_di(k031 + "contratti_in_piu.json"));
+        for (const JsonDati& x : in_piu.at("contratti")) c.at("contratti").push_back(x);
         m.file["contratti.json"] = c.dump(2);
         m.file["profili_schede_persona.json"] = testo_di(k031 + "profili_schede_persona.json");
         Lettura x = leggi_pacchetto(m);
