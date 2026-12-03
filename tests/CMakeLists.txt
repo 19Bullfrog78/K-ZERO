@@ -101,6 +101,13 @@ target_link_libraries(test_schede_ditta PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_ditta PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
+
+# K-031: le schede persona (tests/esempi/k031-persone).
+add_executable(test_schede_persona test_schede_persona.cpp)
+target_link_libraries(test_schede_persona PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_schede_persona PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_schede_persona PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_schede_persona PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -1850,7 +1857,7 @@ kzero_schede24(schede24_controlla_personali USCITA 0 FORMATO testo UTENTE PERSON
                PREPARA leggi-schede ${KZERO_K024}/k024.xlsx @PACCHETTO@ ${K024_LEGGI} --scrivi @PACCHETTO@ --utente TITOLARE
                        --password-da-ingresso
                PREPARA_INGRESSO "${PW_K021}"
-               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199)"
+               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215)"
                NON_CONTIENE "Errore" "Avviso K-CTR-177" "RT-1" "disabile su"
                ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 # --- Rilettura delle schede (K-025): lo stesso pacchetto del K-024, il file delle quattro schede di tests/esempi/k025-schede -------------

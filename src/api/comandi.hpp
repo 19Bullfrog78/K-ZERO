@@ -64,6 +64,11 @@ struct Parametri {
     std::string stato;                    // --stato: mandata, accettata, respinta, ritirata
     std::string confronta;                // --confronta: la scheda da confrontare (codice o ID)
     int versione_confronto = 0;           // --versione-confronto: la versione della scheda da confrontare
+    // Schede persona (K-031)
+    std::string stessa_persona;           // --stessa-persona: "Numero=Numero" o "Numero=PT-000001" (separate da ";")
+    std::string come;                     // --come: la persona che resta (kzero stessa-persona)
+    std::string luogo;                    // --luogo: il luogo da sospendere (kzero sospendi-schede-persona)
+    bool no = false;                      // --no: persone diverse (kzero stessa-persona)
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };
 

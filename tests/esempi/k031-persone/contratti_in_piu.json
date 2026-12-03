@@ -1,0 +1,7 @@
+{
+  "descrizione": "K-031: il contratto della ditta ALFA con il committente inventato per le schede persona (dati inventati). Si aggiunge in coda ai contratti del pacchetto di prova.",
+  "contratti": [
+    {"codice": "CT-PERSONE", "nome": "Trasporto delle persone, schede persona (inventato)", "committente": "CVA", "azienda": "ALFA", "regolamento": "R-TN",
+     "valido_dal": "2026-09-01", "valido_al": "2027-08-31", "assistente_fornito_da": "committente"}
+  ]
+}

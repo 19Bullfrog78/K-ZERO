@@ -69,6 +69,13 @@ const std::vector<FileDati>& file_dati() {
          "Schede della ditta (K-029): le schede che la ditta scrive a mano (da zero o copiando una scheda), dentro un contratto; per ogni "
          "versione la storia degli stati (bozza, mandata, accettata, respinta, ritirata), il legame con le schede del committente di cui "
          "prende il posto e le scelte tra due schede legate. Conta nei conti solo una versione accettata, dal giorno da cui vale."},
+        {"profili_schede_persona.json", "profili_schede_persona", {1}, false,
+         "Profili di lettura delle schede persona di un committente (K-031): il foglio, i titoli su una o due righe (con le caselle unite), "
+         "le colonne, i giorni, le forme di anni, date e ore, le parole, chi fa i viaggi senza ditte scritte e la tabella delle ditte."},
+        {"schede_persona.json", "schede_persona", {1}, false,
+         "Schede persona (K-031): la domanda di trasporto di una persona, una scheda per verso, con le versioni (lette o scritte a mano), "
+         "le persone e le decisioni (stessa persona o diverse), le scelte della ditta sull'orario e su chi fa il viaggio, le sospensioni "
+         "e le eccezioni alla consegna di base. Solo nel livello completo."},
         {"giri.json", "giri", {1}, false,
          "Decisioni dell'azienda sui giri delle schede (K-028): i limiti dei posti (per mezzo, per servizio del committente, per giro) "
          "e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti)."},

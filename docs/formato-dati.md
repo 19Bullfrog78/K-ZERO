@@ -61,6 +61,8 @@ Solo il manifesto e' obbligatorio; un file che manca vuol dire "nessun elemento 
 | `stradari.json` | no | (K-027) Stradari delle aziende: per ogni via il punto di raccolta degli utenti che abitano li', per tutti, per un grado o per una scuola |
 | `giri.json` | no | (K-028) Decisioni dell'azienda sui giri delle schede: i limiti dei posti (per mezzo, per servizio del committente, per giro) e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti) |
 | `schede_ditta.json` | no | (K-029) Schede della ditta: le schede che la ditta scrive a mano (da zero o copiando una scheda), dentro un contratto, con gli stati di ogni versione, i legami con le schede del committente di cui prendono il posto e le scelte tra due schede legate |
+| `profili_schede_persona.json` | no | (K-031) Profili di lettura delle schede persona di un committente: com'e' fatto il suo file (foglio, titoli su una o due righe, colonne, giorni, forme, parole, chi fa i viaggi) |
+| `schede_persona.json` | no | (K-031) Schede persona: la domanda di trasporto di una persona (di solito con disabilita'), una scheda per verso, con le versioni, le persone, le scelte della ditta, le sospensioni e le eccezioni alla consegna |
 
 Un file con un nome diverso da questi non viene letto (avviso K-CTR-008): di solito e' un nome scritto male.
 
@@ -2114,6 +2116,101 @@ Uscite: [scheda_ditta versione 1](schema/scheda_ditta.v1.schema.json) (i comandi
 1](schema/elenco_schede_ditta.v1.schema.json) (`kzero schede-ditta`), riepilogo_scheda versione 1; dal K-029 [posti_liberi versione
 2](schema/posti_liberi.v2.schema.json) e [confronto_schede versione 2](schema/confronto_schede.v2.schema.json) (l'origine della scheda e il Nr
 vuoto per la ditta; le versioni 1 tra quelle non piu' prodotte).
+
+### profili_schede_persona.json
+
+(K-031) Come e' fatto il file delle **schede persona** di un committente: la domanda di trasporto di una persona, di solito con disabilita',
+una riga per scheda e verso. Facoltativo; lo scrive l'utente (dati comuni, tranne il tipo). Schema:
+[docs/schema/profili_schede_persona.v1.schema.json](schema/profili_schede_persona.v1.schema.json). **Le parole sono tutte del profilo**: il
+programma conosce solo le forme (le colonne, i giorni, le ore, i si/no), mai i titoli di un committente.
+
+| Campo | Obbl. | Classe | Significato |
+|---|---|---|---|
+| `profili[].codice`, `nome` | si' (`nome` no) | comune | Il codice del profilo (`--profilo`) e un nome |
+| `profili[].committente` | si' | comune | Il committente che manda il file (committenti.json): il contratto di `--contratto` deve essere suo (K-ERR-052) |
+| `profili[].foglio` | si' | comune | Il nome del foglio del file .xlsx |
+| `profili[].righe_titoli` | si' | comune | 1 o 2. Con due righe: sopra il titolo della colonna (o il giorno), sotto niente o lo stesso, oppure "Arrivo" e "Partenza" sotto il giorno. **Le caselle unite** valgono per tutte le caselle della loro zona (un titolo unito sulle due righe, un giorno unito sopra le sue due colonne), come le vede chi guarda il foglio |
+| `profili[].codici_esterni` | no | comune | `sistema`, `tipo_scuola`, `tipo_luogo`: partenza e arrivo si cercano prima tra i codici esterni delle scuole e dei centri, poi dei luoghi pubblici, poi per nome (luoghi.json, "Ricerca dei luoghi"); un risultato solo, altrimenti resta il testo del file (K-CTR-213) |
+| `profili[].colonne` | si' | comune | I titoli delle colonne semplici: `numero`, `anno`, `dal`, `al`, `persona`, `partenza`, `arrivo` (obbligatorie); `attrezzato`, `accompagnatore`, `rinnovo`, `ditte` (facoltative). **Le Note non si leggono mai** |
+| `profili[].indirizzo_partenza`, `indirizzo_arrivo` | no | comune | I titoli delle colonne dell'indirizzo di quel lato (`via`, `via2`, `citta`, `valle`): l'indirizzo della casa quando la casa e' quel lato, o del luogo non riconosciuto |
+| `profili[].giorni[]` | si' | comune | `titolo` (la parola del file) e `giorno` (`lunedi` ... `domenica`); lo stesso giorno due volte e' un errore (K-CTR-218) |
+| `profili[].ora_arrivo`, `ora_partenza` | no | comune | Con due righe dei titoli: i titoli sotto il giorno delle due ore. L'ora di riferimento e' l'arrivo all'andata, la partenza al ritorno |
+| `profili[].separatore_ora`, `data_finta` | no | comune | Le ore scritte come testo (`H<separatore>MM`) e, per le ore scritte come data e ora di Excel (es. 01/01/2000 09:00), la data che devono avere: un'altra data ferma la riga (K-CTR-205 variante 9). Le ore come numero di Excel si leggono sempre |
+| `profili[].separatore_data` | no | comune | Dal e Al scritti come testo (`GG<separatore>MM<separatore>AAAA`); le date di Excel si leggono sempre |
+| `profili[].anno` | no | comune | `forma`: `due_anni` (es. 20262027, o con il `separatore` 2026/2027: il secondo e' il primo + 1) o `un_anno` (2026) |
+| `profili[].parole_vero[]`, `parole_falso[]` | no | comune | Le parole dei si/no scritti come testo; le caselle vero/falso di Excel si leggono sempre. **Una cella vuota, anche un testo vuoto (""), e' "non scritto"**, mai "no" |
+| `profili[].parole_casa[]` | no | comune | Le parole che dicono "casa" in partenza o in arrivo; anche la cella vuota e' la casa |
+| `profili[].accompagnatore_di` | no | comune | Chi mette l'accompagnatore della colonna `accompagnatore` (`committente`, `famiglia`, `centro`, `azienda`, `altro`): lo dice il profilo, non il file |
+| `profili[].separatore_ditte`, `ditte[]` | no | comune | Le ditte scritte dal committente (noleggiatori), separate dal separatore; la tabella `ditte[]` lega il `testo` del file a un'`azienda` del pacchetto |
+| `profili[].senza_ditte` | si' | comune | Nessuna ditta scritta: chi fa i viaggi (`nostra` o `da_decidere`). **La regola non e' nel programma**: la scrive l'utente |
+| `profili[].tipo` | no | particolare | Il tipo delle schede lette con il profilo (`tipo`, `tipo_gruppo`, con la descrizione per `altro`) |
+
+**Chi fa i viaggi** (la regola del profilo, D7 dell'arbitro): una sola ditta scritta, ed e' l'azienda del contratto: la nostra ditta; una sola
+ditta scritta, ed e' un'altra azienda del pacchetto o un nome che la tabella non conosce: un'altra ditta; piu' ditte: da decidere; nessuna:
+`senza_ditte`. Una scelta a mano (`kzero chi-fa-viaggio`) vince sulla regola.
+
+### schede_persona.json
+
+(K-031) Le **schede persona**: la domanda di trasporto di una persona, **una scheda per verso** (l'andata e il ritorno hanno Numeri diversi), con
+le sue **versioni**; le **persone**; le **scelte della ditta** (l'orario e chi fa il viaggio), fuori dalle versioni; le **sospensioni**; le
+**eccezioni alla consegna**. Lo scrivono solo i comandi (`kzero leggi-schede-persona` e i comandi a mano, sotto); facoltativo; solo nel livello
+"completo" (K-CTR-019 variante 11). Schema: [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json).
+
+**Riservatezza (D3 dell'arbitro).** Una scheda persona dice che quella persona ha bisogno di un trasporto speciale, quindi **ogni persona e
+ogni scheda sono legate** (come chi va in un luogo sensibile): il nome, i testi e gli indirizzi dei lati stanno nella sezione dei legati della
+cassaforte e si vedono solo con i dati personali e particolari insieme; `attrezzato`, `accompagnatore`, `accompagnatore_di`, il tipo e le
+eccezioni alla consegna sono dati particolari. Scrivere le schede persona vuole tutti e due i permessi. Nei messaggi dei controlli solo i
+codici.
+
+| Campo | Obbl. | Classe | Significato |
+|---|---|---|---|
+| `persone_ultimo_numero`, `schede_ultimo_numero` | si' | comune | L'ultimo codice dato (`PT-000001`, `SP-000001` = 1): i codici non si riusano mai |
+| `persone[].codice` | si' | comune | `PT-000001`, dato dal programma |
+| `persone[].nome` | si' | personale (legato) | "Cognome, Nome" come nel file |
+| `persone[].unita_a` | no | comune | La stessa persona di un'altra, **confermata da una persona** (`kzero stessa-persona` o `--stessa-persona`): le schede sono passate a lei, il codice resta e non torna |
+| `persone[].nata` | si' | comune | `da` (`file` o `a_mano`), la data, il riferimento, l'utente |
+| `decisioni[]` | no | comune | `persona`, `altra`, `stessa` (si' = unite; no = persone diverse: l'avviso K-CTR-210 non torna per la coppia), la data, il riferimento, l'utente |
+| `schede[].codice`, `committente`, `contratto`, `profilo` | si' (`profilo` no) | comune | `SP-000001`; il committente e il contratto; il profilo con cui si e' letta (manca: scritta a mano) |
+| `schede[].numero`, `anno` | no | comune | Il Numero del committente e il primo anno: **con il committente riconoscono la scheda** nelle letture dopo |
+| `schede[].persona` | si' | comune | La persona (`PT-000001`) |
+| `schede[].versioni[]` | si' | comune | `numero`, `dal` e `al` (i giorni in cui vale in K-Zero), `al_prima` e `tolte[]` (come le schede del committente, K-025), `origine` (`file` o `a_mano`), `scelta` e `scelta_da` (da quando vale: attivazione, presa in carico o una data, e chi l'ha scelto), la data, il riferimento, l'utente |
+| `...versioni[].scheda` | si' | comune | La scheda come la scrive il committente: `dal`, `al`, `rinnovo` (manca = non scritto), `verso`, `partenza` e `arrivo`, `giorni[]` (il giorno con l'`arrivo` e/o la `partenza` del committente), `ditte[]` (il `testo` del file e l'`azienda` riconosciuta), `chi` (`fa`: `nostra`, `altra` con l'`azienda` o il `nome`, `da_decidere`) |
+| `...scheda.partenza`, `arrivo` | si' | comune (`testo`, `indirizzo`: personale, legato) | `tipo`: `casa`, `luogo` (con `luogo` e `riconosciuto`: `scuola`, `codice_esterno`, `nome`, `codice` scritto a mano) o `testo` (il testo del file, non riconosciuto); `indirizzo` (`via`, `via2`, `citta`, `valle`) come nel file |
+| `...scheda.attrezzato`, `accompagnatore`, `accompagnatore_di`, `tipo` | no | particolare | Scheda attrezzata, con l'accompagnatore (e di chi, dal profilo), il tipo; manca = non scritto |
+| `schede[].orari[]` | no | comune | Le scelte della ditta sull'orario, per giorno della settimana, da `dal`: `stato` (`provvisorio`, `confermato`, `cambiato` con l'`orario` della ditta) e l'`orario_committente` di quel momento (per l'avviso K-CTR-209) |
+| `schede[].chi_fa[]` | no | comune | Le scelte su chi fa il viaggio, per giorno, da `dal`: `fa`, `azienda` o `nome`, e le `ditte_committente` di quel momento |
+| `sospensioni[]` | no | comune | `per` (`scheda`, `persona`, `luogo`), `codice`, `dal`, `al`, `motivo` (`chiusura`, `assenza`, `altro`): quei giorni il viaggio non si fa; la scheda resta com'e' |
+| `consegne[]` | no | particolare (`autorizzata_da`: personale) | Le eccezioni alla consegna di base (a un responsabile): `persona`, `verso`, `casa` o `luogo`, `documento`, `autorizzata_da`, `dal`, `al`. Senza documento e chi l'ha autorizzata non si scrive |
+| `tolte[]` | no | comune | Le versioni tolte con `kzero togli-scheda-persona`: `scheda`, `versioni[]`, `riferimento`, `data` |
+
+**La lettura** (`kzero leggi-schede-persona <file.xlsx> <pacchetto chiuso> --profilo P --contratto CT --data AAAA-MM-GG --riferimento ...
+--utente U [--validita ...] [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi
+<pacchetto>]`; `--data` e' la presa in carico). Una riga per scheda e verso; le righe con soli testi vuoti non contano. **Il verso** viene dai
+lati: la casa (cella vuota o una parola di `parole_casa`) in partenza = andata, in arrivo = ritorno; **l'ora di riferimento** e' quella
+dell'arrivo all'andata, della partenza al ritorno (l'altra si tiene se c'e'). **La scheda si riconosce** dal committente, dal Numero e
+dall'anno: nuova = versione 1 (e una persona nuova, a meno di `--stessa-persona`); uguale all'ultima versione = niente; diversa = versione
+nuova dalla data scelta (**i giorni prima non cambiano mai**; come il K-025, senza scelta e con il Dal prima della presa in carico la riga si
+ferma, K-CTR-205 variante 16). **Una riga che non torna si ferma, le altre vanno avanti; un file con meno righe non toglie niente.**
+`--stessa-persona` lega una riga a un'altra riga dello stesso file (es. il ritorno all'andata), a una scheda del pacchetto o a una persona
+(`PT-000001`): la persona e' la stessa, confermata da chi scrive il comando; senza, lo stesso nome o un nome simile sono solo un avviso
+(K-CTR-210) e il nome diverso di una scheda gia' nota un altro (K-CTR-215). Del file si tiene solo l'impronta, mai il nome.
+
+**I comandi a mano** (i valori sull'ingresso standard, dopo la password, una riga per valore `campo: valore`; scritti male: K-ERR-050), tutti
+con `--riferimento ... --data ... --utente U [--scrivi <pacchetto>]`:
+- `kzero nuova-scheda-persona --contratto CT [--persona PT] [--dal ...]`: `nome`, `numero`, `anno`, `dal`, `al`, `partenza` e `arrivo`
+  (`casa` o il codice di un luogo), `via`, `via2`, `citta`, `valle` (la casa), i giorni con l'ora (`lunedi: 08:30`), `ditte` (separate da
+  ";"), `fa` (`nostra`, `ditta AZ-0002`, `altra Nome`, `da decidere`), `rinnovo`, `attrezzato`, `accompagnatore` (`si`, `no` o vuoto),
+  `accompagnatore di`, `tipo` (`disabili / disabili`, con `altro: descrizione`);
+- `kzero cambia-scheda-persona --scheda SP --dal ...`: una versione nuova dal `--dal`, copia di quella che vale quel giorno con i valori
+  scritti (`lunedi: no` toglie un giorno); nome, Numero e anno no. Una lettura dopo, con il file uguale a prima, la lascia (K-CTR-216);
+- `kzero togli-scheda-persona --scheda SP [--tutte]`;
+- `kzero stessa-persona --persona PT --come PT [--no]`; `kzero cambia-persona --persona PT` (`nome: ...`);
+- `kzero orario-persona --scheda SP --dal ... [--togli]` (`lunedi: confermato`, `martedi: 08:10`, `tutti: provvisorio`) e `kzero
+  chi-fa-viaggio --scheda SP --dal ... [--togli]` (`lunedi: nostra`, `tutti: da decidere`): una lettura nuova non cancella mai le scelte;
+- `kzero sospendi-schede-persona (--scheda SP | --persona PT | --luogo L) --dal ... --al ... [--togli]` (`motivo: chiusura`);
+- `kzero consegna-persona --persona PT --dal ... --al ... [--togli]` (`verso`, `luogo: casa` o il codice, `documento`, `autorizzata da`).
+Legge soltanto: `kzero schede-persona <cartella> [--contratto CT] [--persona PT] [--scheda SP] [--data AAAA-MM-GG]` (con `--data` il viaggio di
+quel giorno: l'orario, chi lo fa, la sospensione, la consegna).
 
 ## Ricerca dei luoghi per nome o codice esterno
 

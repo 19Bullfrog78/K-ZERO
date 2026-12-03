@@ -1060,6 +1060,245 @@ std::vector<DefinizioneComando> comandi_ditta() {
     return c;
 }
 
+// --- Schede persona (K-031) --------------------------------------------------------------------------------------------
+
+std::vector<DefinizioneComando> comandi_persone() {
+    std::vector<DefinizioneComando> c;
+    const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, livello completo, per scrivere)."}};
+    const Schema uscita{"scheda_persona", 1};
+    const auto testo = [](const char* nome, bool obbligatorio, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
+        DefinizioneParametro x;
+        x.nome = nome;
+        x.tipo = TipoParametro::Valore;
+        x.forma = FormaValore::Testo;
+        x.obbligatorio = obbligatorio;
+        x.descrizione = std::move(descrizione);
+        x.applica = applica;
+        return x;
+    };
+    const auto interruttore = [](const char* nome, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
+        DefinizioneParametro t;
+        t.nome = nome;
+        t.tipo = TipoParametro::Interruttore;
+        t.descrizione = std::move(descrizione);
+        t.applica = applica;
+        return t;
+    };
+    const auto scheda = [](bool obbligatorio, std::string descrizione) {
+        return parametro_codice("--scheda", std::move(descrizione), obbligatorio, [](Parametri& par, const std::string& v) { par.scheda = v; });
+    };
+    const auto persona = [](bool obbligatorio, std::string descrizione) {
+        return parametro_codice("--persona", std::move(descrizione), obbligatorio, [](Parametri& par, const std::string& v) { par.persona = v; });
+    };
+    const auto dal = [](bool obbligatorio, std::string descrizione) {
+        return parametro_data_valore("--dal", obbligatorio, std::move(descrizione),
+                                     [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); });
+    };
+    const auto al = [](bool obbligatorio, std::string descrizione) {
+        return parametro_data_valore("--al", obbligatorio, std::move(descrizione),
+                                     [](Parametri& par, const std::string& v) { par.al = kzero::day_from_text(v); });
+    };
+    const auto base_scrittura = [](const std::string& di_che) {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa dell'argomento: con --scrivi si scrive nella "
+                                                  "cassaforte; senza, si vede soltanto (anteprima).");
+        s.obbligatorio = false;
+        p.push_back(s);
+        DefinizioneParametro r;
+        r.nome = "--riferimento";
+        r.tipo = TipoParametro::Valore;
+        r.forma = FormaValore::Testo;
+        r.obbligatorio = true;
+        r.descrizione = "Il riferimento " + di_che + " (es. la mail, la telefonata, la riunione). Dato comune: senza nomi di persone.";
+        r.applica = [](Parametri& par, const std::string& v) { par.riferimento = v; };
+        p.push_back(r);
+        p.push_back(parametro_data_valore("--data", true, "La data scritta da chi lo scrive (il programma non usa l'orologio).",
+                                          [](Parametri& par, const std::string& v) { par.data_sblocco = kzero::day_from_text(v); }));
+        return p;
+    };
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa del secondo argomento: con --scrivi le "
+                                                  "schede si scrivono nel pacchetto e nella cassaforte; senza, si vedono soltanto "
+                                                  "(anteprima).");
+        s.obbligatorio = false;
+        p.push_back(s);
+        p.push_back(parametro_codice("--profilo", "Il profilo delle schede persona (codice di profili_schede_persona.json).", true,
+                                     [](Parametri& par, const std::string& v) { par.profilo = v; }));
+        p.push_back(parametro_codice("--contratto", "Il contratto delle schede (contratti.json), del committente del profilo: la nostra ditta e' "
+                                                    "la sua azienda.",
+                                     true, [](Parametri& par, const std::string& v) { par.contratto = v; }));
+        p.push_back(parametro_data_valore("--data", true,
+                                          "La presa in carico, scritta dall'utente (il programma non usa l'orologio): una scheda con il Dal da questo "
+                                          "giorno in poi vale dal Dal; prima, serve una scelta (--validita).",
+                                          [](Parametri& par, const std::string& v) { par.data_sblocco = kzero::day_from_text(v); }));
+        p.push_back(testo("--riferimento", true, "Il riferimento delle schede (es. la mail del committente). Dato comune: senza nomi di persone.",
+                          [](Parametri& par, const std::string& v) { par.riferimento = v; }));
+        p.push_back(testo("--validita", false,
+                          "Da quando valgono le schede del file con il Dal prima della presa in carico: attivazione (il Dal), presa-in-carico "
+                          "oppure una data AAAA-MM-GG. Senza, quelle schede si fermano: il programma non sceglie.",
+                          [](Parametri& par, const std::string& v) { par.validita = v; }));
+        p.push_back(testo("--validita-scheda", false,
+                          "La scelta per una o piu' schede, che vince su --validita: Numero=valore, separate da \";\" (es. \"1002=2026-11-20\"). Un "
+                          "Numero che non e' nel file e' un errore (niente letto); per una scheda uguale all'ultima versione la scelta non serve, e "
+                          "l'uscita lo dice.",
+                          [](Parametri& par, const std::string& v) { par.validita_schede = v; }));
+        p.push_back(testo("--stessa-persona", false,
+                          "Le schede nuove della stessa persona, deciso da chi legge (il programma non unisce mai per nome): Numero=Numero (un'altra "
+                          "riga del file o una scheda del pacchetto) oppure Numero=PT-000001 (una persona che c'e' gia'), separate da \";\" "
+                          "(es. \"1002=1001;1003=PT-000004\"). Senza, ogni scheda nuova fa nascere una persona nuova (con l'avviso \"stessa "
+                          "persona?\" se il nome e' uguale o simile).",
+                          [](Parametri& par, const std::string& v) { par.stessa_persona = v; }));
+        c.push_back({"leggi-schede-persona",
+                     "Legge le schede persona del committente (la domanda di trasporto di una persona, una riga per scheda e verso) da un file "
+                     "Excel (.xlsx) con il profilo: caselle unite comprese, le Note mai. La scheda si riconosce dal committente, dal Numero e "
+                     "dall'anno: lo stesso Numero gia' nel pacchetto = versione nuova dalla data scelta (i giorni prima non cambiano mai); una "
+                     "scheda uguale all'ultima versione non fa niente; una scheda che non torna si ferma, le altre vanno avanti; un file con "
+                     "poche schede non toglie le altre. Per ogni viaggio dice chi lo fa (la regola del profilo sulle ditte scritte). Una "
+                     "scheda nuova fa nascere una persona nuova, a meno di --stessa-persona. Senza --scrivi mostra soltanto cosa cambierebbe "
+                     "(scrive solo la voce del registro). Serve chi ha i dati personali e particolari. Del file si tiene solo l'impronta.",
+                     {{"file", "Il file Excel (.xlsx) del committente, che non si modifica mai."}, {"cartella", "Cartella del pacchetto chiuso."}},
+                     p, Schema{"lettura_schede_persona", 1}, esegui_leggi_schede_persona});
+    }
+    {
+        auto p = base_scrittura("della scheda nuova");
+        p.push_back(parametro_codice("--contratto", "Il contratto della scheda (contratti.json): il committente e la nostra ditta vengono da li'.", true,
+                                     [](Parametri& par, const std::string& v) { par.contratto = v; }));
+        p.push_back(persona(false, "La persona della scheda, se c'e' gia' (PT-000001); senza, la riga \"nome: ...\" fa nascere una persona nuova."));
+        p.push_back(dal(false, "Da quando vale in K-Zero, dentro il periodo della scheda (senza: dal suo \"dal\")."));
+        c.push_back({"nuova-scheda-persona",
+                     "Scrive a mano una scheda persona nuova (versione 1), con i valori sull'ingresso standard, una riga per valore: dal, al, "
+                     "partenza e arrivo (casa o il codice di un luogo), l'indirizzo della casa (via, via2, citta, valle), i giorni con l'ora "
+                     "(\"lunedi: 08:30\": l'arrivo all'andata, la partenza al ritorno), ditte, fa, rinnovo, attrezzato, accompagnatore, "
+                     "accompagnatore di, tipo, numero, anno, nome. Il verso viene dai lati (la casa nella partenza: andata). I codici (SP-000001, "
+                     "PT-000001) li da' il programma. Serve chi ha i dati personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("della modifica");
+        p.push_back(scheda(true, "La scheda persona (codice, es. SP-000001)."));
+        p.push_back(dal(true, "Da quando vale la versione nuova (i giorni prima non cambiano mai)."));
+        c.push_back({"cambia-scheda-persona",
+                     "Cambia a mano una scheda persona: una versione nuova dal giorno --dal, copia di quella che vale quel giorno con i valori "
+                     "dell'ingresso standard (gli stessi di kzero nuova-scheda-persona, tranne nome, numero e anno; \"lunedi: no\" toglie un "
+                     "giorno). Il verso non si cambia (l'altro verso e' un'altra scheda). Le versioni che cominciavano da --dal in poi si "
+                     "tolgono; una lettura del file dopo la modifica a mano la lascia, con un avviso, se il file non e' cambiato. Senza --scrivi "
+                     "mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("del togliere");
+        p.push_back(scheda(true, "La scheda persona (codice, es. SP-000001)."));
+        p.push_back(interruttore("--tutte", "Toglie tutte le versioni (senza: solo l'ultima, e quella di prima riprende la sua fine).",
+                                 [](Parametri& par, const std::string&) { par.tutte = true; }));
+        c.push_back({"togli-scheda-persona",
+                     "Toglie una scheda persona scritta per errore: l'ultima versione (quella di prima riprende la sua fine) o, con --tutte, tutta la "
+                     "scheda e le sue sospensioni. Il codice non si da' piu'; restano scritti il riferimento e la data. Una lettura del file che ne "
+                     "ha poche non toglie mai niente: togliere e' solo a mano. Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("della decisione");
+        p.push_back(persona(true, "La persona che si unisce all'altra (PT-000001)."));
+        p.push_back(parametro_codice("--come", "La persona che resta (PT-000002).", true, [](Parametri& par, const std::string& v) { par.come = v; }));
+        p.push_back(interruttore("--no", "Sono persone diverse: l'avviso \"stessa persona?\" non torna per loro.",
+                                 [](Parametri& par, const std::string&) { par.no = true; }));
+        c.push_back({"stessa-persona",
+                     "Decide a mano se due persone sono la stessa (le schede di --persona passano a --come, e --persona resta unita a --come: il "
+                     "codice non torna mai) o, con --no, persone diverse. Il programma non unisce mai per nome: lo stesso nome o un nome simile "
+                     "sono solo avvisi (K-CTR-210). Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("della modifica");
+        p.push_back(persona(true, "La persona (PT-000001)."));
+        c.push_back({"cambia-persona",
+                     "Cambia il nome di una persona, con la riga \"nome: Cognome, Nome\" sull'ingresso standard (mai come argomento). La casa sta "
+                     "nelle schede (kzero cambia-scheda-persona). Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("della scelta");
+        p.push_back(scheda(true, "La scheda persona (codice, es. SP-000001)."));
+        p.push_back(dal(true, "Da quando vale la scelta (i giorni prima non cambiano; con --togli: la scelta da togliere)."));
+        p.push_back(interruttore("--togli", "Toglie le scelte sull'orario che cominciano da --dal: valgono di nuovo quelle di prima.",
+                                 [](Parametri& par, const std::string&) { par.togli = true; }));
+        c.push_back({"orario-persona",
+                     "Scrive l'orario della ditta per giorno della settimana, da --dal: \"lunedi: confermato\" (l'orario del committente va bene), "
+                     "\"martedi: 08:10\" (cambiato: l'orario della ditta), \"tutti: provvisorio\". Ogni scelta ricorda l'orario del committente di "
+                     "quel momento: se il committente lo cambia, un avviso lo dice (K-CTR-209); una lettura nuova non cancella mai le scelte. "
+                     "Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("della scelta");
+        p.push_back(scheda(true, "La scheda persona (codice, es. SP-000001)."));
+        p.push_back(dal(true, "Da quando vale la scelta (i giorni prima non cambiano; con --togli: la scelta da togliere)."));
+        p.push_back(interruttore("--togli", "Toglie le scelte su chi fa il viaggio che cominciano da --dal: vale di nuovo quella di prima.",
+                                 [](Parametri& par, const std::string&) { par.togli = true; }));
+        c.push_back({"chi-fa-viaggio",
+                     "Scrive a mano chi fa il viaggio di un giorno della settimana, da --dal: \"lunedi: nostra\", \"martedi: ditta AZ-0002\" (un'"
+                     "azienda del pacchetto), \"mercoledi: altra Nome della ditta\", \"tutti: da decidere\". Vince sulla regola del profilo; se il "
+                     "committente cambia le ditte dopo la scelta, un avviso lo dice (K-CTR-209). Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("della sospensione");
+        DefinizioneParametro s = scheda(false, "La scheda persona da sospendere (SP-000001).");
+        s.incompatibili = {"--persona", "--luogo"};
+        p.push_back(s);
+        DefinizioneParametro pe = persona(false, "La persona da sospendere, tutte le sue schede (PT-000001).");
+        pe.incompatibili = {"--scheda", "--luogo"};
+        p.push_back(pe);
+        DefinizioneParametro lu = parametro_codice("--luogo", "Il luogo chiuso (luoghi.json): tutte le schede con quel luogo.", false,
+                                                   [](Parametri& par, const std::string& v) { par.luogo = v; });
+        lu.incompatibili = {"--scheda", "--persona"};
+        p.push_back(lu);
+        p.push_back(dal(true, "Il primo giorno della sospensione (con --togli: la sospensione da togliere)."));
+        p.push_back(al(false, "L'ultimo giorno della sospensione (incluso)."));
+        p.push_back(interruttore("--togli", "Toglie la sospensione che comincia da --dal.", [](Parametri& par, const std::string&) { par.togli = true; }));
+        c.push_back({"sospendi-schede-persona",
+                     "Sospende a mano una scheda, tutte le schede di una persona o tutte le schede con un luogo (es. il centro chiuso), dal --dal "
+                     "all'--al, con il motivo sull'ingresso standard (\"motivo: chiusura\", assenza o altro). La scheda resta com'e'; quei giorni "
+                     "il viaggio non si fa. Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("dell'eccezione");
+        p.push_back(persona(true, "La persona (PT-000001)."));
+        p.push_back(dal(true, "Il primo giorno dell'eccezione (con --togli: l'eccezione da togliere)."));
+        p.push_back(al(false, "L'ultimo giorno dell'eccezione (incluso): fuori dal periodo la consegna torna a un responsabile."));
+        p.push_back(interruttore("--togli", "Toglie l'eccezione che comincia da --dal (sull'ingresso solo il verso).",
+                                 [](Parametri& par, const std::string&) { par.togli = true; }));
+        c.push_back({"consegna-persona",
+                     "Scrive un'eccezione alla consegna di base (a un responsabile): la persona puo' scendere senza un responsabile, a casa o in un "
+                     "luogo, dal --dal all'--al. Sull'ingresso standard, tutte obbligatorie: \"verso: ritorno\", \"luogo: casa\" (o il codice di un "
+                     "luogo), \"documento: ...\" (il riferimento del documento), \"autorizzata da: ...\". Dato particolare. Senza --scrivi mostra "
+                     "soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        p.push_back(parametro_codice("--contratto", "Solo le schede di questo contratto.", false,
+                                     [](Parametri& par, const std::string& v) { par.contratto = v; }));
+        p.push_back(persona(false, "Solo le schede di questa persona (anche unita a un'altra)."));
+        p.push_back(scheda(false, "Solo questa scheda (SP-000001)."));
+        p.push_back(parametro_data_valore("--data", false,
+                                          "Un giorno: per ogni scheda il viaggio di quel giorno (orario del committente e della ditta, chi lo fa, "
+                                          "sospensione, consegna).",
+                                          [](Parametri& par, const std::string& v) { par.data = kzero::day_from_text(v); }));
+        c.push_back({"schede-persona",
+                     "L'elenco delle persone e delle schede persona: per ogni scheda le versioni (periodo, verso, partenza, arrivo, giorni con "
+                     "l'ora del committente, ditte, chi fa i viaggi), le scelte della ditta (orario, chi fa), le sospensioni e le eccezioni alla "
+                     "consegna. Con --data il viaggio di quel giorno. Nomi e case solo con i dati personali e particolari insieme. Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_schede_persona", 1}, esegui_schede_persona});
+    }
+    return c;
+}
+
 std::vector<DefinizioneComando> crea_comandi() {
     std::vector<DefinizioneComando> c = {
         {"controlla",
@@ -1123,6 +1362,7 @@ std::vector<DefinizioneComando> crea_comandi() {
     for (DefinizioneComando& x : comandi_punti()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_posti()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_ditta()) c.push_back(std::move(x));
+    for (DefinizioneComando& x : comandi_persone()) c.push_back(std::move(x));
     for (auto& comando : c)
         std::sort(comando.parametri.begin(), comando.parametri.end(),
                   [](const DefinizioneParametro& a, const DefinizioneParametro& b) { return a.nome < b.nome; });

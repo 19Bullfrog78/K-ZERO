@@ -515,10 +515,24 @@ std::optional<std::uint32_t> numero_riga(std::string_view r) {
 
 class GestoreFoglio : public Gestore {
 public:
-    GestoreFoglio(const Condivisi& c, const Limiti& l) : c_(c), l_(l), v_(l.cella), is_(l.cella) {}
+    GestoreFoglio(const Condivisi& c, const Limiti& l, bool unioni) : c_(c), l_(l), v_(l.cella), is_(l.cella), unioni_(unioni) {}
 
     void inizio(std::string_view nome, const Attributi& a) override {
-        if (nome == "row") {
+        if (nome == "mergeCell" && unioni_ && !in_riga_) {
+            // K-031: una zona di caselle unite, "A1:B2". Un riferimento scritto male, o una zona rovesciata, e' una cella rotta.
+            const char* r = a["ref"];
+            const std::string_view ref = r ? std::string_view(r) : std::string_view();
+            const std::size_t due = ref.find(':');
+            const auto da = due == std::string_view::npos ? std::nullopt : riferimento(ref.substr(0, due));
+            const auto a_ = due == std::string_view::npos ? std::nullopt : riferimento(ref.substr(due + 1));
+            if (!da || !a_ || a_->first < da->first || a_->second < da->second)
+                errore(Motivo::CellaRotta, "Il foglio ha una zona di caselle unite scritta male.");
+            if (out.unioni.size() >= l_.unioni)
+                errore(Motivo::TroppeUnioni, "Il foglio ha piu' zone di caselle unite del massimo (" + std::to_string(l_.unioni) + ").");
+            if (a_->second > l_.righe || a_->first > l_.colonne)
+                errore(Motivo::CellaRotta, "Il foglio ha una zona di caselle unite oltre il massimo delle righe o delle colonne.");
+            out.unioni.push_back(Unione{da->second, da->first, a_->second, a_->first});
+        } else if (nome == "row") {
             in_riga_ = true;
             const char* r = a["r"];
             std::optional<std::uint32_t> n = r ? numero_riga(r) : std::optional<std::uint32_t>(riga_ + 1);
@@ -640,18 +654,40 @@ private:
     std::uint32_t riga_ = 0, colonna_ = 0;
     std::string tipo_;
     Riga corrente_;
+    bool unioni_ = false;
 };
 
-Foglio foglio_da(std::string_view xml, const Condivisi& c, const Limiti& l) {
-    GestoreFoglio g(c, l);
+// K-031: le zone unite in ordine di prima casella, nessuna sovrapposta a un'altra, l'area di tutte insieme entro il massimo.
+void controlla_unioni(std::vector<Unione>& u, const Limiti& l) {
+    std::sort(u.begin(), u.end(), [](const Unione& a, const Unione& b) {
+        return a.riga1 != b.riga1 ? a.riga1 < b.riga1 : a.colonna1 < b.colonna1;
+    });
+    std::uint64_t area = 0;
+    for (const Unione& x : u) {
+        area += static_cast<std::uint64_t>(x.riga2 - x.riga1 + 1) * (x.colonna2 - x.colonna1 + 1);
+        if (area > l.area_unioni)
+            errore(Motivo::TroppeUnioni, "Le caselle unite del foglio coprono piu' caselle del massimo (" + std::to_string(l.area_unioni) + ").");
+    }
+    // In ordine di riga: una zona si confronta solo con quelle che cominciano prima della sua ultima riga.
+    for (std::size_t i = 0; i < u.size(); ++i)
+        for (std::size_t j = i + 1; j < u.size() && u[j].riga1 <= u[i].riga2; ++j)
+            if (u[j].colonna1 <= u[i].colonna2 && u[j].colonna2 >= u[i].colonna1)
+                errore(Motivo::CellaRotta, "Il foglio ha due zone di caselle unite che si sovrappongono (riga " + std::to_string(u[j].riga1) + ").");
+}
+
+Foglio foglio_da(std::string_view xml, const Condivisi& c, const Limiti& l, bool unioni) {
+    GestoreFoglio g(c, l, unioni);
     analizza(xml, g, l, "foglio");
     Foglio f = std::move(g.out);
     std::sort(f.righe.begin(), f.righe.end(), [](const Riga& a, const Riga& b) { return a.numero < b.numero; });
     for (std::size_t i = 1; i < f.righe.size(); ++i)
         if (f.righe[i].numero == f.righe[i - 1].numero)
             errore(Motivo::CellaRotta, "Il foglio ha la stessa riga due volte (riga " + std::to_string(f.righe[i].numero) + ").");
+    controlla_unioni(f.unioni, l);
     return f;
 }
+
+Foglio leggi(std::string_view file, const std::string& nome_foglio, const Limiti& l, bool unioni);
 
 }  // namespace
 
@@ -735,12 +771,35 @@ std::vector<std::string> parti_dell_archivio(std::string_view file, const std::v
 
 std::vector<std::string> testi_condivisi_da_xml(std::string_view xml, const Limiti& l) { return condivisi_da_xml(xml, l).testi; }
 
-Foglio foglio_da_xml(std::string_view xml, const std::vector<std::string>& condivisi, const Limiti& l) {
+Foglio foglio_da_xml(std::string_view xml, const std::vector<std::string>& condivisi, const Limiti& l, bool unioni) {
     Condivisi c{condivisi, std::vector<bool>(condivisi.size(), false)};
-    return foglio_da(xml, c, l);
+    return foglio_da(xml, c, l, unioni);
 }
 
-Foglio leggi_foglio(std::string_view file, const std::string& nome_foglio, const Limiti& l) {
+const Cella* cella_vista(const Foglio& f, std::uint32_t riga, std::uint32_t colonna) {
+    // La zona che contiene la casella (sono in ordine di prima casella e non si sovrappongono: al massimo una).
+    for (const Unione& u : f.unioni) {
+        if (u.riga1 > riga) break;
+        if (u.contiene(riga, colonna)) {
+            riga = u.riga1;
+            colonna = u.colonna1;
+            break;
+        }
+    }
+    const auto r = std::lower_bound(f.righe.begin(), f.righe.end(), riga, [](const Riga& x, std::uint32_t n) { return x.numero < n; });
+    if (r == f.righe.end() || r->numero != riga) return nullptr;
+    const auto c = std::lower_bound(r->celle.begin(), r->celle.end(), colonna, [](const Cella& x, std::uint32_t n) { return x.colonna < n; });
+    return c == r->celle.end() || c->colonna != colonna ? nullptr : &*c;
+}
+
+Foglio leggi_foglio(std::string_view file, const std::string& nome_foglio, const Limiti& l) { return leggi(file, nome_foglio, l, false); }
+Foglio leggi_foglio_con_unioni(std::string_view file, const std::string& nome_foglio, const Limiti& l) {
+    return leggi(file, nome_foglio, l, true);
+}
+
+namespace {
+
+Foglio leggi(std::string_view file, const std::string& nome_foglio, const Limiti& l, bool unioni) {
     Archivio a(file, l);
     // La cartella di lavoro: dalla relazione "officeDocument" della radice.
     const char* kNonExcel = "Il file e' un archivio ZIP ma non un file Excel .xlsx (manca la cartella di lavoro).";
@@ -786,9 +845,11 @@ Foglio leggi_foglio(std::string_view file, const std::string& nome_foglio, const
     }
     const std::optional<std::string> xml_foglio = a.leggi(*parte_foglio);
     if (!xml_foglio) errore(Motivo::ParteMancante, "Il file non ha la parte del foglio da leggere.");
-    Foglio f = foglio_da(*xml_foglio, condivisi, l);
+    Foglio f = foglio_da(*xml_foglio, condivisi, l, unioni);
     f.date1904 = gc.date1904;
     return f;
 }
+
+}  // namespace
 
 }  // namespace kzero::api::excel

@@ -72,5 +72,24 @@ SchedaDittaSu scheda_ditta_su(const DefinizioneComando& comando, const Parametri
 // K-029: kzero riepilogo-scheda e kzero schede-ditta su un pacchetto gia' letto.
 Risultato riepilogo_scheda_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 Risultato schede_ditta_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
+// K-031: le schede persona (comando_schede_persona.cpp).
+Risultato esegui_leggi_schede_persona(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_scheda_persona(const DefinizioneComando& c, const Parametri& p);   // i comandi a mano che scrivono schede_persona.json
+Risultato esegui_schede_persona(const DefinizioneComando& c, const Parametri& p);
+// K-031: gli stessi calcoli su un pacchetto gia' letto (le prove interne: un pacchetto in memoria, senza cassaforte). file_xlsx: i byte del
+// file del committente; righe: i valori dell'ingresso standard.
+struct SchedePersonaLette {
+    Lettura nuova;
+    Risultato uscita;
+};
+SchedePersonaLette leggi_schede_persona_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia,
+                                           const std::string& file_xlsx);
+struct SchedaPersonaSu {
+    Lettura nuova;
+    Risultato uscita;
+};
+SchedaPersonaSu scheda_persona_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia,
+                                  const std::vector<std::string>& righe);
+Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 
 }  // namespace kzero::api

@@ -179,6 +179,9 @@ comunque la regola qui sopra):
 | K-CTR-171 | particolare | alcuni casi | che su una corsa di una scheda manchi l'accompagnatore che il regolamento chiede per un tipo di servizio, di gruppo, di centro o un'esigenza (K-021; varianti 2, 3, 5 e 7; per un grado di scuola o per i posti resta comune) |
 | K-CTR-177 | particolare | tutti i casi | che il numero dei disabili di una scheda non torna con il tipo del servizio (K-024: dice il tipo e il numero) |
 | K-CTR-199 | particolare | tutti i casi | che una scheda sia attrezzata (serve la pedana: dice che a bordo c'e' qualcuno in carrozzina; K-028) |
+| K-CTR-210 | personale | tutti i casi | che due persone delle schede persona abbiano lo stesso nome o nomi molto simili, e quali (i codici PT, di base nascosti; K-031). Il nome no: si legge solo con tutti e due i permessi |
+| K-CTR-211 | particolare | tutti i casi | che una persona delle schede persona abbia un'eccezione alla consegna (dice che non puo' scendere da sola; K-031) |
+| K-CTR-215 | personale | tutti i casi | che il nome scritto nel file del committente sia diverso da quello della persona, e quale persona (il codice PT; K-031) |
 
 Nei problemi degli orari (K-CTR-107 ... K-CTR-125) quale legge vale per la persona e' un dato personale quando la legge
 dipende dal suo rapporto o dal suo contratto collettivo (es. la L. 138 vale per i dipendenti): allora la regola, la fonte
@@ -399,6 +402,8 @@ campi controllati, ultima versione di ogni file (una prova li confronta con il p
 | `schede_servizi.json` | `schede[].codice`, `schede[].id`, `schede[].versioni[].riferimento`, `schede[].versioni[].scheda.cadenza`, `schede[].versioni[].scheda.calendario`, `schede[].versioni[].scheda.mezzo.aggiunte[].riferimento`, `schede[].versioni[].scheda.mezzo.scritto`, `schede[].versioni[].scheda.nr`, `schede[].versioni[].scheda.servizio`, `tolte[].id`, `tolte[].riferimento` |
 | `stradari.json` | `stradari[].righe[].comune`, `stradari[].righe[].frazione`, `stradari[].righe[].nota`, `stradari[].righe[].via` |
 | `schede_ditta.json` | `schede[].codice`, `schede[].legami[].riferimento`, `schede[].legami[].scheda`, `schede[].nome`, `schede[].origine.id`, `schede[].origine.riferimento`, `schede[].scelte[].riferimento`, `schede[].scelte[].scheda`, `schede[].versioni[].modifiche[].riferimento`, `schede[].versioni[].scheda.momento`, `schede[].versioni[].stati[].come`, `schede[].versioni[].stati[].riferimento`, `tolte[].riferimento` |
+| `profili_schede_persona.json` | `profili[].codice`, `profili[].codici_esterni.sistema`, `profili[].codici_esterni.tipo_luogo`, `profili[].codici_esterni.tipo_scuola`, `profili[].nome` |
+| `schede_persona.json` | `decisioni[].riferimento`, `persone[].codice`, `persone[].nata.riferimento`, `schede[].chi_fa[].ditte_committente[]`, `schede[].chi_fa[].nome`, `schede[].chi_fa[].riferimento`, `schede[].codice`, `schede[].numero`, `schede[].orari[].riferimento`, `schede[].versioni[].riferimento`, `schede[].versioni[].scheda.chi.nome`, `schede[].versioni[].scheda.ditte[].testo`, `sospensioni[].codice`, `sospensioni[].riferimento`, `tolte[].riferimento` |
 | `giri.json` | `limiti[].giro.scheda`, `limiti[].nota`, `limiti[].riferimento`, `limiti[].servizio.numero`, `scelte[].giro.scheda`, `scelte[].riferimento` |
 <!-- campi dei testi comuni: fine -->
 
@@ -656,6 +661,53 @@ posti del K-028 (a bordo "da altre schede"): un avviso solo se si va oltre il li
 anche gli elementi delle versioni della ditta accettate e le sospensioni dei conti nei calendari ("Sostituita dalla scheda della ditta ...",
 "Fuori dai conti: vale la scheda del committente ...").
 
+## Schede persona (K-031)
+
+Le schede persona (formato-dati.md, "schede_persona.json"): la richiesta di trasporto di una persona (di solito con disabilita'), letta dal
+file del committente con un profilo (`kzero leggi-schede-persona`) o scritta a mano. **Il programma non unisce mai due persone da solo, non
+sceglie da quando vale una scheda, non decide chi fa un viaggio e non cambia mai la scheda del committente.** Nei messaggi **nessun nome**:
+solo i codici delle persone (PT-000001) e delle schede (SP-000001) e il Numero del file; il nome di una persona con la sua scheda direbbe la
+disabilita' (D3), quindi si legge solo con tutti e due i permessi (personali e particolari), nell'uscita dei comandi. Gli avvisi e gli errori:
+- **K-CTR-205** (errore, nella lettura): una riga del file che si ferma (le altre vanno avanti). Varianti: 0 una cella con un errore di Excel,
+  troppo lunga o che non si legge; 1 il Numero vuoto; 2 l'anno vuoto o fuori forma; 3 la persona vuota; 4 una data vuota o scritta male; 5
+  l'Al prima del Dal; 6 il periodo fuori dagli anni della scheda; 7 il verso che non si capisce (la casa, cella vuota o parola del profilo,
+  deve stare da una parte sola); 8 un'ora scritta male; 9 un'ora con una data diversa dalla data finta del profilo; 10 un giorno con un'ora
+  ma non quella di riferimento (l'arrivo all'andata, la partenza al ritorno); 11 nessun giorno con un'ora; 12 una casella si/no che non e'
+  vero/falso ne' una parola del profilo; 13 niente tra due separatori delle ditte; 14 lo stesso Numero con lo stesso anno su piu' righe; 15
+  la scheda c'e' gia' con un altro contratto; 16 il Dal prima della presa in carico, senza una scelta (`--validita`, `--validita-scheda`);
+  17 e 18 la data scelta fuori dal periodo della scheda; 19 la versione nuova, o quella di prima accorciata, senza giorni; 20
+  `--stessa-persona` la lega a una riga del file che si e' fermata;
+- **K-CTR-206** (avviso): l'ultima versione di una scheda finisce dentro il periodo del pacchetto e nessun'altra scheda della stessa persona
+  continua quel verso (1: la scheda dice che si rinnova ogni anno);
+- **K-CTR-207** (avviso): i viaggi da decidere (il file non dice chi li fa: nessuna ditta o piu' ditte), contati nel periodo, con il primo
+  giorno e i giorni della settimana (`kzero chi-fa-viaggio`);
+- **K-CTR-208** (avviso): i viaggi della nostra ditta con l'orario ancora provvisorio (`kzero orario-persona`);
+- **K-CTR-209** (avviso): il committente ha cambiato l'orario di riferimento (0) o le ditte (1) dopo la scelta di una persona: la scelta
+  resta finche' una persona non sceglie di nuovo;
+- **K-CTR-210** (avviso, rivela un dato personale: i codici): due persone hanno lo stesso nome (0) o nomi molto simili (1: le stesse parole
+  in un altro ordine, tutte le parole di un nome di almeno due parole dentro l'altro, o una parola di almeno quattro lettere con una lettera
+  cambiata, in piu' o in meno). Mai unite da sole: `kzero stessa-persona` (con `--no` se sono diverse, e l'avviso non torna). Richiede i
+  dati personali e quelli particolari (senza, non verificato);
+- **K-CTR-211** (avviso, rivela un dato particolare): un'eccezione alla consegna che finisce dentro il periodo: dopo torna la consegna a un
+  responsabile;
+- **K-CTR-212** (avviso): una scheda senza viaggi nostri nel periodo (li fa un'altra ditta): non entra nei nostri conti, resta visibile;
+- **K-CTR-213** (avviso, nella lettura): la partenza (0), l'arrivo (1) o tutti e due (2) non sono un luogo del pacchetto (nessuna scuola,
+  centro o luogo pubblico con quel codice esterno o quel nome, o piu' di uno): resta il testo del file, dato personale. La riga non si ferma;
+- **K-CTR-214** (errore): `schede_persona.json` incoerente (lo scrivono i comandi: cambiato a mano). Varianti: 0 un codice ripetuto, fuori
+  forma o oltre l'ultimo numero; 1 una scheda di una persona che non c'e' o unita a un'altra; 2 una versione che non torna; 3 due scelte
+  per lo stesso giorno con lo stesso inizio, o una scelta che non torna; 4 una sospensione di qualcosa che non c'e', o con il periodo
+  rovesciato; 5 un'eccezione alla consegna senza persona, luogo, documento o chi l'ha autorizzata, o con il periodo rovesciato; 6 una
+  decisione su una persona che non c'e' o su se stessa; 7 il contratto che non c'e' o di un altro committente; 8 due schede con lo stesso
+  committente, Numero e anno; 9 una persona unita a una che non c'e', a se stessa o in un giro;
+- **K-CTR-215** (avviso, nella lettura, rivela un dato personale: il codice): il nome nel file e' diverso da quello della persona della
+  scheda; la persona non cambia da sola (`kzero cambia-persona`);
+- **K-CTR-216** (avviso, nella lettura): una modifica a mano e il file del committente. 0: il file e' uguale a quello di prima della modifica
+  a mano, che resta; 1: il committente ha cambiato la scheda dopo la modifica a mano, vale la versione nuova del file;
+- **K-CTR-217** (avviso): una scelta sull'orario (0) o su chi fa (1) riguarda un viaggio che la scheda non ha piu';
+- **K-CTR-218** (errore): il profilo delle schede persona non torna: c'e' due volte (0), il committente non c'e' (1), un'azienda della
+  tabella delle ditte non c'e' (2), lo stesso giorno due volte o due colonne con lo stesso titolo (3).
+Nel livello "solo numeri" le schede persona non sono ammesse: **K-CTR-019** variante 11.
+
 ## Elenco completo
 
 Questo elenco deve coincidere con `kzero descrivi`: una prova automatica
@@ -682,7 +734,7 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-016 | errore | Calendario basato su se stesso | Il calendario si basa su se stesso, direttamente o attraverso altri calendari (A ha base B, B ha base A). | Togliere la base che chiude il giro. |
 | K-CTR-017 | errore | Orario che torna indietro in una corsa | Dentro una corsa un orario viene prima di quello del passaggio precedente (caso reale: `16:08` scritto tra `12:05` e `12:19`). Quando il passaggio dopo torna in ordine, il messaggio indica proprio l'orario fuori posto. Anche una partenza prima dell'arrivo nello stesso passaggio. | Correggere l'orario indicato (dopo mezzanotte si scrive 24:05, non 00:05). |
 | K-CTR-018 | errore | Nome o codice esterno di fermata che vale per due fermate | Dopo la normalizzazione (maiuscole, accenti, punteggiatura, spazi) lo stesso nome, nome alternativo o codice esterno appartiene a due fermate: la ricerca non saprebbe quale scegliere. | Distinguere i nomi (es. aggiungere la via) o correggere il codice esterno. |
-| K-CTR-019 | errore | Dati personali in un pacchetto "solo numeri" | Il pacchetto e' di livello `solo_numeri` ma contiene luoghi privati (case, punti porta a porta), passeggeri uno per uno, oppure il nome, la casa o una nota di una persona (autista o assistente), oppure una nota scritta a mano di una rotazione, di un servizio fisso o di un'assegnazione del singolo giorno (puo' dire il motivo di un cambio), oppure il nome o la nota di un committente privato (K-012: il committente resta, con il solo codice). | Togliere quei dati, oppure dichiarare il livello `completo`. |
+| K-CTR-019 | errore | Dati personali in un pacchetto "solo numeri" | Il pacchetto e' di livello `solo_numeri` ma contiene luoghi privati (case, punti porta a porta), passeggeri uno per uno, oppure il nome, la casa o una nota di una persona (autista o assistente), oppure una nota scritta a mano di una rotazione, di un servizio fisso o di un'assegnazione del singolo giorno (puo' dire il motivo di un cambio), oppure il nome o la nota di un committente privato (K-012: il committente resta, con il solo codice). Dal K-031 anche le schede persona (variante 11): stanno solo nel livello `completo`. | Togliere quei dati, oppure dichiarare il livello `completo`. |
 | K-CTR-020 | errore | Persone a bordo sotto zero | In una corsa scendono piu' persone di un gruppo di quante ne sono salite (contando anche i trasbordi). | Correggere i conteggi di salita e discesa della corsa. |
 | K-CTR-021 | errore | Attesa concordata fuori dai limiti del regolamento | L'attesa concordata con una scuola (prima o dopo le lezioni) supera il massimo del regolamento che vale per il contratto dei servizi che la usano. Lo stesso dato puo' andare bene con un regolamento e non con un altro. | Ridurre l'attesa concordata o controllare il regolamento del contratto. |
 | K-CTR-022 | errore | Mezzo massimo piu' piccolo del mezzo minimo | Il mezzo massimo ammesso ha meno posti del mezzo minimo, nel contratto o nel servizio (che cambia una sola delle due regole del contratto). | Correggere i posti minimi o massimi. |
@@ -868,3 +920,17 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-202 | errore | Schede della ditta incoerenti | (K-029) `schede_ditta.json` cambiato a mano: passaggio di stato non ammesso (0), date degli stati all'indietro (1), giorni in cui conta che non tornano con lo stato o il periodo (2), piu' versioni aperte (3), versioni accettate negli stessi giorni (4), legame non ammesso (5), codice uguale all'ID di una scheda del committente (6), codice fuori forma o oltre l'ultimo numero (7), scheda che non torna (8). | Il file lo scrivono i comandi: rimetterlo com'era. |
 | K-CTR-203 | avviso | Forse da legare | (K-029, D7) Una scheda della ditta accettata, copiata da una scheda del committente, senza legame con lei, conta negli stessi giorni del suo originale: e' un giro in piu', contano tutte e due. Mai un legame indovinato. | Se deve prenderne il posto: `kzero lega-scheda-ditta`. |
 | K-CTR-204 | avviso | Legame che non toglie niente | (K-029) Il legame di una scheda della ditta nomina una scheda che non e' (piu') nel registro del committente: non toglie niente dai conti. | Controllare il legame (`kzero lega-scheda-ditta --togli`). |
+| K-CTR-205 | errore | Riga della scheda persona che non si legge | (K-031) Una riga del file delle schede persona si ferma (varianti 0 ... 20 nella sezione "Schede persona"): una cella che non si legge, un valore che manca o e' scritto male, il verso che non si capisce, nessun giorno con un'ora, lo stesso Numero su piu' righe, la scheda gia' presente con un altro contratto, il Dal prima della presa in carico senza una scelta, la data scelta fuori dal periodo, una versione senza giorni, `--stessa-persona` verso una riga ferma. Le altre righe vanno avanti. | Correggere il file, o il comando, e rileggere. |
+| K-CTR-206 | avviso | Scheda persona che finisce prima del periodo | (K-031) L'ultima versione di una scheda persona finisce prima della fine del periodo del pacchetto e nessun'altra scheda della stessa persona continua quel verso (1: la scheda si rinnova ogni anno). | Chiedere la scheda nuova al committente e rileggere il file. |
+| K-CTR-207 | avviso | Viaggi da decidere | (K-031) Il file non dice chi fa i viaggi di una scheda (nessuna ditta o piu' ditte): quanti nel periodo, il primo giorno e i giorni della settimana. | `kzero chi-fa-viaggio`. |
+| K-CTR-208 | avviso | Orari provvisori dei nostri viaggi | (K-031) Viaggi della nostra ditta con l'orario ancora provvisorio. | `kzero orario-persona` (confermato o un'ora). |
+| K-CTR-209 | avviso | Il committente ha cambiato dopo la scelta della ditta | (K-031) Dopo una scelta della ditta il committente ha cambiato l'orario di riferimento (0) o le ditte (1): la scelta resta. | Scegliere di nuovo, se serve (`kzero orario-persona`, `kzero chi-fa-viaggio`). |
+| K-CTR-210 | avviso | Stessa persona? | (K-031) Due persone hanno lo stesso nome (0) o nomi molto simili (1). Il programma non le unisce mai da solo. Rivela un dato personale (i codici); richiede i dati personali e particolari (senza, non verificato). | `kzero stessa-persona` (con `--no` se sono persone diverse). |
+| K-CTR-211 | avviso | Eccezione alla consegna che finisce prima del periodo | (K-031) Un'eccezione alla consegna finisce dentro il periodo: dopo torna la consegna a un responsabile. Rivela un dato particolare. | Rinnovarla con il documento (`kzero consegna-persona`), se vale ancora. |
+| K-CTR-212 | avviso | Scheda persona senza viaggi nostri | (K-031) Nel periodo nessun viaggio della scheda e' della nostra ditta: non entra nei nostri conti. | Niente, se e' giusto; altrimenti `kzero chi-fa-viaggio`. |
+| K-CTR-213 | avviso | Partenza o arrivo non riconosciuti | (K-031) La partenza, l'arrivo o tutti e due non sono un luogo del pacchetto: resta il testo del file (dato personale). | Aggiungere il luogo al pacchetto (con il codice esterno del committente) e rileggere, se serve. |
+| K-CTR-214 | errore | Schede persona incoerenti | (K-031) `schede_persona.json` cambiato a mano (varianti 0 ... 9 nella sezione "Schede persona"). | Il file lo scrivono i comandi: rimetterlo com'era. |
+| K-CTR-215 | avviso | Nome diverso da quello della persona | (K-031) Il nome scritto nel file e' diverso da quello della persona della scheda. Rivela un dato personale (il codice). | Se va corretto: `kzero cambia-persona`. |
+| K-CTR-216 | avviso | Modifica a mano e file del committente | (K-031) Il file e' uguale a quello di prima di una modifica a mano, che resta (0), oppure il committente ha cambiato la scheda dopo la modifica a mano e vale il file (1). | Controllare la scheda. |
+| K-CTR-217 | avviso | Scelta su un viaggio che la scheda non ha piu' | (K-031) Una scelta sull'orario (0) o su chi fa (1) riguarda un giorno che la versione in vigore non ha piu'. | Togliere la scelta (`--togli`) o scegliere di nuovo. |
+| K-CTR-218 | errore | Profilo delle schede persona che non torna | (K-031) Un profilo di `profili_schede_persona.json` c'e' due volte, il committente o un'azienda della tabella delle ditte non c'e', lo stesso giorno e' scritto due volte o due colonne hanno lo stesso titolo. | Correggere il profilo. |

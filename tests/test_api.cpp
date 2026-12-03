@@ -886,8 +886,23 @@ TEST(Api, classi_marcate_negli_schemi) {
                     p == "assegnazioni/assegnazioni/*/nota" || modo_corse_personale(p) ||
                     p == "committenti/committenti_privati/*/nome" || p == "committenti/committenti_privati/*/nota" ||
                     p.rfind("elenco_utenti/elenchi/*/utenti/*/", 0) == 0 ||
-                    p == "schede_ditta/schede/*/versioni/*/stati/*/a_chi")   // K-029 (D8): a chi e' stata mandata la proposta
+                    p == "schede_ditta/schede/*/versioni/*/stati/*/a_chi" ||   // K-029 (D8): a chi e' stata mandata la proposta
+                    p.rfind("schede_persona/", 0) == 0)                       // K-031: l'elenco esatto qui sotto
             << p;
+    // K-031: delle schede persona sono personali il nome della persona, i testi dei lati non riconosciuti, l'indirizzo della casa e chi ha
+    // autorizzato un'eccezione alla consegna; nient'altro (codici, luoghi riconosciuti, giorni, ore, ditte, chi fa i viaggi sono comuni).
+    {
+        std::set<std::string> sp;
+        for (const std::string& p : personali)
+            if (p.rfind("schede_persona/", 0) == 0) sp.insert(p);
+        const std::string v = "schede_persona/schede/*/versioni/*/scheda/";
+        std::set<std::string> attese = {"schede_persona/persone/*/nome", "schede_persona/consegne/*/autorizzata_da"};
+        for (const char* lato : {"partenza/", "arrivo/"}) {
+            attese.insert(v + lato + "testo");
+            for (const char* x : {"via", "via2", "citta", "valle"}) attese.insert(v + lato + "indirizzo/" + x);
+        }
+        EXPECT_EQ(sp, attese);
+    }
     // K-019: dell'elenco utenti sono personali nome, casa, classe e sezione (D1), la nota dello stato e il testo di una fermata non
     // riconosciuta; nient'altro (codice, scuola, stato, tratte, orari, sblocchi sono comuni). K-020: i valori di prima delle
     // modifiche a mano con la classe del loro campo (riferimenti, date, scuola, tratte e orari di prima comuni). K-027: chi ha detto uno
@@ -973,6 +988,29 @@ TEST(Api, classi_marcate_negli_schemi) {
         "aziende/aziende/*/modo_corse/servizi/*/dichiarazione/fino_al",
         "aziende/aziende/*/modo_corse/corse/*/dichiarazione/quando",
         "aziende/aziende/*/modo_corse/corse/*/dichiarazione/fino_al",
+        // K-031: il tipo del profilo e della scheda persona, le caselle attrezzato e accompagnatore (D5, D6) e tutta l'eccezione alla consegna
+        // (dice che la persona ha bisogno di un responsabile), tranne chi l'ha autorizzata (personale, tra i legati).
+        "profili_schede_persona/profili/*/tipo/tipo",
+        "profili_schede_persona/profili/*/tipo/tipo_descrizione",
+        "profili_schede_persona/profili/*/tipo/tipo_gruppo",
+        "profili_schede_persona/profili/*/tipo/tipo_gruppo_descrizione",
+        "schede_persona/schede/*/versioni/*/scheda/attrezzato",
+        "schede_persona/schede/*/versioni/*/scheda/accompagnatore",
+        "schede_persona/schede/*/versioni/*/scheda/accompagnatore_di",
+        "schede_persona/schede/*/versioni/*/scheda/tipo/tipo",
+        "schede_persona/schede/*/versioni/*/scheda/tipo/tipo_descrizione",
+        "schede_persona/schede/*/versioni/*/scheda/tipo/tipo_gruppo",
+        "schede_persona/schede/*/versioni/*/scheda/tipo/tipo_gruppo_descrizione",
+        "schede_persona/consegne/*/persona",
+        "schede_persona/consegne/*/verso",
+        "schede_persona/consegne/*/casa",
+        "schede_persona/consegne/*/luogo",
+        "schede_persona/consegne/*/documento",
+        "schede_persona/consegne/*/dal",
+        "schede_persona/consegne/*/al",
+        "schede_persona/consegne/*/data",
+        "schede_persona/consegne/*/riferimento",
+        "schede_persona/consegne/*/utente",
     };
     EXPECT_EQ(particolari, attesi);
 }

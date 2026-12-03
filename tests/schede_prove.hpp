@@ -114,9 +114,9 @@ inline Fogli due_giri() {
 }
 
 inline std::string file_schede(const Fogli& f, bool date1904 = false) {
-    std::vector<xlsx::Foglio> v = {{"Schede", f.schede, false}, {"Fermate", f.fermate, false}};
-    if (!f.date.empty()) v.push_back({"Date", f.date, false});
-    if (!f.interruzioni.empty()) v.push_back({"Interruzioni", f.interruzioni, false});
+    std::vector<xlsx::Foglio> v = {{"Schede", f.schede, false, {}}, {"Fermate", f.fermate, false, {}}};
+    if (!f.date.empty()) v.push_back({"Date", f.date, false, {}});
+    if (!f.interruzioni.empty()) v.push_back({"Interruzioni", f.interruzioni, false, {}});
     return xlsx::file_xlsx(v, 8, date1904);
 }
 

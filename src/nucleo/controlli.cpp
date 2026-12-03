@@ -9,6 +9,7 @@
 #include "elenco.hpp"
 #include "schede.hpp"
 #include "schede_ditta.hpp"
+#include "schede_persona.hpp"
 #include "orari.hpp"
 #include "pacchetto.hpp"
 #include "punti.hpp"
@@ -1374,6 +1375,7 @@ std::vector<Problem> check_package(const Package& p, const HoursRequest* request
     check_cards(p, idx, out);   // K-021: profili delle schede e registro delle schede
     check_points(p, idx, out);  // K-027: punti degli utenti dell'elenco e confronto con le schede
     check_seats(p, idx, out);   // K-028: limiti e scelte (giri.json) e posti liberi per giro
+    check_person_cards(p, idx, out);   // K-031: schede persona
     PlanCollector collector(p);
     check_shifts(p, out, &collector);
     // Orari di lavoro (K-011): i dati, poi il piano di tutto il periodo (le giornate raccolte dai controlli sui turni).

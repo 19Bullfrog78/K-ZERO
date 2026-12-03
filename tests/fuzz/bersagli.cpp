@@ -597,7 +597,7 @@ void scrivi_semi_elenco(const std::string& cartella) {
             righe.push_back(x);
         }
         for (int metodo : {0, 8}) {
-            const std::vector<kzero::prove::xlsx::Parte> parti = kzero::prove::xlsx::parti_xlsx({kzero::prove::xlsx::Foglio{"Foglio1", righe, false}}, metodo);
+            const std::vector<kzero::prove::xlsx::Parte> parti = kzero::prove::xlsx::parti_xlsx({kzero::prove::xlsx::Foglio{"Foglio1", righe, false, {}}}, metodo);
             scrivi("elenco-archivio", std::string("seme-") + nome + "-" + std::to_string(metodo),
                    kzero::prove::xlsx::Archivio{parti, 0}.scrivi());
             for (const kzero::prove::xlsx::Parte& p : parti)
