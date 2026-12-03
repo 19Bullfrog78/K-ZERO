@@ -1168,7 +1168,10 @@
   aveva un difetto (rimetteva il file con la data vecchia, e la costruzione dopo teneva il pezzo guastato): trovato, corretto, rifatti tutti.
   Il fuzzing ha trovato un guasto nel codice di prova dei bersagli nuovi (un ciclo su un pezzo di un JSON temporaneo, letto dopo averlo
   liberato; gcc non lo segnala): corretto. Con clang e gli avvisi come errori la costruzione si fermava su due costanti non usate nelle prove:
-  tolte.
+  tolte. Verifiche: gcc con gli avvisi come errori, nessun avviso, 1457 prove su 1457 (comprese le 237 degli schemi e le 16 del deposito);
+  clang con i sanitizer e gli avvisi come errori, nessun avviso (le prove con i sanitizer nel resoconto per l'arbitro); fuzzing: i 50
+  bersagli per 20 secondi (i due guasti del codice di prova sopra), poi 5 minuti su persone-righe, persone-campi, schede_persona.json,
+  profili_schede_persona.json ed elenco-foglio: nessun guasto. Le uscite "Mostrami" rifatte con il programma finale (nel resoconto).
 ## Bug e limiti noti
 - (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo periodo
   (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una sospensione (es. la

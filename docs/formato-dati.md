@@ -2183,6 +2183,13 @@ codici.
 | `consegne[]` | no | particolare (`autorizzata_da`: personale) | Le eccezioni alla consegna di base (a un responsabile): `persona`, `verso`, `casa` o `luogo`, `documento`, `autorizzata_da`, `dal`, `al`. Senza documento e chi l'ha autorizzata non si scrive |
 | `tolte[]` | no | comune | Le versioni tolte con `kzero togli-scheda-persona`: `scheda`, `versioni[]`, `riferimento`, `data` |
 
+**Per il calcolo di dopo** (K-032 e seguenti, scritto qui come regola): una discesa si pianifica **sempre con la consegna a un responsabile**
+(alla porta di casa o al centro), tranne nei giorni di un'eccezione alla consegna valida (dal-al compresi), solo per la persona, il verso e il
+luogo dell'eccezione (la casa, o il luogo scritto); fuori da quei giorni torna la consegna a un responsabile. Nei giorni di una sospensione
+(della scheda, della persona o di un suo luogo) il viaggio non si fa. L'orario da usare e' quello della ditta quando c'e' una scelta
+(confermato o cambiato), altrimenti quello del committente, provvisorio; chi fa il viaggio e' la scelta a mano, altrimenti la regola scritta
+nella versione; solo i viaggi della nostra ditta entrano nei nostri conti.
+
 **La lettura** (`kzero leggi-schede-persona <file.xlsx> <pacchetto chiuso> --profilo P --contratto CT --data AAAA-MM-GG --riferimento ...
 --utente U [--validita ...] [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi
 <pacchetto>]`; `--data` e' la presa in carico). Una riga per scheda e verso; le righe con soli testi vuoti non contano. **Il verso** viene dai
