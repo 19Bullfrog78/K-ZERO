@@ -1,0 +1,395 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - file di dati profili_schede_persona.json, versione 1",
+  "description": "Profili di lettura delle schede persona di un committente (K-031): il foglio, i titoli su una o due righe, le colonne, i giorni, le forme di anni, date e ore, le parole, la regola di chi fa i viaggi senza ditte scritte e la tabella delle ditte. Dati comuni, tranne il tipo delle schede (particolare). Le parole sono tutte del profilo: il programma conosce solo le forme.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "profili"
+  ],
+  "properties": {
+    "schema": {
+      "const": "profili_schede_persona",
+      "x-kzero-classe": "comune"
+    },
+    "schema_versione": {
+      "const": 1,
+      "x-kzero-classe": "comune"
+    },
+    "profili": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "committente",
+          "foglio",
+          "righe_titoli",
+          "colonne",
+          "giorni",
+          "senza_ditte"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice"
+          },
+          "nome": {
+            "$ref": "#/definitions/testo"
+          },
+          "committente": {
+            "$ref": "#/definitions/codice",
+            "description": "Il committente che manda il file (committenti.json)."
+          },
+          "foglio": {
+            "$ref": "#/definitions/parola",
+            "description": "Il nome del foglio del file .xlsx."
+          },
+          "righe_titoli": {
+            "enum": [
+              1,
+              2
+            ],
+            "description": "Una riga dei titoli, o due (sopra il giorno, sotto 'Arrivo' e 'Partenza'; le caselle unite valgono per tutte le loro caselle)."
+          },
+          "codici_esterni": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sistema"
+            ],
+            "properties": {
+              "sistema": {
+                "$ref": "#/definitions/testo"
+              },
+              "tipo_scuola": {
+                "$ref": "#/definitions/testo"
+              },
+              "tipo_luogo": {
+                "$ref": "#/definitions/testo"
+              }
+            },
+            "description": "Il sistema del committente: partenza e arrivo si cercano prima tra i codici esterni delle scuole e dei centri (tipo_scuola), poi dei luoghi pubblici (tipo_luogo), poi per nome; un risultato solo, altrimenti resta il testo."
+          },
+          "colonne": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "numero",
+              "anno",
+              "dal",
+              "al",
+              "persona",
+              "partenza",
+              "arrivo"
+            ],
+            "properties": {
+              "numero": {
+                "$ref": "#/definitions/parola"
+              },
+              "anno": {
+                "$ref": "#/definitions/parola"
+              },
+              "dal": {
+                "$ref": "#/definitions/parola"
+              },
+              "al": {
+                "$ref": "#/definitions/parola"
+              },
+              "persona": {
+                "$ref": "#/definitions/parola"
+              },
+              "partenza": {
+                "$ref": "#/definitions/parola"
+              },
+              "arrivo": {
+                "$ref": "#/definitions/parola"
+              },
+              "attrezzato": {
+                "$ref": "#/definitions/parola",
+                "description": "Facoltativa: la casella si/no della scheda attrezzata (dato particolare della scheda)."
+              },
+              "accompagnatore": {
+                "$ref": "#/definitions/parola",
+                "description": "Facoltativa: la casella si/no dell'accompagnatore (dato particolare della scheda); di chi e' lo dice 'accompagnatore_di'."
+              },
+              "rinnovo": {
+                "$ref": "#/definitions/parola",
+                "description": "Facoltativa: la casella si/no 'si rinnova ogni anno'."
+              },
+              "ditte": {
+                "$ref": "#/definitions/parola",
+                "description": "Facoltativa: le ditte (noleggiatori) scritte dal committente, separate da 'separatore_ditte'."
+              }
+            },
+            "description": "I titoli delle colonne semplici (con due righe dei titoli: il titolo sopra, e sotto niente o lo stesso, come una casella unita in verticale). Le Note non si leggono mai."
+          },
+          "indirizzo_partenza": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "via": {
+                "$ref": "#/definitions/parola"
+              },
+              "via2": {
+                "$ref": "#/definitions/parola"
+              },
+              "citta": {
+                "$ref": "#/definitions/parola"
+              },
+              "valle": {
+                "$ref": "#/definitions/parola"
+              }
+            },
+            "description": "I titoli delle colonne dell'indirizzo di quel lato (tutti facoltativi): l'indirizzo della casa quando la casa e' quel lato, o del luogo quando non si riconosce."
+          },
+          "indirizzo_arrivo": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "via": {
+                "$ref": "#/definitions/parola"
+              },
+              "via2": {
+                "$ref": "#/definitions/parola"
+              },
+              "citta": {
+                "$ref": "#/definitions/parola"
+              },
+              "valle": {
+                "$ref": "#/definitions/parola"
+              }
+            },
+            "description": "I titoli delle colonne dell'indirizzo di quel lato (tutti facoltativi): l'indirizzo della casa quando la casa e' quel lato, o del luogo quando non si riconosce."
+          },
+          "giorni": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "titolo",
+                "giorno"
+              ],
+              "properties": {
+                "titolo": {
+                  "$ref": "#/definitions/parola"
+                },
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                }
+              }
+            },
+            "minItems": 1,
+            "maxItems": 7,
+            "description": "Il titolo di ogni giorno (sopra le due colonne delle ore, con due righe dei titoli; con una riga sola la colonna e' l'ora di riferimento)."
+          },
+          "ora_arrivo": {
+            "$ref": "#/definitions/parola",
+            "description": "Con due righe dei titoli: il titolo sotto il giorno della colonna dell'ora di arrivo (l'ora di riferimento dell'andata)."
+          },
+          "ora_partenza": {
+            "$ref": "#/definitions/parola",
+            "description": "Con due righe dei titoli: il titolo sotto il giorno della colonna dell'ora di partenza (l'ora di riferimento del ritorno)."
+          },
+          "separatore_ora": {
+            "$ref": "#/definitions/separatore",
+            "description": "Le ore scritte come testo: 'H<separatore>MM'. Le ore come numero di Excel (data e ora) si leggono sempre."
+          },
+          "data_finta": {
+            "$ref": "#/definitions/data",
+            "description": "Le ore scritte come data e ora (es. 01/01/2000 09:00): la data deve essere questa (o nessuna), altrimenti la riga si ferma."
+          },
+          "separatore_data": {
+            "$ref": "#/definitions/separatore",
+            "description": "Dal e Al scritti come testo: 'GG<separatore>MM<separatore>AAAA'. Le date di Excel si leggono sempre."
+          },
+          "anno": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "forma"
+            ],
+            "properties": {
+              "forma": {
+                "enum": [
+                  "due_anni",
+                  "un_anno"
+                ]
+              },
+              "separatore": {
+                "$ref": "#/definitions/separatore"
+              }
+            },
+            "description": "Come e' scritto l'anno: due_anni (es. 20262027, o con il separatore 2026/2027: il secondo e' il primo + 1) o un_anno (2026)."
+          },
+          "parole_vero": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/parola"
+            },
+            "uniqueItems": true,
+            "description": "Le parole di una casella si/no scritta come testo che vogliono dire si (una casella vero/falso di Excel si legge sempre)."
+          },
+          "parole_falso": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/parola"
+            },
+            "uniqueItems": true
+          },
+          "parole_casa": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/parola"
+            },
+            "uniqueItems": true,
+            "description": "Le parole che in partenza o in arrivo vogliono dire 'la casa' (oltre alla cella vuota)."
+          },
+          "accompagnatore_di": {
+            "enum": [
+              "committente",
+              "famiglia",
+              "centro",
+              "azienda",
+              "altro"
+            ],
+            "description": "Chi mette l'accompagnatore della colonna 'accompagnatore' (es. committente): lo dice il profilo, non il file."
+          },
+          "separatore_ditte": {
+            "$ref": "#/definitions/separatore"
+          },
+          "senza_ditte": {
+            "enum": [
+              "nostra",
+              "da_decidere"
+            ],
+            "description": "Nessuna ditta scritta: chi fa i viaggi (obbligatorio: la regola non e' nel programma)."
+          },
+          "ditte": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "testo",
+                "azienda"
+              ],
+              "properties": {
+                "testo": {
+                  "$ref": "#/definitions/parola"
+                },
+                "azienda": {
+                  "$ref": "#/definitions/codice"
+                }
+              }
+            },
+            "description": "Le ditte del file e l'azienda del pacchetto che vogliono dire (aziende del manifesto)."
+          },
+          "tipo": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tipo",
+              "tipo_gruppo"
+            ],
+            "properties": {
+              "tipo": {
+                "enum": [
+                  "linea",
+                  "scolastico",
+                  "disabili",
+                  "ncc",
+                  "altro"
+                ]
+              },
+              "tipo_descrizione": {
+                "$ref": "#/definitions/testo"
+              },
+              "tipo_gruppo": {
+                "enum": [
+                  "studenti",
+                  "disabili",
+                  "utenti_linea",
+                  "adulti_autorizzati",
+                  "altro"
+                ]
+              },
+              "tipo_gruppo_descrizione": {
+                "$ref": "#/definitions/testo"
+              }
+            },
+            "description": "Il tipo delle schede lette con il profilo (dato particolare).",
+            "x-kzero-classe": "particolare"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "righe_titoli": {
+                  "const": 2
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "ora_arrivo",
+                "ora_partenza"
+              ]
+            }
+          }
+        ]
+      },
+      "x-kzero-classe": "comune"
+    }
+  },
+  "definitions": {
+    "codice": {
+      "description": "Codice K-Zero: scelto da chi scrive i dati, unico per tipo di elemento. Lettere senza accenti, cifre, '-', '_' e '.'; inizia con una lettera o una cifra; al massimo 64 caratteri.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "testo": {
+      "description": "Testo di una riga, non vuoto (al massimo 300 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S"
+    },
+    "parola": {
+      "description": "Una parola o un titolo del file del committente, come lo scrive lui (titolo di colonna, sigla, parola dello stato): si confronta senza maiuscole, accenti, punteggiatura e spazi doppi. Non e' un testo libero sulle persone: non entra nell'avviso sui nomi liberi (K-018).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S"
+    },
+    "data": {
+      "description": "Data AAAA-MM-GG che esiste nel calendario (es. 2026-09-14; il 29 febbraio solo negli anni bisestili).",
+      "type": "string",
+      "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$"
+    },
+    "orario": {
+      "description": "Orario HH:MM, ora locale del fuso del pacchetto. Dopo mezzanotte si continua a contare come in GTFS: 24:15 = 00:15 del giorno dopo; al massimo 47:59.",
+      "type": "string",
+      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+    },
+    "separatore": {
+      "description": "Un separatore del file del committente (es. \"/\", \"|\", \"-\", \"//\"): da 1 a 5 caratteri, almeno uno diverso da uno spazio; gli spazi intorno non contano.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5,
+      "pattern": "\\S"
+    }
+  }
+}

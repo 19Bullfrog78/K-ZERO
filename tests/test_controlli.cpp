@@ -991,5 +991,20 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::CompanyCardsInvalid).codice, "K-CTR-202");
     EXPECT_EQ(api::definizione_controllo(Check::CompanyCardMaybeLink).codice, "K-CTR-203");
     EXPECT_EQ(api::definizione_controllo(Check::CompanyCardLinkVoid).codice, "K-CTR-204");
-    EXPECT_EQ(api::catalogo_controlli().size(), 204u);
+    // K-031: le schede persona.
+    EXPECT_EQ(api::definizione_controllo(Check::PersonCardRowStopped).codice, "K-CTR-205");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonCardExpired).codice, "K-CTR-206");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonTripsUndecided).codice, "K-CTR-207");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonTimesProvisional).codice, "K-CTR-208");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonClientChanged).codice, "K-CTR-209");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonMaybeSame).codice, "K-CTR-210");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonDeliveryEnding).codice, "K-CTR-211");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonCardNoOurs).codice, "K-CTR-212");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonSideUnrecognized).codice, "K-CTR-213");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonCardsInvalid).codice, "K-CTR-214");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonNameDiffers).codice, "K-CTR-215");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonManualKept).codice, "K-CTR-216");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonChoiceVoid).codice, "K-CTR-217");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonProfileInvalid).codice, "K-CTR-218");
+    EXPECT_EQ(api::catalogo_controlli().size(), 218u);
 }

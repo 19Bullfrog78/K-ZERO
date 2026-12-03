@@ -23,6 +23,7 @@
 #include "formato_dati.hpp"
 #include "registro.hpp"
 #include "risorse.hpp"
+#include "schede_persona.hpp"
 #include "schemi_dati.hpp"
 #include "tempo.hpp"
 #include "validazione.hpp"
@@ -2706,6 +2707,273 @@ void giri(const JsonDati& d, Package& pk) {
     }
 }
 
+// --- Schede persona (K-031) -----------------------------------------------------------------------------------------------
+
+// Lo schema ammette solo i sette nomi dei giorni: un nome che il nucleo non riconosce e' un errore interno, mai un giorno a caso.
+Weekday giorno_persona(const JsonDati& v) {
+    const std::optional<Weekday> g = person_weekday_from(v.get<std::string>());
+    if (!g) throw std::logic_error("giorno delle schede persona non previsto dallo schema");
+    return *g;
+}
+
+std::optional<EscortBy> accompagnatore_di(const JsonDati& o, const char* k) {
+    if (!o.contains(k)) return std::nullopt;
+    const std::string t = o.at(k).get<std::string>();
+    if (t == "committente") return EscortBy::Client;
+    if (t == "famiglia") return EscortBy::Family;
+    if (t == "centro") return EscortBy::Center;
+    if (t == "azienda") return EscortBy::Company;
+    return EscortBy::Other;
+}
+
+void profili_schede_persona(const JsonDati& d, Package& pk) {
+    const Conversione c("profili_schede_persona.json");
+    const auto& v = d.at("profili");
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        const auto& o = v[i];
+        const std::string p = indice("/profili", i);
+        PersonProfile x;
+        x.code = o.at("codice").get<std::string>();
+        x.name = c.testo(o, "nome");
+        x.client = c.ref(o, "committente", p);
+        x.sheet = o.at("foglio").get<std::string>();
+        x.title_rows = o.at("righe_titoli").get<int>();
+        if (o.contains("codici_esterni")) {
+            const auto& e = o.at("codici_esterni");
+            x.ext_system = c.testo(e, "sistema");
+            x.ext_school = c.testo(e, "tipo_scuola");
+            x.ext_place = c.testo(e, "tipo_luogo");
+        }
+        const auto& k = o.at("colonne");
+        PersonProfile::Columns& col = x.cols;
+        col.number = c.testo(k, "numero");
+        col.year = c.testo(k, "anno");
+        col.from = c.testo(k, "dal");
+        col.to = c.testo(k, "al");
+        col.person = c.testo(k, "persona");
+        col.departure = c.testo(k, "partenza");
+        col.arrival = c.testo(k, "arrivo");
+        col.equipped = c.testo(k, "attrezzato");
+        col.escort = c.testo(k, "accompagnatore");
+        col.renew = c.testo(k, "rinnovo");
+        col.companies = c.testo(k, "ditte");
+        for (const auto& [campo, dove] : {std::make_pair("indirizzo_partenza", &x.departure_address), std::make_pair("indirizzo_arrivo", &x.arrival_address)})
+            if (o.contains(campo)) {
+                const auto& a = o.at(campo);
+                *dove = PersonProfileAddress{c.testo(a, "via"), c.testo(a, "via2"), c.testo(a, "citta"), c.testo(a, "valle")};
+            }
+        for (const auto& g : o.at("giorni")) x.days.push_back(PersonProfileDay{g.at("titolo").get<std::string>(), giorno_persona(g.at("giorno"))});
+        x.time_arrival = c.testo(o, "ora_arrivo");
+        x.time_departure = c.testo(o, "ora_partenza");
+        if (o.contains("separatore_ora")) x.time_sep = o.at("separatore_ora").get<std::string>();
+        x.fake_date = c.data_opz(o, "data_finta");
+        if (o.contains("separatore_data")) x.date_sep = o.at("separatore_data").get<std::string>();
+        if (o.contains("anno")) {
+            const auto& a = o.at("anno");
+            x.year_form = a.at("forma").get<std::string>() == "un_anno" ? PersonYearForm::OneYear : PersonYearForm::TwoYears;
+            x.year_sep = c.testo(a, "separatore");
+        }
+        x.true_words = c.testi(o, "parole_vero");
+        x.false_words = c.testi(o, "parole_falso");
+        x.home_words = c.testi(o, "parole_casa");
+        x.escort_by = accompagnatore_di(o, "accompagnatore_di");
+        if (o.contains("separatore_ditte")) x.companies_sep = o.at("separatore_ditte").get<std::string>();
+        x.without_companies = o.at("senza_ditte").get<std::string>() == "nostra" ? TripWho::Ours : TripWho::Undecided;
+        for (const auto& t : c.elenco(o, "ditte")) x.companies.push_back(PersonProfileCompany{t.at("testo").get<std::string>(), t.at("azienda").get<std::string>()});
+        if (o.contains("tipo")) x.kind = tipo_scheda(c, o.at("tipo"));   // particolare: manca a chi non puo' leggerlo
+        x.src = c.src(p);
+        pk.person_profiles.push_back(std::move(x));
+    }
+}
+
+PersonSide lato_persona(const JsonDati& o) {
+    PersonSide s;
+    const std::string tipo = o.at("tipo").get<std::string>();
+    s.kind = tipo == "luogo" ? PersonSideKind::Place : tipo == "testo" ? PersonSideKind::Text : PersonSideKind::Home;
+    s.place = Conversione::testo(o, "luogo");
+    const std::string r = Conversione::testo(o, "riconosciuto");
+    s.match = r == "scuola" ? PersonPlaceMatch::School : r == "codice_esterno" ? PersonPlaceMatch::ExternalCode : r == "nome" ? PersonPlaceMatch::Name : PersonPlaceMatch::Code;
+    s.text = Conversione::testo(o, "testo");   // personale: manca a chi non puo' leggerlo
+    if (o.contains("indirizzo")) {
+        const auto& a = o.at("indirizzo");
+        s.address = PersonAddress{Conversione::testo(a, "via"), Conversione::testo(a, "via2"), Conversione::testo(a, "citta"), Conversione::testo(a, "valle")};
+    }
+    return s;
+}
+
+PersonWho chi_persona(const JsonDati& o, const char* campo) {
+    PersonWho w;
+    const std::string fa = o.at(campo).get<std::string>();
+    w.who = fa == "nostra" ? TripWho::Ours : fa == "altra" ? TripWho::Other : TripWho::Undecided;
+    w.company = Conversione::testo(o, "azienda");
+    w.other = Conversione::testo(o, "nome");
+    return w;
+}
+
+void schede_persona(const JsonDati& d, Package& pk) {
+    const Conversione c("schede_persona.json");
+    pk.has_person_cards = true;
+    pk.persons_last_number = d.at("persone_ultimo_numero").get<int>();
+    pk.person_cards_last_number = d.at("schede_ultimo_numero").get<int>();
+    const auto& persone = d.at("persone");
+    for (std::size_t i = 0; i < persone.size(); ++i) {
+        const auto& o = persone[i];
+        TransportedPerson x;
+        x.code = o.at("codice").get<std::string>();
+        x.name = c.testo(o, "nome");   // personale e legato: manca a chi non puo' leggerlo
+        if (o.contains("unita_a")) x.merged_into = o.at("unita_a").get<std::string>();
+        const auto& n = o.at("nata");
+        x.from_file = n.at("da").get<std::string>() == "file";
+        x.mark = segno_di(c, n);
+        x.user = n.at("utente").get<std::string>();
+        x.src = c.src(indice("/persone", i));
+        pk.transported.push_back(std::move(x));
+    }
+    const auto& decisioni = c.elenco(d, "decisioni");
+    for (std::size_t i = 0; i < decisioni.size(); ++i) {
+        const auto& o = decisioni[i];
+        PersonDecision x;
+        x.person = o.at("persona").get<std::string>();
+        x.other = o.at("altra").get<std::string>();
+        x.same = o.at("stessa").get<bool>();
+        x.mark = segno_di(c, o);
+        x.user = o.at("utente").get<std::string>();
+        x.src = c.src(indice("/decisioni", i));
+        pk.person_decisions.push_back(std::move(x));
+    }
+    const auto& schede = d.at("schede");
+    for (std::size_t i = 0; i < schede.size(); ++i) {
+        const auto& o = schede[i];
+        const std::string p = indice("/schede", i);
+        PersonCard x;
+        x.code = o.at("codice").get<std::string>();
+        x.client = c.ref(o, "committente", p);
+        x.contract = c.ref(o, "contratto", p);
+        if (o.contains("profilo")) x.profile = c.ref(o, "profilo", p);
+        x.number = c.testo(o, "numero");
+        x.year = c.intero(o, "anno").value_or(0);
+        x.person = o.at("persona").get<std::string>();
+        const auto& versioni = o.at("versioni");
+        for (std::size_t j = 0; j < versioni.size(); ++j) {
+            const auto& w = versioni[j];
+            PersonCardVersion y;
+            y.number = w.at("numero").get<int>();
+            y.valid = DateRange{c.data(w.at("dal")), c.data(w.at("al"))};
+            y.previous_end = c.data_opz(w, "al_prima");
+            for (const auto& n : c.elenco(w, "tolte")) y.removed.push_back(n.get<int>());
+            y.origin = w.at("origine").get<std::string>() == "a_mano" ? PersonVersionOrigin::Manual : PersonVersionOrigin::File;
+            const std::string scelta = w.at("scelta").get<std::string>();
+            y.mode = scelta == "presa_in_carico" ? ChoiceMode::TakenInCharge : scelta == "data" ? ChoiceMode::Date : ChoiceMode::Activation;
+            const std::string da = w.at("scelta_da").get<std::string>();
+            y.from = da == "file" ? ChoiceFrom::File : da == "scheda" ? ChoiceFrom::Card : ChoiceFrom::None;
+            y.taken = c.data(w.at("data"));
+            y.reference = w.at("riferimento").get<std::string>();
+            y.user = w.at("utente").get<std::string>();
+            const auto& s = w.at("scheda");
+            PersonCardContent& k = y.content;
+            k.period = DateRange{c.data(s.at("dal")), c.data(s.at("al"))};
+            if (s.contains("rinnovo")) k.renew = s.at("rinnovo").get<bool>();
+            k.direction = s.at("verso").get<std::string>() == "ritorno" ? Direction::Return : Direction::Outbound;
+            k.departure = lato_persona(s.at("partenza"));
+            k.arrival = lato_persona(s.at("arrivo"));
+            for (const auto& g : s.at("giorni"))
+                k.days.push_back(PersonDayTimes{giorno_persona(g.at("giorno")), c.orario_opz(g, "arrivo"), c.orario_opz(g, "partenza")});
+            for (const auto& t : c.elenco(s, "ditte")) {
+                PersonCompany pc;
+                pc.text = t.at("testo").get<std::string>();
+                if (t.contains("azienda")) pc.company = t.at("azienda").get<std::string>();
+                k.companies.push_back(std::move(pc));
+            }
+            k.who = chi_persona(s.at("chi"), "fa");
+            // Dati particolari: mancano a chi non puo' leggerli (o non sono scritti).
+            if (s.contains("attrezzato")) k.equipped = s.at("attrezzato").get<bool>();
+            if (s.contains("accompagnatore")) k.escort = s.at("accompagnatore").get<bool>();
+            k.escort_by = accompagnatore_di(s, "accompagnatore_di");
+            if (s.contains("tipo")) k.kind = tipo_scheda(c, s.at("tipo"));
+            y.src = c.src(indice(p + "/versioni", j));
+            x.versions.push_back(std::move(y));
+        }
+        const auto& orari = c.elenco(o, "orari");
+        for (std::size_t j = 0; j < orari.size(); ++j) {
+            const auto& w = orari[j];
+            PersonTimeChoice y;
+            y.day = giorno_persona(w.at("giorno"));
+            y.from = c.data(w.at("dal"));
+            const std::string st = w.at("stato").get<std::string>();
+            y.state = st == "confermato" ? PersonTimeState::Confirmed : st == "cambiato" ? PersonTimeState::Changed : PersonTimeState::Provisional;
+            y.time = c.orario_opz(w, "orario");
+            y.client_time = c.orario_opz(w, "orario_committente");
+            y.mark = segno_di(c, w);
+            y.user = w.at("utente").get<std::string>();
+            y.src = c.src(indice(p + "/orari", j));
+            x.times.push_back(std::move(y));
+        }
+        const auto& chi = c.elenco(o, "chi_fa");
+        for (std::size_t j = 0; j < chi.size(); ++j) {
+            const auto& w = chi[j];
+            PersonWhoChoice y;
+            y.day = giorno_persona(w.at("giorno"));
+            y.from = c.data(w.at("dal"));
+            y.who = chi_persona(w, "fa");
+            y.client_companies = c.testi(w, "ditte_committente");
+            y.mark = segno_di(c, w);
+            y.user = w.at("utente").get<std::string>();
+            y.src = c.src(indice(p + "/chi_fa", j));
+            x.who.push_back(std::move(y));
+        }
+        x.src = c.src(p);
+        pk.person_cards.push_back(std::move(x));
+    }
+    const auto& sosp = c.elenco(d, "sospensioni");
+    for (std::size_t i = 0; i < sosp.size(); ++i) {
+        const auto& o = sosp[i];
+        PersonSuspension x;
+        const std::string per = o.at("per").get<std::string>();
+        x.target = per == "persona" ? SuspensionTarget::Person : per == "luogo" ? SuspensionTarget::Place : SuspensionTarget::Card;
+        x.code = o.at("codice").get<std::string>();
+        x.range = DateRange{c.data(o.at("dal")), c.data(o.at("al"))};
+        const std::string m = o.at("motivo").get<std::string>();
+        x.reason = m == "chiusura" ? SuspensionReason::Closure : m == "assenza" ? SuspensionReason::Absence : SuspensionReason::Other;
+        x.mark = segno_di(c, o);
+        x.user = o.at("utente").get<std::string>();
+        x.src = c.src(indice("/sospensioni", i));
+        pk.person_suspensions.push_back(std::move(x));
+    }
+    // Le consegne sono un dato particolare: a chi non puo' leggerle restano solo le voci vuote (si contano, known falso).
+    const auto& consegne = c.elenco(d, "consegne");
+    for (std::size_t i = 0; i < consegne.size(); ++i) {
+        const auto& o = consegne[i];
+        DeliveryException x;
+        x.src = c.src(indice("/consegne", i));
+        if (!o.contains("persona") || !o.contains("dal") || !o.contains("al") || !o.contains("verso")) {
+            x.known = false;
+            pk.deliveries.push_back(std::move(x));
+            continue;
+        }
+        x.person = o.at("persona").get<std::string>();
+        x.direction = o.at("verso").get<std::string>() == "ritorno" ? Direction::Return : Direction::Outbound;
+        x.home = o.contains("casa");
+        x.place = c.testo(o, "luogo");
+        x.document = c.testo(o, "documento");
+        x.authorized_by = c.testo(o, "autorizzata_da");   // personale tra i legati: manca a chi non ha i due permessi
+        x.range = DateRange{c.data(o.at("dal")), c.data(o.at("al"))};
+        x.mark = ManualMark{c.testo(o, "riferimento"), o.contains("data") ? c.data(o.at("data")) : 0};
+        x.user = c.testo(o, "utente");
+        pk.deliveries.push_back(std::move(x));
+    }
+    const auto& tolte = c.elenco(d, "tolte");
+    for (std::size_t i = 0; i < tolte.size(); ++i) {
+        const auto& o = tolte[i];
+        RemovedPersonCardVersions x;
+        x.card = o.at("scheda").get<std::string>();
+        for (const auto& n : o.at("versioni")) x.versions.push_back(n.get<int>());
+        x.reference = o.at("riferimento").get<std::string>();
+        x.date = c.data(o.at("data"));
+        x.src = c.src(indice("/tolte", i));
+        pk.removed_person_cards.push_back(std::move(x));
+    }
+}
+
 void converti(const std::string& file, const JsonDati& d, Package& pk) {
     using Funzione = void (*)(const JsonDati&, Package&);
     static const std::vector<std::pair<const char*, Funzione>> conversioni = {
@@ -2717,7 +2985,8 @@ void converti(const std::string& file, const JsonDati& d, Package& pk) {
         {"turni.json", turni}, {"rotazioni.json", rotazioni}, {"servizi_fissi.json", servizi_fissi},
         {"assegnazioni.json", assegnazioni}, {"blocchi.json", blocchi}, {"profili_elenchi.json", profili_elenchi},
         {"elenco_utenti.json", elenco_utenti}, {"profili_schede.json", profili_schede}, {"schede_servizi.json", schede_servizi},
-        {"stradari.json", stradari}, {"giri.json", giri}, {"schede_ditta.json", schede_ditta}};
+        {"stradari.json", stradari}, {"giri.json", giri}, {"schede_ditta.json", schede_ditta},
+        {"profili_schede_persona.json", profili_schede_persona}, {"schede_persona.json", schede_persona}};
     for (const auto& [nome, f] : conversioni)
         if (file == nome) return f(d, pk);
     throw std::logic_error("file del formato senza conversione: " + file);

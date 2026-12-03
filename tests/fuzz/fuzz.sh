@@ -18,7 +18,8 @@
 # sull'ingresso (punti-campi: assegna-punto, conferma-punti, non-frequenta, lo sblocco a voce), scritte poi in una storia di prova (mai un
 # giorno prima della voce nuova cambiato); dal K-028 il file giri.json (limiti dei posti e scelte sui giri: seme in tests/fuzz/semi) tra i
 # bersagli del pacchetto, e le righe di kzero limite-posti e scelta-giro scritte sull'ingresso (giri-campi); dal K-029 le righe delle schede
-# della ditta (ditta-campi) e il file schede_ditta.json.
+# della ditta (ditta-campi) e il file schede_ditta.json; dal K-031 il foglio delle schede persona (persone-righe), le righe dei loro comandi a
+# mano (persone-campi), i file profili_schede_persona.json e schede_persona.json, e le caselle unite nel bersaglio elenco-foglio.
 # Un guasto (memoria, comportamento non definito, risultato incoerente, attesa oltre 10 secondi) ferma il bersaglio:
 # il file che lo provoca resta in <lavoro>/guasti/<bersaglio>/ e lo script esce con 1. Il file va corretto e messo in
 # tests/fuzz/casi/<bersaglio>/ (diventa una prova normale, fuzz.casi.<bersaglio>).
@@ -42,13 +43,14 @@ lavoro="$(cd "$lavoro" && pwd)"
 file_formato=(pacchetto.json aziende.json norme.json luoghi.json tratti.json regolamenti.json festivita.json
   calendari.json scuole.json committenti.json contratti.json gruppi_servizi.json servizi.json corse.json mezzi.json
   rimesse.json tempi_sosta.json persone.json assenze.json fermi.json turni.json rotazioni.json servizi_fissi.json
-  assegnazioni.json blocchi.json profili_schede.json schede_servizi.json elenco_utenti.json stradari.json schede_ditta.json giri.json)
+  assegnazioni.json blocchi.json profili_schede.json schede_servizi.json elenco_utenti.json stradari.json schede_ditta.json giri.json
+  profili_schede_persona.json schede_persona.json)
 if [ $# -gt 0 ]; then
   bersagli=("$@")
 else
   bersagli=()
   for f in "${file_formato[@]}"; do bersagli+=("pacchetto-$f"); done
-  bersagli+=(parametri date-e-orari cassaforte cassaforte-voci registro registro-voci password elenco-archivio elenco-foglio elenco-righe elenco-campi schede-righe punti-campi giri-campi ditta-campi)
+  bersagli+=(parametri date-e-orari cassaforte cassaforte-voci registro registro-voci password elenco-archivio elenco-foglio elenco-righe elenco-campi schede-righe punti-campi giri-campi ditta-campi persone-righe persone-campi)
 fi
 # Semi dei bersagli della cassaforte (K-010, chiavi casuali) e dell'elenco (K-019, file .xlsx costruiti dai testi): preparati a
 # ogni giro da rigioca_fuzz.
@@ -99,13 +101,13 @@ prova_bersaglio() {
       for semi in "$radice/esempi/demo" "$radice/esempi/demo-numeri" "$radice/tests/esempi/k007-demo" "$radice/tests/esempi/k011-orari" \
                   "$radice/tests/esempi/k012-servizi" "$radice/tests/esempi/k021-schede" "$radice/tests/esempi/k023-schede" \
                   "$radice/tests/esempi/k024-schede" "$radice/tests/esempi/k026-schede" "$radice/tests/esempi/k020-elenco" \
-                  "$radice/tests/esempi/k027-punti" "$radice/tests/esempi/k028-posti"; do
+                  "$radice/tests/esempi/k027-punti" "$radice/tests/esempi/k028-posti" "$radice/tests/esempi/k031-persone"; do
         [ -f "$semi/$f" ] && cp "$semi/$f" "$corpus/seme-$(basename "$semi")-$f"
       done
       ;;
     parametri) programma="$build/tests/fuzz_parametri"; cp "$radice/tests/fuzz/semi/parametri/"* "$corpus/" ;;
     date-e-orari) programma="$build/tests/fuzz_date_e_orari"; cp "$radice/tests/fuzz/semi/date-e-orari/"* "$corpus/" ;;
-    elenco-archivio|elenco-foglio|elenco-righe|elenco-campi|schede-righe|punti-campi|giri-campi|ditta-campi)
+    elenco-archivio|elenco-foglio|elenco-righe|elenco-campi|schede-righe|punti-campi|giri-campi|ditta-campi|persone-righe|persone-campi)
       programma="$build/tests/fuzz_elenco"
       ambiente=(KZERO_BERSAGLIO="$b")
       cp "$semi_cassaforte/$b/"* "$corpus/" ;;

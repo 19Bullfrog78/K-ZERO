@@ -1243,6 +1243,9 @@ Code libero(const std::string& base, std::set<Code>& usati) {
 
 }  // namespace
 
+std::optional<Day> card_cell_date(const std::string& text, const std::string& sep, bool date1904) { return data(text, sep, date1904); }
+bool card_text_utf8(const std::string& text) { return utf8_valido(text); }
+
 CardsMerge merge_cards(const Package& p, const CardProfile& pr, const Code& contract, Day taken, const std::string& reference,
                        const DateChoices& choices, const CardsRead& read) {
     CardsMerge out;

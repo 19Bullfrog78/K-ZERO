@@ -95,6 +95,12 @@ enum class Errore {
     SchedaDittaNonAmmessa,   // K-029: una scheda della ditta che non si puo' scrivere o cambiare (kzero nuova-scheda-ditta, cambia-...)
     StatoSchedaNonAmmesso,   // K-029: un passaggio di stato non ammesso (kzero stato-scheda-ditta)
     LegameNonAmmesso,        // K-029: un legame o una scelta non ammessi (kzero lega-scheda-ditta, quale-vale)
+    SchedaPersonaNonTrovata,       // K-031: la scheda persona o la persona del comando non c'e'
+    SchedaPersonaNonAmmessa,       // K-031: una scheda persona che non si puo' scrivere, cambiare o togliere
+    PersonaNonAmmessa,             // K-031: stessa persona, persone diverse, nome, --stessa-persona non ammessi
+    SceltaViaggioNonAmmessa,       // K-031: scelta sull'orario o su chi fa il viaggio non ammessa
+    SospensioneNonAmmessa,         // K-031: sospensione delle schede persona non ammessa
+    ConsegnaNonAmmessa,            // K-031: eccezione alla consegna non ammessa (mai senza documento)
 };
 
 struct DefinizioneErrore {

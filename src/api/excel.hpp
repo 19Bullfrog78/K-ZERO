@@ -37,6 +37,8 @@ struct Limiti {
     std::size_t cella = 2000;                                    // caratteri (byte UTF-8) di una cella
     std::size_t stringhe_condivise = 1000000;                    // testi nella tabella dei testi condivisi
     int profondita = 64;                                         // annidamento degli elementi XML
+    std::size_t unioni = 10000;                                  // K-031: caselle unite (zone) di un foglio
+    std::uint64_t area_unioni = 1000000;                         // K-031: caselle coperte da tutte le zone unite insieme
 };
 
 // I limiti del programma (gli unici: le prove interne ne usano di piu' piccoli solo per provarli).
@@ -60,10 +62,24 @@ struct Riga {
     std::vector<Cella> celle;   // solo le celle con un valore, in ordine di colonna
 };
 
+// K-031: una zona di caselle unite, dalla prima casella (in alto a sinistra) all'ultima (in basso a destra), comprese.
+struct Unione {
+    std::uint32_t riga1 = 0, colonna1 = 0, riga2 = 0, colonna2 = 0;
+    bool contiene(std::uint32_t r, std::uint32_t c) const { return r >= riga1 && r <= riga2 && c >= colonna1 && c <= colonna2; }
+};
+
 struct Foglio {
     std::vector<Riga> righe;    // solo le righe con almeno un valore, in ordine
     bool date1904 = false;      // K-021: la cartella di lavoro conta le date dal 1904 (altrimenti dal 1900)
+    // K-031: le zone di caselle unite (solo con leggi_foglio_con_unioni), in ordine di prima casella; mai sovrapposte. Il valore di una
+    // zona e' quello della sua prima casella e vale per tutte le sue caselle, come le vede chi guarda il foglio; un valore scritto in
+    // un'altra casella della zona (Excel non lo mostra) non conta.
+    std::vector<Unione> unioni;
 };
+
+// K-031: la cella che si vede in (riga, colonna): con le caselle unite, la prima casella della zona che la contiene; altrimenti la
+// cella stessa. nullptr se e' vuota. Una cella dentro una zona, fuori dalla prima casella, non si vede mai.
+const Cella* cella_vista(const Foglio& f, std::uint32_t riga, std::uint32_t colonna);
 
 class ErroreExcel : public std::runtime_error {
 public:
@@ -86,6 +102,7 @@ public:
         TroppeColonne,
         TroppiTesti,       // tabella dei testi condivisi oltre il limite
         CellaRotta,        // riferimento di cella o indice di un testo condiviso sbagliato, cella ripetuta
+        TroppeUnioni,      // K-031: troppe zone di caselle unite, o troppe caselle coperte
     };
     ErroreExcel(Motivo m, const std::string& messaggio) : std::runtime_error(messaggio), motivo(m) {}
     Motivo motivo;
@@ -93,6 +110,10 @@ public:
 
 // Legge il foglio "nome_foglio" (vuoto = il primo della cartella di lavoro) dal contenuto di un file .xlsx. Lancia ErroreExcel.
 Foglio leggi_foglio(std::string_view file, const std::string& nome_foglio, const Limiti& l = limiti());
+// K-031: come leggi_foglio, e in piu' le caselle unite del foglio (<mergeCells>): una zona scritta male, fuori dai limiti delle righe e
+// delle colonne o sovrapposta a un'altra e' una cella rotta (CellaRotta); oltre il numero o l'area massimi, TroppeColonne o TroppeRighe
+// non bastano a dirlo: Motivo::TroppeUnioni. Le schede persona la usano; l'elenco e le schede dei giri no (le loro uscite non cambiano).
+Foglio leggi_foglio_con_unioni(std::string_view file, const std::string& nome_foglio, const Limiti& l = limiti());
 
 // Le parti di un archivio ZIP in memoria, con i controlli e i limiti di sopra (per le prove e il fuzzing dell'archivio).
 // nomi = le parti da decomprimere (le altre non si toccano); restituisce il contenuto nello stesso ordine ("" se manca e
@@ -104,7 +125,7 @@ std::vector<std::string> parti_dell_archivio(std::string_view file, const std::v
 std::vector<std::string> nomi_delle_parti(std::string_view file, const Limiti& l = limiti());
 
 // Il foglio da una parte XML gia' decompressa e dalla tabella dei testi condivisi (per le prove e il fuzzing dell'XML).
-Foglio foglio_da_xml(std::string_view xml, const std::vector<std::string>& condivisi, const Limiti& l = limiti());
+Foglio foglio_da_xml(std::string_view xml, const std::vector<std::string>& condivisi, const Limiti& l = limiti(), bool unioni = false);
 std::vector<std::string> testi_condivisi_da_xml(std::string_view xml, const Limiti& l = limiti());
 
 // Decodifica le sequenze "_xHHHH_" dei testi del formato (es. "_x000D_" = a capo).

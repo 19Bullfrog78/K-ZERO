@@ -173,7 +173,9 @@ allo stesso modo i punti degli utenti (`kzero assegna-punto`, le righe pronte di
 `kzero non-frequenta` e chi ha detto uno sblocco a voce (`kzero sblocco --a-voce`), con la stessa lettura e gli stessi limiti (K-ERR-050) e
 il loro bersaglio di fuzzing (`punti-campi`); dal K-028 i posti e la nota di `kzero limite-posti`, la strada e il mezzo di `kzero
 scelta-giro` (bersaglio `giri-campi`); dal K-029 i valori delle schede della ditta (`kzero nuova-scheda-ditta`, `cambia-scheda-ditta`,
-`stato-scheda-ditta`, `quale-vale`: bersaglio `ditta-campi`). Resta
+`stato-scheda-ditta`, `quale-vale`: bersaglio `ditta-campi`); dal K-031 i valori dei comandi delle schede persona (`kzero
+nuova-scheda-persona`, `cambia-scheda-persona`, `cambia-persona`, `orario-persona`, `chi-fa-viaggio`, `sospendi-schede-persona`,
+`consegna-persona`: bersaglio `persone-campi`). Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -469,6 +471,16 @@ non ha una password; non protegge da tutto. Detto onestamente:
   chi ne ha diritto (il committente) e non conservarlo altrove. Senza il parametro solo i numeri. (2) "A chi" e' nella cassaforte, ma chi
   lo scrive in un altro campo comune (es. il riferimento: "mail a Rossi") lo lascia nel file normale: l'avviso sui nomi liberi (K-CTR-136)
   lo dice. (3) Il codice dell'utente di K-Zero che scrive stati, legami e scelte resta nel file, come per il K-028: codici senza nomi.
+- **Le schede persona** (K-031). Una scheda persona dice che quella persona ha bisogno di un trasporto speciale (di solito una disabilita'):
+  per questo **ogni persona e ogni scheda sono legate** (D3): il nome, i testi e gli indirizzi dei lati stanno nella sezione dei legati
+  della cassaforte e si vedono solo con i dati personali e particolari insieme (permessi e parametri); attrezzato, accompagnatore, di chi,
+  il tipo e le eccezioni alla consegna sono particolari. Scrivere vuole tutti e due i permessi. Nei messaggi dei controlli solo i codici.
+  Le Note del file non si leggono mai. **Rischi che restano**: (1) chi ha il file normale e conosce gia' la persona puo' ricavare dal codice
+  giorni, ore e centro (codici e orari sono comuni), lo stesso rischio, accettato, dei punti del K-027; (2) l'eccezione alla consegna dice
+  che una persona (spesso un minore o una persona con disabilita') puo' scendere da sola in un luogo: e' particolare, mai nelle uscite di
+  base, e vale solo con il documento e fino alla sua fine; (3) il file Excel del committente resta in chiaro sul PC dove e' arrivato: va
+  cancellato dopo la lettura (del file il programma tiene solo l'impronta, mai il nome); (4) il riferimento e' un testo comune: "mail della
+  mamma" va bene, il nome no (l'avviso sui nomi liberi, K-CTR-136, lo vede).
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

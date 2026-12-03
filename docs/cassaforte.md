@@ -59,6 +59,10 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
   valori (posti, nota, strada, mezzo) dall'ingresso standard dopo la password; la voce del registro ha il comando e il livello, mai i valori.
   `kzero posti-liberi` legge con i permessi che l'utente ha (i nomi solo entro quelli, i conteggi sempre; l'avviso K-CTR-199, particolare,
   solo con i dati particolari).
+- **Schede persona** (K-031): `kzero leggi-schede-persona` e i comandi a mano delle schede persona scrivono `schede_persona.json` nella
+  cassaforte con la stessa scrittura dei comandi dell'elenco (`elenco::permessi`, `elenco::scrivi`), solo per chi ha i dati personali e
+  particolari, con l'anteprima senza `--scrivi`; i valori dall'ingresso standard dopo la password, mai dagli argomenti; del file Excel si
+  tiene solo l'impronta. `kzero schede-persona` legge con i permessi che l'utente ha (nomi e case solo con tutti e due).
 - **Utenti**: `kzero aggiungi-utente`, `kzero togli-utente`, `kzero password` (la propria, o una nuova per un altro con
   `--per-utente`); **conservazione**: `kzero conservazione`; **cancellazione**: `kzero cancella`; **vedere**:
   `kzero cassaforte` (utenti, permessi, conteggi) e `kzero registro`.
@@ -122,6 +126,10 @@ Una regola sola, ricavata dalle marcature degli schemi (`x-kzero-classe`, src/ap
   schede, numeri, date, riferimenti e il codice dell'utente di K-Zero che ha scritto la scelta (D4). Il resoconto dei posti liberi conta le
   persone a bordo senza mai un nome (i nomi solo con `--includi-dati-personali`, entro i permessi), e di un'altra scheda a bordo dice solo il
   codice e quante persone, mai il tipo (particolare);
+- (K-031) le **schede persona** (`schede_persona.json`): ogni persona e ogni scheda sono legate (D3: la scheda dice la disabilita'), quindi
+  il nome, i testi e gli indirizzi dei lati e chi ha autorizzato un'eccezione alla consegna stanno sempre tra i **legati**; attrezzato,
+  accompagnatore, di chi, il tipo e le eccezioni alla consegna tra i particolari. Codici, luoghi riconosciuti, giorni, ore, ditte, scelte e
+  sospensioni sono comuni (una prova controlla che nel file normale non resti nessun nome, via o testo);
 - per la stessa ragione **un campo personale dentro un dato particolare** va tra i legati (regola ricavata dagli schemi, K-011
   aggiunta 2): oggi motivo e chi della dichiarazione del modo delle corse (dato particolare). Chi ha solo i particolari
   riceve la dichiarazione senza motivo e chi; chi ha solo i personali non la riceve. Un elemento marcato intero non puo'

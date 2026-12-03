@@ -118,6 +118,21 @@ enum class Check {
     CompanyCardsInvalid,       // schede_ditta.json incoerente (K-CTR-202)
     CompanyCardMaybeLink,      // copia accettata senza legame negli stessi giorni del suo originale (K-CTR-203)
     CompanyCardLinkVoid,       // legame con una scheda del committente che non c'e' piu' (K-CTR-204)
+    // Schede persona (K-031, schede_persona.hpp).
+    PersonCardRowStopped,      // riga del file che non si legge (K-CTR-205, solo lettura)
+    PersonCardExpired,         // scheda che finisce prima del periodo, senza un'altra che continua (K-CTR-206)
+    PersonTripsUndecided,      // viaggi da decidere (K-CTR-207)
+    PersonTimesProvisional,    // viaggi nostri con l'orario provvisorio (K-CTR-208)
+    PersonClientChanged,       // il committente ha cambiato orario o ditte dopo la scelta (K-CTR-209)
+    PersonMaybeSame,           // stessa persona? (K-CTR-210)
+    PersonDeliveryEnding,      // eccezione di consegna che finisce prima del periodo (K-CTR-211, particolare)
+    PersonCardNoOurs,          // scheda senza nessun viaggio nostro (K-CTR-212)
+    PersonSideUnrecognized,    // partenza o arrivo rimasti testo (K-CTR-213, solo lettura)
+    PersonCardsInvalid,        // schede_persona.json incoerente (K-CTR-214)
+    PersonNameDiffers,         // il nome sulla scheda e' diverso da quello della persona (K-CTR-215, solo lettura)
+    PersonManualKept,          // modifica a mano e file (K-CTR-216, solo lettura)
+    PersonChoiceVoid,          // scelta su un viaggio che la scheda non ha piu' (K-CTR-217)
+    PersonProfileInvalid,      // profilo delle schede persona incoerente (K-CTR-218)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

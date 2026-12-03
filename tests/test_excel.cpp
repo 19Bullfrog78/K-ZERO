@@ -44,7 +44,7 @@ const Cella* cella(const Foglio& f, std::uint32_t riga, std::uint32_t colonna) {
 }
 
 x::Archivio con_foglio_xml(const std::string& foglio_xml) {
-    std::vector<x::Parte> p = x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}});
+    std::vector<x::Parte> p = x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}});
     for (x::Parte& q : p)
         if (q.nome == "xl/worksheets/sheet1.xml") q.dati = foglio_xml;
     return x::Archivio{p, 0};
@@ -71,7 +71,7 @@ TEST(Excel, FoglioNormale) {
 }
 
 TEST(Excel, TestiInLineaFormuleEEscape) {
-    x::Foglio g{"Elenco", {{"A_x000D_B", "=CONCATENA(X)|valore salvato"}, {"x&y <z>"}}, true};
+    x::Foglio g{"Elenco", {{"A_x000D_B", "=CONCATENA(X)|valore salvato"}, {"x&y <z>"}}, true, {}};
     const Foglio s = leggi_foglio(x::file_xlsx(std::vector<x::Foglio>{g}), "elenco");   // il nome del foglio senza maiuscole
     EXPECT_EQ(testo(s, 1, 1), "A\rB");
     EXPECT_EQ(testo(s, 1, 2), "valore salvato");   // la formula non si calcola: solo il valore salvato
@@ -82,7 +82,7 @@ TEST(Excel, TestiInLineaFormuleEEscape) {
 }
 
 TEST(Excel, FoglioScelto) {
-    const std::string f = x::file_xlsx(std::vector<x::Foglio>{x::Foglio{"Primo", {{"uno"}}, false}, x::Foglio{"Secondo", {{"due"}}, false}});
+    const std::string f = x::file_xlsx(std::vector<x::Foglio>{x::Foglio{"Primo", {{"uno"}}, false, {}}, x::Foglio{"Secondo", {{"due"}}, false, {}}});
     EXPECT_EQ(testo(leggi_foglio(f, ""), 1, 1), "uno");
     EXPECT_EQ(testo(leggi_foglio(f, "SECONDO"), 1, 1), "due");
     EXPECT_EQ(motivo_di(f, limiti(), "Terzo"), Motivo::FoglioMancante);
@@ -99,7 +99,7 @@ TEST(Excel, ArchivioTroncatoORovinato) {
     for (std::size_t n : {f.size() / 2, f.size() - 10, std::size_t{30}}) EXPECT_EQ(motivo_di(f.substr(0, n)), Motivo::ArchivioRotto) << n;
     // Impronta sbagliata e dimensione dichiarata diversa da quella vera: la parte non si usa.
     for (int caso = 0; caso < 2; ++caso) {
-        x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+        x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
         for (x::Parte& p : a.parti)
             if (p.nome == "xl/worksheets/sheet1.xml") {
                 if (caso == 0) p.crc_sbagliato = true;
@@ -114,7 +114,7 @@ TEST(Excel, ArchivioTroncatoORovinato) {
 // K-Zero che controlla prima la posizione. Con il sanitizer questa prova si ferma se torna il problema.
 TEST(Excel, ParteOltreLaFineDelFile) {
     for (std::uint32_t oltre : {100000u, 0x7FFFFFF0u, 0xFFFFFF00u}) {
-        x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+        x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
         for (x::Parte& p : a.parti)
             if (p.nome == "xl/worksheets/sheet1.xml") p.posizione_in_piu = oltre;
         EXPECT_EQ(motivo_di(a.scrivi()), Motivo::ArchivioRotto) << oltre;
@@ -122,17 +122,17 @@ TEST(Excel, ParteOltreLaFineDelFile) {
 }
 
 TEST(Excel, CifratoPiuDischiNomiRipetutiCompressione) {
-    x::Archivio cifrato{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+    x::Archivio cifrato{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
     cifrato.parti[2].bit_in_piu = 1;
     EXPECT_EQ(motivo_di(cifrato.scrivi()), Motivo::Cifrato);
-    x::Archivio dischi{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 1};
+    x::Archivio dischi{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 1};
     EXPECT_EQ(motivo_di(dischi.scrivi()), Motivo::PiuDischi);
-    x::Archivio ripetuti{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+    x::Archivio ripetuti{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
     x::Parte doppia = ripetuti.parti[2];
     doppia.nome = "XL/Worksheets/Sheet1.xml";   // lo stesso nome: il formato non distingue le maiuscole
     ripetuti.parti.push_back(doppia);
     EXPECT_EQ(motivo_di(ripetuti.scrivi()), Motivo::NomiRipetuti);
-    x::Archivio bzip{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+    x::Archivio bzip{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
     bzip.parti[2].metodo = 12;
     bzip.parti[2].compressi = "qualcosa";
     bzip.parti[2].veri = 8;
@@ -141,7 +141,7 @@ TEST(Excel, CifratoPiuDischiNomiRipetutiCompressione) {
 
 // Bomba: circa 1.000 byte veri per byte compresso. Con i limiti del programma: oltre 1 MB vero, il rapporto 200 la ferma.
 TEST(Excel, BombaDiCompressione) {
-    x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+    x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
     for (x::Parte& p : a.parti)
         if (p.nome == "xl/worksheets/sheet1.xml") {
             p.compressi = x::deflate_bomba('a', 20000);   // 5,16 MB veri da circa 5 KB
@@ -164,7 +164,7 @@ TEST(Excel, LimitiSuiByteVeri) {
     Limiti l;
     l.decompresso_parte = 1024 * 1024;
     l.rapporto_compressione = 1000000;
-    x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+    x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
     for (x::Parte& p : a.parti)
         if (p.nome == "xl/worksheets/sheet1.xml") {
             p.compressi = x::deflate_bomba('a', 10000);   // 2,58 MB veri, dichiarati
@@ -189,7 +189,7 @@ TEST(Excel, LimitiSuiByteVeri) {
 
 // Con i limiti del programma: una parte di oltre 100 MB veri si ferma (qui anche come bomba: tutte e due le difese).
 TEST(Excel, ParteOltreIlMassimoDelProgramma) {
-    x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+    x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
     for (x::Parte& p : a.parti)
         if (p.nome == "xl/worksheets/sheet1.xml") {
             p.compressi = x::deflate_bomba('a', 410000);   // 101 MB veri da circa 100 KB
@@ -228,7 +228,7 @@ TEST(Excel, XmlMalformato) {
 
 TEST(Excel, PartiMancanti) {
     for (const char* togli : {"_rels/.rels", "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/sharedStrings.xml"}) {
-        x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false}}), 0};
+        x::Archivio a{x::parti_xlsx({x::Foglio{"Foglio1", {{"a"}}, false, {}}}), 0};
         a.parti.erase(std::remove_if(a.parti.begin(), a.parti.end(), [&](const x::Parte& p) { return p.nome == togli; }), a.parti.end());
         EXPECT_EQ(motivo_di(a.scrivi()), Motivo::ParteMancante) << togli;
     }

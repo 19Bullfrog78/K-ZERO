@@ -1,0 +1,531 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - scheda_persona, versione 1",
+  "description": "Uscita dei comandi a mano delle schede persona (K-031: kzero nuova-scheda-persona, cambia-scheda-persona, togli-scheda-persona, stessa-persona, cambia-persona, orario-persona, chi-fa-viaggio, sospendi-schede-persona, consegna-persona) con --formato json: cosa e' stato scritto (anteprima senza --scrivi): la scheda e la versione, da quando vale, la persona, cosa cambia, le versioni tolte, le scelte per giorno (con l'orario del committente di quel momento), la sospensione, l'eccezione alla consegna (dato particolare: si vede solo con i dati particolari), gli avvisi delle schede e delle persone toccate, la cassaforte. I nomi solo con i dati personali e particolari insieme (nomi_mostrati).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "utente",
+    "azione",
+    "scritto",
+    "riferimento",
+    "data",
+    "scheda",
+    "versione",
+    "valida",
+    "persona",
+    "persona_nuova",
+    "nome",
+    "altra",
+    "nome_altra",
+    "nomi_mostrati",
+    "cosa_cambia",
+    "versioni_tolte",
+    "scheda_tolta",
+    "versione_ripresa",
+    "schede_spostate",
+    "sospensioni_tolte",
+    "giorni",
+    "sospensione",
+    "consegna",
+    "consegna_riservata",
+    "problemi",
+    "problemi_riservati",
+    "avvisi",
+    "cassaforte"
+  ],
+  "properties": {
+    "schema": {
+      "const": "scheda_persona"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "enum": [
+        "cambia-persona",
+        "cambia-scheda-persona",
+        "chi-fa-viaggio",
+        "consegna-persona",
+        "nuova-scheda-persona",
+        "orario-persona",
+        "sospendi-schede-persona",
+        "stessa-persona",
+        "togli-scheda-persona"
+      ]
+    },
+    "utente": {
+      "type": "string"
+    },
+    "azione": {
+      "enum": [
+        "nuova",
+        "cambia",
+        "togli",
+        "stessa_persona",
+        "persone_diverse",
+        "cambia_persona",
+        "orario",
+        "orario_tolto",
+        "chi_fa",
+        "chi_fa_tolto",
+        "sospensione",
+        "sospensione_tolta",
+        "consegna",
+        "consegna_tolta"
+      ]
+    },
+    "scritto": {
+      "type": "boolean"
+    },
+    "riferimento": {
+      "type": "string"
+    },
+    "data": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "scheda": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^SP-[0-9]{6}$"
+        }
+      ]
+    },
+    "versione": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ]
+    },
+    "valida": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dal",
+            "al"
+          ],
+          "properties": {
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        }
+      ]
+    },
+    "persona": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^PT-[0-9]{6}$"
+        }
+      ]
+    },
+    "persona_nuova": {
+      "type": "boolean"
+    },
+    "nome": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "altra": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^PT-[0-9]{6}$"
+        }
+      ]
+    },
+    "nome_altra": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "nomi_mostrati": {
+      "type": "boolean"
+    },
+    "cosa_cambia": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "versioni_tolte": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "scheda_tolta": {
+      "type": "boolean"
+    },
+    "versione_ripresa": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "versione",
+            "al"
+          ],
+          "properties": {
+            "versione": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        }
+      ]
+    },
+    "schede_spostate": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^SP-[0-9]{6}$"
+      }
+    },
+    "sospensioni_tolte": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "giorni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "giorno",
+          "orario_committente",
+          "stato",
+          "orario",
+          "chi"
+        ],
+        "properties": {
+          "giorno": {
+            "enum": [
+              "lunedi",
+              "martedi",
+              "mercoledi",
+              "giovedi",
+              "venerdi",
+              "sabato",
+              "domenica"
+            ]
+          },
+          "orario_committente": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+              }
+            ]
+          },
+          "stato": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "provvisorio",
+                  "confermato",
+                  "cambiato"
+                ]
+              }
+            ]
+          },
+          "orario": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+              }
+            ]
+          },
+          "chi": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fa",
+                  "azienda",
+                  "nome"
+                ],
+                "properties": {
+                  "fa": {
+                    "enum": [
+                      "nostra",
+                      "altra",
+                      "da_decidere"
+                    ]
+                  },
+                  "azienda": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "nome": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "sospensione": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "per",
+            "codice",
+            "dal",
+            "al",
+            "motivo"
+          ],
+          "properties": {
+            "per": {
+              "enum": [
+                "scheda",
+                "persona",
+                "luogo"
+              ]
+            },
+            "codice": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            },
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "motivo": {
+              "enum": [
+                "chiusura",
+                "assenza",
+                "altro"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "consegna": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verso",
+            "casa",
+            "luogo",
+            "documento",
+            "autorizzata_da",
+            "dal",
+            "al"
+          ],
+          "properties": {
+            "verso": {
+              "enum": [
+                "andata",
+                "ritorno"
+              ]
+            },
+            "casa": {
+              "type": "boolean"
+            },
+            "luogo": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                }
+              ]
+            },
+            "documento": {
+              "type": "string"
+            },
+            "autorizzata_da": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        }
+      ]
+    },
+    "consegna_riservata": {
+      "type": "boolean"
+    },
+    "problemi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "livello",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string",
+            "pattern": "^K-CTR-[0-9]{3}$"
+          },
+          "livello": {
+            "enum": [
+              "errore",
+              "avviso"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "problemi_riservati": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "avvisi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cassaforte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "generazione",
+        "voci_registro"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generazione": {
+          "type": "integer"
+        },
+        "voci_registro": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

@@ -539,6 +539,109 @@ void aggiungi_punti(std::vector<DefinizioneControllo>& c) {
                   "Nello stradario dell'azienda {azienda} i civici di una riga (dal {dal} al {al}) finiscono prima di cominciare."}});
 }
 
+// K-031: le schede persona (schede_persona.json e i loro profili). Nessun nome nei messaggi (solo i codici PT e SP): il nome di una persona
+// con la sua scheda direbbe la disabilita' (D3). Lo stesso nome (210) e il nome diverso (215) rivelano un dato personale; l'eccezione di
+// consegna (211) un dato particolare.
+void aggiungi_schede_persona(std::vector<DefinizioneControllo>& c) {
+    const Livello E = Livello::Errore, A = Livello::Avviso;
+    const Classe N = Classe::Comune, PE = Classe::Personale, PA = Classe::Particolare;
+    const std::string dove = "Riga {riga} del file (scheda {scheda}): ";
+    const std::string col = " (colonna \"{colonna}\")";
+    const std::string ferma = ": la riga si ferma (le altre del file vanno avanti). Correggere il file, o il comando, e rileggere.";
+    c.push_back({Check::PersonCardRowStopped, "K-CTR-205", E, N, "Riga della scheda persona che non si legge",
+                 {dove + "una cella" + col + " ha un errore di Excel, e' troppo lunga o non si legge" + ferma,
+                  dove + "il Numero" + col + " e' vuoto" + ferma,
+                  dove + "l'anno" + col + " e' vuoto o non ha la forma del profilo" + ferma,
+                  dove + "la persona" + col + " e' vuota" + ferma,
+                  dove + "la data" + col + " e' vuota o scritta male" + ferma,
+                  dove + "l'Al" + col + " e' prima del Dal" + ferma,
+                  dove + "il periodo esce dagli anni della scheda" + col + ferma,
+                  dove + "non si capisce il verso: la casa (cella vuota o parola della casa del profilo) deve stare in partenza o in arrivo, "
+                         "non in tutte e due ne' in nessuna" + col + ferma,
+                  dove + "l'ora" + col + " e' scritta male" + ferma,
+                  dove + "l'ora" + col + " ha una data diversa dalla data finta del profilo" + ferma,
+                  dove + "un giorno ha un'ora, ma non quella di riferimento" + col + " (l'arrivo all'andata, la partenza al ritorno)" + ferma,
+                  dove + "nessun giorno ha un'ora" + ferma,
+                  dove + "la casella si/no" + col + " non e' vero/falso ne' una parola del profilo" + ferma,
+                  dove + "tra due separatori delle ditte" + col + " non c'e' niente" + ferma,
+                  dove + "lo stesso Numero, con lo stesso anno, e' su piu' righe del file: non si sa quale sia" + ferma,
+                  dove + "la scheda c'e' gia' ({codice}) con un altro contratto ({contratto})" + ferma,
+                  dove + "il Dal ({dal}) e' prima della presa in carico ({presa_in_carico}) e il programma non sceglie da quando vale. "
+                         "Scelte: --validita attivazione, --validita presa-in-carico o una data; per questa scheda sola --validita-scheda con il "
+                         "Numero, un uguale e la scelta" + ferma,
+                  dove + "la data scelta ({scelta}) e' prima del Dal ({dal})" + ferma,
+                  dove + "la data scelta ({scelta}) e' dopo l'Al ({al})" + ferma,
+                  dove + "la versione nuova, o quella di prima accorciata, non avrebbe nessun giorno: scegliere un'altra data o togliere la "
+                         "versione di prima (kzero togli-scheda-persona)" + ferma,
+                  dove + "--stessa-persona la lega alla scheda {altra} del file, che si e' fermata" + ferma}});
+    c.push_back({Check::PersonCardExpired, "K-CTR-206", A, N, "Scheda persona che finisce prima del periodo",
+                 {"La scheda persona {scheda} finisce il {fine}, prima della fine del periodo del pacchetto, e nessun'altra scheda della stessa "
+                  "persona continua quel verso: forse serve la scheda nuova del committente.",
+                  "La scheda persona {scheda} finisce il {fine}, prima della fine del periodo del pacchetto, e nessun'altra scheda della stessa "
+                  "persona continua quel verso; la scheda dice che si rinnova ogni anno: aspettare la scheda nuova del committente e rileggere "
+                  "il file."}});
+    c.push_back({Check::PersonTripsUndecided, "K-CTR-207", A, N, "Viaggi da decidere",
+                 {"Scheda persona {scheda}: {viaggi:# viaggio da decidere|# viaggi da decidere} nel periodo (il primo il {primo}; giorni: "
+                  "{giorni}): chi fa il viaggio? Il file non lo dice (kzero chi-fa-viaggio)."}});
+    c.push_back({Check::PersonTimesProvisional, "K-CTR-208", A, N, "Orari provvisori dei nostri viaggi",
+                 {"Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} della nostra ditta con l'orario ancora provvisorio (il primo il "
+                  "{primo}; giorni: {giorni}): confermarlo o cambiarlo (kzero orario-persona)."}});
+    c.push_back({Check::PersonClientChanged, "K-CTR-209", A, N, "Il committente ha cambiato dopo la scelta della ditta",
+                 {"Scheda persona {scheda}: il committente ha cambiato l'orario di riferimento dopo la scelta della ditta (dal {primo}; giorni: "
+                  "{giorni}). La scelta resta finche' una persona non sceglie di nuovo (kzero orario-persona).",
+                  "Scheda persona {scheda}: il committente ha cambiato le ditte dopo la scelta su chi fa il viaggio (dal {primo}; giorni: "
+                  "{giorni}). La scelta resta finche' una persona non sceglie di nuovo (kzero chi-fa-viaggio)."}});
+    c.push_back({Check::PersonMaybeSame, "K-CTR-210", A, PE, "Stessa persona?",
+                 {"Le persone {persona} e {altra} hanno lo stesso nome: sono la stessa persona? Il programma non le unisce mai da solo "
+                  "(kzero stessa-persona; con --no se sono due persone diverse).",
+                  "Le persone {persona} e {altra} hanno nomi molto simili: forse sono la stessa persona? Il programma non le unisce mai da solo "
+                  "(kzero stessa-persona; con --no se sono due persone diverse)."}});
+    c.push_back({Check::PersonDeliveryEnding, "K-CTR-211", A, PA, "Eccezione alla consegna che finisce prima del periodo",
+                 {"L'eccezione alla consegna della persona {persona} finisce il {fine}, prima della fine del periodo del pacchetto: dopo torna "
+                  "la consegna a un responsabile (kzero consegna-persona per rinnovarla, con il documento)."}});
+    c.push_back({Check::PersonCardNoOurs, "K-CTR-212", A, N, "Scheda persona senza viaggi nostri",
+                 {"Scheda persona {scheda}: nel periodo nessun viaggio e' della nostra ditta (li fa un'altra ditta): non entra nei nostri conti. "
+                  "Resta visibile."}});
+    c.push_back({Check::PersonSideUnrecognized, "K-CTR-213", A, N, "Partenza o arrivo non riconosciuti",
+                 {"Scheda {scheda}: la partenza non e' un luogo del pacchetto (nessuna scuola, centro o luogo pubblico con quel codice o quel "
+                  "nome, o piu' di uno): resta il testo del file (dato personale). La riga non si ferma.",
+                  "Scheda {scheda}: l'arrivo non e' un luogo del pacchetto (nessuna scuola, centro o luogo pubblico con quel codice o quel nome, "
+                  "o piu' di uno): resta il testo del file (dato personale). La riga non si ferma.",
+                  "Scheda {scheda}: ne' la partenza ne' l'arrivo sono luoghi del pacchetto: restano i testi del file (dati personali). La riga "
+                  "non si ferma."}});
+    const std::string comandi = " Il file lo scrivono i comandi delle schede persona: va rimesso com'era.";
+    c.push_back({Check::PersonCardsInvalid, "K-CTR-214", E, N, "Schede persona incoerenti",
+                 {"Il codice {codice} e' ripetuto, non ha la forma PT-000001 o SP-000001, o e' oltre l'ultimo numero dato." + comandi,
+                  "La scheda persona {codice} rimanda a una persona che non c'e' o che e' stata unita a un'altra." + comandi,
+                  "La scheda persona {codice}: la versione {versione} non torna (periodo, giorni, ore, verso, luoghi o ditte)." + comandi,
+                  "La scheda persona {codice}: due scelte per il {giorno} con lo stesso giorno di inizio, o una scelta che non torna." + comandi,
+                  "La sospensione per {codice}: quello che sospende non c'e', o il periodo e' rovesciato." + comandi,
+                  "L'eccezione alla consegna della persona {codice}: la persona o il luogo non ci sono, il periodo e' rovesciato, o manca il "
+                  "documento o chi l'ha autorizzata." + comandi,
+                  "La decisione sulla persona {codice}: una delle due persone non c'e', o sono la stessa." + comandi,
+                  "La scheda persona {codice}: il contratto non c'e' o e' di un altro committente." + comandi,
+                  "La scheda persona {codice}: un'altra scheda ha lo stesso committente, lo stesso Numero e lo stesso anno." + comandi,
+                  "La persona {codice} e' unita a una persona che non c'e', a se stessa o in un giro." + comandi}});
+    c.push_back({Check::PersonNameDiffers, "K-CTR-215", A, PE, "Nome diverso da quello della persona",
+                 {"Scheda {scheda}: il nome scritto nel file e' diverso da quello della persona {persona}. La persona non cambia da sola: "
+                  "se va corretto, kzero cambia-persona."}});
+    c.push_back({Check::PersonManualKept, "K-CTR-216", A, N, "Modifica a mano e file del committente",
+                 {"Scheda {scheda} ({codice}): il file e' uguale a quello di prima della modifica a mano: la modifica a mano (versione "
+                  "{versione}) resta. Il committente non l'ha ancora fatta sua.",
+                  "Scheda {scheda} ({codice}): il committente ha cambiato la scheda dopo la modifica a mano: vale la versione nuova del file "
+                  "({versione}); la modifica a mano resta nella storia."}});
+    c.push_back({Check::PersonChoiceVoid, "K-CTR-217", A, N, "Scelta su un viaggio che la scheda non ha piu'",
+                 {"Scheda persona {scheda}: la scelta sull'orario del {giorno} (dal {dal}) riguarda un viaggio che la scheda non ha piu'.",
+                  "Scheda persona {scheda}: la scelta su chi fa il viaggio del {giorno} (dal {dal}) riguarda un viaggio che la scheda non ha "
+                  "piu'."}});
+    c.push_back({Check::PersonProfileInvalid, "K-CTR-218", E, N, "Profilo delle schede persona che non torna",
+                 {"Il profilo delle schede persona {profilo} c'e' due volte.",
+                  "Il profilo delle schede persona {profilo}: il committente {committente} non c'e'.",
+                  "Il profilo delle schede persona {profilo}: l'azienda {azienda} della tabella delle ditte non c'e'.",
+                  "Il profilo delle schede persona {profilo}: lo stesso giorno e' scritto due volte, o due colonne hanno lo stesso titolo "
+                  "(\"{titolo}\")."}});
+}
+
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
 // codici degli utenti), tranne la scheda attrezzata (K-CTR-199: dato particolare). Il programma non sceglie mai una strada e non cambia
 // mai la scheda: le scelte le scrive una persona (kzero scelta-giro).
@@ -1284,7 +1387,9 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
               "Il pacchetto e' di livello \"solo numeri\": il committente privato {committente} ha una nota scritta a mano, ammessa "
               "solo nel livello \"completo\".",
               "Il pacchetto e' di livello \"solo numeri\": c'e' l'elenco utenti del committente {committente} ({utenti} utenti uno "
-              "per uno, con nome e casa), ammesso solo nel livello \"completo\"."},
+              "per uno, con nome e casa), ammesso solo nel livello \"completo\".",
+              "Il pacchetto e' di livello \"solo numeri\": ci sono le schede persona ({persone} persone una per una), ammesse solo nel "
+              "livello \"completo\"."},
              {{2, PE}, {3, PE}, {4, PE}, {8, PE}, {9, PE}}},
             {Check::NegativeOnBoard, "K-CTR-020", E, N, "Persone a bordo sotto zero",
              {"Nella corsa {corsa} le persone del gruppo {gruppo} che scendono ({scendono}) sono piu' di quelle a bordo "
@@ -1672,6 +1777,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_punti(c);
         aggiungi_posti(c);
         aggiungi_schede_ditta(c);
+        aggiungi_schede_persona(c);
         // Controlli che usano dati personali o particolari per giudicare altro (K-010, "non verificato" per chi non li puo'
         // aprire). P = personali, Q = particolari.
         struct Richiede {
@@ -1696,6 +1802,11 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::CardDisabledMismatch, Q},
             // K-028: la casella "Attrezzato" della copia della scheda (dato particolare).
             {Check::SeatsWheelchairs, Q},
+            // K-031: i nomi delle persone delle schede (personali e legati: tutti e due i permessi) e le eccezioni alla consegna
+            // (particolari).
+            {Check::PersonMaybeSame, PQ},
+            {Check::PersonNameDiffers, PQ},
+            {Check::PersonDeliveryEnding, Q},
             {Check::PlaceWithoutCoordinates, PQ},     // le coordinate dei luoghi privati (le case legate: tutti e due i permessi)
             {Check::DwellTimesUndefined, Q},          // chi viaggia (tipi dei gruppi)
             {Check::MaxRideUndefined, Q},             // regole dei regolamenti per tipo di servizio e di gruppo

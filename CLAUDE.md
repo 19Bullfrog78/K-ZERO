@@ -121,6 +121,18 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   schede-ditta <cartella>` e `./build/kzero riepilogo-scheda <cartella> --scheda SCHEDA [--versione N] [--confronta SCHEDA [--versione-confronto
   N]] [--dal ... --al ...]` (il testo da copiare; `--includi-dati-personali` per i nomi). Prove con dati inventati: tests/esempi/k029-ditta (un
   comune inventato con il suo contratto, sul pacchetto del K-028), tests/test_schede_ditta.cpp e le prove `ditta_*` sul programma.
+- Schede persona (K-031, docs/formato-dati.md `profili_schede_persona.json` e `schede_persona.json`): `./build/kzero leggi-schede-persona
+  <file.xlsx> <pacchetto chiuso> --profilo CODICE --contratto CODICE --data AAAA-MM-GG --riferimento "..." --utente CODICE [--validita ...]
+  [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi <pacchetto chiuso>]` (senza
+  `--scrivi` anteprima; titoli su una o due righe e caselle unite dal profilo); a mano, sempre con `--riferimento "..." --data AAAA-MM-GG
+  --utente CODICE [--scrivi <pacchetto chiuso>]` e i valori sull'ingresso standard dopo la password: `./build/kzero nuova-scheda-persona ...
+  --contratto CODICE [--persona PT-000001]`, `cambia-scheda-persona ... --scheda SP-000001 --dal AAAA-MM-GG`, `togli-scheda-persona ... --scheda
+  SP-000001 [--tutte]`, `stessa-persona ... --persona PT --come PT [--no]`, `cambia-persona ... --persona PT` (`nome: ...`), `orario-persona` e
+  `chi-fa-viaggio ... --scheda SP --dal AAAA-MM-GG [--togli]`, `sospendi-schede-persona ... (--scheda SP | --persona PT | --luogo L) --dal ... --al
+  ... [--togli]` (`motivo: ...`), `consegna-persona ... --persona PT --dal ... --al ... [--togli]`; legge soltanto: `./build/kzero schede-persona
+  <cartella> [--contratto ...] [--persona PT] [--scheda SP] [--data AAAA-MM-GG]`. Prove con dati inventati: tests/esempi/k031-persone (il file
+  nella forma vera: due righe dei titoli, caselle unite in tests/esempi/k031-persone/unioni.txt), tests/test_schede_persona.cpp e le prove
+  `persone_*` sul programma (tests/programma/prepara_k031.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -146,11 +158,12 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   cmake --build build-fuzz --target fuzz_pacchetto fuzz_parametri fuzz_date_e_orari fuzz_cassaforte fuzz_elenco rigioca_fuzz`
   (rigioca_fuzz prepara i semi della cassaforte, con chiavi nuove a ogni giro, e quelli dell'elenco e delle schede dai testi delle
   prove), poi
-  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (46 bersagli: `pacchetto-<file>`,
+  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (50 bersagli: `pacchetto-<file>`,
   `parametri`, `date-e-orari` e, dal K-010, `cassaforte`, `cassaforte-voci`, `registro`, `registro-voci`, `password`; dal K-019
   `elenco-archivio`, `elenco-foglio`, `elenco-righe`; dal K-020 `elenco-campi`; dal K-021 `schede-righe` e i file `profili_schede.json` e `schede_servizi.json`;
   dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; dal K-029
-  `ditta-campi` e il file `schede_ditta.json`; nel
+  `ditta-campi` e il file `schede_ditta.json`; dal K-031 `persone-righe`, `persone-campi` e i file `profili_schede_persona.json` e
+  `schede_persona.json`, e le caselle unite in `elenco-foglio`; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).
@@ -317,6 +330,11 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   legame indovinato (mai dallo stesso Nr, dagli orari o dal mezzo); nessuna regola presa dalle abitudini di un committente. Tutto passa da
   una regola sola, i conti delle schede (`CardCounting`): mai leggere le versioni senza passare da li'. Il registro del committente non si
   cambia mai; respinta e ritirata sono finali per la versione, non per la scheda.
+- Schede persona (K-031): una scheda per verso; le Note non si leggono mai e una cella vuota (anche "") e' "non scritto"; nessuna persona unita
+  per nome senza la conferma di una persona (`--stessa-persona`, `kzero stessa-persona`); ogni persona e ogni scheda sono legate (nome e casa
+  solo con i dati personali e particolari insieme, mai nei messaggi dei controlli); la consegna di base e' a un responsabile, un'eccezione solo
+  scritta a mano con il documento e la fine; l'orario del committente si mostra sempre, con lo stato, e una lettura nuova non cancella mai una
+  scelta della ditta (orario, chi fa); un file con meno righe non toglie niente.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

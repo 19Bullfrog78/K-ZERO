@@ -2133,6 +2133,226 @@ struct RemovedCardVersions {
     Source src;
 };
 
+// --- Schede persona (K-031) ------------------------------------------------------------------------------------------------
+// La domanda di trasporto di una persona (di solito con disabilita'): una scheda per verso (andata o ritorno), con il periodo, i giorni,
+// l'ora di riferimento del committente per giorno, la partenza e l'arrivo (la casa, un luogo, o un testo non riconosciuto), le ditte del
+// file. Si legge da un file del committente con un profilo (profili_schede_persona.json) o si scrive a mano; sta in schede_persona.json con
+// le sue versioni (come le schede dei giri: i giorni prima della data scelta non cambiano mai). Le scelte della ditta (orario confermato o
+// cambiato, chi fa il viaggio) stanno fuori dalle versioni, con le loro date: una lettura nuova non le cancella mai. Nessun elemento del
+// piano: il legame con i giri e il calcolo sono di dopo (K-032). La persona e' un'entita' sua (PT-000001): mai unita a un'altra per nome
+// senza la conferma di una persona. Le Note del file non si leggono mai.
+
+// Profilo di lettura (dati comuni, tranne il tipo).
+struct PersonProfileDay {
+    std::string title;          // il titolo del giorno nella prima riga dei titoli (es. "Lunedi'")
+    Weekday day = Weekday::Monday;
+};
+struct PersonProfileAddress {   // i titoli delle colonne dell'indirizzo di un lato (vuoti = il profilo non le legge)
+    std::string street, street2, town, valley;
+};
+struct PersonProfileCompany {   // un testo della colonna delle ditte e l'azienda del pacchetto che vuol dire
+    std::string text;
+    Code company;
+};
+enum class EscortBy { Client, Family, Center, Company, Other };   // committente, famiglia, centro, azienda, altro
+enum class PersonYearForm { TwoYears, OneYear };                  // due_anni (es. 20262027), un_anno (es. 2026)
+enum class TripWho { Ours, Other, Undecided };                    // nostra, altra, da_decidere
+struct PersonProfile {
+    Code code;
+    std::string name;
+    Ref client;
+    std::string sheet;
+    int title_rows = 1;          // 1 o 2
+    // Codici esterni (come le schede dei giri): il sistema, il tipo delle scuole e dei centri, il tipo dei luoghi pubblici (vuoti = non si
+    // cercano per codice, solo per nome).
+    std::string ext_system, ext_school, ext_place;
+    struct Columns {
+        std::string number, year, from, to, person, departure, arrival;
+        std::string equipped, escort, renew, companies;   // facoltative (vuote = il file non le ha)
+    } cols;
+    PersonProfileAddress departure_address, arrival_address;
+    std::vector<PersonProfileDay> days;
+    std::string time_arrival, time_departure;   // i titoli sotto (o accanto a) ogni giorno
+    std::string time_sep = ":";
+    std::optional<Day> fake_date;               // la data finta delle ore scritte come data e ora (D12)
+    std::string date_sep = "/";
+    PersonYearForm year_form = PersonYearForm::TwoYears;
+    std::string year_sep;
+    std::vector<std::string> true_words, false_words, home_words;
+    std::optional<EscortBy> escort_by;          // chi mette l'accompagnatore della colonna (particolare con l'accompagnatore)
+    std::string companies_sep = ";";
+    TripWho without_companies = TripWho::Undecided;   // nessuna ditta scritta: nostra o da_decidere (obbligatorio nel profilo)
+    std::vector<PersonProfileCompany> companies;
+    std::optional<CardKind> kind;               // il tipo delle schede (particolare): non noto a chi non puo' leggerlo
+    Source src;
+};
+
+// L'indirizzo di un lato come nel file (dato personale).
+struct PersonAddress {
+    std::string street, street2, town, valley;
+    bool empty() const { return street.empty() && street2.empty() && town.empty() && valley.empty(); }
+    bool operator==(const PersonAddress& o) const {
+        return street == o.street && street2 == o.street2 && town == o.town && valley == o.valley;
+    }
+    bool operator!=(const PersonAddress& o) const { return !(*this == o); }
+};
+enum class PersonSideKind { Home, Place, Text };                  // casa, luogo, testo (non riconosciuto)
+enum class PersonPlaceMatch { School, ExternalCode, Name, Code };   // scuola o centro, codice esterno, nome, codice scritto a mano
+struct PersonSide {
+    PersonSideKind kind = PersonSideKind::Home;
+    Code place;                                  // Place
+    PersonPlaceMatch match = PersonPlaceMatch::Code;
+    std::string text;                            // Text: la cella come nel file (personale)
+    std::optional<PersonAddress> address;        // Home e Text: l'indirizzo del lato (personale)
+    bool operator==(const PersonSide& o) const {
+        return kind == o.kind && place == o.place && text == o.text && address == o.address;
+    }
+    bool operator!=(const PersonSide& o) const { return !(*this == o); }
+};
+struct PersonDayTimes {
+    Weekday day = Weekday::Monday;
+    std::optional<Minutes> arrival, departure;   // le ore scritte dal committente (almeno quella di riferimento)
+    bool operator==(const PersonDayTimes& o) const { return day == o.day && arrival == o.arrival && departure == o.departure; }
+};
+struct PersonCompany {
+    std::string text;                 // come nel file (o scritto a mano)
+    std::optional<Code> company;      // l'azienda del pacchetto (tabella del profilo), se c'e'
+    bool operator==(const PersonCompany& o) const { return text == o.text && company == o.company; }
+};
+// Chi fa i viaggi secondo il file (o la scheda scritta a mano): la regola del profilo al momento della lettura, scritta nella versione.
+struct PersonWho {
+    TripWho who = TripWho::Undecided;
+    Code company;          // Other: l'azienda del pacchetto (vuoto se non riconosciuta)
+    std::string other;     // Other senza azienda: il nome com'e'
+    bool operator==(const PersonWho& o) const { return who == o.who && company == o.company && other == o.other; }
+    bool operator!=(const PersonWho& o) const { return !(*this == o); }
+};
+struct PersonCardContent {
+    DateRange period;                     // Dal e Al del committente
+    std::optional<bool> renew;            // si rinnova ogni anno (vuoto = non scritto)
+    Direction direction = Direction::Outbound;
+    PersonSide departure, arrival;
+    std::vector<PersonDayTimes> days;     // in ordine di giorno, solo i giorni con un'ora
+    std::vector<PersonCompany> companies;
+    PersonWho who;
+    // Dati particolari: vuoti a chi non puo' leggerli (o non scritti).
+    std::optional<bool> equipped, escort;
+    std::optional<EscortBy> escort_by;
+    std::optional<CardKind> kind;
+    bool kind_known = true;               // falso: il tipo c'e' ma l'utente non puo' leggerlo (K-017)
+
+    // L'ora di riferimento di un giorno: l'arrivo per l'andata, la partenza per il ritorno.
+    std::optional<Minutes> reference(Weekday w) const {
+        for (const PersonDayTimes& t : days)
+            if (t.day == w) return direction == Direction::Outbound ? t.arrival : t.departure;
+        return std::nullopt;
+    }
+    bool has_day(Weekday w) const {
+        for (const PersonDayTimes& t : days)
+            if (t.day == w) return true;
+        return false;
+    }
+};
+enum class PersonVersionOrigin { File, Manual };   // file, a_mano
+struct PersonCardVersion {
+    int number = 1;
+    DateRange valid;                     // dove vale in K-Zero
+    std::optional<Day> previous_end;     // la fine che aveva la versione di prima, se questa l'ha accorciata
+    std::vector<int> removed;            // versioni tolte da questa (cominciavano dalla sua data in poi)
+    Day taken = 0;                       // presa in carico o data della modifica a mano (--data)
+    std::string reference;
+    Code user;
+    PersonVersionOrigin origin = PersonVersionOrigin::File;
+    ChoiceMode mode = ChoiceMode::Activation;
+    ChoiceFrom from = ChoiceFrom::None;
+    PersonCardContent content;
+    Source src;
+};
+enum class PersonTimeState { Provisional, Confirmed, Changed };   // provvisorio, confermato, cambiato
+// Una scelta della ditta sull'orario di un giorno della settimana, dal giorno from (chiude quella di prima al giorno prima).
+struct PersonTimeChoice {
+    Weekday day = Weekday::Monday;
+    Day from = 0;
+    PersonTimeState state = PersonTimeState::Confirmed;
+    std::optional<Minutes> time;          // cambiato: l'orario della ditta
+    std::optional<Minutes> client_time;   // l'orario di riferimento del committente quando si e' scelto
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+// Una scelta a mano su chi fa il viaggio di un giorno della settimana, dal giorno from.
+struct PersonWhoChoice {
+    Weekday day = Weekday::Monday;
+    Day from = 0;
+    PersonWho who;
+    std::vector<std::string> client_companies;   // le ditte del committente (i testi) quando si e' scelto
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+struct PersonCard {
+    Code code;                    // SP-000001
+    Ref client, contract, profile;   // profile vuoto: scheda scritta a mano
+    std::string number;           // il Numero del committente (vuoto: scritta a mano senza)
+    int year = 0;                 // il primo anno (0: non scritto)
+    Code person;                  // PT-000001
+    std::vector<PersonCardVersion> versions;
+    std::vector<PersonTimeChoice> times;    // in ordine
+    std::vector<PersonWhoChoice> who;       // in ordine
+    Source src;
+};
+// La persona: solo il nome (personale; tra i legati: la scheda stessa dice la disabilita', D3).
+struct TransportedPerson {
+    Code code;                     // PT-000001
+    std::string name;              // "Cognome, Nome" come nel file; vuoto a chi non puo' leggerlo
+    std::optional<Code> merged_into;   // unita a un'altra persona (stessa persona confermata): il codice non torna mai
+    ManualMark mark;               // quando e' nata
+    Code user;
+    bool from_file = true;
+    Source src;
+};
+// "Stessa persona" (le schede di person passano a other) o "persone diverse" (l'avviso non torna per quella coppia).
+struct PersonDecision {
+    Code person, other;
+    bool same = true;
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+enum class SuspensionTarget { Card, Person, Place };          // scheda, persona, luogo
+enum class SuspensionReason { Closure, Absence, Other };      // chiusura, assenza, altro
+struct PersonSuspension {
+    SuspensionTarget target = SuspensionTarget::Card;
+    Code code;
+    DateRange range;
+    SuspensionReason reason = SuspensionReason::Other;
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+// L'eccezione alla consegna di base (a un responsabile): scendere senza un responsabile in un luogo, con il documento, chi l'ha
+// autorizzata e il periodo. Dato particolare ("autorizzata da" personale: tra i legati). known falso: c'e' ma l'utente non puo' leggerla.
+struct DeliveryException {
+    bool known = true;
+    Code person;
+    Direction direction = Direction::Return;
+    bool home = false;             // a casa (altrimenti il luogo)
+    Code place;
+    std::string document;
+    std::string authorized_by;     // personale; vuoto a chi non puo' leggerlo
+    DateRange range;
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+struct RemovedPersonCardVersions {
+    Code card;
+    std::vector<int> versions;
+    std::string reference;
+    Day date = 0;
+    Source src;
+};
+
 // --- Stradario di un'azienda (K-027) -------------------------------------------------------------------------------------------
 // Per ogni via (comune, frazione, numeri civici) il punto di raccolta degli utenti che abitano li': per tutti, per un grado di scuola o
 // per una scuola. Una delle fonti della proposta dei punti. Dati comuni.
@@ -2241,6 +2461,16 @@ struct Package {
     // K-028: le decisioni dell'azienda sui giri delle schede (giri.json).
     std::vector<SeatLimit> seat_limits;
     std::vector<GiroChoice> giro_choices;
+    // K-031: le schede persona (profili_schede_persona.json, schede_persona.json).
+    std::vector<PersonProfile> person_profiles;
+    bool has_person_cards = false;
+    int persons_last_number = 0, person_cards_last_number = 0;
+    std::vector<TransportedPerson> transported;
+    std::vector<PersonDecision> person_decisions;
+    std::vector<PersonCard> person_cards;
+    std::vector<PersonSuspension> person_suspensions;
+    std::vector<DeliveryException> deliveries;
+    std::vector<RemovedPersonCardVersions> removed_person_cards;
 };
 
 // --- Regole del mestiere sulle corse --------------------------------------------------------

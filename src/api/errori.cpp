@@ -100,6 +100,12 @@ const std::vector<DefinizioneErrore>& catalogo_errori() {
             {Errore::SchedaDittaNonAmmessa, "K-ERR-061", CodiceUscita::ErroreParametri, "Scheda della ditta non ammessa"},
             {Errore::StatoSchedaNonAmmesso, "K-ERR-062", CodiceUscita::ErroreParametri, "Passaggio di stato non ammesso"},
             {Errore::LegameNonAmmesso, "K-ERR-063", CodiceUscita::ErroreParametri, "Legame o scelta non ammessi"},
+            {Errore::SchedaPersonaNonTrovata, "K-ERR-064", CodiceUscita::ErroreParametri, "Scheda persona o persona non presente"},
+            {Errore::SchedaPersonaNonAmmessa, "K-ERR-065", CodiceUscita::ErroreParametri, "Scheda persona non ammessa"},
+            {Errore::PersonaNonAmmessa, "K-ERR-066", CodiceUscita::ErroreParametri, "Persona non ammessa"},
+            {Errore::SceltaViaggioNonAmmessa, "K-ERR-067", CodiceUscita::ErroreParametri, "Scelta sul viaggio non ammessa"},
+            {Errore::SospensioneNonAmmessa, "K-ERR-068", CodiceUscita::ErroreParametri, "Sospensione non ammessa"},
+            {Errore::ConsegnaNonAmmessa, "K-ERR-069", CodiceUscita::ErroreParametri, "Eccezione alla consegna non ammessa"},
         };
         std::sort(c.begin(), c.end(), [](const DefinizioneErrore& a, const DefinizioneErrore& b) {
             return a.codice < b.codice;

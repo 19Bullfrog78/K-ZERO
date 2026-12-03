@@ -214,11 +214,13 @@ inline std::string colonna(std::size_t i) {   // 0 -> A
 }
 
 // Una cella: testo (condiviso o in linea) oppure numero ("#21" = numero 21, "!" = errore di Excel, "=" davanti = formula
-// con il valore salvato dopo il segno, es. "=SOMMA|12").
+// con il valore salvato dopo il segno, es. "=SOMMA|12"). K-031: "?1" e "?0" una casella vero/falso di Excel, "\"\"" (due virgolette) un
+// testo vuoto (come lo scrivono certi programmi: una cella che c'e' ma senza niente); le zone di caselle unite (es. "A1:A2").
 struct Foglio {
     std::string nome = "Foglio1";
     std::vector<std::vector<std::string>> righe;
     bool testi_in_linea = false;
+    std::vector<std::string> unioni;
 };
 
 // Le parti di un file .xlsx come le scrive Excel (ridotte all'essenziale), dai fogli.
@@ -259,6 +261,13 @@ inline std::vector<Parte> parti_xlsx(const std::vector<Foglio>& fogli, int metod
                 const std::string ref = colonna(c) + nr;
                 if (v[0] == '#') {
                     s += "<c r=\"" + ref + "\"><v>" + xml(v.substr(1)) + "</v></c>";
+                } else if (v == "?1" || v == "?0") {
+                    s += "<c r=\"" + ref + "\" t=\"b\"><v>" + v.substr(1) + "</v></c>";
+                } else if (v == "\"\"" && fogli[f].testi_in_linea) {
+                    s += "<c r=\"" + ref + "\" t=\"inlineStr\"><is><t></t></is></c>";
+                } else if (v == "\"\"") {
+                    s += "<c r=\"" + ref + "\" t=\"s\"><v>" + std::to_string(condivisi.size()) + "</v></c>";
+                    condivisi.push_back(std::string());
                 } else if (v == "!") {
                     s += "<c r=\"" + ref + "\" t=\"e\"><v>#N/A</v></c>";
                 } else if (v[0] == '=') {
@@ -274,7 +283,13 @@ inline std::vector<Parte> parti_xlsx(const std::vector<Foglio>& fogli, int metod
             }
             s += "</row>";
         }
-        s += "</sheetData></worksheet>";
+        s += "</sheetData>";
+        if (!fogli[f].unioni.empty()) {
+            s += "<mergeCells count=\"" + std::to_string(fogli[f].unioni.size()) + "\">";
+            for (const std::string& u : fogli[f].unioni) s += "<mergeCell ref=\"" + xml(u) + "\"/>";
+            s += "</mergeCells>";
+        }
+        s += "</worksheet>";
         parti.push_back(parte("xl/worksheets/sheet" + n + ".xml", s, metodo));
     }
     cartella += "</sheets></workbook>";
@@ -295,7 +310,7 @@ inline std::string file_xlsx(const std::vector<Foglio>& fogli, int metodo = 8, b
     return Archivio{parti_xlsx(fogli, metodo, date1904), 0}.scrivi();
 }
 inline std::string file_righe(const std::vector<std::vector<std::string>>& righe, int metodo = 8) {
-    return file_xlsx(std::vector<Foglio>{Foglio{"Foglio1", righe, false}}, metodo);
+    return file_xlsx(std::vector<Foglio>{Foglio{"Foglio1", righe, false, {}}}, metodo);
 }
 
 }  // namespace kzero::prove::xlsx

@@ -1142,7 +1142,43 @@
   controllo NoSchools si prova sul nucleo. Tolta `company_open_version`, mai usata. Verifiche: gcc con gli avvisi come errori, 1396 prove su
   1396; 8 sabotaggi, ognuno con tutte le prove, tutti presi solo dalle prove nuove; clang con i sanitizer e gli avvisi come errori: nessun
   avviso, 174 prove su 174 delle parti toccate (schede della ditta, posti, punti, sul nucleo e sul programma).
+- 2026-12-03 - K-031 (programma, proposta "K-031: schede persona"). Prima le domande e le proposte per l'arbitro (K-031-domande-per-l-arbitro.md,
+  consegnato come file), poi il codice dopo le risposte (il file vero descritto dall'arbitro; P1-P27 accettate con tre precisazioni; D1-D12, D5
+  e D6 come in DECISIONI.md). **Schede persona** in due file nuovi e facoltativi, `profili_schede_persona.json` e `schede_persona.json` (schemi
+  1): la persona (PT-000001) e la scheda (SP-000001, una per verso) con le sue versioni, le scelte della ditta sull'orario e su chi fa il
+  viaggio, le sospensioni (per scheda, persona o luogo) e le eccezioni alla consegna. **Il lettore Excel impara le caselle unite**
+  (`excel::leggi_foglio_con_unioni`, `cella_vista`; l'elenco e le schede dei giri continuano con `leggi_foglio`, che non le guarda: le loro
+  uscite non cambiano). **Lettura** `kzero leggi-schede-persona` (titoli su due righe, verso dai lati, ore come data e ora con la data finta del
+  profilo, vero/falso, cella vuota e "" = non scritto, Note mai lette; versioni dalla data scelta come il K-025; mai togliere per lettura;
+  `--stessa-persona` anche tra due righe dello stesso file). **Undici comandi** (lettura, elenco `kzero schede-persona`, nuova, cambia, togli,
+  stessa-persona, cambia-persona, orario-persona, chi-fa-viaggio, sospendi-schede-persona, consegna-persona). **Riservatezza** (D3): ogni
+  persona e ogni scheda legate (`LegameSensibile`, tipo "persona"): nomi, testi e indirizzi tra i legati della cassaforte, attrezzato,
+  accompagnatore, tipo e consegne particolari; nei messaggi dei controlli solo i codici. Codici nuovi K-CTR-205 ... 218, K-CTR-019 v11,
+  K-ERR-064 ... 069; uscite `lettura_schede_persona` 1, `scheda_persona` 1, `elenco_schede_persona` 1. Trovati e corretti strada facendo: il
+  nucleo confrontava le parole scritte da una persona (giorni, campi, "casa", "no") in maiuscolo con le parole del programma in minuscolo, e
+  non riconosceva mai un giorno (la prima prova si fermava li'): ora una chiave sola in minuscolo e senza accenti; senza data finta nel
+  profilo la data dentro un'ora si fermava, mentre D12 dice di ignorarla: corretto; il messaggio dei permessi (K-ERR-023) parlava degli
+  "utenti dell'elenco": ora dice le schede persona; il ";" nei testi attesi delle prove sul programma separa due testi in CMake (una prova
+  controllava due pezzi sciolti): l'uscita della lettura usa ". Chi fa i viaggi:" e le attese non hanno piu' il ";". Pacchetto di prova con
+  dati inventati tests/esempi/k031-persone (il file nella forma vera, le zone unite, il profilo, il contratto CT-PERSONE, i tre file delle
+  uscite "Mostrami"), 19 prove in tests/test_schede_persona.cpp, una in tests/test_unione.cpp (la cassaforte), 32 prove sul programma
+  (`persone_*`, 19 uscite JSON controllate anche con gli schemi), 4 bersagli nuovi del fuzzing (`persone-righe`, `persone-campi`, i file
+  `profili_schede_persona.json` e `schede_persona.json`: 50 bersagli) e le caselle unite nel bersaglio `elenco-foglio`. Il demo non cambia.
+  Sabotaggi sul codice finale: 34, tutti presi, ognuno ricompilato e provato da solo (i 15 del mandato e 19 miei); lo script dei sabotaggi
+  aveva un difetto (rimetteva il file con la data vecchia, e la costruzione dopo teneva il pezzo guastato): trovato, corretto, rifatti tutti.
+  Il fuzzing ha trovato un guasto nel codice di prova dei bersagli nuovi (un ciclo su un pezzo di un JSON temporaneo, letto dopo averlo
+  liberato; gcc non lo segnala): corretto. Con clang e gli avvisi come errori la costruzione si fermava su due costanti non usate nelle prove:
+  tolte. Verifiche: gcc con gli avvisi come errori, nessun avviso, 1457 prove su 1457 (comprese le 237 degli schemi e le 16 del deposito);
+  clang con i sanitizer e gli avvisi come errori, nessun avviso (le prove con i sanitizer nel resoconto per l'arbitro); fuzzing: i 50
+  bersagli per 20 secondi (i due guasti del codice di prova sopra), poi 5 minuti su persone-righe, persone-campi, schede_persona.json,
+  profili_schede_persona.json ed elenco-foglio: nessun guasto. Le uscite "Mostrami" rifatte con il programma finale (nel resoconto).
 ## Bug e limiti noti
+- (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo periodo
+  (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una sospensione (es. la
+  chiusura del centro) non le toglie; il calendario e il legame con i giri sono del K-032. K-CTR-208 resta su ogni viaggio della nostra ditta
+  finche' l'orario non e' confermato o cambiato (e' voluto: l'orario del committente e' provvisorio). K-CTR-206 dice "finisce prima del
+  periodo" anche per una scheda che finisce a giugno in un pacchetto che arriva ad agosto. Le colonne senza titolo del file vero (accanto a
+  "Via") non si leggono: se tengono il numero civico, l'indirizzo letto resta senza (da chiedere all'arbitro).
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
   sulla salute che non sono negli elenchi, i numeri dei codici esterni (scelta del supervisore del 12/11). Un nome uguale a

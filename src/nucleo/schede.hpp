@@ -124,6 +124,12 @@ std::string card_service_number(const std::string& nr, const CardProfile& p);
 // password. nullopt se il foglio non ha la riga dei titoli o la colonna del Nr (manca o c'e' due volte): lo dira' read_cards.
 std::optional<std::set<std::string>> card_nr_keys(const Table& cards, const CardProfile& profile);
 
+// Una data di una cella: un numero di data di Excel (sistema 1900 o 1904 del file) oppure "GG<sep>MM<sep>AAAA", dal 1900 al 2100. Una regola
+// sola per le schede dei giri e le schede persona (K-031).
+std::optional<Day> card_cell_date(const std::string& text, const std::string& sep, bool date1904);
+// Un testo UTF-8 valido (forme piu' corte, niente meta' di coppie, niente oltre U+10FFFF).
+bool card_text_utf8(const std::string& text);
+
 // K-029: i controlli sul contenuto di una scheda intera (le righe gia' lette), una regola sola per la lettura del committente e per le schede
 // della ditta: almeno due righe, la riga di ogni scuola (tranne la coincidenza del K-023), orari che non tornano indietro, l'accompagnatore,
 // nessuno scende se non e' a bordo, alla fine nessuno a bordo; con check_totals i totali della scheda (Totali alunni, Tot Km); i disabili non

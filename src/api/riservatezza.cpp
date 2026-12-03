@@ -114,6 +114,7 @@ struct Insiemi {
 LegameSensibile::LegameSensibile(const kzero::Index* indice) {
     if (!indice) return;
     const kzero::Package& p = indice->package();
+    persone_ = !p.transported.empty() || !p.person_cards.empty();
     std::set<kzero::Code> sensibili, porta_a_porta;
     for (const kzero::Place& l : p.places) {
         if (l.sensitive) sensibili.insert(l.code);
@@ -283,6 +284,7 @@ bool LegameSensibile::legato(const std::string& tipo, const kzero::Code& codice)
     if (tipo == "casa") return casa(codice);
     if (tipo == "committente") return committente(codice);
     if (tipo == "utente") return utente(codice);
+    if (tipo == "persona") return persone_;   // K-031 (D3): ogni persona delle schede persona, e ogni sua scheda
     return false;
 }
 

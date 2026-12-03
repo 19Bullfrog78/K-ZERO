@@ -101,6 +101,13 @@ target_link_libraries(test_schede_ditta PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_ditta PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
+
+# K-031: le schede persona (tests/esempi/k031-persone).
+add_executable(test_schede_persona test_schede_persona.cpp)
+target_link_libraries(test_schede_persona PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_schede_persona PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_schede_persona PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_schede_persona PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -1850,7 +1857,7 @@ kzero_schede24(schede24_controlla_personali USCITA 0 FORMATO testo UTENTE PERSON
                PREPARA leggi-schede ${KZERO_K024}/k024.xlsx @PACCHETTO@ ${K024_LEGGI} --scrivi @PACCHETTO@ --utente TITOLARE
                        --password-da-ingresso
                PREPARA_INGRESSO "${PW_K021}"
-               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199)"
+               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215)"
                NON_CONTIENE "Errore" "Avviso K-CTR-177" "RT-1" "disabile su"
                ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 # --- Rilettura delle schede (K-025): lo stesso pacchetto del K-024, il file delle quattro schede di tests/esempi/k025-schede -------------
@@ -2317,6 +2324,160 @@ kzero_ditta(ditta_riepilogo_fermata_giusta bozza USCITA 0 FORMATO testo
             CONTIENE "  8  07:52  Pradello, Piazza (F-PRADELLO)  salgono 5\n       AMBRA LUCA, via dei Tigli 1"
                      "  1  07:00  Castelrovo, Bivio (F-CASTELROVO)  salgono 6\n       LILLA NINO"
             ARGOMENTI riepilogo-scheda @PACCHETTO@ --scheda SD-000001 --dal 2026-11-23 --al 2026-11-27 --includi-dati-personali)
+
+# --- Schede persona (K-031): il pacchetto di prova del K-019 con il contratto CT-PERSONE e il profilo PSP-CVA di tests/esempi/k031-persone,
+# chiuso ("chiuso", con l'utente PERSONALI che apre solo i dati personali) e con le schede lette ("letto": la scelta per la 1005, la 1002
+# della persona della 1001). I valori dei comandi a mano sull'ingresso standard dopo la password (RIGHE). Dati inventati.
+set(KZERO_K031 ${CMAKE_CURRENT_BINARY_DIR}/k031)
+add_test(NAME persone.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DPREPARA=$<TARGET_FILE:prepara_k019> -DCREA=$<TARGET_FILE:crea_xlsx>
+                 -DELENCO=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k019-elenco -DPERSONE=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k031-persone
+                 -DUSCITA=${KZERO_K031} -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k031.cmake)
+set_tests_properties(persone.prepara PROPERTIES FIXTURES_SETUP k031 LABELS programma)
+set(PW_K031 "una frase lunga per le schede persona di prova")
+set(PW_K031_PERSONALI "un'altra frase lunga per chi vede solo i dati personali")
+function(kzero_persone nome base)
+  cmake_parse_arguments(E "" "UTENTE;PW" "ARGOMENTI;RIGHE" ${ARGN})
+  if(NOT E_UTENTE)
+    set(E_UTENTE TITOLARE)
+    set(E_PW "${PW_K031}")
+  endif()
+  kzero_prova(${nome} BASE ${KZERO_K031}/${base} INGRESSO "${E_PW}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k031)
+endfunction()
+set(K031_XLSX ${KZERO_K031}/k031-persone.xlsx)
+set(K031_LEGGI --profilo PSP-CVA --contratto CT-PERSONE --data 2026-09-10 --riferimento "mail del committente")
+set(K031_SCELTE --validita-scheda "1005=presa-in-carico" --stessa-persona "1002=1001")
+set(K031_TUTTI --includi-dati-personali --includi-dati-particolari)
+set(K031_RIF --riferimento "telefonata del 12/9" --data 2026-09-12)
+# La lettura (P8, P15, D10): la 1002 della persona della 1001 con --stessa-persona tra due righe dello stesso file.
+kzero_persone(persone_leggi chiuso USCITA 0 FORMATO testo
+              CONTIENE "Nuove 5, versioni nuove 0, uguali 0, modifiche a mano che restano 0, ferme 0" "persone nuove 4."
+                       "Riga 3, Numero 1001: nuova, SP-000001 versione 1, dal 2026-09-14 al 2027-06-30, andata, persona PT-000001 (nuova) (Rossi, Anna). Chi fa i viaggi: la nostra ditta."
+                       "Riga 4, Numero 1002: nuova, SP-000002 versione 1, dal 2026-09-14 al 2027-06-30, ritorno, persona PT-000001 (Rossi, Anna). Chi fa i viaggi: da decidere."
+                       "Riga 5, Numero 1003: nuova, SP-000003 versione 1, dal 2026-09-14 al 2027-06-30, andata, persona PT-000002 (nuova) (Bianchi, Luca). Chi fa i viaggi: da decidere."
+                       "Riga 6, Numero 1004: nuova, SP-000004 versione 1, dal 2026-09-14 al 2027-06-30, ritorno, persona PT-000003 (nuova) (Bianchi, Lucca). Chi fa i viaggi: un'altra ditta (BETA)."
+                       "Riga 7, Numero 1005: nuova, SP-000005 versione 1, dal 2026-09-10 al 2027-06-30"
+                       "Avviso K-CTR-210: Le persone PT-000002 e PT-000003 hanno nomi molto simili"
+              NON_CONTIENE "Anteprima" "PT-000001 e PT-000002" "Errore"
+              ARGOMENTI leggi-schede-persona ${K031_XLSX} @PACCHETTO@ ${K031_LEGGI} ${K031_SCELTE} ${K031_TUTTI} --scrivi @PACCHETTO@)
+kzero_persone(persone_leggi_json chiuso USCITA 0 FORMATO json SCHEMA lettura_schede_persona
+              CONTIENE "\"schema\": \"lettura_schede_persona\""
+              ARGOMENTI leggi-schede-persona ${K031_XLSX} @PACCHETTO@ ${K031_LEGGI} ${K031_SCELTE} --formato json)
+# Senza scelta la 1005 si ferma (le altre no); senza i due parametri niente nomi; lo stesso nome e' solo un avviso.
+kzero_persone(persone_leggi_anteprima chiuso USCITA 0 FORMATO testo
+              CONTIENE "Anteprima (niente e' stato scritto: per scrivere, --scrivi)." "ferme 1" "persone nuove 4."
+                       "Errore K-CTR-205: Riga 7 del file (scheda 1005): il Dal (2026-09-01) e' prima della presa in carico (2026-09-10)"
+                       "Avviso K-CTR-210: Le persone PT-000001 e PT-000002 hanno lo stesso nome: sono la stessa persona?"
+                       "I nomi delle persone non sono mostrati: servono --includi-dati-personali e --includi-dati-particolari insieme."
+              NON_CONTIENE "Rossi" "Bianchi" "Tigli" "Arcobaleno"
+              ARGOMENTI leggi-schede-persona ${K031_XLSX} @PACCHETTO@ ${K031_LEGGI} --includi-dati-personali)
+kzero_persone(persone_leggi_solo_personali chiuso UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 2 FORMATO testo ERRORE K-ERR-023
+              CONTIENE "scrive nella cassaforte le schede persona"
+              ARGOMENTI leggi-schede-persona ${K031_XLSX} @PACCHETTO@ ${K031_LEGGI} --scrivi @PACCHETTO@)
+kzero_persone(persone_leggi_senza_unioni chiuso USCITA 1 FORMATO testo ERRORE K-ERR-044
+              CONTIENE "manca la colonna \"Lunedì / Arrivo\" del profilo PSP-CVA"
+              ARGOMENTI leggi-schede-persona ${KZERO_K031}/k031-senza-unioni.xlsx @PACCHETTO@ ${K031_LEGGI})
+kzero_persone(persone_leggi_profilo chiuso USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-045
+              ARGOMENTI leggi-schede-persona ${K031_XLSX} @PACCHETTO@ --profilo PSP-NESSUNO --contratto CT-PERSONE --data 2026-09-10
+                        --riferimento "mail" --formato json)
+kzero_persone(persone_leggi_stessa_scritta_male chiuso USCITA 2 FORMATO testo ERRORE K-ERR-014
+              ARGOMENTI leggi-schede-persona ${K031_XLSX} @PACCHETTO@ ${K031_LEGGI} --stessa-persona "1002")
+# Una riga che non e' nel file (il giro tra due righe, che vuole il ";", nelle prove interne: tests/test_schede_persona.cpp).
+kzero_persone(persone_leggi_stessa_fuori_dal_file chiuso USCITA 2 FORMATO testo ERRORE K-ERR-066
+              CONTIENE "--stessa-persona: la scheda 1009 (prima di \"=\") non e' nel file."
+              ARGOMENTI leggi-schede-persona ${K031_XLSX} @PACCHETTO@ ${K031_LEGGI} --stessa-persona "1009=1001")
+# La rilettura dello stesso file: uguali, nessuna scelta serve.
+kzero_persone(persone_rileggi letto USCITA 0 FORMATO testo
+              CONTIENE "Nuove 0, versioni nuove 0, uguali 5, modifiche a mano che restano 0, ferme 0" "persone nuove 0."
+              ARGOMENTI leggi-schede-persona ${K031_XLSX} @PACCHETTO@ --profilo PSP-CVA --contratto CT-PERSONE --data 2026-10-01
+                        --riferimento "mail di ottobre" --scrivi @PACCHETTO@)
+# L'elenco: nomi e case solo con i due parametri e i due permessi.
+kzero_persone(persone_elenco letto USCITA 0 FORMATO testo
+              CONTIENE "Scheda SP-000001, Numero 1001, committente CVA, contratto CT-PERSONE, persona PT-000001 (Rossi, Anna)."
+                       "andata da casa (Via dei Tigli 4, Pradello, Valle Alta) a L-CENTRO"
+                       "a \"Laboratorio Arcobaleno\" (non riconosciuto)" "mezzo attrezzato si', accompagnatore no, tipo disabili / disabili."
+              ARGOMENTI schede-persona @PACCHETTO@ ${K031_TUTTI})
+kzero_persone(persone_elenco_json letto USCITA 0 FORMATO json SCHEMA elenco_schede_persona
+              CONTIENE "Rossi, Anna"
+              ARGOMENTI schede-persona @PACCHETTO@ ${K031_TUTTI} --formato json)
+kzero_persone(persone_elenco_json_senza_nomi letto USCITA 0 FORMATO json SCHEMA elenco_schede_persona
+              NON_CONTIENE "Rossi" "Tigli" "Arcobaleno"
+              ARGOMENTI schede-persona @PACCHETTO@ --includi-dati-personali --formato json)
+kzero_persone(persone_elenco_solo_personali letto UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+              CONTIENE "Scheda SP-000003, Numero 1003" "andata da casa a un luogo non riconosciuto (il testo e' riservato)"
+              NON_CONTIENE "Rossi" "Tigli" "Arcobaleno" "attrezzato"
+              ARGOMENTI schede-persona @PACCHETTO@ --includi-dati-personali)
+kzero_persone(persone_viaggio_del_giorno letto USCITA 0 FORMATO testo
+              CONTIENE "Schede persona, viaggi del 2026-09-14."
+                       "Il 2026-09-14: orario del committente 16:00, della ditta provvisorio" "chi lo fa: da decidere"
+              ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2026-09-14)
+# I comandi a mano.
+kzero_persone(persone_nuova letto USCITA 0 FORMATO testo
+              RIGHE "nome: Gialli, Paolo" "numero: 2001" "anno: 2026" "dal: 2026-10-01" "al: 2027-06-30" "partenza: casa" "via: Via dei Pini 3"
+                    "citta: Pradello" "arrivo: L-CENTRO" "lunedi: 09:00" "fa: nostra" "attrezzato: si"
+              CONTIENE "Scheda persona nuova SP-000006, versione 1, dal 2026-10-01 al 2027-06-30" "persona PT-000005, nuova."
+              ARGOMENTI nuova-scheda-persona @PACCHETTO@ --contratto CT-PERSONE ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_persone(persone_nuova_json letto USCITA 0 FORMATO json SCHEMA scheda_persona
+              RIGHE "dal: 2026-10-01" "al: 2027-06-30" "partenza: L-CENTRO" "arrivo: casa" "martedi: 15:30"
+              ARGOMENTI nuova-scheda-persona @PACCHETTO@ --contratto CT-PERSONE --persona PT-000004 ${K031_RIF} --formato json)
+kzero_persone(persone_nuova_righe_male letto USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-050
+              RIGHE "colore: rosso"
+              ARGOMENTI nuova-scheda-persona @PACCHETTO@ --contratto CT-PERSONE ${K031_RIF} --formato json)
+kzero_persone(persone_cambia letto USCITA 0 FORMATO testo
+              RIGHE "lunedi: no"
+              CONTIENE "Scheda persona SP-000001: versione nuova 2 (a mano), dal 2026-11-02 al 2027-06-30" "cambia: orari. I giorni prima del 2026-11-02 non cambiano."
+              ARGOMENTI cambia-scheda-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-11-02 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_persone(persone_togli letto USCITA 0 FORMATO testo
+              CONTIENE "Scheda persona SP-000005: tolta la versione 1 (la scheda non c'e' piu'" "il codice non si da' piu')."
+              ARGOMENTI togli-scheda-persona @PACCHETTO@ --scheda SP-000005 --tutte ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_persone(persone_stessa letto USCITA 0 FORMATO testo
+              CONTIENE "Stessa persona: PT-000003 e' la persona PT-000002. Le schede passano a PT-000002: SP-000004"
+              NON_CONTIENE "K-CTR-210"
+              ARGOMENTI stessa-persona @PACCHETTO@ --persona PT-000003 --come PT-000002 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_persone(persone_stessa_json letto USCITA 0 FORMATO json SCHEMA scheda_persona
+              ARGOMENTI stessa-persona @PACCHETTO@ --persona PT-000003 --come PT-000002 --no ${K031_RIF} --formato json)
+kzero_persone(persone_cambia_persona letto USCITA 0 FORMATO testo
+              RIGHE "nome: Bianchi, Luca"
+              CONTIENE "Persona PT-000003 (Bianchi, Luca): nome cambiato."
+                       "Avviso K-CTR-210: Le persone PT-000002 e PT-000003 hanno lo stesso nome"
+              ARGOMENTI cambia-persona @PACCHETTO@ --persona PT-000003 ${K031_RIF} ${K031_TUTTI})
+kzero_persone(persone_orario letto USCITA 0 FORMATO testo
+              RIGHE "lunedi: confermato" "venerdi: 08:20"
+              CONTIENE "Scheda persona SP-000001, dal 2026-09-21 (i giorni prima non cambiano):"
+                       "  venerdi: orario del committente 08:30, orario della ditta cambiato 08:20."
+              ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-21 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_persone(persone_chi_fa letto USCITA 0 FORMATO json SCHEMA scheda_persona
+              RIGHE "tutti: nostra"
+              ARGOMENTI chi-fa-viaggio @PACCHETTO@ --scheda SP-000002 --dal 2026-09-21 ${K031_RIF} --formato json)
+kzero_persone(persone_chi_fa_la_nostra_come_ditta letto USCITA 2 FORMATO testo ERRORE K-ERR-067
+              RIGHE "lunedi: ditta ALFA"
+              ARGOMENTI chi-fa-viaggio @PACCHETTO@ --scheda SP-000002 --dal 2026-09-21 ${K031_RIF})
+kzero_persone(persone_sospendi letto USCITA 0 FORMATO testo
+              RIGHE "motivo: chiusura"
+              CONTIENE "Sospensione scritta: luogo L-CENTRO, dal 2026-12-23 al 2027-01-06, motivo chiusura."
+              ARGOMENTI sospendi-schede-persona @PACCHETTO@ --luogo L-CENTRO --dal 2026-12-23 --al 2027-01-06 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_persone(persone_consegna_json letto USCITA 0 FORMATO json SCHEMA scheda_persona
+              RIGHE "verso: ritorno" "luogo: casa" "documento: modulo di prova" "autorizzata da: genitore di prova"
+              ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --al 2026-12-22 ${K031_RIF} ${K031_TUTTI} --formato json)
+kzero_persone(persone_consegna_senza_documento letto USCITA 2 FORMATO testo ERRORE K-ERR-069
+              RIGHE "verso: ritorno" "luogo: casa" "autorizzata da: genitore di prova"
+              ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --al 2026-12-22 ${K031_RIF})
+kzero_persone(persone_scheda_che_non_c_e letto USCITA 2 FORMATO testo ERRORE K-ERR-064
+              RIGHE "lunedi: confermato"
+              ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000099 --dal 2026-09-21 ${K031_RIF})
+# kzero controlla: gli avvisi delle schede persona; chi apre solo i dati personali non verifica quelli che chiedono i particolari.
+kzero_persone(persone_controlla letto USCITA 0 FORMATO testo
+              CONTIENE "Avviso K-CTR-210 (schede_persona.json, /persone/2): Le persone PT-000002 e PT-000003 hanno nomi molto simili"
+                       "Avviso K-CTR-207 (schede_persona.json, /schede/1): Scheda persona SP-000002"
+                       "Avviso K-CTR-212 (schede_persona.json, /schede/3): Scheda persona SP-000004"
+              NON_CONTIENE "Errore" "K-CTR-214" "K-CTR-218" "Rossi" "Bianchi"
+              ARGOMENTI controlla @PACCHETTO@)
+kzero_persone(persone_controlla_solo_personali letto UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
+              NON_CONTIENE "Errore" "Avviso K-CTR-210" "Rossi"
+              ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"

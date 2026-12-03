@@ -70,6 +70,9 @@ bool file_riservato(const std::string& file);
 //   mano) sta in un luogo sensibile; (K-027) anche con un punto (in tutta la storia) in un luogo sensibile o in una casa legata (e la
 //   casa porta a porta di un utente legato e' legata), oppure su una scheda per disabili o individualizzata (D3 dell'arbitro: il nome
 //   con la scheda direbbe la salute a chi ha i soli dati personali). La regola e' per persona: gli altri utenti della stessa scheda no.
+// - (K-031, D3) le persone delle schede persona e le loro schede, sempre: la scheda stessa dice la disabilita' (il trasporto di una
+//   persona, di solito con disabilita'), quindi il nome e gli altri dati personali delle schede ("x-kzero-trasportato": "persona") si
+//   vedono solo con i dati particolari.
 // Non riguarda il personale (es. il garage presso la casa di un autista), i committenti che sono enti ne' i conteggi. Una
 // regola sola nel codice, usata da tutte le uscite (vista.hpp, controlli_catalogo.cpp) e dalla cassaforte (classi.hpp).
 class LegameSensibile {
@@ -84,13 +87,14 @@ public:
     // Per un elemento marcato "x-kzero-trasportato" negli schemi ("passeggero", "casa", "committente" o, K-019, "utente") e il
     // suo codice.
     bool legato(const std::string& tipo, const kzero::Code& codice) const;
-    bool nessuno() const { return passeggeri_.empty() && case_.empty() && committenti_.empty() && utenti_.empty(); }
+    bool nessuno() const { return passeggeri_.empty() && case_.empty() && committenti_.empty() && utenti_.empty() && !persone_; }
 
 private:
     std::set<kzero::Code> passeggeri_;
     std::set<kzero::Code> case_;
     std::set<kzero::Code> committenti_;
     std::set<kzero::Code> utenti_;
+    bool persone_ = false;   // K-031: il pacchetto ha persone o schede persona (tutte legate)
 };
 
 // Il tipo "x-kzero-trasportato" dell'elemento che sta in quella posizione (es. "/servizi/3/domanda/gruppi/0/passeggeri/0"),

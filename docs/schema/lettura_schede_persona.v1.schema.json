@@ -1,0 +1,443 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - lettura_schede_persona, versione 1",
+  "description": "Uscita di kzero leggi-schede-persona (K-031) con --formato json: cosa la lettura del file del committente fa a ogni riga (scheda nuova, versione nuova, uguale, resta la modifica a mano, ferma), con la scheda, la versione, da quando vale, la persona (nuova o no), il verso e chi fa i viaggi; i problemi della lettura con la riga del file; gli avvisi e la cassaforte. Il nome si vede solo con i dati personali e particolari insieme (nomi_mostrati). Del file solo l'impronta.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "utente",
+    "pacchetto",
+    "profilo",
+    "committente",
+    "contratto",
+    "azienda",
+    "presa_in_carico",
+    "riferimento",
+    "impronta",
+    "scritto",
+    "righe",
+    "conteggi",
+    "schede",
+    "problemi",
+    "problemi_riservati",
+    "nomi_mostrati",
+    "avvisi",
+    "cassaforte"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lettura_schede_persona"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "const": "leggi-schede-persona"
+    },
+    "utente": {
+      "type": "string"
+    },
+    "pacchetto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "nome"
+      ],
+      "properties": {
+        "codice": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "nome": {
+          "type": "string"
+        }
+      }
+    },
+    "profilo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "committente": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "contratto": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "azienda": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "presa_in_carico": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "riferimento": {
+      "type": "string"
+    },
+    "impronta": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "scritto": {
+      "type": "boolean"
+    },
+    "righe": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "conteggi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nuove",
+        "versioni_nuove",
+        "uguali",
+        "a_mano_restano",
+        "ferme",
+        "persone_nuove"
+      ],
+      "properties": {
+        "nuove": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "versioni_nuove": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uguali": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "a_mano_restano": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ferme": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "persone_nuove": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "schede": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "riga",
+          "numero",
+          "esito",
+          "codice",
+          "versione",
+          "dal",
+          "al",
+          "persona",
+          "persona_nuova",
+          "nome",
+          "verso",
+          "chi",
+          "scelta",
+          "cosa_cambia",
+          "versioni_tolte",
+          "scelta_scheda_non_usata"
+        ],
+        "properties": {
+          "riga": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "numero": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "esito": {
+            "enum": [
+              "nuova",
+              "versione_nuova",
+              "uguale",
+              "a_mano_resta",
+              "ferma"
+            ]
+          },
+          "codice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^SP-[0-9]{6}$"
+              }
+            ]
+          },
+          "versione": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          },
+          "dal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              }
+            ]
+          },
+          "al": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              }
+            ]
+          },
+          "persona": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^PT-[0-9]{6}$"
+              }
+            ]
+          },
+          "persona_nuova": {
+            "type": "boolean"
+          },
+          "nome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "verso": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "andata",
+                  "ritorno"
+                ]
+              }
+            ]
+          },
+          "chi": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fa",
+                  "azienda",
+                  "nome"
+                ],
+                "properties": {
+                  "fa": {
+                    "enum": [
+                      "nostra",
+                      "altra",
+                      "da_decidere"
+                    ]
+                  },
+                  "azienda": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "nome": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "scelta": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "modo",
+                  "da"
+                ],
+                "properties": {
+                  "modo": {
+                    "enum": [
+                      "attivazione",
+                      "presa_in_carico",
+                      "data"
+                    ]
+                  },
+                  "da": {
+                    "enum": [
+                      "file",
+                      "scheda",
+                      "nessuna"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "cosa_cambia": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "versioni_tolte": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "scelta_scheda_non_usata": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "problemi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "livello",
+          "messaggio",
+          "riga"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string",
+            "pattern": "^K-CTR-[0-9]{3}$"
+          },
+          "livello": {
+            "enum": [
+              "errore",
+              "avviso"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          },
+          "riga": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    "problemi_riservati": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nomi_mostrati": {
+      "type": "boolean"
+    },
+    "avvisi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cassaforte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "generazione",
+        "voci_registro"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generazione": {
+          "type": "integer"
+        },
+        "voci_registro": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}
