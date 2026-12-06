@@ -1,0 +1,720 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - scheda_persona, versione 2",
+  "description": "Uscita dei comandi a mano delle schede persona (K-031: kzero nuova-scheda-persona, cambia-scheda-persona, togli-scheda-persona, stessa-persona, cambia-persona, orario-persona, chi-fa-viaggio, sospendi-schede-persona, consegna-persona; dal K-032 deroga-persona) con --formato json: cosa e' stato scritto (anteprima senza --scrivi): la scheda e la versione, da quando vale, la persona, cosa cambia, le versioni tolte, le scelte per giorno (con l'orario del committente di quel momento), la sospensione, l'eccezione alla consegna (dato particolare: si vede solo con i dati particolari), gli avvisi delle schede e delle persone toccate, la cassaforte. I nomi solo con i dati personali e particolari insieme (nomi_mostrati). Versione 2 (K-032): per ogni giorno di kzero orario-persona la finestra dei suoi viaggi (dentro la regola; fuori dalla regola, un fatto comune; coperti da una deroga e dopo la fine di una deroga solo con i dati particolari; non controllabili e perche'), la deroga di kzero deroga-persona (dato particolare: si vede solo con i dati particolari; chi l'ha autorizzata solo con i nomi) e le deroghe tolte con la scheda; gli avvisi comprendono quelli delle finestre (K-CTR-219 ... 227).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "utente",
+    "azione",
+    "scritto",
+    "riferimento",
+    "data",
+    "scheda",
+    "versione",
+    "valida",
+    "persona",
+    "persona_nuova",
+    "nome",
+    "altra",
+    "nome_altra",
+    "nomi_mostrati",
+    "cosa_cambia",
+    "versioni_tolte",
+    "scheda_tolta",
+    "versione_ripresa",
+    "schede_spostate",
+    "sospensioni_tolte",
+    "deroghe_tolte",
+    "giorni",
+    "sospensione",
+    "consegna",
+    "consegna_riservata",
+    "deroga",
+    "deroga_riservata",
+    "problemi",
+    "problemi_riservati",
+    "avvisi",
+    "cassaforte"
+  ],
+  "properties": {
+    "schema": {
+      "const": "scheda_persona"
+    },
+    "schema_versione": {
+      "const": 2
+    },
+    "comando": {
+      "enum": [
+        "cambia-persona",
+        "cambia-scheda-persona",
+        "chi-fa-viaggio",
+        "consegna-persona",
+        "deroga-persona",
+        "nuova-scheda-persona",
+        "orario-persona",
+        "sospendi-schede-persona",
+        "stessa-persona",
+        "togli-scheda-persona"
+      ]
+    },
+    "utente": {
+      "type": "string"
+    },
+    "azione": {
+      "enum": [
+        "nuova",
+        "cambia",
+        "togli",
+        "stessa_persona",
+        "persone_diverse",
+        "cambia_persona",
+        "orario",
+        "orario_tolto",
+        "chi_fa",
+        "chi_fa_tolto",
+        "sospensione",
+        "sospensione_tolta",
+        "consegna",
+        "consegna_tolta",
+        "deroga",
+        "deroga_tolta"
+      ]
+    },
+    "scritto": {
+      "type": "boolean"
+    },
+    "riferimento": {
+      "type": "string"
+    },
+    "data": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "scheda": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^SP-[0-9]{6}$"
+        }
+      ]
+    },
+    "versione": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ]
+    },
+    "valida": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dal",
+            "al"
+          ],
+          "properties": {
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        }
+      ]
+    },
+    "persona": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^PT-[0-9]{6}$"
+        }
+      ]
+    },
+    "persona_nuova": {
+      "type": "boolean"
+    },
+    "nome": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "altra": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^PT-[0-9]{6}$"
+        }
+      ]
+    },
+    "nome_altra": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "nomi_mostrati": {
+      "type": "boolean"
+    },
+    "cosa_cambia": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "versioni_tolte": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "scheda_tolta": {
+      "type": "boolean"
+    },
+    "versione_ripresa": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "versione",
+            "al"
+          ],
+          "properties": {
+            "versione": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        }
+      ]
+    },
+    "schede_spostate": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^SP-[0-9]{6}$"
+      }
+    },
+    "sospensioni_tolte": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deroghe_tolte": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ],
+      "description": "K-032: le deroghe tolte con la scheda (togli-scheda-persona --tutte); null senza i dati particolari."
+    },
+    "giorni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "giorno",
+          "orario_committente",
+          "stato",
+          "orario",
+          "chi",
+          "finestra"
+        ],
+        "properties": {
+          "giorno": {
+            "enum": [
+              "lunedi",
+              "martedi",
+              "mercoledi",
+              "giovedi",
+              "venerdi",
+              "sabato",
+              "domenica"
+            ]
+          },
+          "orario_committente": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+              }
+            ]
+          },
+          "stato": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "provvisorio",
+                  "confermato",
+                  "cambiato"
+                ]
+              }
+            ]
+          },
+          "orario": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+              }
+            ]
+          },
+          "chi": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fa",
+                  "azienda",
+                  "nome"
+                ],
+                "properties": {
+                  "fa": {
+                    "enum": [
+                      "nostra",
+                      "altra",
+                      "da_decidere"
+                    ]
+                  },
+                  "azienda": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "nome": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "finestra": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "viaggi",
+                  "dentro",
+                  "fuori_regola",
+                  "coperti_da_deroga",
+                  "dopo_la_deroga",
+                  "non_controllabili",
+                  "solo_regola",
+                  "regola",
+                  "non_controllabile_perche"
+                ],
+                "properties": {
+                  "viaggi": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "dentro": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "fuori_regola": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "coperti_da_deroga": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "dopo_la_deroga": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "non_controllabili": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "solo_regola": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "regola": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "non_controllabile_perche": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "K-032: con l'orario della ditta (confermato o cambiato), la finestra dei viaggi dal --dal alla fine della versione in vigore. Fuori dalla regola e' un fatto comune; coperti_da_deroga e dopo_la_deroga (dati particolari) sono null senza i dati particolari."
+          }
+        }
+      }
+    },
+    "sospensione": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "per",
+            "codice",
+            "dal",
+            "al",
+            "motivo"
+          ],
+          "properties": {
+            "per": {
+              "enum": [
+                "scheda",
+                "persona",
+                "luogo"
+              ]
+            },
+            "codice": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            },
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "motivo": {
+              "enum": [
+                "chiusura",
+                "assenza",
+                "altro"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "consegna": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "verso",
+            "casa",
+            "luogo",
+            "documento",
+            "autorizzata_da",
+            "dal",
+            "al"
+          ],
+          "properties": {
+            "verso": {
+              "enum": [
+                "andata",
+                "ritorno"
+              ]
+            },
+            "casa": {
+              "type": "boolean"
+            },
+            "luogo": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                }
+              ]
+            },
+            "documento": {
+              "type": "string"
+            },
+            "autorizzata_da": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          }
+        }
+      ]
+    },
+    "consegna_riservata": {
+      "type": "boolean"
+    },
+    "deroga": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "giorni",
+            "dal",
+            "al",
+            "dalle",
+            "alle",
+            "motivo",
+            "autorizzata_da",
+            "viaggi"
+          ],
+          "properties": {
+            "giorni": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "lunedi",
+                  "martedi",
+                  "mercoledi",
+                  "giovedi",
+                  "venerdi",
+                  "sabato",
+                  "domenica"
+                ]
+              }
+            },
+            "dal": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "al": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            "dalle": {
+              "type": "string",
+              "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+            },
+            "alle": {
+              "type": "string",
+              "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+            },
+            "motivo": {
+              "type": "string"
+            },
+            "autorizzata_da": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "viaggi": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "K-032: la deroga scritta o tolta (dato particolare: null senza i dati particolari; autorizzata_da solo con i nomi; viaggi: i viaggi nei suoi giorni, per la deroga scritta)."
+    },
+    "deroga_riservata": {
+      "type": "boolean"
+    },
+    "problemi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "livello",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string",
+            "pattern": "^K-CTR-[0-9]{3}$"
+          },
+          "livello": {
+            "enum": [
+              "errore",
+              "avviso"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "problemi_riservati": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "avvisi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cassaforte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "generazione",
+        "voci_registro"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generazione": {
+          "type": "integer"
+        },
+        "voci_registro": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

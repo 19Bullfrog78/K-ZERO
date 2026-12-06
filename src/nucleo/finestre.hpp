@@ -76,6 +76,8 @@ struct TripWindow {
     bool allowed(Minutes t) const { return in_rule(t) && (!company || company->has(t)); }
 };
 
+// Il codice del tipo di centro nei dati (scuole.json): diurno, terapie, socio_educativo, altro.
+const char* center_type_code(CenterType t);
 // Il valore di finestra_centri del regolamento per un tipo di centro (il primo: lo stesso tipo due volte e' K-CTR-229).
 const CenterWindowValue* center_window_value(const Regulation& r, CenterType t);
 // L'orario della scuola o del centro in quel giorno: nessun valore se non ce n'e' nessuno o ce ne sono due.

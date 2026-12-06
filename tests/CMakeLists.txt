@@ -2446,7 +2446,7 @@ kzero_persone(persone_cambia_persona letto USCITA 0 FORMATO testo
 kzero_persone(persone_orario letto USCITA 0 FORMATO testo
               RIGHE "lunedi: confermato" "venerdi: 08:20"
               CONTIENE "Scheda persona SP-000001, dal 2026-09-21 (i giorni prima non cambiano):"
-                       "  venerdi: orario del committente 08:30, orario della ditta cambiato 08:20."
+                       "  venerdi: orario del committente 09:00, orario della ditta cambiato 08:20."
               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-21 ${K031_RIF} --scrivi @PACCHETTO@)
 kzero_persone(persone_chi_fa letto USCITA 0 FORMATO json SCHEMA scheda_persona
               RIGHE "tutti: nostra"
@@ -2475,7 +2475,7 @@ kzero_persone(persone_controlla letto USCITA 0 FORMATO testo
               NON_CONTIENE "Errore" "K-CTR-214" "K-CTR-218" "Rossi" "Bianchi"
               ARGOMENTI controlla @PACCHETTO@)
 kzero_persone(persone_controlla_solo_personali letto UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
-              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
+              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
               NON_CONTIENE "Errore" "Avviso K-CTR-210" "Rossi"
               ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 

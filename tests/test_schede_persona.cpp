@@ -114,7 +114,7 @@ TEST(SchedePersona, IlFileVeroConLeCaselleUniteSiLegge) {
     EXPECT_EQ(k.arrival.match, PersonPlaceMatch::School);
     ASSERT_EQ(k.days.size(), 5u);
     for (const PersonDayTimes& d : k.days) {
-        EXPECT_EQ(d.arrival, ore("08:30"));
+        EXPECT_EQ(d.arrival, ore("09:00"));
         EXPECT_FALSE(d.departure);
     }
     EXPECT_EQ(k.renew, true);
@@ -400,9 +400,9 @@ TEST(SchedePersona, IlFileCambiatoFaUnaVersioneNuova) {
     ASSERT_EQ(c.versions.size(), 2u);
     EXPECT_EQ(c.versions[0].valid.to, g("2026-10-04"));
     EXPECT_EQ(c.versions[1].valid.from, g("2026-10-05"));
-    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-28"))->client_time, ore("08:30"));
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-28"))->client_time, ore("09:00"));
     EXPECT_EQ(person_trip(p, Index(p), c, g("2026-10-05"))->client_time, ore("08:45"));
-    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-10-06"))->client_time, ore("08:30"));   // il martedi' non e' cambiato
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-10-06"))->client_time, ore("09:00"));   // il martedi' non e' cambiato
     EXPECT_EQ(scheda(p, "SP-000002").versions.size(), 1u);
 }
 
@@ -420,7 +420,7 @@ TEST(SchedePersona, UnaLetturaNuovaNonCancellaLeScelte) {
     ASSERT_TRUE(t);
     EXPECT_EQ(t->state, PersonTimeState::Confirmed);
     EXPECT_EQ(t->client_time, ore("08:45"));
-    EXPECT_EQ(t->company_time, ore("08:30"));
+    EXPECT_EQ(t->company_time, ore("09:00"));
     EXPECT_TRUE(t->client_changed);
     EXPECT_TRUE(uno_con(problemi(b, Check::PersonClientChanged), "SP-000001"));
 }

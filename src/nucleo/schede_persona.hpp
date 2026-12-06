@@ -244,7 +244,7 @@ const DeliveryException* person_delivery_on(const Package& p, const Code& person
 // --- I valori dall'ingresso standard ----------------------------------------------------------------------------------------
 // Una riga per valore, "campo: valore" (docs/formato-dati.md, "Schede persona"); le righe arrivano gia' pulite e nei limiti (l'API).
 
-enum class PersonLinesMode { Card, Name, Times, Who, Suspension, Delivery };
+enum class PersonLinesMode { Card, Name, Times, Who, Suspension, Delivery, Derogation };
 enum class PersonLinesFault { None, UnknownField, RepeatedField, BadValue };
 struct PersonDayLine {
     bool all = false;                    // "tutti"
@@ -280,7 +280,12 @@ struct PersonLines {
     // Delivery
     bool home = false;
     std::optional<Code> place;
-    std::optional<std::string> document, authorized_by;
+    std::optional<std::string> document, authorized_by;   // authorized_by anche per la deroga
+    // Derogation (K-032): "giorni: lunedi, mercoledi" (o "tutti": i giorni della scheda), "dalle", "alle", "motivo" (un testo)
+    bool all_days = false;
+    std::optional<std::vector<Weekday>> weekdays;
+    std::optional<Minutes> from_time, to_time;
+    std::optional<std::string> motive;
     PersonLinesFault fault = PersonLinesFault::None;
     std::string field;
     int line = 0;

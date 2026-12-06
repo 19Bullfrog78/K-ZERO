@@ -15,16 +15,6 @@ namespace {
 
 bool dentro(const DateRange& r, Day d) { return r.from <= d && d <= r.to; }
 
-const char* codice_tipo_centro(CenterType t) {
-    switch (t) {
-        case CenterType::Day: return "diurno";
-        case CenterType::Therapy: return "terapie";
-        case CenterType::SocioEducational: return "socio_educativo";
-        case CenterType::Other: return "altro";
-    }
-    return "altro";
-}
-
 // Il bordo della ditta di un'azienda per una scuola o un centro (il primo: due volte e' K-CTR-223 v4).
 const CompanyCenterWindow* bordo_ditta(const Index& idx, const Code& company, const Code& school) {
     const CompanySettings* cs = idx.settings(company);
@@ -57,6 +47,16 @@ std::vector<Param> conto_param(const Conto& c) {
 }
 
 }  // namespace
+
+const char* center_type_code(CenterType t) {
+    switch (t) {
+        case CenterType::Day: return "diurno";
+        case CenterType::Therapy: return "terapie";
+        case CenterType::SocioEducational: return "socio_educativo";
+        case CenterType::Other: return "altro";
+    }
+    return "altro";
+}
 
 const CenterWindowValue* center_window_value(const Regulation& r, CenterType t) {
     if (!r.center_window) return nullptr;
@@ -280,7 +280,7 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
                 if (!visti.insert(t).second) doppi.insert(t);
         for (CenterType t : doppi)
             add(Check::WindowRuleRepeated, 0, r.center_window->src,
-                {ref_param("regolamento", Element::Regulation, r.code), text_param("tipo", codice_tipo_centro(t))});
+                {ref_param("regolamento", Element::Regulation, r.code), text_param("tipo", center_type_code(t))});
     }
     // K-CTR-228: gli orari di un centro oltre il suo bordo duro (tutti i centri).
     for (const School& s : p.schools) {
@@ -420,7 +420,7 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
         const auto& [scuola, contratto, variante] = chiave;
         const School* s = idx.school(scuola);
         std::vector<Param> v{ref_param("scuola", Element::School, scuola), ref_param("contratto", Element::Contract, contratto)};
-        if (variante == 0 && s && s->center_type) v.push_back(text_param("tipo", codice_tipo_centro(*s->center_type)));
+        if (variante == 0 && s && s->center_type) v.push_back(text_param("tipo", center_type_code(*s->center_type)));
         for (Param& x : conto_param(n)) v.push_back(std::move(x));
         add(Check::WindowRuleMissing, variante == 0 && s && s->center_type ? 0 : 1, s ? s->src : scuole, std::move(v));
     }

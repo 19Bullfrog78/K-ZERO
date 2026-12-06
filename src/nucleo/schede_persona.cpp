@@ -1472,6 +1472,34 @@ PersonLines parse_person_lines(const std::vector<std::string>& lines, PersonLine
                     return sbagliata(PersonLinesFault::UnknownField, campo);
                 }
                 continue;
+            case PersonLinesMode::Derogation:
+                if (campo == "giorni") {
+                    if (chiave(valore) == "tutti") {
+                        in.all_days = true;
+                        in.weekdays = std::vector<Weekday>{};
+                        continue;
+                    }
+                    std::vector<Weekday> g;
+                    for (const std::string& x : dividi(valore, ",")) {
+                        const std::optional<Weekday> w = person_weekday_from(x);
+                        if (!w || std::find(g.begin(), g.end(), *w) != g.end()) return male();
+                        g.push_back(*w);
+                    }
+                    if (g.empty()) return male();
+                    std::sort(g.begin(), g.end());
+                    in.weekdays = g;
+                } else if (campo == "dalle" || campo == "alle") {
+                    const auto m = minutes_from_text(valore);
+                    if (!m || *m >= 48 * 60) return male();
+                    (campo == "dalle" ? in.from_time : in.to_time) = *m;
+                } else if (campo == "motivo") {
+                    if (!testo(in.motive, false)) return male();
+                } else if (campo == "autorizzata da") {
+                    if (!testo(in.authorized_by, false)) return male();
+                } else {
+                    return sbagliata(PersonLinesFault::UnknownField, campo);
+                }
+                continue;
             case PersonLinesMode::Times:
             case PersonLinesMode::Who: return sbagliata(PersonLinesFault::UnknownField, campo);
             case PersonLinesMode::Card: break;
