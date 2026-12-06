@@ -13,6 +13,8 @@ Index::Index(const Package& p) : package_(&p) {
     fill(holidays_, p.holidays);
     fill(calendars_, p.calendars);
     fill(schools_, p.schools);
+    for (const School& s : p.schools)
+        if (school(s.code) == &s) schools_at_[s.place.code].push_back(&s);
     fill(clients_, p.clients);
     fill(contracts_, p.contracts);
     fill(lots_, p.lots);
@@ -41,6 +43,12 @@ Index::Index(const Package& p) : package_(&p) {
                 passenger_group_.emplace(x.code, &g);
             }
         }
+}
+
+const std::vector<const School*>& Index::schools_at(const Code& place) const {
+    static const std::vector<const School*> nessuna;
+    const auto it = schools_at_.find(place);
+    return it == schools_at_.end() ? nessuna : it->second;
 }
 
 const Norms* Index::norms_of(const Code& company) const {

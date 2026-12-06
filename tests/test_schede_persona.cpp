@@ -283,11 +283,11 @@ TEST(SchedePersona, ChiFaIViaggiDallaRegolaDelProfilo) {
     EXPECT_EQ(contenuto(p, "SP-000003").who.who, TripWho::Undecided);
     EXPECT_EQ(contenuto(p, "SP-000004").who.who, TripWho::Other);
     EXPECT_EQ(contenuto(p, "SP-000004").who.company, "BETA");
-    const std::optional<PersonTripDay> t = person_trip(p, scheda(p, "SP-000002"), g("2026-09-14"));
+    const std::optional<PersonTripDay> t = person_trip(p, Index(p), scheda(p, "SP-000002"), g("2026-09-14"));
     ASSERT_TRUE(t);
     EXPECT_EQ(t->who.who, TripWho::Undecided);
     EXPECT_EQ(t->state, PersonTimeState::Provisional);
-    EXPECT_FALSE(person_trip(p, scheda(p, "SP-000002"), g("2026-09-13")));   // domenica: nessun viaggio
+    EXPECT_FALSE(person_trip(p, Index(p), scheda(p, "SP-000002"), g("2026-09-13")));   // domenica: nessun viaggio
     const std::vector<std::string> dd = problemi(m, Check::PersonTripsUndecided);
     EXPECT_EQ(dd.size(), 2u);
     EXPECT_TRUE(uno_con(dd, "SP-000002")) << dd.size();
@@ -400,9 +400,9 @@ TEST(SchedePersona, IlFileCambiatoFaUnaVersioneNuova) {
     ASSERT_EQ(c.versions.size(), 2u);
     EXPECT_EQ(c.versions[0].valid.to, g("2026-10-04"));
     EXPECT_EQ(c.versions[1].valid.from, g("2026-10-05"));
-    EXPECT_EQ(person_trip(p, c, g("2026-09-28"))->client_time, ore("08:30"));
-    EXPECT_EQ(person_trip(p, c, g("2026-10-05"))->client_time, ore("08:45"));
-    EXPECT_EQ(person_trip(p, c, g("2026-10-06"))->client_time, ore("08:30"));   // il martedi' non e' cambiato
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-28"))->client_time, ore("08:30"));
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-10-05"))->client_time, ore("08:45"));
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-10-06"))->client_time, ore("08:30"));   // il martedi' non e' cambiato
     EXPECT_EQ(scheda(p, "SP-000002").versions.size(), 1u);
 }
 
@@ -416,7 +416,7 @@ TEST(SchedePersona, UnaLetturaNuovaNonCancellaLeScelte) {
     const PersonCard& c = scheda(p, "SP-000001");
     ASSERT_EQ(c.versions.size(), 2u);
     ASSERT_EQ(c.times.size(), 1u);
-    const std::optional<PersonTripDay> t = person_trip(p, c, g("2026-10-05"));
+    const std::optional<PersonTripDay> t = person_trip(p, Index(p), c, g("2026-10-05"));
     ASSERT_TRUE(t);
     EXPECT_EQ(t->state, PersonTimeState::Confirmed);
     EXPECT_EQ(t->client_time, ore("08:45"));
@@ -478,20 +478,20 @@ TEST(SchedePersona, OrarioEChiFaSceltiAMano) {
     const PacchettoInMemoria a = passo(m, "orario-persona", su_scheda("SP-000001", "2026-09-21"), {"lunedi: confermato", "martedi: confermato", "mercoledi: confermato", "giovedi: confermato", "venerdi: 08:20"}).m;
     const Package p = pacchetto(a);
     const PersonCard& c = scheda(p, "SP-000001");
-    EXPECT_EQ(person_trip(p, c, g("2026-09-14"))->state, PersonTimeState::Provisional);
-    EXPECT_EQ(person_trip(p, c, g("2026-09-21"))->state, PersonTimeState::Confirmed);
-    EXPECT_EQ(person_trip(p, c, g("2026-09-25"))->state, PersonTimeState::Changed);
-    EXPECT_EQ(person_trip(p, c, g("2026-09-25"))->company_time, ore("08:20"));
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-14"))->state, PersonTimeState::Provisional);
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-21"))->state, PersonTimeState::Confirmed);
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-25"))->state, PersonTimeState::Changed);
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-25"))->company_time, ore("08:20"));
     // Un giorno senza viaggi, la nostra ditta scritta come "ditta": errori, niente cambia.
     EXPECT_TRUE(contiene(errore([&] { passo(m, "orario-persona", su_scheda("SP-000001", "2026-09-21"), {"sabato: confermato"}); }), "K-ERR-067"));
     EXPECT_TRUE(contiene(errore([&] { passo(m, "chi-fa-viaggio", su_scheda("SP-000002", "2026-09-21"), {"lunedi: ditta ALFA"}); }), "K-ERR-067"));
 
     const Package q = pacchetto(passo(m, "chi-fa-viaggio", su_scheda("SP-000002", "2026-09-21"), {"lunedi: nostra", "martedi: ditta BETA"}).m);
     const PersonCard& d = scheda(q, "SP-000002");
-    EXPECT_EQ(person_trip(q, d, g("2026-09-14"))->who.who, TripWho::Undecided);
-    EXPECT_EQ(person_trip(q, d, g("2026-09-21"))->who.who, TripWho::Ours);
-    EXPECT_EQ(person_trip(q, d, g("2026-09-22"))->who.who, TripWho::Other);
-    EXPECT_EQ(person_trip(q, d, g("2026-09-23"))->who.who, TripWho::Undecided);
+    EXPECT_EQ(person_trip(q, Index(q), d, g("2026-09-14"))->who.who, TripWho::Undecided);
+    EXPECT_EQ(person_trip(q, Index(q), d, g("2026-09-21"))->who.who, TripWho::Ours);
+    EXPECT_EQ(person_trip(q, Index(q), d, g("2026-09-22"))->who.who, TripWho::Other);
+    EXPECT_EQ(person_trip(q, Index(q), d, g("2026-09-23"))->who.who, TripWho::Undecided);
 }
 
 // Le sospensioni (un luogo chiuso: tutte le sue schede) e le eccezioni alla consegna, solo nel loro periodo e con il documento.
@@ -504,10 +504,10 @@ TEST(SchedePersona, SospensioniEConsegne) {
     s.al = day_from_text("2027-01-06");
     const PacchettoInMemoria a = passo(letto(), "sospendi-schede-persona", s, {"motivo: chiusura"}).m;
     const Package p = pacchetto(a);
-    EXPECT_NE(person_trip(p, scheda(p, "SP-000001"), g("2026-12-23"))->suspension, nullptr);
-    EXPECT_NE(person_trip(p, scheda(p, "SP-000002"), g("2027-01-06"))->suspension, nullptr);
-    EXPECT_EQ(person_trip(p, scheda(p, "SP-000001"), g("2027-01-07"))->suspension, nullptr);
-    EXPECT_EQ(person_trip(p, scheda(p, "SP-000005"), g("2026-12-23"))->suspension, nullptr);   // un'altra scuola
+    EXPECT_NE(person_trip(p, Index(p), scheda(p, "SP-000001"), g("2026-12-23"))->suspension, nullptr);
+    EXPECT_NE(person_trip(p, Index(p), scheda(p, "SP-000002"), g("2027-01-06"))->suspension, nullptr);
+    EXPECT_EQ(person_trip(p, Index(p), scheda(p, "SP-000001"), g("2027-01-07"))->suspension, nullptr);
+    EXPECT_EQ(person_trip(p, Index(p), scheda(p, "SP-000005"), g("2026-12-23"))->suspension, nullptr);   // un'altra scuola
     EXPECT_TRUE(contiene(errore([&] { passo(a, "sospendi-schede-persona", s, {"motivo: altro"}); }), "K-ERR-068"));   // si sovrappone
 
     Parametri c = par("modulo firmato (prova)", "2026-09-12");
@@ -571,14 +571,14 @@ TEST(SchedePersona, LaSospensionePerPersonaSegueLUnione) {
         const Package p = unite(sospesa(chi));
         EXPECT_EQ(scheda(p, "SP-000004").person, "PT-000002") << chi;
         for (const char* sp : {"SP-000003", "SP-000004"}) {
-            const std::optional<PersonTripDay> t = person_trip(p, scheda(p, sp), g("2026-10-06"));
+            const std::optional<PersonTripDay> t = person_trip(p, Index(p), scheda(p, sp), g("2026-10-06"));
             ASSERT_TRUE(t) << chi << " " << sp;
             EXPECT_NE(t->suspension, nullptr) << chi << " " << sp;
-            EXPECT_NE(person_trip(p, scheda(p, sp), g("2026-10-08"))->suspension, nullptr) << chi << " " << sp;
-            EXPECT_EQ(person_trip(p, scheda(p, sp), g("2026-10-20"))->suspension, nullptr) << chi << " " << sp;
+            EXPECT_NE(person_trip(p, Index(p), scheda(p, sp), g("2026-10-08"))->suspension, nullptr) << chi << " " << sp;
+            EXPECT_EQ(person_trip(p, Index(p), scheda(p, sp), g("2026-10-20"))->suspension, nullptr) << chi << " " << sp;
         }
         // Le schede di un'altra persona no.
-        EXPECT_EQ(person_trip(p, scheda(p, "SP-000001"), g("2026-10-06"))->suspension, nullptr) << chi;
+        EXPECT_EQ(person_trip(p, Index(p), scheda(p, "SP-000001"), g("2026-10-06"))->suspension, nullptr) << chi;
     }
 }
 

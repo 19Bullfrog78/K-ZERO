@@ -7,6 +7,7 @@
 #include <tuple>
 
 #include "elenco.hpp"
+#include "finestre.hpp"
 #include "schede.hpp"
 #include "schede_ditta.hpp"
 #include "schede_persona.hpp"
@@ -368,7 +369,10 @@ private:
                 for (const CalendarLink& l : *links)
                     ref(l.ref, l.kind == CalendarLinkKind::Holidays ? Element::Holidays : Element::Calendar);
         }
-        for (const School& s : p_.schools) ref(s.place, Element::Place);
+        for (const School& s : p_.schools) {
+            ref(s.place, Element::Place);
+            if (s.calendar) ref(*s.calendar, Element::Calendar);   // K-032
+        }
         for (const Contract& c : p_.contracts) {
             ref(c.client, Element::Client);
             ref(c.company, Element::Company);
@@ -417,6 +421,7 @@ private:
         for (const CompanySettings& s : p_.company_settings) {
             ref(s.company, Element::Company);
             if (s.norms) ref(*s.norms, Element::Norms);
+            for (const CompanyCenterWindow& w : s.center_windows) ref(w.school, Element::School);   // K-032: il bordo della ditta
         }
         for (const Norms& n : p_.norms) {
             for (const DrivingRequirement& r : n.requirements) {
@@ -867,28 +872,49 @@ private:
 
     void waits() {
         std::set<std::tuple<std::string, std::string, Code, int>> done;
-        for (const Service& s : p_.services) {
-            const Contract* c = idx_.contract(s.contract.code);
-            const Regulation* r = c ? idx_.regulation(c->regulation.code) : nullptr;
-            if (!r) continue;
-            for (const PassengerGroup& g : s.groups) {
-                const School* sc = g.school ? idx_.school(g.school->code) : nullptr;
-                if (!sc) continue;
-                for (const Timetable& t : sc->timetables) {
-                    if (!t.wait) continue;
-                    const auto check = [&](const std::optional<ValueRule>& limit, int minutes, int variant) {
-                        if (!limit || minutes <= limit->value) return;
-                        if (!done.emplace(t.wait->src.file, t.wait->src.pointer, r->code, variant).second) return;
-                        add(Check::WaitOutsideRegulation, t.wait->src,
-                            {ref_param("scuola", Element::School, sc->code), number_param("minuti", minutes),
-                             number_param("massimo", limit->value), ref_param("regolamento", Element::Regulation, r->code),
-                             ref_param("contratto", Element::Contract, c->code)},
-                            variant);
-                    };
-                    check(r->max_wait_before_min, t.wait->before_min, 0);
-                    check(r->max_wait_after_min, t.wait->after_min, 1);
+        // L'attesa concordata con la scuola o il centro, contro il regolamento del contratto. Scuole: fuori dalle lezioni, contro le attese
+        // massime (varianti 0 e 1). Centri (K-032): dentro l'orario, contro la finestra del tipo del centro (varianti 2 e 3; con l'orario
+        // fisso o senza la regola niente: K-CTR-224).
+        const auto check_school = [&](const School& sc, const Contract& c) {
+            const Regulation* r = idx_.regulation(c.regulation.code);
+            if (!r) return;
+            const CenterWindowValue* v = nullptr;
+            if (sc.kind == InstituteKind::Center) {
+                v = sc.center_type ? center_window_value(*r, *sc.center_type) : nullptr;
+                if (!v || v->fixed_time || !v->outbound_min || !v->return_min) return;
+            }
+            for (const Timetable& t : sc.timetables) {
+                if (!t.wait) continue;
+                const auto check = [&](std::optional<int> limit, int minutes, int variant) {
+                    if (!limit || minutes <= *limit) return;
+                    if (!done.emplace(t.wait->src.file, t.wait->src.pointer, r->code, variant).second) return;
+                    add(Check::WaitOutsideRegulation, t.wait->src,
+                        {ref_param("scuola", Element::School, sc.code), number_param("minuti", minutes), number_param("massimo", *limit),
+                         ref_param("regolamento", Element::Regulation, r->code), ref_param("contratto", Element::Contract, c.code)},
+                        variant);
+                };
+                if (v) {
+                    check(v->outbound_min, t.wait->before_min, 2);
+                    check(v->return_min, t.wait->after_min, 3);
+                } else {
+                    const auto valore = [](const std::optional<ValueRule>& x) { return x ? std::optional<int>(x->value) : std::nullopt; };
+                    check(valore(r->max_wait_before_min), t.wait->before_min, 0);
+                    check(valore(r->max_wait_after_min), t.wait->after_min, 1);
                 }
             }
+        };
+        for (const Service& s : p_.services) {
+            const Contract* c = idx_.contract(s.contract.code);
+            if (!c) continue;
+            for (const PassengerGroup& g : s.groups)
+                if (const School* sc = g.school ? idx_.school(g.school->code) : nullptr) check_school(*sc, *c);
+        }
+        // K-032: anche le scuole e i centri delle schede persona, con il regolamento del contratto della scheda.
+        for (const PersonCard& k : p_.person_cards) {
+            const Contract* c = idx_.contract(k.contract.code);
+            if (!c) continue;
+            for (const PersonCardVersion& v : k.versions)
+                if (const School* sc = person_institute(idx_, v.content)) check_school(*sc, *c);
         }
     }
 
@@ -1376,6 +1402,7 @@ std::vector<Problem> check_package(const Package& p, const HoursRequest* request
     check_points(p, idx, out);  // K-027: punti degli utenti dell'elenco e confronto con le schede
     check_seats(p, idx, out);   // K-028: limiti e scelte (giri.json) e posti liberi per giro
     check_person_cards(p, idx, out);   // K-031: schede persona
+    check_center_windows(p, idx, out);   // K-032: finestre dei centri e calendario delle schede persona
     PlanCollector collector(p);
     check_shifts(p, out, &collector);
     // Orari di lavoro (K-011): i dati, poi il piano di tutto il periodo (le giornate raccolte dai controlli sui turni).

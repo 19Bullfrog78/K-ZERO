@@ -334,6 +334,20 @@ struct ClientAuthorizationRule {
     Source src;
 };
 
+// La finestra oraria dei centri (K-032, regolamenti.json versione 5), per tipo di centro: i minuti dopo l'apertura entro cui arrivare
+// (andata) e prima della chiusura da cui partire (ritorno), oppure l'orario fisso (l'orario della scheda e' l'appuntamento all'andata e la
+// fine della seduta al ritorno: arrivo non dopo, partenza non prima, nessun margine). I numeri stanno nei dati, mai nel programma.
+struct CenterWindowValue {
+    std::vector<CenterType> center_types;
+    std::optional<int> outbound_min, return_min;   // con la finestra
+    bool fixed_time = false;                        // l'orario fisso
+};
+struct CenterWindowRule {
+    std::vector<CenterWindowValue> values;
+    RuleSource source;
+    Source src;
+};
+
 struct Regulation {
     Code code;
     std::string authority;   // ente
@@ -355,6 +369,7 @@ struct Regulation {
     std::optional<CombinationsRule> forbidden;
     std::optional<ServiceUsesRule> vehicle_uses;                 // usi dei mezzi per tipo di servizio (versione 2)
     std::optional<ClientAuthorizationRule> client_authorization; // autorizzazione del committente (versione 2)
+    std::optional<CenterWindowRule> center_window;               // finestra oraria dei centri (versione 5, K-032)
     Source src;
 };
 
@@ -842,6 +857,7 @@ struct School {
     std::vector<Timetable> timetables;
     std::optional<int> max_ride_min;              // durata massima a bordo
     std::optional<Minutes> earliest_boarding;     // ora piu' presto di salita
+    std::optional<Ref> calendar;                  // K-032 (scuole.json versione 2): i giorni di apertura per le schede persona
     Source src;
 };
 
@@ -1572,6 +1588,17 @@ struct TripModes {
     Source src;
 };
 
+// Il bordo della ditta sulla finestra oraria di un centro (K-032, aziende.json versione 5): solo piu' stretto della regola del regolamento.
+// Con la finestra: i minuti dopo l'apertura (andata) e prima della chiusura (ritorno); con l'orario fisso: l'anticipo (all'andata l'arrivo
+// almeno tanti minuti prima dell'appuntamento; al ritorno il mezzo sul posto almeno tanti minuti prima della fine: si controlla con il legame
+// ai giri, K-034).
+struct CompanyCenterWindow {
+    Ref school;
+    std::optional<int> outbound_min, return_min;
+    std::optional<int> lead_min;
+    Source src;
+};
+
 struct CompanySettings {
     Ref company;
     std::optional<Ref> norms;   // norme del paese che valgono per l'azienda
@@ -1587,6 +1614,7 @@ struct CompanySettings {
     std::optional<int> days_margin;            // avviso quando mancano tante giornate al limite (giornate_massime)
     std::optional<TripModes> trip_modes;       // OUT o tachigrafo (K-011 aggiunta 1)
     std::vector<std::string> health_words;     // versione 4 (K-018): parole sulla salute dell'azienda, in piu' delle norme
+    std::vector<CompanyCenterWindow> center_windows;   // versione 5 (K-032): il bordo della ditta sulle finestre dei centri
     std::string note;
     Source src;
 
@@ -2345,6 +2373,20 @@ struct DeliveryException {
     Code user;
     Source src;
 };
+// La deroga alla finestra oraria del centro (K-032): per una scheda, alcuni giorni della settimana, dal-al, la finestra ammessa (dalle-alle,
+// mai oltre il bordo duro). Dato particolare ("autorizzata da" personale: tra i legati). known falso: c'e' ma l'utente non puo' leggerla.
+struct PersonDerogation {
+    bool known = true;
+    Code card;
+    Weekdays days;
+    DateRange range;
+    Minutes from_time = 0, to_time = 0;   // dalle, alle
+    std::string reason;                    // il motivo (particolare)
+    std::string authorized_by;             // personale; vuoto a chi non puo' leggerlo
+    ManualMark mark;
+    Code user;
+    Source src;
+};
 struct RemovedPersonCardVersions {
     Code card;
     std::vector<int> versions;
@@ -2470,6 +2512,7 @@ struct Package {
     std::vector<PersonCard> person_cards;
     std::vector<PersonSuspension> person_suspensions;
     std::vector<DeliveryException> deliveries;
+    std::vector<PersonDerogation> person_derogations;   // K-032
     std::vector<RemovedPersonCardVersions> removed_person_cards;
 };
 

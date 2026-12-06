@@ -621,7 +621,10 @@ void aggiungi_schede_persona(std::vector<DefinizioneControllo>& c) {
                   "La decisione sulla persona {codice}: una delle due persone non c'e', o sono la stessa." + comandi,
                   "La scheda persona {codice}: il contratto non c'e' o e' di un altro committente." + comandi,
                   "La scheda persona {codice}: un'altra scheda ha lo stesso committente, lo stesso Numero e lo stesso anno." + comandi,
-                  "La persona {codice} e' unita a una persona che non c'e', a se stessa o in un giro." + comandi}});
+                  "La persona {codice} e' unita a una persona che non c'e', a se stessa o in un giro." + comandi,
+                  "La deroga della scheda persona {codice}: la scheda non c'e', il periodo e' rovesciato, non ha giorni o \"dalle\" e' dopo "
+                  "\"alle\"." + comandi},
+                 {{10, PA}}});
     c.push_back({Check::PersonNameDiffers, "K-CTR-215", A, PE, "Nome diverso da quello della persona",
                  {"Scheda {scheda}: il nome scritto nel file e' diverso da quello della persona {persona}. La persona non cambia da sola: "
                   "se va corretto, kzero cambia-persona."}});
@@ -640,6 +643,75 @@ void aggiungi_schede_persona(std::vector<DefinizioneControllo>& c) {
                   "Il profilo delle schede persona {profilo}: l'azienda {azienda} della tabella delle ditte non c'e'.",
                   "Il profilo delle schede persona {profilo}: lo stesso giorno e' scritto due volte, o due colonne hanno lo stesso titolo "
                   "(\"{titolo}\")."}});
+}
+
+// K-032: le finestre orarie dei centri e delle scuole per le schede persona, e il calendario del luogo. Messaggi solo con i codici: una
+// scheda non sta mai accanto alla sua scuola o al suo centro (il legame direbbe la disabilita'); i controlli per scuola o centro non dicono
+// la scheda. Il fatto che un orario della ditta sia fuori dalla regola senza deroga (220) e le deroghe (222) sono dati particolari: senza i
+// dati particolari si contano soltanto (D9).
+void aggiungi_finestre(std::vector<DefinizioneControllo>& c) {
+    const Livello E = Livello::Errore, A = Livello::Avviso;
+    const Classe N = Classe::Comune, PA = Classe::Particolare;
+    const std::string quando = " (il primo il {primo}; giorni: {giorni})";
+    const std::string viaggi = "{viaggi:# viaggio|# viaggi}";
+    c.push_back({Check::WindowOutsideHard, "K-CTR-219", A, N, "Orario fuori dall'orario del centro",
+                 {"Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dall'orario del centro" + quando +
+                      ": all'andata l'arrivo non puo' essere prima dell'apertura ne' dopo la chiusura, al ritorno la partenza non puo' essere "
+                      "dopo la chiusura ne' prima dell'apertura. Nessuna deroga lo ammette: cambiare l'orario (kzero orario-persona).",
+                  "Scheda persona {scheda}: " + viaggi + " con l'orario provvisorio del committente fuori dall'orario del centro" + quando +
+                      ": il calcolo non lo usa mai. Chiedere al committente o scegliere un altro orario (kzero orario-persona)."}});
+    c.push_back({Check::WindowCompanyOutsideRule, "K-CTR-220", A, PA, "Orario della ditta fuori dalla regola, senza deroga",
+                 {"Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dalla regola del centro (o dal bordo della ditta) e "
+                      "senza una deroga" + quando + ": serve una deroga (kzero deroga-persona) o un altro orario (kzero orario-persona).",
+                  "Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dalla regola del centro dopo la fine della sua deroga "
+                      "(deroga scaduta)" + quando + ": rinnovare la deroga (kzero deroga-persona) o scegliere un altro orario."}});
+    c.push_back({Check::WindowClientOutsideRule, "K-CTR-221", A, N, "Orario provvisorio del committente fuori dalla regola",
+                 {"Scheda persona {scheda}: " + viaggi + " con l'orario provvisorio del committente fuori dalla regola del centro" + quando +
+                  ": e' un orario da confermare. Il calcolo non lo usa finche' la ditta non sceglie un orario (kzero orario-persona) o non "
+                  "c'e' una deroga."}});
+    c.push_back({Check::WindowDerogationUseless, "K-CTR-222", A, PA, "Deroga che non serve o che esce dall'orario del centro",
+                 {"La deroga della scheda persona {scheda} (dal {dal} al {al}) non serve: nei viaggi del periodo i suoi orari sono gia' ammessi "
+                  "dalla regola, o nei suoi giorni non ci sono viaggi. Si puo' togliere (kzero deroga-persona --togli).",
+                  "La deroga della scheda persona {scheda} (dal {dal} al {al}) esce dall'orario del centro in " + viaggi + quando +
+                      ", per esempio perche' l'orario del centro e' cambiato: la parte fuori non conta."}});
+    c.push_back({Check::WindowCompanyInvalid, "K-CTR-223", E, N, "Bordo della ditta che non torna",
+                 {"Il bordo della ditta {azienda} per {scuola} ({andata} minuti all'andata, {ritorno} al ritorno) e' piu' largo della regola "
+                  "del regolamento {regolamento} ({andata_regola} e {ritorno_regola} minuti): il bordo della ditta puo' solo stringere la regola.",
+                  "Il bordo della ditta {azienda} per {scuola} non ha la forma della regola del regolamento {regolamento}: con l'orario fisso "
+                  "si scrive l'anticipo (anticipo_minuti), con la finestra i minuti (andata_minuti e ritorno_minuti). Non vale.",
+                  "Il bordo della ditta {azienda} e' scritto per {scuola}, che e' una scuola: il bordo della ditta vale solo per i centri. Non "
+                  "vale.",
+                  "Il bordo della ditta {azienda} per {scuola} e' scritto due volte: vale il primo."}});
+    c.push_back({Check::WindowRuleMissing, "K-CTR-224", A, N, "Regola della finestra mancante",
+                 {"Il regolamento del contratto {contratto} non ha la regola della finestra per il tipo di centro di {scuola} ({tipo}): per " +
+                      viaggi + " delle schede persona" + quando + " vale solo l'orario del centro.",
+                  "Il contratto {contratto} non ha un regolamento con la regola per {scuola} (la finestra dei centri; per una scuola, le "
+                  "attese): per " + viaggi + " delle schede persona" + quando +
+                      " vale solo l'orario del centro (per una scuola: nessun controllo)."}});
+    c.push_back({Check::WindowUncheckable, "K-CTR-225", A, N, "Finestra non controllabile",
+                 {"Scheda persona {scheda}: per " + viaggi + quando +
+                      " la finestra non si controlla: il luogo che conta (l'arrivo all'andata, la partenza al ritorno) non e' una scuola o un "
+                      "centro del pacchetto, o non e' riconosciuto.",
+                  "Nel luogo {luogo} ci sono piu' scuole o centri: per " + viaggi + " delle schede persona" + quando +
+                      " la finestra non si controlla (il programma non ne sceglie uno).",
+                  "{scuola} non ha l'orario di " + viaggi + " delle schede persona" + quando +
+                      ", o ne ha due che valgono insieme: la finestra non si controlla.",
+                  "Il centro {scuola} ha l'orario fisso (appuntamenti) ma non ha l'orario di apertura di " + viaggi + " delle schede persona" +
+                      quando + ": l'orario del centro non si controlla; la regola dell'appuntamento si'."}});
+    c.push_back({Check::WindowCalendarMissing, "K-CTR-226", A, N, "Calendario della scuola o del centro",
+                 {"{scuola} non ha un calendario (scuole.json, campo calendario): " + viaggi + " delle schede persona" + quando +
+                      " si contano in tutti i giorni della scheda, anche nelle chiusure.",
+                  "Il calendario di {scuola} non copre " + viaggi + " delle schede persona" + quando +
+                      ": in quei giorni si contano come senza calendario."}});
+    c.push_back({Check::WindowSuspensionDouble, "K-CTR-227", A, N, "Sospensione per luogo doppione del calendario",
+                 {"La sospensione per il luogo {luogo} dal {dal} al {al} non toglie nessun giorno in piu' del calendario {calendario}: si "
+                  "puo' togliere (kzero sospendi-schede-persona --togli). Non smette mai di valere da sola."}});
+    c.push_back({Check::WindowCenterTimesInvalid, "K-CTR-228", E, N, "Orari del centro fuori dall'orario di apertura",
+                 {"{scuola}: l'arrivo richiesto ({arrivo_entro}) e' prima dell'apertura ({apertura}).",
+                  "{scuola}: l'orario autorizzato {orario} e' fuori dall'orario del centro ({apertura}-{chiusura}): non vale."}});
+    c.push_back({Check::WindowRuleRepeated, "K-CTR-229", E, N, "Tipo di centro ripetuto nella finestra dei centri",
+                 {"Il regolamento {regolamento}: il tipo di centro \"{tipo}\" e' scritto in due valori della finestra dei centri: non si "
+                  "sa quale vale."}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
@@ -1398,7 +1470,13 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
              {"L'attesa concordata con {scuola} prima delle lezioni supera il massimo del regolamento {regolamento}, "
               "che vale per il contratto {contratto} (minuti concordati: {minuti}; massimo: {massimo}).",
               "L'attesa concordata con {scuola} dopo le lezioni supera il massimo del regolamento {regolamento}, "
-              "che vale per il contratto {contratto} (minuti concordati: {minuti}; massimo: {massimo})."}},
+              "che vale per il contratto {contratto} (minuti concordati: {minuti}; massimo: {massimo}).",
+              "L'attesa concordata con il centro {scuola} all'andata (dentro l'orario: arrivo fino a {minuti} minuti dopo l'apertura) e' piu' "
+              "larga della finestra del regolamento {regolamento}, che vale per il contratto {contratto} ({massimo} minuti): l'accordo puo' "
+              "solo stringere la regola.",
+              "L'attesa concordata con il centro {scuola} al ritorno (dentro l'orario: partenza da {minuti} minuti prima della chiusura) e' "
+              "piu' larga della finestra del regolamento {regolamento}, che vale per il contratto {contratto} ({massimo} minuti): l'accordo "
+              "puo' solo stringere la regola."}},
             {Check::MaxSeatsBelowMin, "K-CTR-022", E, N, "Mezzo massimo piu' piccolo del mezzo minimo",
              {"Il mezzo massimo ammesso e' piu' piccolo del mezzo minimo (posti del massimo: {massimo}; del minimo: {minimo}).",
               "Con le regole del contratto {contratto} il mezzo massimo ammesso e' piu' piccolo del mezzo minimo "
@@ -1778,6 +1856,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_posti(c);
         aggiungi_schede_ditta(c);
         aggiungi_schede_persona(c);
+        aggiungi_finestre(c);
         // Controlli che usano dati personali o particolari per giudicare altro (K-010, "non verificato" per chi non li puo'
         // aprire). P = personali, Q = particolari.
         struct Richiede {
@@ -1798,6 +1877,9 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::ListHomonymsInList, PQ},
             // K-021: la regola dell'assistente a bordo puo' dipendere dal tipo del servizio e del gruppo (dati particolari).
             {Check::CardEscortMissing, Q},
+            // K-032: le deroghe (dati particolari) decidono se un orario della ditta fuori dalla regola e' ammesso, e se una deroga serve.
+            {Check::WindowCompanyOutsideRule, Q},
+            {Check::WindowDerogationUseless, Q},
             // K-024: il numero dei disabili (copia della scheda) e il tipo del servizio, tutti e due particolari.
             {Check::CardDisabledMismatch, Q},
             // K-028: la casella "Attrezzato" della copia della scheda (dato particolare).

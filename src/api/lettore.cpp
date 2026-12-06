@@ -955,6 +955,12 @@ void aziende(const JsonDati& d, Package& pk) {
         if (a.contains("rientro")) x.return_key = rientro(a.at("rientro"), c.src(p + "/rientro"));
         if (a.contains("modo_corse")) x.trip_modes = modo_corse(a.at("modo_corse"), p + "/modo_corse", c);
         for (const auto& w : c.elenco(a, "parole_sulla_salute")) x.health_words.push_back(w.get<std::string>());   // versione 4
+        const auto& fin = c.elenco(a, "finestre_centri");   // versione 5 (K-032)
+        for (std::size_t k = 0; k < fin.size(); ++k) {
+            const std::string pf = indice(p + "/finestre_centri", k);
+            x.center_windows.push_back({c.ref(fin[k], "scuola", pf), c.intero(fin[k], "andata_minuti"), c.intero(fin[k], "ritorno_minuti"),
+                                        c.intero(fin[k], "anticipo_minuti"), c.src(pf)});
+        }
         const auto& spec = c.elenco(a, "speciali_esigenze");
         for (std::size_t k = 0; k < spec.size(); ++k) {
             const std::string ps = indice(p + "/speciali_esigenze", k);
@@ -1208,6 +1214,16 @@ void regolamenti(const JsonDati& d, Package& pk) {
             x.client_authorization = ClientAuthorizationRule{valori_di(kTipiServizio, j, "tipi_servizio"), fonte(j.at("fonte")),
                                                              c.src(pp + "/autorizzazione_del_committente")};
         }
+        if (par.contains("finestra_centri")) {   // versione 5 (K-032)
+            const auto& j = par.at("finestra_centri");
+            CenterWindowRule w;
+            for (const auto& y : j.at("valori"))
+                w.values.push_back({valori_di(kTipiCentro, y, "tipi_centro"), c.intero(y, "andata_minuti"), c.intero(y, "ritorno_minuti"),
+                                    y.contains("orario_fisso")});
+            w.source = fonte(j.at("fonte"));
+            w.src = c.src(pp + "/finestra_centri");
+            x.center_window = w;
+        }
         if (par.contains("combinazioni_vietate")) {
             const auto& j = par.at("combinazioni_vietate");
             CombinationsRule cr;
@@ -1302,7 +1318,7 @@ void scuole(const JsonDati& d, Package& pk) {
             x.center_type_description = c.testo(s.at("tipo_centro"), "descrizione");
         }
         x.external = c.esterni(s);
-        const auto& orari = s.at("orari");
+        const auto& orari = c.elenco(s, "orari");   // dalla versione 2 un centro di terapie puo' non averli (K-032)
         for (std::size_t j = 0; j < orari.size(); ++j) {
             const auto& o = orari[j];
             const std::string po = indice(p + "/orari", j);
@@ -1325,6 +1341,7 @@ void scuole(const JsonDati& d, Package& pk) {
         }
         x.max_ride_min = c.intero(s, "durata_massima_a_bordo_minuti");
         x.earliest_boarding = c.orario_opz(s, "salita_non_prima_di");
+        x.calendar = c.ref_opz(s, "calendario", p);   // versione 2 (K-032)
         x.src = c.src(p);
         pk.schools.push_back(x);
     }
@@ -2960,6 +2977,28 @@ void schede_persona(const JsonDati& d, Package& pk) {
         x.mark = ManualMark{c.testo(o, "riferimento"), o.contains("data") ? c.data(o.at("data")) : 0};
         x.user = c.testo(o, "utente");
         pk.deliveries.push_back(std::move(x));
+    }
+    // Le deroghe (versione 2, K-032) sono un dato particolare come le consegne: a chi non puo' leggerle restano le voci vuote.
+    const auto& deroghe = c.elenco(d, "deroghe");
+    for (std::size_t i = 0; i < deroghe.size(); ++i) {
+        const auto& o = deroghe[i];
+        PersonDerogation x;
+        x.src = c.src(indice("/deroghe", i));
+        if (!o.contains("scheda") || !o.contains("giorni") || !o.contains("dal") || !o.contains("al") || !o.contains("dalle") || !o.contains("alle")) {
+            x.known = false;
+            pk.person_derogations.push_back(std::move(x));
+            continue;
+        }
+        x.card = o.at("scheda").get<std::string>();
+        for (const auto& g : o.at("giorni")) x.days.add(giorno_persona(g));
+        x.range = DateRange{c.data(o.at("dal")), c.data(o.at("al"))};
+        x.from_time = c.orario(o.at("dalle"));
+        x.to_time = c.orario(o.at("alle"));
+        x.reason = c.testo(o, "motivo");
+        x.authorized_by = c.testo(o, "autorizzata_da");   // personale tra i legati: manca a chi non ha i due permessi
+        x.mark = ManualMark{c.testo(o, "riferimento"), o.contains("data") ? c.data(o.at("data")) : 0};
+        x.user = c.testo(o, "utente");
+        pk.person_derogations.push_back(std::move(x));
     }
     const auto& tolte = c.elenco(d, "tolte");
     for (std::size_t i = 0; i < tolte.size(); ++i) {

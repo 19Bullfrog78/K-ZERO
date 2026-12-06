@@ -25,6 +25,7 @@
 
 #include "controlli.hpp"
 #include "domain_models.hpp"
+#include "finestre.hpp"
 #include "pacchetto.hpp"
 
 namespace kzero {
@@ -220,10 +221,19 @@ struct PersonTripDay {
     const PersonWhoChoice* who_choice = nullptr;
     bool companies_changed = false;              // il committente ha cambiato le ditte dopo la scelta (K-CTR-209 v1)
     const PersonSuspension* suspension = nullptr;   // sospesa quel giorno (per la scheda, la persona o un luogo)
+    // K-032: la scuola o il centro del luogo che conta (l'arrivo all'andata, la partenza al ritorno; nullptr: nessuno o piu' di uno) e il
+    // suo calendario quel giorno; chiuso per il calendario: nessun viaggio.
+    const School* institute = nullptr;
+    CalendarCover calendar = CalendarCover::None;
+    bool calendar_closed = false;
+    // C'e' il viaggio: la versione vale ed e' un giorno della scheda, il calendario non lo toglie, nessuna sospensione lo toglie (la
+    // sospensione vince sempre). Tutti i conti passano da qui.
+    bool runs() const { return !suspension && !calendar_closed; }
 };
 // Il viaggio della scheda in quel giorno: nessun valore se nessuna versione vale quel giorno o la versione non ha quel giorno della
-// settimana.
-std::optional<PersonTripDay> person_trip(const Package& p, const PersonCard& c, Day d);
+// settimana. Il calendario e' quello della scuola o del centro del luogo che conta (scuole.json versione 2); fuori dal suo periodo, o senza,
+// il viaggio si conta come senza calendario (K-CTR-226).
+std::optional<PersonTripDay> person_trip(const Package& p, const Index& idx, const PersonCard& c, Day d);
 // La versione che vale quel giorno.
 const PersonCardVersion* person_version_on(const PersonCard& c, Day d);
 // La sospensione che vale quel giorno per la scheda (per la scheda, la sua persona o un luogo della versione).

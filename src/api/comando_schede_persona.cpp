@@ -148,6 +148,7 @@ struct Stato {
     std::vector<kzero::PersonCard> schede;
     std::vector<kzero::PersonSuspension> sospensioni;
     std::vector<kzero::DeliveryException> consegne;
+    std::vector<kzero::PersonDerogation> deroghe;   // K-032
     std::vector<kzero::RemovedPersonCardVersions> tolte;
 };
 
@@ -160,6 +161,7 @@ Stato stato_di(const kzero::Package& p) {
     s.schede = p.person_cards;
     s.sospensioni = p.person_suspensions;
     s.consegne = p.deliveries;
+    s.deroghe = p.person_derogations;
     s.tolte = p.removed_person_cards;
     return s;
 }
@@ -229,7 +231,7 @@ JsonDati contenuto_json(const kzero::PersonCardContent& k) {
 }
 
 JsonDati documento_persone(const Stato& st) {
-    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 1}, {"persone_ultimo_numero", st.persone_ultimo},
+    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 2}, {"persone_ultimo_numero", st.persone_ultimo},
                   {"schede_ultimo_numero", st.schede_ultimo}};
     std::vector<const kzero::TransportedPerson*> persone;
     for (const kzero::TransportedPerson& t : st.persone) persone.push_back(&t);
@@ -330,6 +332,21 @@ JsonDati documento_persone(const Stato& st) {
             v.push_back(y);
         }
         d["consegne"] = v;
+    }
+    if (!st.deroghe.empty()) {   // K-032 (versione 2): dato particolare, "autorizzata da" personale
+        JsonDati v = JsonDati::array();
+        for (const kzero::PersonDerogation& g : st.deroghe) {
+            if (!g.known) throw std::logic_error("deroga non nota da scrivere");   // chi scrive ha i permessi
+            JsonDati giorni = JsonDati::array();
+            for (int i = 0; i < 7; ++i)
+                if (g.days.has(static_cast<kzero::Weekday>(i))) giorni.push_back(kzero::person_weekday_name(static_cast<kzero::Weekday>(i)));
+            JsonDati y = {{"scheda", g.card}, {"giorni", giorni}, {"dal", kzero::text_from_day(g.range.from)},
+                          {"al", kzero::text_from_day(g.range.to)}, {"dalle", kzero::text_from_minutes(g.from_time)},
+                          {"alle", kzero::text_from_minutes(g.to_time)}, {"motivo", g.reason}, {"autorizzata_da", g.authorized_by}};
+            y.update(segno_json(g.mark, g.user));
+            v.push_back(y);
+        }
+        d["deroghe"] = v;
     }
     if (!st.tolte.empty()) {
         JsonDati v = JsonDati::array();
@@ -1665,6 +1682,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
     }
     if (!trovata) throw ErroreKZero(Errore::SchedaPersonaNonTrovata, "La scheda persona '" + par.scheda + "' non c'e' nel pacchetto (schede_persona.json).");
     const std::optional<kzero::Day> giorno = par.data;
+    const kzero::Index idx(p);
     const auto nome_di = [&](const kzero::Code& persona) -> std::string {
         const kzero::TransportedPerson* t = persona_in(p.transported, persona);
         return nomi && t ? t->name : std::string();
@@ -1677,7 +1695,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
     const auto viaggio_di = [&](const kzero::PersonCard& c) -> Viaggio {
         Viaggio x;
         if (!giorno) return x;
-        x.t = kzero::person_trip(p, c, *giorno);
+        x.t = kzero::person_trip(p, idx, c, *giorno);
         if (!x.t) return x;
         if (!v.particolari) {
             x.consegna = "riservata";

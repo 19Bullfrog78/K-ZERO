@@ -698,7 +698,8 @@ disabilita' (D3), quindi si legge solo con tutti e due i permessi (personali e p
   per lo stesso giorno con lo stesso inizio, o una scelta che non torna; 4 una sospensione di qualcosa che non c'e', o con il periodo
   rovesciato; 5 un'eccezione alla consegna senza persona, luogo, documento o chi l'ha autorizzata, o con il periodo rovesciato; 6 una
   decisione su una persona che non c'e' o su se stessa; 7 il contratto che non c'e' o di un altro committente; 8 due schede con lo stesso
-  committente, Numero e anno; 9 una persona unita a una che non c'e', a se stessa o in un giro;
+  committente, Numero e anno; 9 una persona unita a una che non c'e', a se stessa o in un giro; 10 (K-032, rivela un dato particolare)
+  una deroga alla finestra oraria con la scheda che non c'e', il periodo rovesciato, nessun giorno o "dalle" dopo "alle";
 - **K-CTR-215** (avviso, nella lettura, rivela un dato personale: il codice): il nome nel file e' diverso da quello della persona della
   scheda; la persona non cambia da sola (`kzero cambia-persona`);
 - **K-CTR-216** (avviso, nella lettura): una modifica a mano e il file del committente. 0: il file e' uguale a quello di prima della modifica
@@ -707,6 +708,41 @@ disabilita' (D3), quindi si legge solo con tutti e due i permessi (personali e p
 - **K-CTR-218** (errore): il profilo delle schede persona non torna: c'e' due volte (0), il committente non c'e' (1), un'azienda della
   tabella delle ditte non c'e' (2), lo stesso giorno due volte o due colonne con lo stesso titolo (3).
 Nel livello "solo numeri" le schede persona non sono ammesse: **K-CTR-019** variante 11.
+
+## Finestre dei centri e calendario delle schede persona (K-032)
+
+Le regole stanno in docs/formato-dati.md ("Finestre dei centri"). Il luogo che conta e' l'arrivo all'andata e la partenza al ritorno. I
+messaggi dicono solo i codici: una scheda non sta mai accanto alla sua scuola o al suo centro; i controlli per scuola o centro non dicono le
+schede. I viaggi si contano nei giorni del periodo del pacchetto, solo i nostri e quelli da decidere (non quelli di un'altra ditta), con
+quanti, il primo giorno e i giorni della settimana.
+- **K-CTR-219** (avviso): un orario fuori dall'orario del centro (il bordo duro, dall'apertura alla chiusura, per i due versi): della ditta
+  (0) o provvisorio del committente (1, anche nella lettura delle schede). Nessuna deroga lo ammette; il calcolo non lo usa mai;
+- **K-CTR-220** (avviso, rivela un dato particolare): un orario della ditta (confermato o cambiato) fuori dalla regola o dal bordo della
+  ditta, senza deroga (0) o dopo la fine della sua deroga (1, deroga scaduta). Richiede i dati particolari (senza, non verificato): il fatto
+  che manchi direbbe che c'e' una deroga;
+- **K-CTR-221** (avviso): un orario provvisorio del committente fuori dalla regola (anche nella lettura). Non guarda le deroghe: e' un
+  "orario da confermare", che il calcolo non usa finche' la ditta non sceglie un orario o non c'e' una deroga;
+- **K-CTR-222** (avviso, rivela un dato particolare): una deroga che non serve, perche' nei viaggi del periodo i suoi orari sono gia'
+  ammessi o non ci sono viaggi nei suoi giorni (0), o che esce dall'orario del centro in qualche giorno, per esempio perche' l'orario e'
+  cambiato (1: la parte fuori non conta). Richiede i dati particolari;
+- **K-CTR-223** (errore): il bordo della ditta (`aziende.json`, `finestre_centri`) non torna: piu' largo della regola di un regolamento dei
+  contratti dell'azienda con schede persona per quel centro (0); con una forma diversa dalla regola, cioe' i minuti su un centro con
+  l'orario fisso o l'anticipo su un centro con la finestra (1); su una scuola (2); lo stesso centro due volte (3, vale il primo). Con la
+  forma sbagliata, o su una scuola, il bordo non vale;
+- **K-CTR-224** (avviso): la regola manca: il regolamento del contratto non ha il tipo del centro (0), oppure il contratto non ha un
+  regolamento, o il regolamento non ha la finestra dei centri (per una scuola: le attese) (1). Vale solo l'orario del centro;
+- **K-CTR-225** (avviso): la finestra non si controlla: il luogo che conta non e' una scuola o un centro, o non e' riconosciuto (0, per
+  scheda); piu' scuole o centri nello stesso luogo (1, per luogo); nessun orario della scuola o del centro quel giorno, o due insieme (2);
+  orario fisso senza l'orario del centro: il bordo duro non si controlla, la regola dell'appuntamento si' (3);
+- **K-CTR-226** (avviso): una scuola o un centro dove vanno schede persona non ha un calendario (0), o il calendario non copre alcuni giorni
+  dei viaggi (1): in quei giorni i viaggi si contano come senza calendario;
+- **K-CTR-227** (avviso): una sospensione per luogo che non toglie nessun giorno in piu' del calendario della scuola o del centro: si puo'
+  togliere; non smette mai di valere da sola;
+- **K-CTR-228** (errore, solo i centri): l'arrivo richiesto (`arrivo_entro`) prima dell'apertura (0); un orario autorizzato fuori
+  dall'orario del centro (1, non vale);
+- **K-CTR-229** (errore): lo stesso tipo di centro in due valori di `finestra_centri` di un regolamento;
+- **K-CTR-021** varianti 2 e 3: l'attesa concordata con un centro (dentro l'orario, all'andata o al ritorno) e' piu' larga della finestra
+  del regolamento. Le varianti 0 e 1 restano per le scuole.
 
 ## Elenco completo
 
@@ -736,7 +772,7 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-018 | errore | Nome o codice esterno di fermata che vale per due fermate | Dopo la normalizzazione (maiuscole, accenti, punteggiatura, spazi) lo stesso nome, nome alternativo o codice esterno appartiene a due fermate: la ricerca non saprebbe quale scegliere. | Distinguere i nomi (es. aggiungere la via) o correggere il codice esterno. |
 | K-CTR-019 | errore | Dati personali in un pacchetto "solo numeri" | Il pacchetto e' di livello `solo_numeri` ma contiene luoghi privati (case, punti porta a porta), passeggeri uno per uno, oppure il nome, la casa o una nota di una persona (autista o assistente), oppure una nota scritta a mano di una rotazione, di un servizio fisso o di un'assegnazione del singolo giorno (puo' dire il motivo di un cambio), oppure il nome o la nota di un committente privato (K-012: il committente resta, con il solo codice). Dal K-031 anche le schede persona (variante 11): stanno solo nel livello `completo`. | Togliere quei dati, oppure dichiarare il livello `completo`. |
 | K-CTR-020 | errore | Persone a bordo sotto zero | In una corsa scendono piu' persone di un gruppo di quante ne sono salite (contando anche i trasbordi). | Correggere i conteggi di salita e discesa della corsa. |
-| K-CTR-021 | errore | Attesa concordata fuori dai limiti del regolamento | L'attesa concordata con una scuola (prima o dopo le lezioni) supera il massimo del regolamento che vale per il contratto dei servizi che la usano. Lo stesso dato puo' andare bene con un regolamento e non con un altro. | Ridurre l'attesa concordata o controllare il regolamento del contratto. |
+| K-CTR-021 | errore | Attesa concordata fuori dai limiti del regolamento | L'attesa concordata con una scuola (prima o dopo le lezioni) supera il massimo del regolamento che vale per il contratto dei servizi (o, dal K-032, delle schede persona) che la usano; per un centro (K-032, varianti 2 e 3) l'attesa e' dentro l'orario ed e' piu' larga della finestra del regolamento. Lo stesso dato puo' andare bene con un regolamento e non con un altro. | Ridurre l'attesa concordata o controllare il regolamento del contratto. |
 | K-CTR-022 | errore | Mezzo massimo piu' piccolo del mezzo minimo | Il mezzo massimo ammesso ha meno posti del mezzo minimo, nel contratto o nel servizio (che cambia una sola delle due regole del contratto). | Correggere i posti minimi o massimi. |
 | K-CTR-023 | errore | Trasbordo in un luogo non autorizzato | Un trasbordo avviene in un luogo che non e' un punto di trasbordo autorizzato (blocco `trasbordo` del luogo), o in una casa. | Spostare il trasbordo in un punto autorizzato o registrare l'autorizzazione. |
 | K-CTR-024 | errore | Trasbordo senza la sua meta' | Un trasbordo ha la consegna ma nessuna corsa lo riceve, o viceversa. | Scrivere l'altra meta' con lo stesso codice, o correggere il codice. |
@@ -934,3 +970,14 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-216 | avviso | Modifica a mano e file del committente | (K-031) Il file e' uguale a quello di prima di una modifica a mano, che resta (0), oppure il committente ha cambiato la scheda dopo la modifica a mano e vale il file (1). | Controllare la scheda. |
 | K-CTR-217 | avviso | Scelta su un viaggio che la scheda non ha piu' | (K-031) Una scelta sull'orario (0) o su chi fa (1) riguarda un giorno che la versione in vigore non ha piu'. | Togliere la scelta (`--togli`) o scegliere di nuovo. |
 | K-CTR-218 | errore | Profilo delle schede persona che non torna | (K-031) Un profilo di `profili_schede_persona.json` c'e' due volte, il committente o un'azienda della tabella delle ditte non c'e', lo stesso giorno e' scritto due volte o due colonne hanno lo stesso titolo. | Correggere il profilo. |
+| K-CTR-219 | avviso | Orario fuori dall'orario del centro | (K-032) Un orario della ditta, o uno provvisorio del committente, e' fuori dall'orario della scuola o del centro (il bordo duro). | Scegliere un altro orario (`kzero orario-persona`) o chiedere al committente: nessuna deroga lo ammette. |
+| K-CTR-220 | avviso | Orario della ditta fuori dalla regola, senza deroga | (K-032) Un orario della ditta e' fuori dalla regola del centro (o dal bordo della ditta) senza una deroga, o dopo la fine della deroga. Dato particolare. | Scrivere o rinnovare la deroga (`kzero deroga-persona`) o scegliere un altro orario. |
+| K-CTR-221 | avviso | Orario provvisorio del committente fuori dalla regola | (K-032) L'orario del committente, ancora provvisorio, e' fuori dalla regola: e' un orario da confermare. | Scegliere un orario (`kzero orario-persona`) o scrivere una deroga. |
+| K-CTR-222 | avviso | Deroga che non serve o che esce dall'orario del centro | (K-032) Una deroga non serve in nessun viaggio del periodo, o esce dall'orario del centro in qualche giorno. Dato particolare. | Togliere la deroga (`kzero deroga-persona --togli`) o scriverne una nuova. |
+| K-CTR-223 | errore | Bordo della ditta che non torna | (K-032) Il bordo della ditta e' piu' largo della regola, non ha la sua forma, e' su una scuola o e' scritto due volte. | Correggere `aziende.json`. |
+| K-CTR-224 | avviso | Regola della finestra mancante | (K-032) Il regolamento del contratto non ha la regola per quella scuola o quel centro: vale solo l'orario del centro. | Completare il regolamento, se la regola c'e'. |
+| K-CTR-225 | avviso | Finestra non controllabile | (K-032) Il luogo non e' una scuola o un centro, ce ne sono piu' di uno, o manca l'orario del giorno. | Completare i luoghi, le scuole o gli orari. |
+| K-CTR-226 | avviso | Calendario della scuola o del centro | (K-032) La scuola o il centro non ha un calendario, o non copre alcuni giorni: i viaggi si contano come senza. | Scrivere il calendario (`scuole.json`, campo `calendario`). |
+| K-CTR-227 | avviso | Sospensione per luogo doppione del calendario | (K-032) Una sospensione per luogo non toglie nessun giorno in piu' del calendario. | Si puo' togliere (`kzero sospendi-schede-persona --togli`). |
+| K-CTR-228 | errore | Orari del centro fuori dall'orario di apertura | (K-032) L'arrivo richiesto e' prima dell'apertura, o un orario autorizzato e' fuori dall'orario del centro. | Correggere `scuole.json`. |
+| K-CTR-229 | errore | Tipo di centro ripetuto nella finestra dei centri | (K-032) Lo stesso tipo di centro in due valori di `finestra_centri`. | Correggere il regolamento. |

@@ -106,6 +106,8 @@ const std::vector<DefinizioneErrore>& catalogo_errori() {
             {Errore::SceltaViaggioNonAmmessa, "K-ERR-067", CodiceUscita::ErroreParametri, "Scelta sul viaggio non ammessa"},
             {Errore::SospensioneNonAmmessa, "K-ERR-068", CodiceUscita::ErroreParametri, "Sospensione non ammessa"},
             {Errore::ConsegnaNonAmmessa, "K-ERR-069", CodiceUscita::ErroreParametri, "Eccezione alla consegna non ammessa"},
+            {Errore::DerogaNonAmmessa, "K-ERR-070", CodiceUscita::ErroreParametri, "Deroga non ammessa"},
+            {Errore::OrarioFuoriFinestra, "K-ERR-071", CodiceUscita::ErroreParametri, "Orario fuori dalla finestra"},
         };
         std::sort(c.begin(), c.end(), [](const DefinizioneErrore& a, const DefinizioneErrore& b) {
             return a.codice < b.codice;

@@ -268,6 +268,7 @@ add_library(kzero_nucleo STATIC
   src/nucleo/controlli_turni.cpp
   src/nucleo/dimostrazione.cpp
   src/nucleo/elenco.cpp
+  src/nucleo/finestre.cpp
   src/nucleo/orari.cpp
   src/nucleo/orari_regole.cpp
   src/nucleo/pacchetto.cpp
