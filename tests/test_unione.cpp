@@ -37,6 +37,7 @@
 #include "vista.hpp"
 #include "ditta_prove.hpp"
 #include "persone_prove.hpp"
+#include "finestre_prove.hpp"
 
 using namespace kzero::api;
 using kzero::Check;
@@ -887,6 +888,48 @@ TEST(Unione, SchedePersonaNellaCassaforte) {
         std::string visti;
         for (const kzero::TransportedPerson& t : lv.pacchetto.transported) visti += t.code + ":" + t.name + " ";
         EXPECT_EQ(visti, nomi);
+    }
+}
+
+// K-032: le deroghe alla finestra dei centri nella cassaforte. Tutte particolari (dicono un bisogno di salute); chi le ha autorizzate,
+// personale dentro un dato particolare, tra i legati. Nel file normale nessuna deroga. Chi apre solo i dati personali non le riceve (voci
+// non note); chi apre solo i particolari le riceve senza chi le ha autorizzate. Sabotaggio: le deroghe comuni nello schema.
+TEST(Unione, DerogheNellaCassaforte) {
+    namespace pe = kzero::prove::persone;
+    namespace fi = kzero::prove::finestre;
+    Parametri c = pe::par("telefonata (prova)", "2026-09-12");
+    c.scheda = "SP-000001";
+    c.dal = kzero::day_from_text("2026-09-14");
+    c.al = kzero::day_from_text("2026-12-21");
+    InMemoria chiaro;
+    chiaro.file = pe::passo(fi::letto(), "deroga-persona", c, {"giorni: lunedi", "dalle: 09:30", "alle: 09:45",
+                                                                "motivo: terapia del mattino (inventato)",
+                                                                "autorizzata da: responsabile del centro (inventato)"}).m.file;
+    const Chiuso z = chiudi(chiaro);
+    std::set<std::string> classi;
+    for (const Voce& v : z.voci) {
+        if (v.file != "schede_persona.json" || v.percorso.empty() || v.percorso[0] != "deroghe") continue;
+        const std::string campo = v.campo.empty() ? std::string("(elemento)") : v.campo;
+        classi.insert(campo + (v.legato ? " legato" : v.classe == Classe::Particolare ? " particolare" : " personale"));
+    }
+    EXPECT_TRUE(classi.count("autorizzata_da legato")) << classi.size();
+    for (const std::string& x : classi) EXPECT_TRUE(x.find("personale") == std::string::npos) << x;
+    const std::string normale = z.normali.file.at("schede_persona.json");
+    for (const char* x : {"terapia del mattino", "responsabile del centro", "09:45", "\"dalle\"", "\"autorizzata_da\""})
+        EXPECT_EQ(normale.find(x), std::string::npos) << x;
+    for (const auto& [v, attese] : std::vector<std::pair<Visibilita, std::string>>{
+             {Visibilita{true, true}, "SP-000001 09:30-09:45 terapia del mattino (inventato) / responsabile del centro (inventato)"},
+             {Visibilita{false, true}, "SP-000001 09:30-09:45 terapia del mattino (inventato) / "},
+             {Visibilita{true, false}, "(non nota)"}}) {
+        const ValoriCassaforte x = valori(z, v);
+        const Lettura lv = leggi_pacchetto(z.normali, &x);
+        ASSERT_TRUE(lv.forma_valida()) << elenco_problemi(lv.problemi);
+        std::string viste;
+        for (const kzero::PersonDerogation& g : lv.pacchetto.person_derogations)
+            viste += !g.known ? std::string("(non nota)")
+                              : g.card + " " + kzero::text_from_minutes(g.from_time) + "-" + kzero::text_from_minutes(g.to_time) + " " +
+                                    g.reason + " / " + g.authorized_by;
+        EXPECT_EQ(viste, attese);
     }
 }
 

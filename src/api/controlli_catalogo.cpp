@@ -663,8 +663,8 @@ void aggiungi_finestre(std::vector<DefinizioneControllo>& c) {
     c.push_back({Check::WindowCompanyOutsideRule, "K-CTR-220", A, PA, "Orario della ditta fuori dalla regola, senza deroga",
                  {"Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dalla regola del centro (o dal bordo della ditta) e "
                       "senza una deroga" + quando + ": serve una deroga (kzero deroga-persona) o un altro orario (kzero orario-persona).",
-                  "Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dalla regola del centro dopo la fine della sua deroga "
-                      "(deroga scaduta)" + quando + ": rinnovare la deroga (kzero deroga-persona) o scegliere un altro orario."}});
+                  "Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dalla regola del centro dopo la fine della sua deroga, "
+                      "scaduta il {fine}" + quando + ": rinnovare la deroga (kzero deroga-persona) o scegliere un altro orario."}});
     c.push_back({Check::WindowClientOutsideRule, "K-CTR-221", A, N, "Orario provvisorio del committente fuori dalla regola",
                  {"Scheda persona {scheda}: " + viaggi + " con l'orario provvisorio del committente fuori dalla regola del centro" + quando +
                   ": e' un orario da confermare. Il calcolo non lo usa finche' la ditta non sceglie un orario (kzero orario-persona) o non "

@@ -181,7 +181,10 @@ comunque la regola qui sopra):
 | K-CTR-199 | particolare | tutti i casi | che una scheda sia attrezzata (serve la pedana: dice che a bordo c'e' qualcuno in carrozzina; K-028) |
 | K-CTR-210 | personale | tutti i casi | che due persone delle schede persona abbiano lo stesso nome o nomi molto simili, e quali (i codici PT, di base nascosti; K-031). Il nome no: si legge solo con tutti e due i permessi |
 | K-CTR-211 | particolare | tutti i casi | che una persona delle schede persona abbia un'eccezione alla consegna (dice che non puo' scendere da sola; K-031) |
+| K-CTR-214 | particolare | alcuni casi | che una scheda persona abbia una deroga alla finestra del centro (variante 10: la deroga cambiata a mano non torna; K-032) |
 | K-CTR-215 | personale | tutti i casi | che il nome scritto nel file del committente sia diverso da quello della persona, e quale persona (il codice PT; K-031) |
+| K-CTR-220 | particolare | tutti i casi | che un orario della ditta fuori dalla regola del centro non abbia una deroga, o l'abbia avuta (deroga scaduta): la sua assenza direbbe che c'e' una deroga (K-032) |
+| K-CTR-222 | particolare | tutti i casi | che una scheda persona abbia una deroga alla finestra del centro, con il suo periodo (K-032) |
 
 Nei problemi degli orari (K-CTR-107 ... K-CTR-125) quale legge vale per la persona e' un dato personale quando la legge
 dipende dal suo rapporto o dal suo contratto collettivo (es. la L. 138 vale per i dipendenti): allora la regola, la fonte
@@ -965,7 +968,7 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-211 | avviso | Eccezione alla consegna che finisce prima del periodo | (K-031) Un'eccezione alla consegna finisce dentro il periodo: dopo torna la consegna a un responsabile. Rivela un dato particolare. | Rinnovarla con il documento (`kzero consegna-persona`), se vale ancora. |
 | K-CTR-212 | avviso | Scheda persona senza viaggi nostri | (K-031) Nel periodo nessun viaggio della scheda e' della nostra ditta: non entra nei nostri conti. | Niente, se e' giusto; altrimenti `kzero chi-fa-viaggio`. |
 | K-CTR-213 | avviso | Partenza o arrivo non riconosciuti | (K-031) La partenza, l'arrivo o tutti e due non sono un luogo del pacchetto: resta il testo del file (dato personale). | Aggiungere il luogo al pacchetto (con il codice esterno del committente) e rileggere, se serve. |
-| K-CTR-214 | errore | Schede persona incoerenti | (K-031) `schede_persona.json` cambiato a mano (varianti 0 ... 9 nella sezione "Schede persona"). | Il file lo scrivono i comandi: rimetterlo com'era. |
+| K-CTR-214 | errore | Schede persona incoerenti | (K-031) `schede_persona.json` cambiato a mano (varianti 0 ... 9 nella sezione "Schede persona"; dal K-032 la 10, le deroghe, che rivela un dato particolare). | Il file lo scrivono i comandi: rimetterlo com'era. |
 | K-CTR-215 | avviso | Nome diverso da quello della persona | (K-031) Il nome scritto nel file e' diverso da quello della persona della scheda. Rivela un dato personale (il codice). | Se va corretto: `kzero cambia-persona`. |
 | K-CTR-216 | avviso | Modifica a mano e file del committente | (K-031) Il file e' uguale a quello di prima di una modifica a mano, che resta (0), oppure il committente ha cambiato la scheda dopo la modifica a mano e vale il file (1). | Controllare la scheda. |
 | K-CTR-217 | avviso | Scelta su un viaggio che la scheda non ha piu' | (K-031) Una scelta sull'orario (0) o su chi fa (1) riguarda un giorno che la versione in vigore non ha piu'. | Togliere la scelta (`--togli`) o scegliere di nuovo. |

@@ -356,6 +356,7 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
     for (const PersonCard& c : p.person_cards) {
         const Param sp = text_param("scheda", c.code);
         Conto duro_ditta, duro_committente, fuori_ditta, fuori_dopo_deroga, fuori_committente, non_istituto;
+        Day fine_deroga = 0;   // K-CTR-220 v1: la fine della deroga finita piu' recente
         for (Day d = periodo.from; d <= periodo.to; ++d) {
             const std::optional<PersonTripDay> t = person_trip(p, idx, c, d);
             if (!t || t->suspension || t->who.who == TripWho::Other) continue;
@@ -383,6 +384,7 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
                 const TimeJudgment j = judge_company_time(p, c, w, d, *t->company_time);
                 if (j.verdict == TimeVerdict::OutsideHard) duro_ditta.add(d);
                 if (j.verdict == TimeVerdict::OutsideRule) (j.derogation ? fuori_dopo_deroga : fuori_ditta).add(d);
+                if (j.verdict == TimeVerdict::OutsideRule && j.derogation) fine_deroga = std::max(fine_deroga, j.derogation->range.to);
             }
         }
         const auto conto = [&](const Conto& k) {
@@ -393,7 +395,11 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
         if (duro_ditta.viaggi) add(Check::WindowOutsideHard, 0, c.src, conto(duro_ditta));
         if (duro_committente.viaggi) add(Check::WindowOutsideHard, 1, c.src, conto(duro_committente));
         if (fuori_ditta.viaggi) add(Check::WindowCompanyOutsideRule, 0, c.src, conto(fuori_ditta));
-        if (fuori_dopo_deroga.viaggi) add(Check::WindowCompanyOutsideRule, 1, c.src, conto(fuori_dopo_deroga));
+        if (fuori_dopo_deroga.viaggi) {
+            std::vector<Param> v = conto(fuori_dopo_deroga);
+            v.push_back(date_param("fine", fine_deroga));
+            add(Check::WindowCompanyOutsideRule, 1, c.src, std::move(v));
+        }
         if (fuori_committente.viaggi) add(Check::WindowClientOutsideRule, 0, c.src, conto(fuori_committente));
         if (non_istituto.viaggi) add(Check::WindowUncheckable, 0, c.src, conto(non_istituto));
     }

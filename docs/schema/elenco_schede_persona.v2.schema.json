@@ -1224,7 +1224,7 @@
           ]
         }
       },
-      "description": "Le deroghe: senza i dati particolari riservate sempre (voci null), anche quando non ce ne sono."
+      "description": "Le deroghe delle schede mostrate (K-032): senza i dati particolari riservate sempre (voci null), anche quando non ce ne sono."
     }
   },
   "definitions": {
@@ -1245,6 +1245,7 @@
         "appuntamento",
         "autorizzati",
         "bordo_ditta",
+        "anticipo_ditta_minuti",
         "testo"
       ],
       "properties": {
@@ -1499,6 +1500,19 @@
               }
             }
           ]
+        },
+        "anticipo_ditta_minuti": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1440
+            }
+          ],
+          "description": "Con l'orario fisso: l'anticipo del bordo della ditta (aziende.json); all'andata e' anche in bordo_ditta, al ritorno si scrive soltanto e non si controlla."
         },
         "testo": {
           "type": "string"

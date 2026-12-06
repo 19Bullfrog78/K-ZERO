@@ -62,7 +62,9 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
 - **Schede persona** (K-031): `kzero leggi-schede-persona` e i comandi a mano delle schede persona scrivono `schede_persona.json` nella
   cassaforte con la stessa scrittura dei comandi dell'elenco (`elenco::permessi`, `elenco::scrivi`), solo per chi ha i dati personali e
   particolari, con l'anteprima senza `--scrivi`; i valori dall'ingresso standard dopo la password, mai dagli argomenti; del file Excel si
-  tiene solo l'impronta. `kzero schede-persona` legge con i permessi che l'utente ha (nomi e case solo con tutti e due).
+  tiene solo l'impronta. `kzero schede-persona` legge con i permessi che l'utente ha (nomi e case solo con tutti e due). Dal K-032 anche
+  `kzero deroga-persona` (le deroghe alla finestra dei centri), con la stessa scrittura e gli stessi permessi; nell'elenco le deroghe si
+  vedono solo con i dati particolari (senza, "riservato").
 - **Utenti**: `kzero aggiungi-utente`, `kzero togli-utente`, `kzero password` (la propria, o una nuova per un altro con
   `--per-utente`); **conservazione**: `kzero conservazione`; **cancellazione**: `kzero cancella`; **vedere**:
   `kzero cassaforte` (utenti, permessi, conteggi) e `kzero registro`.
@@ -129,7 +131,10 @@ Una regola sola, ricavata dalle marcature degli schemi (`x-kzero-classe`, src/ap
 - (K-031) le **schede persona** (`schede_persona.json`): ogni persona e ogni scheda sono legate (D3: la scheda dice la disabilita'), quindi
   il nome, i testi e gli indirizzi dei lati e chi ha autorizzato un'eccezione alla consegna stanno sempre tra i **legati**; attrezzato,
   accompagnatore, di chi, il tipo e le eccezioni alla consegna tra i particolari. Codici, luoghi riconosciuti, giorni, ore, ditte, scelte e
-  sospensioni sono comuni (una prova controlla che nel file normale non resti nessun nome, via o testo);
+  sospensioni sono comuni (una prova controlla che nel file normale non resti nessun nome, via o testo); dal K-032 le **deroghe** alla
+  finestra dei centri sono tutte particolari (dicono un bisogno di salute) e chi le ha autorizzate, personale dentro un dato particolare, sta
+  tra i **legati**; gli orari e i calendari dei centri (`scuole.json`), le regole (`regolamenti.json`) e il bordo della ditta (`aziende.json`)
+  sono comuni e restano nei file normali;
 - per la stessa ragione **un campo personale dentro un dato particolare** va tra i legati (regola ricavata dagli schemi, K-011
   aggiunta 2): oggi motivo e chi della dichiarazione del modo delle corse (dato particolare). Chi ha solo i particolari
   riceve la dichiarazione senza motivo e chi; chi ha solo i personali non la riceve. Un elemento marcato intero non puo'

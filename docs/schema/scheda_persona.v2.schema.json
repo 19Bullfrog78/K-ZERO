@@ -371,7 +371,6 @@
                   "dentro",
                   "fuori_regola",
                   "coperti_da_deroga",
-                  "dopo_la_deroga",
                   "non_controllabili",
                   "solo_regola",
                   "regola",
@@ -391,17 +390,6 @@
                     "minimum": 0
                   },
                   "coperti_da_deroga": {
-                    "oneOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "integer",
-                        "minimum": 0
-                      }
-                    ]
-                  },
-                  "dopo_la_deroga": {
                     "oneOf": [
                       {
                         "type": "null"
@@ -443,7 +431,7 @@
                 }
               }
             ],
-            "description": "K-032: con l'orario della ditta (confermato o cambiato), la finestra dei viaggi dal --dal alla fine della versione in vigore. Fuori dalla regola e' un fatto comune; coperti_da_deroga e dopo_la_deroga (dati particolari) sono null senza i dati particolari."
+            "description": "K-032: con l'orario della ditta (confermato o cambiato), la finestra dei viaggi dal --dal alla fine della versione in vigore. Fuori dalla regola e' un fatto comune (con il comando riuscito sono i viaggi coperti da una deroga valida quel giorno: una deroga finita non basta); coperti_da_deroga (dato particolare) e' null senza i dati particolari."
           }
         }
       }

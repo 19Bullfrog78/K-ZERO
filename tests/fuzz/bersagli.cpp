@@ -1557,7 +1557,7 @@ void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
     const Lettura& l = lettura_persone();
     const kzero::Index idx(l.pacchetto);
     using Modo = kzero::PersonLinesMode;
-    for (const Modo modo : {Modo::Card, Modo::Name, Modo::Times, Modo::Who, Modo::Suspension, Modo::Delivery}) {
+    for (const Modo modo : {Modo::Card, Modo::Name, Modo::Times, Modo::Who, Modo::Suspension, Modo::Delivery, Modo::Derogation}) {
         const kzero::PersonLines a = kzero::parse_person_lines(r.righe, modo);
         const kzero::PersonLines b = kzero::parse_person_lines(r.righe, modo);
         if (a.fault != b.fault || a.line != b.line || a.field != b.field || a.days.size() != b.days.size() || a.name != b.name)
@@ -1568,6 +1568,18 @@ void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
             guasto("valori della scheda in un altro comando");
         if (modo != Modo::Card && modo != Modo::Times && modo != Modo::Who && !a.days.empty()) guasto("giorni in un comando senza giorni");
         if (modo == Modo::Delivery && a.place && a.home) guasto("casa e luogo insieme nella consegna");
+        // K-032: le righe della deroga solo nel suo comando; i giorni senza doppioni, in ordine, e "tutti" da solo; le ore nei limiti.
+        if (modo != Modo::Derogation && (a.all_days || a.weekdays || a.from_time || a.to_time || a.motive))
+            guasto("valori della deroga in un altro comando");
+        if (modo == Modo::Derogation) {
+            if (a.all_days && (!a.weekdays || !a.weekdays->empty())) guasto("\"tutti\" insieme a un giorno nella deroga");
+            if (a.weekdays)
+                for (std::size_t i = 1; i < a.weekdays->size(); ++i)
+                    if (!((*a.weekdays)[i - 1] < (*a.weekdays)[i])) guasto("giorni della deroga ripetuti o fuori ordine");
+            for (const std::optional<kzero::Minutes>& o : {a.from_time, a.to_time})
+                if (o && (*o < 0 || *o >= 48 * 60)) guasto("ora della deroga fuori dai limiti accettata");
+            if (a.motive && a.motive->size() > 300) guasto("testo troppo lungo accettato");
+        }
         if ((a.name && a.name->size() > 300) || (a.document && a.document->size() > 300) || (a.authorized_by && a.authorized_by->size() > 300))
             guasto("testo troppo lungo accettato");
         bool tutti = false, uno = false;
@@ -1610,6 +1622,9 @@ void scrivi_semi_persone(const std::string& cartella) {
     scrivi("persone-campi", "seme-sospensione", "motivo: chiusura\n");
     scrivi("persone-campi", "seme-consegna", "verso: ritorno\nluogo: casa\ndocumento: modulo di prova\nautorizzata da: genitore di prova\n");
     scrivi("persone-campi", "seme-nome", "nome: Bianchi, Luca\n");
+    scrivi("persone-campi", "seme-deroga", "giorni: lunedi, mercoledi\ndalle: 09:30\nalle: 09:45\nmotivo: terapia del mattino (inventato)\n"
+                                           "autorizzata da: responsabile del centro (inventato)\n");
+    scrivi("persone-campi", "seme-deroga-tutti", "giorni: tutti\ndalle: 15:40\nalle: 16:00\nmotivo: uscita anticipata\nautorizzata da: famiglia\n");
 }
 
 int prova_semi_persone() {

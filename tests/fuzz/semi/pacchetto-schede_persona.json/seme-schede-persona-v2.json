@@ -1,0 +1,506 @@
+{
+  "schema": "schede_persona",
+  "schema_versione": 2,
+  "persone": [
+    {
+      "codice": "PT-000001",
+      "nata": {
+        "da": "file",
+        "data": "2026-09-10",
+        "riferimento": "mail del committente (prova)",
+        "utente": "TITOLARE"
+      },
+      "nome": "Rossi, Anna"
+    },
+    {
+      "codice": "PT-000002",
+      "nata": {
+        "da": "file",
+        "data": "2026-09-10",
+        "riferimento": "mail del committente (prova)",
+        "utente": "TITOLARE"
+      },
+      "nome": "Bianchi, Luca"
+    },
+    {
+      "codice": "PT-000003",
+      "nata": {
+        "da": "file",
+        "data": "2026-09-10",
+        "riferimento": "mail del committente (prova)",
+        "utente": "TITOLARE"
+      },
+      "nome": "Bianchi, Lucca"
+    },
+    {
+      "codice": "PT-000004",
+      "nata": {
+        "da": "file",
+        "data": "2026-09-10",
+        "riferimento": "mail del committente (prova)",
+        "utente": "TITOLARE"
+      },
+      "nome": "Verdi, Marta"
+    }
+  ],
+  "persone_ultimo_numero": 4,
+  "schede": [
+    {
+      "anno": 2026,
+      "codice": "SP-000001",
+      "committente": "CVA",
+      "contratto": "CT-SCU",
+      "numero": "1001",
+      "persona": "PT-000001",
+      "profilo": "PSP-CVA",
+      "versioni": [
+        {
+          "al": "2027-06-30",
+          "dal": "2026-09-14",
+          "data": "2026-09-10",
+          "numero": 1,
+          "origine": "file",
+          "riferimento": "mail del committente (prova)",
+          "scelta": "attivazione",
+          "scelta_da": "nessuna",
+          "scheda": {
+            "accompagnatore": false,
+            "al": "2027-06-30",
+            "arrivo": {
+              "luogo": "L-CENTRO",
+              "riconosciuto": "scuola",
+              "tipo": "luogo"
+            },
+            "attrezzato": true,
+            "chi": {
+              "fa": "nostra"
+            },
+            "dal": "2026-09-14",
+            "ditte": [
+              {
+                "azienda": "ALFA",
+                "testo": "Autoservizi Alfa"
+              }
+            ],
+            "giorni": [
+              {
+                "arrivo": "08:30",
+                "giorno": "lunedi"
+              },
+              {
+                "arrivo": "08:30",
+                "giorno": "martedi"
+              },
+              {
+                "arrivo": "08:30",
+                "giorno": "mercoledi"
+              },
+              {
+                "arrivo": "08:30",
+                "giorno": "giovedi"
+              },
+              {
+                "arrivo": "08:30",
+                "giorno": "venerdi"
+              }
+            ],
+            "partenza": {
+              "indirizzo": {
+                "citta": "Pradello",
+                "valle": "Valle Alta",
+                "via": "Via dei Tigli 4"
+              },
+              "tipo": "casa"
+            },
+            "rinnovo": true,
+            "tipo": {
+              "tipo": "disabili",
+              "tipo_gruppo": "disabili"
+            },
+            "verso": "andata"
+          },
+          "utente": "TITOLARE"
+        }
+      ],
+      "orari": [
+        {
+          "giorno": "lunedi",
+          "dal": "2026-09-21",
+          "stato": "confermato",
+          "orario_committente": "08:30",
+          "data": "2026-09-12",
+          "riferimento": "telefonata di prova",
+          "utente": "TITOLARE"
+        },
+        {
+          "giorno": "venerdi",
+          "dal": "2026-09-21",
+          "stato": "cambiato",
+          "orario": "08:20",
+          "orario_committente": "08:30",
+          "data": "2026-09-12",
+          "riferimento": "telefonata di prova",
+          "utente": "TITOLARE"
+        }
+      ]
+    },
+    {
+      "anno": 2026,
+      "codice": "SP-000002",
+      "committente": "CVA",
+      "contratto": "CT-SCU",
+      "numero": "1002",
+      "persona": "PT-000001",
+      "profilo": "PSP-CVA",
+      "versioni": [
+        {
+          "al": "2027-06-30",
+          "dal": "2026-09-14",
+          "data": "2026-09-10",
+          "numero": 1,
+          "origine": "file",
+          "riferimento": "mail del committente (prova)",
+          "scelta": "attivazione",
+          "scelta_da": "nessuna",
+          "scheda": {
+            "accompagnatore": false,
+            "al": "2027-06-30",
+            "arrivo": {
+              "indirizzo": {
+                "citta": "Pradello",
+                "valle": "Valle Alta",
+                "via": "Via dei Tigli 4"
+              },
+              "tipo": "casa"
+            },
+            "attrezzato": true,
+            "chi": {
+              "fa": "da_decidere"
+            },
+            "dal": "2026-09-14",
+            "ditte": [
+              {
+                "azienda": "ALFA",
+                "testo": "Autoservizi Alfa"
+              },
+              {
+                "azienda": "BETA",
+                "testo": "Trasporti Beta"
+              }
+            ],
+            "giorni": [
+              {
+                "giorno": "lunedi",
+                "partenza": "16:00"
+              },
+              {
+                "giorno": "martedi",
+                "partenza": "16:00"
+              },
+              {
+                "giorno": "mercoledi",
+                "partenza": "16:00"
+              },
+              {
+                "giorno": "giovedi",
+                "partenza": "16:00"
+              },
+              {
+                "giorno": "venerdi",
+                "partenza": "16:00"
+              }
+            ],
+            "partenza": {
+              "luogo": "L-CENTRO",
+              "riconosciuto": "scuola",
+              "tipo": "luogo"
+            },
+            "rinnovo": true,
+            "tipo": {
+              "tipo": "disabili",
+              "tipo_gruppo": "disabili"
+            },
+            "verso": "ritorno"
+          },
+          "utente": "TITOLARE"
+        }
+      ],
+      "chi_fa": [
+        {
+          "giorno": "lunedi",
+          "dal": "2026-09-21",
+          "fa": "nostra",
+          "ditte_committente": [
+            "Autoservizi Alfa",
+            "Trasporti Beta"
+          ],
+          "data": "2026-09-12",
+          "riferimento": "telefonata di prova",
+          "utente": "TITOLARE"
+        },
+        {
+          "giorno": "martedi",
+          "dal": "2026-09-21",
+          "fa": "altra",
+          "azienda": "BETA",
+          "ditte_committente": [
+            "Autoservizi Alfa",
+            "Trasporti Beta"
+          ],
+          "data": "2026-09-12",
+          "riferimento": "telefonata di prova",
+          "utente": "TITOLARE"
+        }
+      ]
+    },
+    {
+      "anno": 2026,
+      "codice": "SP-000003",
+      "committente": "CVA",
+      "contratto": "CT-SCU",
+      "numero": "1003",
+      "persona": "PT-000002",
+      "profilo": "PSP-CVA",
+      "versioni": [
+        {
+          "al": "2027-06-30",
+          "dal": "2026-09-14",
+          "data": "2026-09-10",
+          "numero": 1,
+          "origine": "file",
+          "riferimento": "mail del committente (prova)",
+          "scelta": "attivazione",
+          "scelta_da": "nessuna",
+          "scheda": {
+            "accompagnatore": true,
+            "accompagnatore_di": "committente",
+            "al": "2027-06-30",
+            "arrivo": {
+              "testo": "Laboratorio Arcobaleno",
+              "tipo": "testo"
+            },
+            "attrezzato": false,
+            "chi": {
+              "fa": "da_decidere"
+            },
+            "dal": "2026-09-14",
+            "giorni": [
+              {
+                "arrivo": "09:00",
+                "giorno": "martedi"
+              },
+              {
+                "arrivo": "09:00",
+                "giorno": "giovedi"
+              }
+            ],
+            "partenza": {
+              "indirizzo": {
+                "citta": "Castelrovo",
+                "valle": "Valle Alta",
+                "via": "Via del Mulino 12"
+              },
+              "tipo": "casa"
+            },
+            "rinnovo": false,
+            "tipo": {
+              "tipo": "disabili",
+              "tipo_gruppo": "disabili"
+            },
+            "verso": "andata"
+          },
+          "utente": "TITOLARE"
+        }
+      ]
+    },
+    {
+      "anno": 2026,
+      "codice": "SP-000004",
+      "committente": "CVA",
+      "contratto": "CT-SCU",
+      "numero": "1004",
+      "persona": "PT-000003",
+      "profilo": "PSP-CVA",
+      "versioni": [
+        {
+          "al": "2027-06-30",
+          "dal": "2026-09-14",
+          "data": "2026-09-10",
+          "numero": 1,
+          "origine": "file",
+          "riferimento": "mail del committente (prova)",
+          "scelta": "attivazione",
+          "scelta_da": "nessuna",
+          "scheda": {
+            "accompagnatore": true,
+            "accompagnatore_di": "committente",
+            "al": "2027-06-30",
+            "arrivo": {
+              "indirizzo": {
+                "citta": "Castelrovo",
+                "valle": "Valle Alta",
+                "via": "Via del Mulino 12"
+              },
+              "tipo": "casa"
+            },
+            "attrezzato": false,
+            "chi": {
+              "azienda": "BETA",
+              "fa": "altra"
+            },
+            "dal": "2026-09-14",
+            "ditte": [
+              {
+                "azienda": "BETA",
+                "testo": "Trasporti Beta"
+              }
+            ],
+            "giorni": [
+              {
+                "giorno": "martedi",
+                "partenza": "12:30"
+              },
+              {
+                "giorno": "giovedi",
+                "partenza": "12:30"
+              }
+            ],
+            "partenza": {
+              "luogo": "F-VALFONDA-PIAZZA",
+              "riconosciuto": "nome",
+              "tipo": "luogo"
+            },
+            "rinnovo": false,
+            "tipo": {
+              "tipo": "disabili",
+              "tipo_gruppo": "disabili"
+            },
+            "verso": "ritorno"
+          },
+          "utente": "TITOLARE"
+        }
+      ]
+    },
+    {
+      "anno": 2026,
+      "codice": "SP-000005",
+      "committente": "CVA",
+      "contratto": "CT-SCU",
+      "numero": "1005",
+      "persona": "PT-000004",
+      "profilo": "PSP-CVA",
+      "versioni": [
+        {
+          "al": "2027-06-30",
+          "dal": "2026-09-10",
+          "data": "2026-09-10",
+          "numero": 1,
+          "origine": "file",
+          "riferimento": "mail del committente (prova)",
+          "scelta": "presa_in_carico",
+          "scelta_da": "scheda",
+          "scheda": {
+            "al": "2027-06-30",
+            "arrivo": {
+              "luogo": "L-MEDIE",
+              "riconosciuto": "scuola",
+              "tipo": "luogo"
+            },
+            "chi": {
+              "fa": "nostra"
+            },
+            "dal": "2026-09-01",
+            "ditte": [
+              {
+                "azienda": "ALFA",
+                "testo": "Autoservizi Alfa"
+              }
+            ],
+            "giorni": [
+              {
+                "arrivo": "07:50",
+                "giorno": "lunedi"
+              },
+              {
+                "arrivo": "07:50",
+                "giorno": "mercoledi"
+              },
+              {
+                "arrivo": "07:50",
+                "giorno": "venerdi"
+              }
+            ],
+            "partenza": {
+              "indirizzo": {
+                "citta": "Lagobello",
+                "valle": "Valle Alta",
+                "via": "Via della Fonte 2"
+              },
+              "tipo": "casa"
+            },
+            "tipo": {
+              "tipo": "disabili",
+              "tipo_gruppo": "disabili"
+            },
+            "verso": "andata"
+          },
+          "utente": "TITOLARE"
+        }
+      ]
+    }
+  ],
+  "schede_ultimo_numero": 5,
+  "sospensioni": [
+    {
+      "per": "luogo",
+      "codice": "L-CENTRO",
+      "dal": "2026-12-23",
+      "al": "2027-01-06",
+      "motivo": "chiusura",
+      "data": "2026-09-12",
+      "riferimento": "telefonata di prova",
+      "utente": "TITOLARE"
+    }
+  ],
+  "consegne": [
+    {
+      "persona": "PT-000001",
+      "verso": "ritorno",
+      "casa": true,
+      "documento": "modulo di prova",
+      "autorizzata_da": "genitore di prova",
+      "dal": "2026-09-14",
+      "al": "2026-12-22",
+      "data": "2026-09-12",
+      "riferimento": "telefonata di prova",
+      "utente": "TITOLARE"
+    }
+  ],
+  "decisioni": [
+    {
+      "persona": "PT-000003",
+      "altra": "PT-000002",
+      "stessa": false,
+      "data": "2026-09-12",
+      "riferimento": "telefonata di prova",
+      "utente": "TITOLARE"
+    }
+  ],
+  "deroghe": [
+    {
+      "scheda": "SP-000001",
+      "giorni": [
+        "lunedi"
+      ],
+      "dal": "2026-09-14",
+      "al": "2026-12-21",
+      "dalle": "09:30",
+      "alle": "09:45",
+      "motivo": "terapia del mattino (inventato)",
+      "autorizzata_da": "responsabile del centro (inventato)",
+      "data": "2026-09-12",
+      "riferimento": "telefonata (prova)",
+      "utente": "TITOLARE"
+    }
+  ]
+}

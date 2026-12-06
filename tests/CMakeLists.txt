@@ -108,6 +108,12 @@ target_link_libraries(test_schede_persona PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_persona PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_schede_persona PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_schede_persona PROPERTIES LABELS sicurezza)
+# K-032: le finestre dei centri e il calendario delle schede persona (tests/esempi/k032-finestre).
+add_executable(test_finestre test_finestre.cpp)
+target_link_libraries(test_finestre PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_finestre PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_finestre PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_finestre PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -2478,6 +2484,140 @@ kzero_persone(persone_controlla_solo_personali letto UTENTE PERSONALI PW "${PW_K
               CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
               NON_CONTIENE "Errore" "Avviso K-CTR-210" "Rossi"
               ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
+
+# --- Finestre dei centri e calendario delle schede persona (K-032): il pacchetto del K-031 con le aggiunte di tests/esempi/k032-finestre
+# (tests/programma/prepara_k032.cmake): "chiuso", "letto", "derogato" (la deroga della SP-000001 il lunedi' 09:30-09:45 fino al
+# 2026-12-21), "scaduto" (le 09:40 anche dopo la deroga) e "largo" (il bordo della ditta piu' largo della regola). Dati inventati.
+set(KZERO_K032 ${CMAKE_CURRENT_BINARY_DIR}/k032)
+add_test(NAME finestre.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DPREPARA=$<TARGET_FILE:prepara_k019> -DCREA=$<TARGET_FILE:crea_xlsx>
+                 -DELENCO=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k019-elenco -DPERSONE=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k031-persone
+                 -DFINESTRE=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k032-finestre -DUSCITA=${KZERO_K032}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k032.cmake)
+set_tests_properties(finestre.prepara PROPERTIES FIXTURES_SETUP k032 LABELS programma)
+function(kzero_finestre nome base)
+  cmake_parse_arguments(E "" "UTENTE;PW" "ARGOMENTI;RIGHE" ${ARGN})
+  if(NOT E_UTENTE)
+    set(E_UTENTE TITOLARE)
+    set(E_PW "${PW_K031}")
+  endif()
+  kzero_prova(${nome} BASE ${KZERO_K032}/${base} INGRESSO "${E_PW}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k032)
+endfunction()
+set(K032_DEROGA "giorni: lunedi" "dalle: 09:30" "alle: 09:45" "motivo: terapia del mattino (inventato)"
+                "autorizzata da: responsabile del centro (inventato)")
+# La lettura non rifiuta mai: l'orario del committente fuori dall'orario del centro (K-CTR-219 variante 1) o dalla regola (K-CTR-221).
+kzero_finestre(finestre_leggi chiuso USCITA 0 FORMATO testo
+               CONTIENE "Nuove 7, versioni nuove 0" "Avviso K-CTR-219: Scheda persona SP-000003: 39 viaggi con l'orario provvisorio del committente fuori dall'orario del centro"
+                        "Avviso K-CTR-221: Scheda persona SP-000002: 39 viaggi con l'orario provvisorio del committente fuori dalla regola del centro"
+               NON_CONTIENE "Errore"
+               ARGOMENTI leggi-schede-persona ${KZERO_K032}/k032-finestre.xlsx @PACCHETTO@ ${K031_LEGGI})
+# kzero orario-persona: prima dell'apertura, fuori dalla regola senza deroga, dopo la chiusura, prima della regola al ritorno: K-ERR-071.
+kzero_finestre(finestre_orario_prima_dell_apertura letto USCITA 2 FORMATO testo ERRORE K-ERR-071
+               RIGHE "lunedi: 08:55"
+               CONTIENE "lunedi, 08:55: fuori dall'orario del centro (dal 2026-09-14, 39 viaggi), che nessuna deroga supera"
+               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_finestre(finestre_orario_senza_deroga letto USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-071
+               RIGHE "lunedi: 09:40"
+               CONTIENE "fuori dalla regola (dal 2026-09-14, 39 viaggi), senza una deroga della scheda che lo ammetta"
+               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 ${K031_RIF} --formato json)
+kzero_finestre(finestre_ritorno_dopo_la_chiusura letto USCITA 2 FORMATO testo ERRORE K-ERR-071
+               RIGHE "lunedi: 16:35"
+               CONTIENE "lunedi, 16:35: fuori dall'orario del centro"
+               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000002 --dal 2026-09-14 ${K031_RIF})
+kzero_finestre(finestre_ritorno_prima_della_regola letto USCITA 2 FORMATO testo ERRORE K-ERR-071
+               RIGHE "lunedi: 15:50"
+               CONTIENE "lunedi, 15:50: fuori dalla regola" "regola 16:00-16:30 (finestra_centri del regolamento R-TN)"
+               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000002 --dal 2026-09-14 ${K031_RIF})
+# La deroga: scritta (dato particolare: senza --includi-dati-particolari non si vede), oltre l'orario del centro rifiutata (K-ERR-070).
+kzero_finestre(finestre_deroga letto USCITA 0 FORMATO testo
+               RIGHE ${K032_DEROGA}
+               CONTIENE "Deroga scritta per la scheda persona SP-000001: lunedi, dal 2026-09-14 al 2026-12-21, ammessi gli orari dalle 09:30 alle 09:45"
+                        "Viaggi nei suoi giorni: 15."
+               ARGOMENTI deroga-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 --al 2026-12-21 ${K031_RIF} ${K031_TUTTI})
+kzero_finestre(finestre_deroga_json letto USCITA 0 FORMATO json SCHEMA scheda_persona
+               RIGHE ${K032_DEROGA}
+               CONTIENE "\"azione\": \"deroga\"" "\"deroga\": null" "\"deroga_riservata\": true"
+               NON_CONTIENE "terapia del mattino"
+               ARGOMENTI deroga-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 --al 2026-12-21 ${K031_RIF} --formato json)
+kzero_finestre(finestre_deroga_oltre_l_orario letto USCITA 2 FORMATO testo ERRORE K-ERR-070
+               RIGHE "giorni: lunedi" "dalle: 08:50" "alle: 09:45" "motivo: x" "autorizzata da: y"
+               CONTIENE "esce dall'orario del centro" "nessuna deroga supera l'orario del centro"
+               ARGOMENTI deroga-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 --al 2026-12-21 ${K031_RIF})
+# Con la deroga (e la scelta di gennaio): le 09:40 si scrivono; i viaggi coperti da una deroga solo con i dati particolari.
+kzero_finestre(finestre_orario_con_deroga derogato USCITA 0 FORMATO testo
+               PREPARA orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2027-01-11 ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE
+                       --password-da-ingresso
+               PREPARA_INGRESSO "${PW_K031}" "lunedi: confermato"
+               RIGHE "lunedi: 09:40"
+               CONTIENE "lunedi: orario del committente 09:00, orario della ditta cambiato 09:40."
+                        "finestra: 15 viaggi (15 fuori dalla regola, coperti da una deroga)"
+               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 ${K031_RIF} ${K031_TUTTI})
+kzero_finestre(finestre_orario_con_deroga_senza_particolari derogato USCITA 0 FORMATO json SCHEMA scheda_persona
+               PREPARA orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2027-01-11 ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE
+                       --password-da-ingresso
+               PREPARA_INGRESSO "${PW_K031}" "lunedi: confermato"
+               RIGHE "lunedi: 09:40"
+               CONTIENE "\"fuori_regola\": 15" "\"coperti_da_deroga\": null"
+               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 ${K031_RIF} --formato json)
+# Le terapie: l'anticipo della ditta all'andata (confermare le 10:00 non basta), le 09:50 si'.
+kzero_finestre(finestre_terapia_anticipo letto USCITA 2 FORMATO testo ERRORE K-ERR-071
+               RIGHE "martedi: confermato"
+               CONTIENE "martedi, 10:00: fuori dal bordo della ditta (dal 2026-09-15, 41 viaggi)" "orario fisso: arrivo non dopo l'appuntamento delle 10:00"
+                        "bordo della ditta fino alle 09:55 (anticipo 5 minuti)"
+               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000004 --dal 2026-09-14 ${K031_RIF})
+kzero_finestre(finestre_terapia letto USCITA 0 FORMATO testo
+               RIGHE "martedi: 09:50"
+               CONTIENE "finestra: 41 viaggi (41 dentro la regola)" "l'orario del centro non si controlla, l'appuntamento si'"
+               ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000004 --dal 2026-09-14 ${K031_RIF})
+# kzero controlla: gli avvisi delle finestre; la deroga scaduta (dato particolare); il bordo della ditta piu' largo (errore).
+kzero_finestre(finestre_controlla letto USCITA 0 FORMATO testo
+               CONTIENE "Avviso K-CTR-225 (schede_persona.json, /schede/5): Scheda persona SP-000006: per 41 viaggi"
+                        "Avviso K-CTR-225 (scuole.json, /scuole/6): Il centro SC-TERAPIE"
+                        "Avviso K-CTR-226 (scuole.json, /scuole/0): Il calendario di SC-MEDIE"
+               NON_CONTIENE "Errore" "K-CTR-223" "K-CTR-220" "Neri"
+               ARGOMENTI controlla @PACCHETTO@)
+kzero_finestre(finestre_controlla_scaduto scaduto USCITA 0 FORMATO testo
+               CONTIENE "Avviso K-CTR-220 (schede_persona.json, /schede/0): Scheda persona SP-000001: 24 viaggi della ditta con l'orario fuori dalla regola del centro dopo la fine della sua deroga, scaduta il 2026-12-21 (il primo il 2027-01-11"
+               ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+kzero_finestre(finestre_controlla_scaduto_solo_personali scaduto UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+               CONTIENE "K-CTR-220, K-CTR-222"
+               NON_CONTIENE "Avviso K-CTR-220" "2026-12-21"
+               ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
+kzero_finestre(finestre_controlla_largo largo USCITA 1 FORMATO testo RESOCONTO
+               CONTIENE "Errore K-CTR-223 (aziende.json, /aziende/0/finestre_centri/0): Il bordo della ditta ALFA"
+                        "(45 minuti all'andata, 20 al ritorno) e' piu' largo della regola del regolamento R-TN"
+               ARGOMENTI controlla @PACCHETTO@)
+# kzero schede-persona: il calendario (Natale chiuso, Carnevale aperto al centro e chiuso a scuola), le deroghe solo con i particolari.
+kzero_finestre(finestre_elenco_natale letto USCITA 0 FORMATO testo
+               CONTIENE "Luogo che conta: il centro SC-SOCIO (L-SOCIO), calendario CAL-SOCIO." "il calendario dice chiuso: nessun viaggio"
+               ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 --data 2026-12-28)
+kzero_finestre(finestre_elenco_carnevale letto USCITA 0 FORMATO testo
+               CONTIENE "il calendario dice aperto" "Finestra: l'orario del committente (provvisorio) 09:00 e' dentro la finestra"
+               ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 --data 2027-02-08)
+kzero_finestre(finestre_elenco_carnevale_scuola letto USCITA 0 FORMATO testo
+               CONTIENE "Luogo che conta: la scuola SC-MEDIE (L-MEDIE), calendario CAL-SCUOLA." "il calendario dice chiuso: nessun viaggio"
+               ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000007 --data 2027-02-08)
+kzero_finestre(finestre_elenco_senza_particolari derogato UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+               CONTIENE "Deroghe alle finestre: riservate (dati particolari: --includi-dati-particolari)."
+               NON_CONTIENE "terapia del mattino" "09:45" "responsabile"
+               ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 --includi-dati-personali)
+kzero_finestre(finestre_elenco_con_particolari derogato USCITA 0 FORMATO testo
+               CONTIENE "Deroga: scheda SP-000001, lunedi, dal 2026-09-14 al 2026-12-21, orari dalle 09:30 alle 09:45, motivo \"terapia del mattino (inventato)\", chi l'ha autorizzata: responsabile del centro (inventato)."
+               ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 ${K031_TUTTI})
+kzero_finestre(finestre_elenco_json derogato USCITA 0 FORMATO json SCHEMA elenco_schede_persona
+               CONTIENE "\"luogo_che_conta\"" "\"calendario\": \"chiuso\""
+               ARGOMENTI schede-persona @PACCHETTO@ --data 2026-12-28 ${K031_TUTTI} --formato json)
+kzero_finestre(finestre_elenco_json_senza_particolari derogato USCITA 0 FORMATO json SCHEMA elenco_schede_persona
+               CONTIENE "\"riservate\": true"
+               NON_CONTIENE "terapia del mattino"
+               ARGOMENTI schede-persona @PACCHETTO@ --data 2027-02-08 --formato json)
+# Una sospensione per luogo che non toglie nessun giorno in piu' del calendario: avviso K-CTR-227, la sospensione resta.
+kzero_finestre(finestre_sospensione_doppione letto USCITA 0 FORMATO testo
+               RIGHE "motivo: chiusura"
+               CONTIENE "Sospensione scritta: luogo L-SOCIO, dal 2026-12-24 al 2027-01-06, motivo chiusura." "Avviso K-CTR-227"
+               ARGOMENTI sospendi-schede-persona @PACCHETTO@ --luogo L-SOCIO --dal 2026-12-24 --al 2027-01-06 ${K031_RIF})
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"

@@ -844,7 +844,7 @@ const char* nome_azione(Azione a) {
 // decidere, come kzero controlla). Fuori dalla regola e' un fatto comune (orari e finestre sono comuni); coperti da una deroga e dopo la fine
 // della deroga sono dati particolari.
 struct FinestraScelta {
-    int viaggi = 0, dentro = 0, coperti = 0, dopo_deroga = 0, non_controllabili = 0, solo_regola = 0;
+    int viaggi = 0, dentro = 0, coperti = 0, non_controllabili = 0, solo_regola = 0;
     std::string regola;   // la finestra del primo viaggio controllato (testo comune)
     std::string perche;   // il motivo del primo viaggio non controllabile
 };
@@ -1050,7 +1050,10 @@ std::string regola_testo(const kzero::TripWindow& w) {
         for (kzero::Minutes m : w.authorized) a.push_back(ora_testo(m));
         parti.push_back(std::string("orari autorizzati ") + (andata ? "all'arrivo " : "alla partenza ") + elenco_testo(a));
     }
-    if (w.company) parti.push_back("bordo della ditta " + intervallo_testo(*w.company));
+    const std::optional<int> anticipo = w.company_entry ? w.company_entry->lead_min : std::nullopt;
+    if (w.company) parti.push_back("bordo della ditta " + intervallo_testo(*w.company) + (anticipo ? " (anticipo " + std::to_string(*anticipo) + " minuti)" : ""));
+    else if (anticipo)
+        parti.push_back("anticipo della ditta " + std::to_string(*anticipo) + " minuti (al ritorno si scrive soltanto: non si controlla)");
     std::string t;
     for (const std::string& x : parti) t += (t.empty() ? "" : "; ") + x;
     return t;
@@ -1064,15 +1067,17 @@ kzero::Day primo_giorno(kzero::Day da, kzero::Weekday w) {
 }
 
 // kzero orario-persona: la finestra sui viaggi delle scelte (dal --dal alla fine della versione in vigore quel giorno, D11; le versioni dopo
-// le giudica kzero controlla). Fuori
-// dall'orario del centro o fuori dalla regola (o dal bordo della ditta) senza una deroga che lo copra: K-ERR-071, niente cambia. Fuori dalla
-// regola dopo la fine di una deroga: si accetta (la deroga copriva l'orario fino alla sua fine), e kzero controlla lo dice (K-CTR-220 v1).
+// le giudica kzero controlla). Fuori dall'orario del centro, o fuori dalla regola (o dal bordo della ditta) senza una deroga valida quel
+// giorno: K-ERR-071, niente cambia. Una deroga finita prima non basta (P10): il messaggio la ricorda, perche' si rinnovi.
+// La deroga scaduta (K-CTR-220 v1) nasce solo dopo (una scelta tolta, una versione nuova della scheda): la dice kzero controlla.
 void finestra_delle_scelte(const kzero::Package& p, const kzero::Index& idx, const kzero::PersonCard& s, kzero::Day dal, std::vector<GiornoScelto>& giorni) {
     struct Fuori {
         kzero::Minutes ora = 0;
         kzero::Day primo = 0;
         int viaggi = 0;
         std::string regola;
+        const kzero::PersonDerogation* finita = nullptr;   // una deroga che ammetteva l'orario, finita prima (la piu' recente)
+        bool solo_ditta = true;                            // dentro la regola in tutti quei viaggi: fuori solo dal bordo della ditta
     };
     std::vector<std::pair<kzero::Weekday, Fuori>> duro, regola;
     const kzero::PersonCardVersion* in_vigore = kzero::person_version_on(s, dal);
@@ -1102,8 +1107,10 @@ void finestra_delle_scelte(const kzero::Package& p, const kzero::Index& idx, con
                 case kzero::TimeVerdict::Inside: ++f.dentro; break;
                 case kzero::TimeVerdict::Derogated: ++f.coperti; break;
                 case kzero::TimeVerdict::OutsideRule:
-                    if (j.derogation) ++f.dopo_deroga;
-                    else x = &fuori_regola;
+                    // Una deroga finita prima non ammette l'orario (P10: solo una deroga valida quel giorno): si rinnova.
+                    x = &fuori_regola;
+                    x->solo_ditta = x->solo_ditta && w.in_rule(*t->company_time);
+                    if (j.derogation && (!x->finita || j.derogation->range.to > x->finita->range.to)) x->finita = j.derogation;
                     break;
                 case kzero::TimeVerdict::OutsideHard: x = &fuori_duro; break;
                 case kzero::TimeVerdict::Uncheckable: break;
@@ -1129,8 +1136,10 @@ void finestra_delle_scelte(const kzero::Package& p, const kzero::Index& idx, con
         m += "; " + giorno_testo(giorno) + ", " + ora_testo(x.ora) + ": fuori dall'orario del centro" + quanti(x) + ", che nessuna deroga supera [" +
              x.regola + "]";
     for (const auto& [giorno, x] : regola)
-        m += "; " + giorno_testo(giorno) + ", " + ora_testo(x.ora) + ": fuori dalla regola" + quanti(x) +
-             ", senza una deroga della scheda che lo ammetta: prima la deroga (kzero deroga-persona) [" + x.regola + "]";
+        m += "; " + giorno_testo(giorno) + ", " + ora_testo(x.ora) + (x.solo_ditta ? ": fuori dal bordo della ditta" : ": fuori dalla regola") + quanti(x) +
+             ", senza una deroga della scheda che lo ammetta: prima la deroga (kzero deroga-persona" +
+             (x.finita ? std::string(", o una nuova dopo quella finita il ") + kzero::text_from_day(x.finita->range.to) : std::string()) + ") [" +
+             x.regola + "]";
     throw ErroreKZero(Errore::OrarioFuoriFinestra, m + ". Niente e' cambiato.");
 }
 
@@ -1601,16 +1610,15 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
 
 // --- I comandi a mano: l'uscita -----------------------------------------------------------------------------------------------
 
-// K-032: la finestra di una scelta d'orario, in una riga; coperti e dopo la deroga (dati particolari) solo con i particolari.
+// K-032: la finestra di una scelta d'orario, in una riga; i coperti da una deroga (dato particolare) solo con i particolari.
 std::string finestra_testo(const FinestraScelta& f, const Visibilita& v) {
     if (f.viaggi == 0) return "    finestra: nessun viaggio da giudicare (sospesi, chiusi per il calendario o fatti da un'altra ditta).\n";
     std::vector<std::string> parti;
     if (f.dentro) parti.push_back(std::to_string(f.dentro) + " dentro la regola");
     if (v.particolari) {
         if (f.coperti) parti.push_back(std::to_string(f.coperti) + " fuori dalla regola, coperti da una deroga");
-        if (f.dopo_deroga) parti.push_back(std::to_string(f.dopo_deroga) + " fuori dalla regola dopo la fine di una deroga (avviso in kzero controlla)");
-    } else if (f.coperti + f.dopo_deroga) {
-        parti.push_back(std::to_string(f.coperti + f.dopo_deroga) + " fuori dalla regola (le deroghe sono dati particolari: --includi-dati-particolari)");
+    } else if (f.coperti) {
+        parti.push_back(std::to_string(f.coperti) + " fuori dalla regola; le deroghe sono dati particolari, si vedono con --includi-dati-particolari");
     }
     if (f.non_controllabili) parti.push_back(std::to_string(f.non_controllabili) + " non controllabili");
     std::string t = "    finestra: " + std::to_string(f.viaggi) + (f.viaggi == 1 ? " viaggio" : " viaggi") + " (" + elenco_testo(parti) + ")";
@@ -1677,9 +1685,8 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                 const FinestraScelta& w = *x.finestra;
                 f = {{"viaggi", w.viaggi},
                      {"dentro", w.dentro},
-                     {"fuori_regola", w.coperti + w.dopo_deroga},
+                     {"fuori_regola", w.coperti},
                      {"coperti_da_deroga", v.particolari ? Json(w.coperti) : Json(nullptr)},
-                     {"dopo_la_deroga", v.particolari ? Json(w.dopo_deroga) : Json(nullptr)},
                      {"non_controllabili", w.non_controllabili},
                      {"solo_regola", w.solo_regola},
                      {"regola", w.regola.empty() ? Json(nullptr) : Json(w.regola)},
@@ -1990,6 +1997,7 @@ Json finestra_json(const kzero::TripWindow& w) {
             {"appuntamento", ora_json(w.appointment)},
             {"autorizzati", a},
             {"bordo_ditta", intervallo_json(w.company)},
+            {"anticipo_ditta_minuti", w.company_entry && w.company_entry->lead_min ? Json(*w.company_entry->lead_min) : Json(nullptr)},
             {"testo", finestra_del_giorno(w)}};
 }
 
@@ -2162,6 +2170,10 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
         schede.push_back(&c);
     }
     if (!trovata) throw ErroreKZero(Errore::SchedaPersonaNonTrovata, "La scheda persona '" + par.scheda + "' non c'e' nel pacchetto (schede_persona.json).");
+    // K-032: le deroghe delle schede mostrate (con i dati particolari).
+    const auto mostrata = [&](const kzero::Code& scheda) {
+        return std::any_of(schede.begin(), schede.end(), [&](const kzero::PersonCard* c) { return c->code == scheda; });
+    };
     const std::optional<kzero::Day> giorno = par.data;
     const kzero::Index idx(p);
     const auto nome_di = [&](const kzero::Code& persona) -> std::string {
@@ -2331,7 +2343,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
         if (v.particolari) {
             de = Json::array();
             for (const kzero::PersonDerogation& g : p.person_derogations) {
-                if (!g.known) continue;
+                if (!g.known || !mostrata(g.card)) continue;
                 Json gg = Json::array();
                 for (int i = 0; i < 7; ++i)
                     if (g.days.has(static_cast<kzero::Weekday>(i))) gg.push_back(giorno_testo(static_cast<kzero::Weekday>(i)));
@@ -2370,7 +2382,8 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
             std::vector<std::pair<std::string, std::vector<std::string>>> uguali;
             for (const auto& [giorno_s, tratti] : finestre_di(*c, x)) {
                 if (tratti.size() == 1) {
-                    auto it = std::find_if(uguali.begin(), uguali.end(), [&](const auto& u) { return u.first == tratti.front().testo; });
+                    const std::string& unico = tratti.front().testo;
+                    auto it = std::find_if(uguali.begin(), uguali.end(), [&unico](const auto& u) { return u.first == unico; });
                     if (it == uguali.end()) uguali.push_back({tratti.front().testo, {giorno_testo(giorno_s)}});
                     else it->second.push_back(giorno_testo(giorno_s));
                     continue;
@@ -2425,7 +2438,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
     } else {
         int quante = 0;
         for (const kzero::PersonDerogation& g : p.person_derogations) {
-            if (!g.known) continue;
+            if (!g.known || !mostrata(g.card)) continue;
             ++quante;
             std::vector<std::string> gg;
             for (int i = 0; i < 7; ++i)
