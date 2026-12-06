@@ -1302,6 +1302,19 @@ TEST(Unione, OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve) {
         k031.file = m.file;
         pacchetti.push_back({"k031-persone", k031});
     }
+    {
+        // K-032: il pacchetto delle finestre dei centri con una deroga (tutta particolare, chi l'ha autorizzata legata).
+        namespace pe = kzero::prove::persone;
+        namespace fi = kzero::prove::finestre;
+        Parametri c = pe::par("telefonata (prova)", "2026-09-12");
+        c.scheda = "SP-000001";
+        c.dal = kzero::day_from_text("2026-09-14");
+        c.al = kzero::day_from_text("2026-12-21");
+        InMemoria k032;
+        k032.file = pe::passo(fi::letto(), "deroga-persona", c, {"giorni: lunedi", "dalle: 09:30", "alle: 09:45", "motivo: motivo di prova",
+                                                                 "autorizzata da: responsabile di prova"}).m.file;
+        pacchetti.push_back({"k032-finestre", k032});
+    }
     for (const PacchettoDiProva& p : pacchetti)
         for (const auto& [file, testo] : p.chiaro.file) {
             const FileDati* f = file_dati_per_nome(file);

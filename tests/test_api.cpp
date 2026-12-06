@@ -294,7 +294,10 @@ TEST(Api, pacchetto_demo_letto) {
     EXPECT_EQ(l.versioni.size(), 24u);   // tutti i file del formato tranne tempi_sosta.json
     for (const char* f : {"calendari.json", "luoghi.json", "persone.json", "committenti.json"}) EXPECT_EQ(l.versioni.at(f), 2) << f;
     // K-012: il tipo di servizio ncc e i servizi occasionali tipo per tipo.
-    for (const char* f : {"regolamenti.json", "servizi.json", "mezzi.json", "aziende.json"}) EXPECT_EQ(l.versioni.at(f), 3) << f;
+    for (const char* f : {"servizi.json", "mezzi.json"}) EXPECT_EQ(l.versioni.at(f), 3) << f;
+    // K-032: la regola delle finestre dei centri in R-TN (regolamenti 5); aziende.json resta alla 3 (il bordo della ditta e' facoltativo).
+    EXPECT_EQ(l.versioni.at("regolamenti.json"), 5);
+    EXPECT_EQ(l.versioni.at("aziende.json"), 3);
     // K-018: le parole sulla salute del paese (norme 4) e i falsi allarmi (manifesto 3).
     EXPECT_EQ(l.versioni.at("norme.json"), 4);
     EXPECT_EQ(l.versioni.at("pacchetto.json"), 3);
@@ -896,7 +899,9 @@ TEST(Api, classi_marcate_negli_schemi) {
         for (const std::string& p : personali)
             if (p.rfind("schede_persona/", 0) == 0) sp.insert(p);
         const std::string v = "schede_persona/schede/*/versioni/*/scheda/";
-        std::set<std::string> attese = {"schede_persona/persone/*/nome", "schede_persona/consegne/*/autorizzata_da"};
+        // K-032: anche chi ha autorizzato una deroga (personale dentro un dato particolare: tra i legati).
+        std::set<std::string> attese = {"schede_persona/persone/*/nome", "schede_persona/consegne/*/autorizzata_da",
+                                        "schede_persona/deroghe/*/autorizzata_da"};
         for (const char* lato : {"partenza/", "arrivo/"}) {
             attese.insert(v + lato + "testo");
             for (const char* x : {"via", "via2", "citta", "valle"}) attese.insert(v + lato + "indirizzo/" + x);
@@ -1011,6 +1016,17 @@ TEST(Api, classi_marcate_negli_schemi) {
         "schede_persona/consegne/*/data",
         "schede_persona/consegne/*/riferimento",
         "schede_persona/consegne/*/utente",
+        // K-032: tutta la deroga alla finestra del centro (dice un bisogno di salute), tranne chi l'ha autorizzata (personale, tra i legati).
+        "schede_persona/deroghe/*/scheda",
+        "schede_persona/deroghe/*/giorni/*",
+        "schede_persona/deroghe/*/dal",
+        "schede_persona/deroghe/*/al",
+        "schede_persona/deroghe/*/dalle",
+        "schede_persona/deroghe/*/alle",
+        "schede_persona/deroghe/*/motivo",
+        "schede_persona/deroghe/*/data",
+        "schede_persona/deroghe/*/riferimento",
+        "schede_persona/deroghe/*/utente",
     };
     EXPECT_EQ(particolari, attesi);
 }
