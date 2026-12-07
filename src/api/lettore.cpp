@@ -1095,6 +1095,10 @@ void luoghi(const JsonDati& d, Package& pk) {
         x.name = c.testo(l, "nome");
         x.address = c.testo(l, "indirizzo");
         x.municipality = c.testo(l, "comune");
+        x.street = c.testo(l, "via");   // versione 3 (K-033): l'indirizzo a campi
+        x.number = c.testo(l, "civico");
+        x.hamlet = c.testo(l, "frazione");
+        x.postcode = c.testo(l, "cap");
         x.coord = c.coordinate_opz(l, "coordinate");
         x.external = c.esterni(l);
         x.note = c.testo(l, "nota");
@@ -1223,6 +1227,15 @@ void regolamenti(const JsonDati& d, Package& pk) {
             w.source = fonte(j.at("fonte"));
             w.src = c.src(pp + "/finestra_centri");
             x.center_window = w;
+        }
+        if (par.contains("salita_fuori_casa")) {   // versione 6 (K-033)
+            const auto& j = par.at("salita_fuori_casa");
+            BoardingOutsideRule b;
+            b.document = j.at("documento").get<std::string>() == "obbligatorio" ? BoardingDocument::Required : BoardingDocument::Advised;
+            b.source = fonte(j.at("fonte"));
+            b.note = c.testo(j, "nota");
+            b.src = c.src(pp + "/salita_fuori_casa");
+            x.boarding_outside = b;
         }
         if (par.contains("combinazioni_vietate")) {
             const auto& j = par.at("combinazioni_vietate");
@@ -2974,6 +2987,12 @@ void schede_persona(const JsonDati& d, Package& pk) {
         x.document = c.testo(o, "documento");
         x.authorized_by = c.testo(o, "autorizzata_da");   // personale tra i legati: manca a chi non ha i due permessi
         x.range = DateRange{c.data(o.at("dal")), c.data(o.at("al"))};
+        if (o.contains("giorni")) {   // versione 3 (K-033)
+            Weekdays g;
+            for (const auto& y : o.at("giorni")) g.add(giorno_persona(y));
+            x.days = g;
+        }
+        x.point = c.testo(o, "punto");
         x.mark = ManualMark{c.testo(o, "riferimento"), o.contains("data") ? c.data(o.at("data")) : 0};
         x.user = c.testo(o, "utente");
         pk.deliveries.push_back(std::move(x));
@@ -2999,6 +3018,73 @@ void schede_persona(const JsonDati& d, Package& pk) {
         x.mark = ManualMark{c.testo(o, "riferimento"), o.contains("data") ? c.data(o.at("data")) : 0};
         x.user = c.testo(o, "utente");
         pk.person_derogations.push_back(std::move(x));
+    }
+    // K-033 (versione 3): la storia delle case, i punti fuori casa, le correzioni degli indirizzi e gli indirizzi del file visti.
+    pk.points_last_number = c.intero(d, "punti_ultimo_numero").value_or(0);
+    const auto& case_ = c.elenco(d, "case");
+    for (std::size_t i = 0; i < case_.size(); ++i) {
+        const auto& o = case_[i];
+        PersonHome x;
+        x.person = o.at("persona").get<std::string>();
+        x.from = c.data(o.at("dal"));
+        if (o.contains("casa")) x.home = o.at("casa").get<std::string>();
+        x.also_for = c.testi(o, "anche_per");
+        if (o.contains("sostituita")) x.replaced = segno_di(c, o.at("sostituita"));
+        x.mark = segno_di(c, o);
+        x.user = o.at("utente").get<std::string>();
+        x.src = c.src(indice("/case", i));
+        pk.person_homes.push_back(std::move(x));
+    }
+    // Il documento del punto e' un dato particolare sempre scritto (anche "nessuno"): se manca, l'utente non puo' leggerlo.
+    const auto& punti = c.elenco(d, "punti");
+    for (std::size_t i = 0; i < punti.size(); ++i) {
+        const auto& o = punti[i];
+        PersonPoint x;
+        x.code = o.at("codice").get<std::string>();
+        x.person = o.at("persona").get<std::string>();
+        x.direction = o.at("verso").get<std::string>() == "ritorno" ? Direction::Return : Direction::Outbound;
+        if (o.contains("giorni")) {
+            Weekdays g;
+            for (const auto& y : o.at("giorni")) g.add(giorno_persona(y));
+            x.days = g;
+        }
+        x.range = DateRange{c.data(o.at("dal")), c.data(o.at("al"))};
+        x.place = o.at("luogo").get<std::string>();
+        if (!o.contains("documento")) {
+            x.document_known = false;
+        } else {
+            const auto& doc = o.at("documento");
+            x.document = c.testo(doc, "testo");
+            x.authorized_by = c.testo(doc, "autorizzata_da");   // personale tra i legati: manca a chi non ha i due permessi
+            x.has_document = !c.vero(doc, "nessuno") && (doc.contains("testo") || doc.contains("autorizzata_da"));
+        }
+        x.mark = segno_di(c, o);
+        x.user = o.at("utente").get<std::string>();
+        x.src = c.src(indice("/punti", i));
+        pk.person_points.push_back(std::move(x));
+    }
+    const auto& scritti = c.elenco(d, "indirizzi_scritti");
+    for (std::size_t i = 0; i < scritti.size(); ++i) {
+        const auto& o = scritti[i];
+        AddressWritten x;
+        x.home = o.at("casa").get<std::string>();
+        x.fields = c.testi(o, "campi");
+        x.mark = segno_di(c, o);
+        x.user = o.at("utente").get<std::string>();
+        x.src = c.src(indice("/indirizzi_scritti", i));
+        pk.addresses_written.push_back(std::move(x));
+    }
+    const auto& visti = c.elenco(d, "indirizzi_visti");
+    for (std::size_t i = 0; i < visti.size(); ++i) {
+        const auto& o = visti[i];
+        AddressSeen x;
+        x.card = o.at("scheda").get<std::string>();
+        x.version = o.at("versione").get<int>();
+        x.home = o.at("casa").get<std::string>();
+        x.mark = segno_di(c, o);
+        x.user = o.at("utente").get<std::string>();
+        x.src = c.src(indice("/indirizzi_visti", i));
+        pk.addresses_seen.push_back(std::move(x));
     }
     const auto& tolte = c.elenco(d, "tolte");
     for (std::size_t i = 0; i < tolte.size(); ++i) {

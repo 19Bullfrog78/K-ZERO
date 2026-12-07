@@ -153,7 +153,16 @@ LegameSensibile::LegameSensibile(const kzero::Index* indice) {
                         for (const kzero::PointRule& r : e.rules)
                             if (schede_di_salute.count(r.card_id)) utenti_.insert(u.code);
 
-    if (sensibili.empty() && !(tutto_il_porta_a_porta && !porta_a_porta.empty())) return;
+    // K-033 (P9 e P15 dell'arbitro): la casa di una persona delle schede persona (tutta la storia, anche le voci sostituite) e un suo punto
+    // in un luogo privato porta a porta sono sempre legati, anche senza luoghi sensibili e con porta_a_porta_sensibile falso: la persona e' gia'
+    // legata (la scheda dice la disabilita'), e la sua casa direbbe dove abita. Prima dell'uscita qui sotto, e con il giro finale: i
+    // passeggeri e gli utenti dell'elenco che salgono in quelle case diventano legati anche loro.
+    for (const kzero::PersonHome& e : p.person_homes)
+        if (e.home && porta_a_porta.count(*e.home)) case_.insert(*e.home);
+    for (const kzero::PersonPoint& pt : p.person_points)
+        if (porta_a_porta.count(pt.place)) case_.insert(pt.place);
+
+    if (sensibili.empty() && !(tutto_il_porta_a_porta && !porta_a_porta.empty()) && case_.empty()) return;
     const auto sensibile = [&](const kzero::Code& c) { return sensibili.count(c) > 0; };
     const auto casa_pap = [&](const kzero::Code& c) { return porta_a_porta.count(c) > 0; };
 

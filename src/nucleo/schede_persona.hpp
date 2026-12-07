@@ -246,7 +246,7 @@ const DeliveryException* person_delivery_on(const Package& p, const Code& person
 // --- I valori dall'ingresso standard ----------------------------------------------------------------------------------------
 // Una riga per valore, "campo: valore" (docs/formato-dati.md, "Schede persona"); le righe arrivano gia' pulite e nei limiti (l'API).
 
-enum class PersonLinesMode { Card, Name, Times, Who, Suspension, Delivery, Derogation };
+enum class PersonLinesMode { Card, Name, Times, Who, Suspension, Delivery, Derogation, Home, Address, Point };
 enum class PersonLinesFault { None, UnknownField, RepeatedField, BadValue };
 struct PersonDayLine {
     bool all = false;                    // "tutti"
@@ -288,6 +288,23 @@ struct PersonLines {
     std::optional<std::vector<Weekday>> weekdays;
     std::optional<Minutes> from_time, to_time;
     std::optional<std::string> motive;
+    // K-033. Home: "casa: CODICE" o "casa: nessuna", con le righe dell'indirizzo per un codice nuovo. Address: solo le righe dell'indirizzo
+    // (a pezzi: una riga vuota toglie il campo). Point: "verso", "giorni" (anche Delivery), "luogo" (un codice), "documento", "autorizzata
+    // da", "consegna: responsabile|nessuno", con le righe dell'indirizzo per un luogo nuovo.
+    std::optional<Code> home_code;
+    bool home_none = false;
+    struct AddressLines {
+        // Una riga scritta: il valore (vuoto = togliere il campo, solo in Address).
+        std::optional<std::string> name, legacy, street, number, hamlet, municipality, postcode, note;
+        bool coord_set = false;
+        std::optional<Coord> coord;   // con coord_set: vuoto = togliere
+        bool any() const {
+            return name || legacy || street || number || hamlet || municipality || postcode || note || coord_set;
+        }
+        // I nomi dei campi scritti, nell'ordine fisso (come in indirizzi_scritti).
+        std::vector<std::string> fields() const;
+    } address_lines;
+    std::optional<bool> delivery_none;   // "consegna: nessuno" (vero) o "responsabile" (falso)
     PersonLinesFault fault = PersonLinesFault::None;
     std::string field;
     int line = 0;

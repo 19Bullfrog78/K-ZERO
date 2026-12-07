@@ -1,0 +1,1219 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - file di dati schede_persona.json, versione 3",
+  "description": "Le schede persona (K-031): la domanda di trasporto di una persona, una scheda per verso, con le sue versioni (lette dal file del committente con un profilo o scritte a mano); le persone (mai unite per nome senza la conferma di una persona) e le decisioni; le scelte della ditta sull'orario e su chi fa il viaggio, fuori dalle versioni; le sospensioni; le eccezioni alla consegna di base (dato particolare). Il nome della persona, i testi e gli indirizzi dei lati sono personali e legati (la scheda dice la disabilita'); attrezzato, accompagnatore e tipo sono particolari. Versione 2 (K-032): le deroghe alla finestra oraria del centro (dato particolare; 'autorizzata da' e' personale, tra i legati). Versione 3 (K-033): la storia delle case delle persone (codici dei luoghi privati porta a porta: dati comuni), i punti fuori casa (codici comuni; il documento e chi l'ha autorizzato particolari, chi l'ha autorizzato tra i legati), le correzioni degli indirizzi (solo i nomi dei campi), gli indirizzi del file visti, i giorni e il punto delle eccezioni alla consegna. Le versioni 1 e 2 restano valide.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "persone_ultimo_numero",
+    "schede_ultimo_numero",
+    "persone",
+    "schede"
+  ],
+  "properties": {
+    "schema": {
+      "const": "schede_persona",
+      "x-kzero-classe": "comune"
+    },
+    "schema_versione": {
+      "const": 3,
+      "x-kzero-classe": "comune"
+    },
+    "persone_ultimo_numero": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 899999,
+      "description": "Il numero dell'ultimo codice di persona dato: i codici non si riusano mai.",
+      "x-kzero-classe": "comune"
+    },
+    "schede_ultimo_numero": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 899999,
+      "x-kzero-classe": "comune"
+    },
+    "punti_ultimo_numero": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 899999,
+      "description": "Versione 3: il numero dell'ultimo codice di punto (PU-000001) dato: i codici non si riusano mai.",
+      "x-kzero-classe": "comune"
+    },
+    "persone": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "nome",
+          "nata"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice",
+            "description": "PT-000001, dato dal programma: non torna mai."
+          },
+          "nome": {
+            "$ref": "#/definitions/testo",
+            "description": "'Cognome, Nome' come nel file (dato personale, tra i legati: la scheda dice la disabilita').",
+            "x-kzero-classe": "personale"
+          },
+          "unita_a": {
+            "$ref": "#/definitions/codice",
+            "description": "La stessa persona di un'altra (confermata da una persona): le schede sono passate a lei."
+          },
+          "nata": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "da",
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "properties": {
+              "da": {
+                "enum": [
+                  "file",
+                  "a_mano"
+                ]
+              },
+              "data": {
+                "$ref": "#/definitions/data",
+                "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+              },
+              "riferimento": {
+                "$ref": "#/definitions/testo"
+              },
+              "utente": {
+                "$ref": "#/definitions/codice",
+                "description": "L'utente di K-Zero che l'ha scritto."
+              }
+            }
+          }
+        },
+        "x-kzero-trasportato": "persona"
+      },
+      "x-kzero-classe": "comune"
+    },
+    "decisioni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "persona",
+          "altra",
+          "stessa",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "persona": {
+            "$ref": "#/definitions/codice"
+          },
+          "altra": {
+            "$ref": "#/definitions/codice"
+          },
+          "stessa": {
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto."
+          }
+        },
+        "description": "'Stessa persona' (persona e' stata unita ad altra) o 'persone diverse' (l'avviso K-CTR-210 non torna per la coppia)."
+      },
+      "x-kzero-classe": "comune"
+    },
+    "schede": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "committente",
+          "contratto",
+          "persona",
+          "versioni"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice",
+            "description": "SP-000001, dato dal programma."
+          },
+          "committente": {
+            "$ref": "#/definitions/codice"
+          },
+          "contratto": {
+            "$ref": "#/definitions/codice"
+          },
+          "profilo": {
+            "$ref": "#/definitions/codice",
+            "description": "Il profilo con cui si e' letta (manca: scritta a mano)."
+          },
+          "numero": {
+            "$ref": "#/definitions/testo",
+            "description": "Il Numero del committente (con il committente e l'anno riconosce la scheda)."
+          },
+          "anno": {
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2100,
+            "description": "Il primo anno della scheda."
+          },
+          "persona": {
+            "$ref": "#/definitions/codice",
+            "description": "La persona (PT-000001)."
+          },
+          "versioni": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "numero",
+                "dal",
+                "al",
+                "origine",
+                "scelta",
+                "scelta_da",
+                "data",
+                "riferimento",
+                "utente",
+                "scheda"
+              ],
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "dal": {
+                  "$ref": "#/definitions/data",
+                  "description": "Il primo giorno in cui la versione vale in K-Zero."
+                },
+                "al": {
+                  "$ref": "#/definitions/data"
+                },
+                "al_prima": {
+                  "$ref": "#/definitions/data",
+                  "description": "La fine che aveva la versione di prima, se questa l'ha accorciata."
+                },
+                "tolte": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "description": "Le versioni tolte da questa (cominciavano dalla sua data in poi)."
+                },
+                "origine": {
+                  "enum": [
+                    "file",
+                    "a_mano"
+                  ]
+                },
+                "scelta": {
+                  "enum": [
+                    "attivazione",
+                    "presa_in_carico",
+                    "data"
+                  ]
+                },
+                "scelta_da": {
+                  "enum": [
+                    "nessuna",
+                    "file",
+                    "scheda"
+                  ]
+                },
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto."
+                },
+                "scheda": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "dal",
+                    "al",
+                    "verso",
+                    "partenza",
+                    "arrivo",
+                    "giorni",
+                    "chi"
+                  ],
+                  "properties": {
+                    "dal": {
+                      "$ref": "#/definitions/data"
+                    },
+                    "al": {
+                      "$ref": "#/definitions/data"
+                    },
+                    "rinnovo": {
+                      "type": "boolean",
+                      "description": "Si rinnova ogni anno (manca = non scritto)."
+                    },
+                    "verso": {
+                      "enum": [
+                        "andata",
+                        "ritorno"
+                      ]
+                    },
+                    "partenza": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "tipo"
+                      ],
+                      "properties": {
+                        "tipo": {
+                          "enum": [
+                            "casa",
+                            "luogo",
+                            "testo"
+                          ]
+                        },
+                        "luogo": {
+                          "$ref": "#/definitions/codice",
+                          "description": "Il luogo (luoghi.json): una scuola o un centro, o un luogo pubblico."
+                        },
+                        "riconosciuto": {
+                          "enum": [
+                            "scuola",
+                            "codice_esterno",
+                            "nome",
+                            "codice"
+                          ],
+                          "description": "Come si e' riconosciuto il luogo (codice = scritto a mano)."
+                        },
+                        "testo": {
+                          "$ref": "#/definitions/testo",
+                          "description": "Il testo del file quando il luogo non si riconosce (dato personale).",
+                          "x-kzero-classe": "personale"
+                        },
+                        "indirizzo": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "via": {
+                              "$ref": "#/definitions/testo"
+                            },
+                            "via2": {
+                              "$ref": "#/definitions/testo"
+                            },
+                            "citta": {
+                              "$ref": "#/definitions/testo"
+                            },
+                            "valle": {
+                              "$ref": "#/definitions/testo"
+                            }
+                          },
+                          "description": "L'indirizzo del lato come nel file: della casa, o del luogo non riconosciuto (dato personale).",
+                          "x-kzero-classe": "personale"
+                        }
+                      }
+                    },
+                    "arrivo": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "tipo"
+                      ],
+                      "properties": {
+                        "tipo": {
+                          "enum": [
+                            "casa",
+                            "luogo",
+                            "testo"
+                          ]
+                        },
+                        "luogo": {
+                          "$ref": "#/definitions/codice",
+                          "description": "Il luogo (luoghi.json): una scuola o un centro, o un luogo pubblico."
+                        },
+                        "riconosciuto": {
+                          "enum": [
+                            "scuola",
+                            "codice_esterno",
+                            "nome",
+                            "codice"
+                          ],
+                          "description": "Come si e' riconosciuto il luogo (codice = scritto a mano)."
+                        },
+                        "testo": {
+                          "$ref": "#/definitions/testo",
+                          "description": "Il testo del file quando il luogo non si riconosce (dato personale).",
+                          "x-kzero-classe": "personale"
+                        },
+                        "indirizzo": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "via": {
+                              "$ref": "#/definitions/testo"
+                            },
+                            "via2": {
+                              "$ref": "#/definitions/testo"
+                            },
+                            "citta": {
+                              "$ref": "#/definitions/testo"
+                            },
+                            "valle": {
+                              "$ref": "#/definitions/testo"
+                            }
+                          },
+                          "description": "L'indirizzo del lato come nel file: della casa, o del luogo non riconosciuto (dato personale).",
+                          "x-kzero-classe": "personale"
+                        }
+                      }
+                    },
+                    "giorni": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "giorno"
+                        ],
+                        "properties": {
+                          "giorno": {
+                            "enum": [
+                              "lunedi",
+                              "martedi",
+                              "mercoledi",
+                              "giovedi",
+                              "venerdi",
+                              "sabato",
+                              "domenica"
+                            ]
+                          },
+                          "arrivo": {
+                            "$ref": "#/definitions/orario"
+                          },
+                          "partenza": {
+                            "$ref": "#/definitions/orario"
+                          }
+                        }
+                      },
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "description": "I giorni della settimana con le ore del committente (all'andata almeno l'arrivo, al ritorno almeno la partenza)."
+                    },
+                    "ditte": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "testo"
+                        ],
+                        "properties": {
+                          "testo": {
+                            "$ref": "#/definitions/testo"
+                          },
+                          "azienda": {
+                            "$ref": "#/definitions/codice"
+                          }
+                        }
+                      },
+                      "description": "Le ditte scritte dal committente."
+                    },
+                    "chi": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "fa"
+                      ],
+                      "properties": {
+                        "fa": {
+                          "enum": [
+                            "nostra",
+                            "altra",
+                            "da_decidere"
+                          ]
+                        },
+                        "azienda": {
+                          "$ref": "#/definitions/codice",
+                          "description": "Un'altra ditta: l'azienda del pacchetto."
+                        },
+                        "nome": {
+                          "$ref": "#/definitions/testo",
+                          "description": "Un'altra ditta che non e' un'azienda del pacchetto: il nome com'e'."
+                        }
+                      }
+                    },
+                    "attrezzato": {
+                      "type": "boolean",
+                      "description": "Scheda attrezzata (manca = non scritto).",
+                      "x-kzero-classe": "particolare"
+                    },
+                    "accompagnatore": {
+                      "type": "boolean",
+                      "description": "Con l'accompagnatore (manca = non scritto).",
+                      "x-kzero-classe": "particolare"
+                    },
+                    "accompagnatore_di": {
+                      "enum": [
+                        "committente",
+                        "famiglia",
+                        "centro",
+                        "azienda",
+                        "altro"
+                      ],
+                      "x-kzero-classe": "particolare"
+                    },
+                    "tipo": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "tipo",
+                        "tipo_gruppo"
+                      ],
+                      "properties": {
+                        "tipo": {
+                          "enum": [
+                            "linea",
+                            "scolastico",
+                            "disabili",
+                            "ncc",
+                            "altro"
+                          ]
+                        },
+                        "tipo_descrizione": {
+                          "$ref": "#/definitions/testo"
+                        },
+                        "tipo_gruppo": {
+                          "enum": [
+                            "studenti",
+                            "disabili",
+                            "utenti_linea",
+                            "adulti_autorizzati",
+                            "altro"
+                          ]
+                        },
+                        "tipo_gruppo_descrizione": {
+                          "$ref": "#/definitions/testo"
+                        }
+                      },
+                      "x-kzero-classe": "particolare"
+                    }
+                  },
+                  "description": "La scheda come la scrive il committente (o la persona che l'ha scritta a mano)."
+                }
+              },
+              "description": "'data' e' la presa in carico (o la data della modifica a mano).",
+              "x-kzero-chiave": [
+                "numero"
+              ]
+            },
+            "minItems": 1
+          },
+          "orari": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorno",
+                "dal",
+                "stato",
+                "data",
+                "riferimento",
+                "utente"
+              ],
+              "properties": {
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                },
+                "dal": {
+                  "$ref": "#/definitions/data"
+                },
+                "stato": {
+                  "enum": [
+                    "provvisorio",
+                    "confermato",
+                    "cambiato"
+                  ]
+                },
+                "orario": {
+                  "$ref": "#/definitions/orario",
+                  "description": "Cambiato: l'orario della ditta."
+                },
+                "orario_committente": {
+                  "$ref": "#/definitions/orario",
+                  "description": "L'orario di riferimento del committente quando si e' scelto."
+                },
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto."
+                }
+              },
+              "x-kzero-chiave": [
+                "giorno",
+                "dal"
+              ]
+            },
+            "description": "Le scelte della ditta sull'orario, per giorno della settimana (fuori dalle versioni)."
+          },
+          "chi_fa": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorno",
+                "dal",
+                "fa",
+                "ditte_committente",
+                "data",
+                "riferimento",
+                "utente"
+              ],
+              "properties": {
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                },
+                "dal": {
+                  "$ref": "#/definitions/data"
+                },
+                "fa": {
+                  "enum": [
+                    "nostra",
+                    "altra",
+                    "da_decidere"
+                  ]
+                },
+                "azienda": {
+                  "$ref": "#/definitions/codice"
+                },
+                "nome": {
+                  "$ref": "#/definitions/testo"
+                },
+                "ditte_committente": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/testo"
+                  },
+                  "description": "Le ditte del committente quando si e' scelto."
+                },
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto."
+                }
+              },
+              "x-kzero-chiave": [
+                "giorno",
+                "dal"
+              ]
+            },
+            "description": "Le scelte a mano su chi fa il viaggio, per giorno della settimana (fuori dalle versioni)."
+          }
+        },
+        "x-kzero-trasportato": "persona"
+      },
+      "x-kzero-classe": "comune"
+    },
+    "sospensioni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "per",
+          "codice",
+          "dal",
+          "al",
+          "motivo",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "per": {
+            "enum": [
+              "scheda",
+              "persona",
+              "luogo"
+            ]
+          },
+          "codice": {
+            "$ref": "#/definitions/codice"
+          },
+          "dal": {
+            "$ref": "#/definitions/data"
+          },
+          "al": {
+            "$ref": "#/definitions/data"
+          },
+          "motivo": {
+            "enum": [
+              "chiusura",
+              "assenza",
+              "altro"
+            ]
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto."
+          }
+        }
+      },
+      "x-kzero-classe": "comune"
+    },
+    "consegne": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "persona",
+          "verso",
+          "documento",
+          "autorizzata_da",
+          "dal",
+          "al",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "persona": {
+            "$ref": "#/definitions/codice"
+          },
+          "verso": {
+            "enum": [
+              "andata",
+              "ritorno"
+            ]
+          },
+          "casa": {
+            "const": true
+          },
+          "luogo": {
+            "$ref": "#/definitions/codice"
+          },
+          "giorni": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "lunedi",
+                "martedi",
+                "mercoledi",
+                "giovedi",
+                "venerdi",
+                "sabato",
+                "domenica"
+              ]
+            },
+            "description": "Versione 3: i giorni della settimana in cui vale (senza = tutti i giorni)."
+          },
+          "punto": {
+            "$ref": "#/definitions/codice",
+            "description": "Versione 3: il punto fuori casa scritto insieme (kzero punto-persona, consegna: nessuno): il luogo e' il suo."
+          },
+          "documento": {
+            "$ref": "#/definitions/testo"
+          },
+          "autorizzata_da": {
+            "$ref": "#/definitions/testo",
+            "x-kzero-classe": "personale"
+          },
+          "dal": {
+            "$ref": "#/definitions/data"
+          },
+          "al": {
+            "$ref": "#/definitions/data"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto."
+          }
+        },
+        "description": "Autorizzata a scendere senza un responsabile, a casa o nel luogo, solo dal-al, con il documento."
+      },
+      "description": "Le eccezioni alla consegna di base (a un responsabile): dato particolare; 'autorizzata da' e' personale, tra i legati.",
+      "x-kzero-classe": "particolare"
+    },
+    "deroghe": {
+      "description": "Versione 2 (K-032): le deroghe alla finestra oraria del centro, per scheda e giorno della settimana, dal-al, con la finestra ammessa (dalle-alle, mai oltre il bordo duro del centro): dato particolare; 'autorizzata da' e' personale, tra i legati.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda",
+          "giorni",
+          "dal",
+          "al",
+          "dalle",
+          "alle",
+          "motivo",
+          "autorizzata_da",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "scheda": {
+            "$ref": "#/definitions/codice"
+          },
+          "giorni": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "lunedi",
+                "martedi",
+                "mercoledi",
+                "giovedi",
+                "venerdi",
+                "sabato",
+                "domenica"
+              ]
+            }
+          },
+          "dal": {
+            "$ref": "#/definitions/data"
+          },
+          "al": {
+            "$ref": "#/definitions/data"
+          },
+          "dalle": {
+            "$ref": "#/definitions/orario",
+            "description": "L'orario piu' presto ammesso."
+          },
+          "alle": {
+            "$ref": "#/definitions/orario",
+            "description": "L'orario piu' tardi ammesso."
+          },
+          "motivo": {
+            "$ref": "#/definitions/testo"
+          },
+          "autorizzata_da": {
+            "$ref": "#/definitions/testo",
+            "x-kzero-classe": "personale"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto."
+          }
+        }
+      },
+      "x-kzero-classe": "particolare"
+    },
+    "tolte": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda",
+          "versioni",
+          "riferimento",
+          "data"
+        ],
+        "properties": {
+          "scheda": {
+            "$ref": "#/definitions/codice"
+          },
+          "versioni": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "minItems": 1
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "data": {
+            "$ref": "#/definitions/data"
+          }
+        }
+      },
+      "x-kzero-classe": "comune"
+    },
+    "case": {
+      "description": "Versione 3 (K-033): la storia delle case delle persone. Una voce dal giorno D chiude quella di prima al giorno D-1; le voci con un dal uguale o dopo diventano sostituite (restano scritte, non contano piu'); i giorni prima di D non cambiano mai. Solo codici: l'indirizzo sta nel luogo privato (luoghi.json), legato.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "persona",
+          "dal",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "casa"
+            ]
+          },
+          {
+            "required": [
+              "nessuna"
+            ]
+          }
+        ],
+        "properties": {
+          "persona": {
+            "$ref": "#/definitions/codice"
+          },
+          "dal": {
+            "$ref": "#/definitions/data"
+          },
+          "casa": {
+            "$ref": "#/definitions/codice",
+            "description": "Un luogo privato porta a porta di luoghi.json."
+          },
+          "nessuna": {
+            "const": true,
+            "description": "Da quel giorno nessuna casa (es. l'indirizzo non e' piu' noto)."
+          },
+          "anche_per": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/definitions/codice"
+            },
+            "description": "Le persone unite a questa quando si e' scritta la voce: dal suo dal chiude anche le loro voci (finche' sono unite)."
+          },
+          "sostituita": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "riferimento",
+              "data"
+            ],
+            "properties": {
+              "riferimento": {
+                "$ref": "#/definitions/testo"
+              },
+              "data": {
+                "$ref": "#/definitions/data"
+              }
+            },
+            "description": "Voce sostituita da una voce nuova con un dal uguale o prima: resta scritta e non conta piu' (la data e il riferimento della voce nuova)."
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto."
+          }
+        }
+      },
+      "x-kzero-classe": "comune"
+    },
+    "punti": {
+      "description": "Versione 3 (K-033): i punti fuori casa, dove la persona sale (andata) o scende (ritorno) invece che a casa, in alcuni giorni (senza = tutti) e solo dal-al. I codici sono comuni; il documento della famiglia e chi l'ha autorizzato sono particolari (chi l'ha autorizzato, personale, tra i legati).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "persona",
+          "verso",
+          "dal",
+          "al",
+          "luogo",
+          "documento",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice",
+            "description": "PU-000001, dato dal programma: non torna mai."
+          },
+          "persona": {
+            "$ref": "#/definitions/codice"
+          },
+          "verso": {
+            "enum": [
+              "andata",
+              "ritorno"
+            ]
+          },
+          "giorni": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "lunedi",
+                "martedi",
+                "mercoledi",
+                "giovedi",
+                "venerdi",
+                "sabato",
+                "domenica"
+              ]
+            },
+            "description": "I giorni della settimana del punto (senza = tutti i giorni)."
+          },
+          "dal": {
+            "$ref": "#/definitions/data"
+          },
+          "al": {
+            "$ref": "#/definitions/data"
+          },
+          "luogo": {
+            "$ref": "#/definitions/codice",
+            "description": "Un luogo pubblico (fermata, piazza...) o un luogo privato porta a porta (es. i nonni), mai un ricovero."
+          },
+          "documento": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "testo": {
+                "$ref": "#/definitions/testo"
+              },
+              "autorizzata_da": {
+                "$ref": "#/definitions/testo",
+                "x-kzero-classe": "personale"
+              },
+              "nessuno": {
+                "const": true,
+                "description": "Nessun documento (per ora): solo per salire, dove il regolamento lo ammette."
+              }
+            },
+            "description": "Il documento della famiglia (testo e chi l'ha autorizzato) oppure 'nessuno': sempre scritto, cosi' chi non puo' leggere i dati particolari non sa nemmeno se c'e'. Per scendere fuori casa serve sempre; per salire, come dice il regolamento del contratto (salita_fuori_casa). Dato particolare; chi l'ha autorizzato e' personale, tra i legati.",
+            "x-kzero-classe": "particolare"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto."
+          }
+        }
+      },
+      "x-kzero-classe": "comune"
+    },
+    "indirizzi_scritti": {
+      "description": "Versione 3 (K-033): le correzioni dell'indirizzo di una casa (kzero indirizzo-casa): solo i nomi dei campi cambiati, mai i valori.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "casa",
+          "campi",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "casa": {
+            "$ref": "#/definitions/codice"
+          },
+          "campi": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "nome",
+                "indirizzo",
+                "via",
+                "civico",
+                "frazione",
+                "comune",
+                "cap",
+                "coordinate",
+                "nota"
+              ]
+            }
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto."
+          }
+        }
+      },
+      "x-kzero-classe": "comune"
+    },
+    "indirizzi_visti": {
+      "description": "Versione 3 (K-033): 'visto, va bene' sull'indirizzo del file diverso da quello della casa (K-CTR-232), per una versione di una scheda e una casa: con una versione nuova o un'altra casa si controlla di nuovo.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda",
+          "versione",
+          "casa",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "scheda": {
+            "$ref": "#/definitions/codice"
+          },
+          "versione": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "casa": {
+            "$ref": "#/definitions/codice"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto."
+          }
+        }
+      },
+      "x-kzero-classe": "comune"
+    }
+  },
+  "definitions": {
+    "codice": {
+      "description": "Codice K-Zero: scelto da chi scrive i dati, unico per tipo di elemento. Lettere senza accenti, cifre, '-', '_' e '.'; inizia con una lettera o una cifra; al massimo 64 caratteri.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "testo": {
+      "description": "Testo di una riga, non vuoto (al massimo 300 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S"
+    },
+    "parola": {
+      "description": "Una parola o un titolo del file del committente, come lo scrive lui (titolo di colonna, sigla, parola dello stato): si confronta senza maiuscole, accenti, punteggiatura e spazi doppi. Non e' un testo libero sulle persone: non entra nell'avviso sui nomi liberi (K-018).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S"
+    },
+    "data": {
+      "description": "Data AAAA-MM-GG che esiste nel calendario (es. 2026-09-14; il 29 febbraio solo negli anni bisestili).",
+      "type": "string",
+      "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$"
+    },
+    "orario": {
+      "description": "Orario HH:MM, ora locale del fuso del pacchetto. Dopo mezzanotte si continua a contare come in GTFS: 24:15 = 00:15 del giorno dopo; al massimo 47:59.",
+      "type": "string",
+      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+    },
+    "separatore": {
+      "description": "Un separatore del file del committente (es. \"/\", \"|\", \"-\", \"//\"): da 1 a 5 caratteri, almeno uno diverso da uno spazio; gli spazi intorno non contano.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5,
+      "pattern": "\\S"
+    }
+  }
+}

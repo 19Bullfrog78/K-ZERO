@@ -17,11 +17,13 @@ const std::vector<FileDati>& file_dati() {
          "Norme di un paese: abilitazioni, usi dei mezzi, requisiti per guidare, usi per tipo di servizio, con la fonte; dalla "
          "versione 2 le leggi e i contratti collettivi sugli orari di lavoro (regimi) e i cambi dell'ora; dalla versione 3 il tipo "
          "di servizio ncc e i servizi occasionali tipo per tipo; dalla versione 4 le parole sulla salute del paese."},
-        {"luoghi.json", "luoghi", {1, 2}, false, "Luoghi pubblici (fermate, scuole, centri, rimesse...) e luoghi privati."},
+        {"luoghi.json", "luoghi", {1, 2, 3}, false,
+         "Luoghi pubblici (fermate, scuole, centri, rimesse...) e luoghi privati; dalla versione 3 l'indirizzo dei luoghi privati a campi "
+         "(via, civico, frazione, cap)."},
         {"tratti.json", "tratti", {1}, false, "Tratti di strada tra due luoghi con i loro limiti."},
-        {"regolamenti.json", "regolamenti", {1, 2, 3, 4, 5}, false,
+        {"regolamenti.json", "regolamenti", {1, 2, 3, 4, 5, 6}, false,
          "Regolamenti di un territorio o di un committente; dalla versione 4 gli usi dei mezzi per i passeggeri in piedi; dalla "
-         "versione 5 la finestra oraria dei centri per tipo di centro."},
+         "versione 5 la finestra oraria dei centri per tipo di centro; dalla versione 6 il documento per salire fuori casa."},
         {"festivita.json", "festivita", {1}, false, "Calendari delle festivita' di un paese o di un territorio, con la fonte."},
         {"calendari.json", "calendari", {1, 2}, false,
          "Calendari: giorni in cui valgono servizi, corse e turni; possono aggiungere o togliere altri calendari e le festivita'."},
@@ -75,10 +77,11 @@ const std::vector<FileDati>& file_dati() {
         {"profili_schede_persona.json", "profili_schede_persona", {1}, false,
          "Profili di lettura delle schede persona di un committente (K-031): il foglio, i titoli su una o due righe (con le caselle unite), "
          "le colonne, i giorni, le forme di anni, date e ore, le parole, chi fa i viaggi senza ditte scritte e la tabella delle ditte."},
-        {"schede_persona.json", "schede_persona", {1, 2}, false,
+        {"schede_persona.json", "schede_persona", {1, 2, 3}, false,
          "Schede persona (K-031): la domanda di trasporto di una persona, una scheda per verso, con le versioni (lette o scritte a mano), "
          "le persone e le decisioni (stessa persona o diverse), le scelte della ditta sull'orario e su chi fa il viaggio, le sospensioni "
-         "e le eccezioni alla consegna di base; dalla versione 2 le deroghe alla finestra oraria del centro. Solo nel livello completo."},
+         "e le eccezioni alla consegna di base; dalla versione 2 le deroghe alla finestra oraria del centro; dalla versione 3 la storia delle "
+         "case, i punti fuori casa, le correzioni degli indirizzi e gli indirizzi del file visti. Solo nel livello completo."},
         {"giri.json", "giri", {1}, false,
          "Decisioni dell'azienda sui giri delle schede (K-028): i limiti dei posti (per mezzo, per servizio del committente, per giro) "
          "e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti)."},

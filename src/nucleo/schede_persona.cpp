@@ -3,12 +3,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <limits>
 #include <set>
 #include <stdexcept>
 #include <tuple>
 
+#include "case_persona.hpp"
 #include "elenco.hpp"
 #include "ricerca.hpp"
 #include "schede.hpp"
@@ -1204,12 +1206,22 @@ const PersonSuspension* person_suspension_on(const Package& p, const PersonCard&
 
 const DeliveryException* person_delivery_on(const Package& p, const Code& person, const PersonCardVersion& v, Day d) {
     const Code chi = person_now(p, person);
-    const PersonSide& scende = v.content.arrival;   // dove la persona scende: il centro all'andata, la casa al ritorno
+    // Dove la persona scende (K-033): il centro all'andata; al ritorno il punto del giorno o, senza punto, la casa del giorno.
+    const PersonStop scende = person_stop_on(p, person, v, false, d);
     for (const DeliveryException& e : p.deliveries) {
-        if (!e.known || e.direction != v.content.direction || !dentro(e.range, d) || person_now(p, e.person) != chi) continue;
-        const bool stesso_luogo = e.home ? scende.kind == PersonSideKind::Home
-                                         : scende.kind == PersonSideKind::Place && scende.place == e.place;
-        if (stesso_luogo) return &e;
+        if (!e.known || e.direction != v.content.direction || !dentro(e.range, d) || !covers_weekday(e.days, d) || person_now(p, e.person) != chi)
+            continue;
+        bool vale = false;
+        switch (scende.kind) {
+            case PersonStopKind::Side: vale = !e.home && !scende.place.empty() && e.place == scende.place; break;
+            case PersonStopKind::Point: vale = !e.home && e.place == scende.place; break;
+            // "A casa": la casa del primo giorno dell'eccezione che ne ha una; dal primo giorno con una casa diversa e' finita (K-033, scelta
+            // dell'arbitro). Senza casa vale solo se nel suo periodo, fino a quel giorno, non c'e' ancora stata una casa.
+            case PersonStopKind::Home: vale = e.home && !home_exception_state(p, e, d).ended_on; break;
+            case PersonStopKind::NoHome: vale = e.home && !home_exception_state(p, e, d).home; break;
+            case PersonStopKind::Undecided: break;   // un punto o una casa da decidere: nessuna eccezione, la consegna a un responsabile
+        }
+        if (vale) return &e;
     }
     return nullptr;
 }
@@ -1381,6 +1393,46 @@ std::optional<int> anno_di(const std::string& t) {
 
 }  // namespace
 
+std::vector<std::string> PersonLines::AddressLines::fields() const {
+    std::vector<std::string> out;
+    if (name) out.push_back("nome");
+    if (legacy) out.push_back("indirizzo");
+    if (street) out.push_back("via");
+    if (number) out.push_back("civico");
+    if (hamlet) out.push_back("frazione");
+    if (municipality) out.push_back("comune");
+    if (postcode) out.push_back("cap");
+    if (coord_set) out.push_back("coordinate");
+    if (note) out.push_back("nota");
+    return out;
+}
+
+namespace {
+
+// "46.0712, 11.1213": due numeri decimali (con il punto) separati da una virgola, latitudine e longitudine nei loro limiti (WGS84).
+std::optional<double> decimale_di(const std::string& t) {
+    if (t.empty() || t.size() > 20) return std::nullopt;
+    std::size_t i = 0;
+    if (t[0] == '-' || t[0] == '+') ++i;
+    bool cifre = false, punto = false;
+    for (; i < t.size(); ++i) {
+        if (t[i] >= '0' && t[i] <= '9') cifre = true;
+        else if (t[i] == '.' && !punto) punto = true;
+        else return std::nullopt;
+    }
+    if (!cifre) return std::nullopt;
+    return std::strtod(t.c_str(), nullptr);
+}
+std::optional<Coord> coordinate_di(const std::string& t) {
+    const std::vector<std::string> v = dividi(t, ",");
+    if (v.size() != 2) return std::nullopt;
+    const std::optional<double> lat = decimale_di(v[0]), lon = decimale_di(v[1]);
+    if (!lat || !lon || *lat < -90.0 || *lat > 90.0 || *lon < -180.0 || *lon > 180.0) return std::nullopt;
+    return Coord{*lat, *lon};
+}
+
+}  // namespace
+
 PersonLines parse_person_lines(const std::vector<std::string>& lines, PersonLinesMode mode) {
     PersonLines in;
     std::set<std::string> visti;
@@ -1445,7 +1497,83 @@ PersonLines parse_person_lines(const std::vector<std::string>& lines, PersonLine
             in.days.push_back(d);
             continue;
         }
+        // K-033: le righe dell'indirizzo (casa, correzione, luogo nuovo di un punto).
+        if (mode == PersonLinesMode::Home || mode == PersonLinesMode::Address || mode == PersonLinesMode::Point) {
+            PersonLines::AddressLines& a = in.address_lines;
+            const bool vuoto_ok = mode == PersonLinesMode::Address;
+            std::optional<std::string>* dove = campo == "nome"       ? &a.name
+                                               : campo == "indirizzo" ? &a.legacy
+                                               : campo == "via"       ? &a.street
+                                               : campo == "civico"    ? &a.number
+                                               : campo == "frazione"  ? &a.hamlet
+                                               : campo == "comune"    ? &a.municipality
+                                               : campo == "cap"       ? &a.postcode
+                                               : campo == "nota"      ? &a.note
+                                                                      : nullptr;
+            if (dove) {
+                if (!testo(*dove, vuoto_ok)) return male();
+                continue;
+            }
+            if (campo == "coordinate") {
+                a.coord_set = true;
+                if (valore.empty()) {
+                    if (!vuoto_ok) return male();
+                    continue;
+                }
+                a.coord = coordinate_di(valore);
+                if (!a.coord) return male();
+                continue;
+            }
+        }
+        // I giorni di un'eccezione alla consegna o di un punto (K-033): "giorni: lunedi, venerdi" o "tutti".
+        if (campo == "giorni" && (mode == PersonLinesMode::Delivery || mode == PersonLinesMode::Point)) {
+            if (chiave(valore) == "tutti") {
+                in.all_days = true;
+                in.weekdays = std::vector<Weekday>{};
+                continue;
+            }
+            std::vector<Weekday> g;
+            for (const std::string& x : dividi(valore, ",")) {
+                const std::optional<Weekday> w = person_weekday_from(x);
+                if (!w || std::find(g.begin(), g.end(), *w) != g.end()) return male();
+                g.push_back(*w);
+            }
+            if (g.empty()) return male();
+            std::sort(g.begin(), g.end());
+            in.weekdays = g;
+            continue;
+        }
         switch (mode) {
+            case PersonLinesMode::Home:
+                if (campo != "casa") return sbagliata(PersonLinesFault::UnknownField, campo);
+                if (chiave(valore) == "nessuna") {
+                    in.home_none = true;
+                } else {
+                    if (!codice_ok(valore)) return male();
+                    in.home_code = valore;
+                }
+                continue;
+            case PersonLinesMode::Address: return sbagliata(PersonLinesFault::UnknownField, campo);
+            case PersonLinesMode::Point:
+                if (campo == "verso") {
+                    in.direction = verso_di(valore);
+                    if (!in.direction) return male();
+                } else if (campo == "luogo") {
+                    if (!codice_ok(valore)) return male();
+                    in.place = valore;
+                } else if (campo == "documento") {
+                    if (!testo(in.document, false)) return male();
+                } else if (campo == "autorizzata da") {
+                    if (!testo(in.authorized_by, false)) return male();
+                } else if (campo == "consegna") {
+                    const std::string v = chiave(valore);
+                    if (v == "nessuno") in.delivery_none = true;
+                    else if (v == "responsabile") in.delivery_none = false;
+                    else return male();
+                } else {
+                    return sbagliata(PersonLinesFault::UnknownField, campo);
+                }
+                continue;
             case PersonLinesMode::Name:
                 if (campo != "nome") return sbagliata(PersonLinesFault::UnknownField, campo);
                 if (!testo(in.name, false)) return male();

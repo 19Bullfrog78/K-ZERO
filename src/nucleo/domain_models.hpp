@@ -204,8 +204,11 @@ struct Place {
     bool is_private = false;   // casa di una persona: punto porta a porta o ricovero presso un'abitazione
     std::string name;          // nome ufficiale
     std::vector<std::string> alt_names;
-    std::string address;       // indirizzo (solo luoghi privati)
+    std::string address;       // indirizzo in un testo solo (solo luoghi privati; dalla versione 3 di luoghi.json il vecchio modo)
     std::string municipality;  // comune
+    // K-033 (luoghi.json versione 3, solo luoghi privati): l'indirizzo a campi, dati personali (legati se il luogo e' la casa o il punto
+    // di una persona). Il vecchio indirizzo in un testo solo non va mai insieme a via o civico, e il programma non lo divide mai.
+    std::string street, number, hamlet, postcode;   // via, civico, frazione, cap
     std::optional<Coord> coord;
     std::vector<ExternalCode> external;
     std::optional<AccessLimits> limits;
@@ -348,6 +351,17 @@ struct CenterWindowRule {
     Source src;
 };
 
+// La salita fuori casa nelle schede persona (K-033, regolamenti.json versione 6): il documento della famiglia per salire a un punto (es.
+// una fermata) invece che a casa e' obbligatorio (senza, il punto non si scrive) o consigliato (si scrive, con l'avviso). Per scendere fuori
+// casa il documento serve sempre: non e' un parametro.
+enum class BoardingDocument { Required, Advised };   // obbligatorio, consigliato
+struct BoardingOutsideRule {
+    BoardingDocument document = BoardingDocument::Advised;
+    RuleSource source;
+    std::string note;
+    Source src;
+};
+
 struct Regulation {
     Code code;
     std::string authority;   // ente
@@ -370,6 +384,7 @@ struct Regulation {
     std::optional<ServiceUsesRule> vehicle_uses;                 // usi dei mezzi per tipo di servizio (versione 2)
     std::optional<ClientAuthorizationRule> client_authorization; // autorizzazione del committente (versione 2)
     std::optional<CenterWindowRule> center_window;               // finestra oraria dei centri (versione 5, K-032)
+    std::optional<BoardingOutsideRule> boarding_outside;         // salita fuori casa (versione 6, K-033)
     Source src;
 };
 
@@ -2369,6 +2384,8 @@ struct DeliveryException {
     std::string document;
     std::string authorized_by;     // personale; vuoto a chi non puo' leggerlo
     DateRange range;
+    std::optional<Weekdays> days;  // K-033 (versione 3): i giorni della settimana in cui vale (nessuno = tutti)
+    Code point;                    // K-033: il punto fuori casa scritto insieme (kzero punto-persona, consegna: nessuno)
     ManualMark mark;
     Code user;
     Source src;
@@ -2383,6 +2400,56 @@ struct PersonDerogation {
     Minutes from_time = 0, to_time = 0;   // dalle, alle
     std::string reason;                    // il motivo (particolare)
     std::string authorized_by;             // personale; vuoto a chi non puo' leggerlo
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+// --- Casa e punto della persona (K-033, schede_persona.json versione 3) ----------------------------------------------------------
+// La casa di una persona e' un luogo privato porta a porta di luoghi.json (lo stesso tipo delle case delle schede dei giri), con una storia
+// come i punti del K-027: una voce dal giorno D chiude quella di prima al giorno D-1, le voci con un dal uguale o dopo diventano sostituite,
+// i giorni prima di D non cambiano mai. Solo codici (dati comuni); l'indirizzo sta nel luogo, legato. Con le persone unite ogni persona ha la
+// sua storia: case diverse nello stesso giorno sono "da decidere" (mai una scelta); una voce scritta sulla persona che resta con "anche per"
+// chiude anche le voci delle persone unite a lei (finche' sono unite).
+struct PersonHome {
+    Code person;
+    Day from = 0;
+    std::optional<Code> home;              // nessun valore: "nessuna" (da quel giorno nessuna casa)
+    std::vector<Code> also_for;            // anche per le persone unite a questa quando si e' scritta la voce
+    std::optional<ManualMark> replaced;    // sostituita da una voce nuova con un dal uguale o prima: non conta piu'
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+// Il punto fuori casa: dove la persona sale (andata) o scende (ritorno) invece che a casa, in alcuni giorni della settimana (nessuno = tutti),
+// solo dal-al. Codici comuni; il documento della famiglia (e chi l'ha autorizzato) particolare: document_known falso a chi non puo' leggerlo.
+struct PersonPoint {
+    Code code;                     // PU-000001
+    Code person;
+    Direction direction = Direction::Outbound;
+    std::optional<Weekdays> days;  // nessuno = tutti i giorni
+    DateRange range;
+    Code place;
+    bool document_known = true;    // falso: il documento c'e' (o "nessuno") ma l'utente non puo' leggerlo
+    bool has_document = false;
+    std::string document;          // il testo (particolare)
+    std::string authorized_by;     // personale tra i legati; vuoto a chi non puo' leggerlo
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+// Una correzione dell'indirizzo di una casa (kzero indirizzo-casa): solo i nomi dei campi cambiati, mai i valori.
+struct AddressWritten {
+    Code home;
+    std::vector<std::string> fields;
+    ManualMark mark;
+    Code user;
+    Source src;
+};
+// "Visto, va bene" sull'indirizzo del file diverso da quello della casa (K-CTR-232), per una versione di una scheda e una casa.
+struct AddressSeen {
+    Code card;
+    int version = 1;
+    Code home;
     ManualMark mark;
     Code user;
     Source src;
@@ -2513,6 +2580,12 @@ struct Package {
     std::vector<PersonSuspension> person_suspensions;
     std::vector<DeliveryException> deliveries;
     std::vector<PersonDerogation> person_derogations;   // K-032
+    // K-033 (schede_persona.json versione 3): la casa e il punto della persona.
+    int points_last_number = 0;
+    std::vector<PersonHome> person_homes;     // nell'ordine del file (le sostituite comprese)
+    std::vector<PersonPoint> person_points;
+    std::vector<AddressWritten> addresses_written;
+    std::vector<AddressSeen> addresses_seen;
     std::vector<RemovedPersonCardVersions> removed_person_cards;
 };
 
