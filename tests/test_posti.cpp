@@ -537,7 +537,8 @@ TEST(Posti, PostiInPiediConLUsoDelMezzo) {
     const auto con_usi = [&](const std::vector<std::string>& usi) {
         PacchettoInMemoria m = base;
         JsonDati d = JsonDati::parse(m.file.at("regolamenti.json"));
-        d["schema_versione"] = 4;
+        // Gli usi dei mezzi vogliono la versione 4; il demo puo' essere gia' oltre (dal K-032 la 5, con la finestra dei centri).
+        d["schema_versione"] = std::max(d.value("schema_versione", 0), 4);
         for (JsonDati& x : d.at("regolamenti"))
             if (x.at("codice") == "R-TN") x.at("parametri").at("passeggeri_in_piedi")["usi_dei_mezzi"] = usi;
         m.file["regolamenti.json"] = d.dump(2);

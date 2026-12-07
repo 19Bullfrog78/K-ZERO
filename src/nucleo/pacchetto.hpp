@@ -30,6 +30,8 @@ public:
     const HolidayCalendar* holidays(const Code& c) const { return find(holidays_, c); }
     const Calendar* calendar(const Code& c) const { return find(calendars_, c); }
     const School* school(const Code& c) const { return find(schools_, c); }
+    // K-032: le scuole e i centri di un luogo, nell'ordine del file (codice doppio: vale il primo, come sopra).
+    const std::vector<const School*>& schools_at(const Code& place) const;
     const Client* client(const Code& c) const { return find(clients_, c); }
     const Contract* contract(const Code& c) const { return find(contracts_, c); }
     const ServiceLot* lot(const Code& c) const { return find(lots_, c); }
@@ -84,6 +86,7 @@ private:
     Map<HolidayCalendar> holidays_;
     Map<Calendar> calendars_;
     Map<School> schools_;
+    std::unordered_map<Code, std::vector<const School*>> schools_at_;
     Map<Client> clients_;
     Map<Contract> contracts_;
     Map<ServiceLot> lots_;

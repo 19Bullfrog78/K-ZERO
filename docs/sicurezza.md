@@ -175,7 +175,8 @@ il loro bersaglio di fuzzing (`punti-campi`); dal K-028 i posti e la nota di `kz
 scelta-giro` (bersaglio `giri-campi`); dal K-029 i valori delle schede della ditta (`kzero nuova-scheda-ditta`, `cambia-scheda-ditta`,
 `stato-scheda-ditta`, `quale-vale`: bersaglio `ditta-campi`); dal K-031 i valori dei comandi delle schede persona (`kzero
 nuova-scheda-persona`, `cambia-scheda-persona`, `cambia-persona`, `orario-persona`, `chi-fa-viaggio`, `sospendi-schede-persona`,
-`consegna-persona`: bersaglio `persone-campi`). Resta
+`consegna-persona`: bersaglio `persone-campi`); dal K-032 i valori di `kzero deroga-persona` (giorni, dalle, alle, motivo, chi l'ha
+autorizzata: stesso bersaglio `persone-campi`). Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -481,6 +482,20 @@ non ha una password; non protegge da tutto. Detto onestamente:
   base, e vale solo con il documento e fino alla sua fine; (3) il file Excel del committente resta in chiaro sul PC dove e' arrivato: va
   cancellato dopo la lettura (del file il programma tiene solo l'impronta, mai il nome); (4) il riferimento e' un testo comune: "mail della
   mamma" va bene, il nome no (l'avviso sui nomi liberi, K-CTR-136, lo vede).
+- **Le deroghe alla finestra dei centri** (K-032). Una deroga dice che per una persona il centro ha autorizzato un orario diverso (di solito
+  per una terapia o un bisogno di salute): per questo **tutte le deroghe sono dati particolari** (D9) e chi l'ha autorizzata e' personale
+  dentro un dato particolare, quindi tra i **legati**. Senza i dati particolari le deroghe sono "riservato" nell'elenco `kzero schede-persona`
+  e non si vedono mai; "coperto da deroga" e' particolare, "fuori dalla regola" e' comune (P9). Gli avvisi che rivelano una deroga (K-CTR-220,
+  orario della ditta fuori regola senza deroga o dopo la sua fine; K-CTR-222, deroga che non serve o che esce dall'orario del centro) sono
+  particolari: senza i dati particolari si contano soltanto, perche' anche la loro assenza su un orario fuori regola direbbe che c'e' una
+  deroga. Orari dei centri, regole dei regolamenti, bordi della ditta e calendari sono comuni. **Rischi che restano**: (1) `kzero
+  orario-persona` rifiuta un orario fuori dalla regola senza una deroga valida (K-ERR-071) e, a comando riuscito, dice quanti viaggi sono
+  coperti da una deroga: il rifiuto e il conto rivelano se una deroga c'e'. Il comando pero' vuole gia' i dati personali e particolari (come
+  tutti i comandi a mano delle schede persona), quindi lo legge solo chi puo' gia' vedere le deroghe; (2) chi ha il file normale vede gli
+  orari scelti dalla ditta e la regola del centro: un orario fuori regola che il programma usa fa capire che c'e' una deroga, lo stesso rischio,
+  accettato, dei giorni e delle ore delle schede persona (K-031, punto 1 sopra); (3) il motivo e chi ha autorizzato sono testi scritti a
+  mano: "terapia del mattino" va bene, una diagnosi no; il nome di chi autorizza sta tra i legati, ma nel riferimento (testo comune) non va
+  scritto (K-CTR-136 lo vede).
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

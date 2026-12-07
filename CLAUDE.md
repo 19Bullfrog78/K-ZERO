@@ -133,6 +133,13 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   <cartella> [--contratto ...] [--persona PT] [--scheda SP] [--data AAAA-MM-GG]`. Prove con dati inventati: tests/esempi/k031-persone (il file
   nella forma vera: due righe dei titoli, caselle unite in tests/esempi/k031-persone/unioni.txt), tests/test_schede_persona.cpp e le prove
   `persone_*` sul programma (tests/programma/prepara_k031.cmake).
+- Finestre dei centri e calendario (K-032, docs/formato-dati.md "Finestre dei centri"): `./build/kzero deroga-persona <pacchetto chiuso>
+  --scheda SP-000001 --dal AAAA-MM-GG --al AAAA-MM-GG` (righe `giorni: ...`, `dalle: ...`, `alle: ...`, `motivo: ...`, `autorizzata da: ...`
+  sull'ingresso standard, dopo la password; `--togli --dal AAAA-MM-GG` la toglie), sempre con `--riferimento "..." --data AAAA-MM-GG --utente
+  CODICE [--scrivi <pacchetto chiuso>]`; `kzero orario-persona` rifiuta un orario fuori dalla finestra (K-ERR-071); `kzero schede-persona`
+  mostra il luogo che conta, le finestre e, con i dati particolari, le deroghe. Prove con dati inventati: tests/esempi/k032-finestre
+  (aggiunte.json e schede.tsv sopra il pacchetto del K-031), tests/test_finestre.cpp e le prove `finestre_*` sul programma
+  (tests/programma/prepara_k032.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -163,7 +170,7 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   `elenco-archivio`, `elenco-foglio`, `elenco-righe`; dal K-020 `elenco-campi`; dal K-021 `schede-righe` e i file `profili_schede.json` e `schede_servizi.json`;
   dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; dal K-029
   `ditta-campi` e il file `schede_ditta.json`; dal K-031 `persone-righe`, `persone-campi` e i file `profili_schede_persona.json` e
-  `schede_persona.json`, e le caselle unite in `elenco-foglio`; nel
+  `schede_persona.json`, e le caselle unite in `elenco-foglio`; dal K-032 le righe di `kzero deroga-persona` in `persone-campi`; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).
@@ -335,6 +342,10 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   solo con i dati personali e particolari insieme, mai nei messaggi dei controlli); la consegna di base e' a un responsabile, un'eccezione solo
   scritta a mano con il documento e la fine; l'orario del committente si mostra sempre, con lo stato, e una lettura nuova non cancella mai una
   scelta della ditta (orario, chi fa); un file con meno righe non toglie niente.
+- Finestre dei centri (K-032): conta l'arrivo all'andata e la partenza al ritorno; nessuna deroga supera l'orario del centro; il bordo della
+  ditta stringe soltanto, vale solo per gli orari della ditta e mai sulle scuole; una deroga vale solo nei suoi giorni e nel suo periodo (una
+  deroga finita non basta) ed e' sempre particolare; la lettura del file non rifiuta mai, `kzero orario-persona` si'; un orario provvisorio
+  fuori dalla regola senza deroga e' un "orario da confermare" che il calcolo non usa; un giorno chiuso dal calendario del centro non ha viaggio.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

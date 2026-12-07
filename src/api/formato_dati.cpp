@@ -8,22 +8,25 @@ const std::vector<FileDati>& file_dati() {
         {"pacchetto.json", "pacchetto", {1, 2, 3}, true,
          "Manifesto: aziende, periodo, origine, livello dei dati, fuso orario, valuta, impostazioni, cassaforte; dalla versione 3 i "
          "falsi allarmi sui testi comuni."},
-        {"aziende.json", "aziende", {1, 2, 3, 4}, false,
+        {"aziende.json", "aziende", {1, 2, 3, 4, 5}, false,
          "Elenchi e impostazioni di ogni azienda: attivita', assenze, fermi, competenze, norme, ricovero, abbinamento; dalla "
          "versione 2 le categorie di tempo, le soste non scritte, le scelte sugli orari e la chiave del rientro; dalla versione 3 il "
-         "tipo di servizio ncc nel modo delle corse; dalla versione 4 le parole sulla salute dell'azienda."},
+         "tipo di servizio ncc nel modo delle corse; dalla versione 4 le parole sulla salute dell'azienda; dalla versione 5 il bordo "
+         "della ditta sulle finestre dei centri."},
         {"norme.json", "norme", {1, 2, 3, 4}, false,
          "Norme di un paese: abilitazioni, usi dei mezzi, requisiti per guidare, usi per tipo di servizio, con la fonte; dalla "
          "versione 2 le leggi e i contratti collettivi sugli orari di lavoro (regimi) e i cambi dell'ora; dalla versione 3 il tipo "
          "di servizio ncc e i servizi occasionali tipo per tipo; dalla versione 4 le parole sulla salute del paese."},
         {"luoghi.json", "luoghi", {1, 2}, false, "Luoghi pubblici (fermate, scuole, centri, rimesse...) e luoghi privati."},
         {"tratti.json", "tratti", {1}, false, "Tratti di strada tra due luoghi con i loro limiti."},
-        {"regolamenti.json", "regolamenti", {1, 2, 3, 4}, false,
-         "Regolamenti di un territorio o di un committente; dalla versione 4 gli usi dei mezzi per i passeggeri in piedi."},
+        {"regolamenti.json", "regolamenti", {1, 2, 3, 4, 5}, false,
+         "Regolamenti di un territorio o di un committente; dalla versione 4 gli usi dei mezzi per i passeggeri in piedi; dalla "
+         "versione 5 la finestra oraria dei centri per tipo di centro."},
         {"festivita.json", "festivita", {1}, false, "Calendari delle festivita' di un paese o di un territorio, con la fonte."},
         {"calendari.json", "calendari", {1, 2}, false,
          "Calendari: giorni in cui valgono servizi, corse e turni; possono aggiungere o togliere altri calendari e le festivita'."},
-        {"scuole.json", "scuole", {1}, false, "Scuole e centri: grado o tipo, orari, attese concordate."},
+        {"scuole.json", "scuole", {1, 2}, false,
+         "Scuole e centri: grado o tipo, orari, attese concordate; dalla versione 2 il calendario della scuola o del centro."},
         {"committenti.json", "committenti", {1, 2}, false,
          "Committenti: enti e, dalla versione 2, committenti privati (persone: nome e nota sono dati personali)."},
         {"contratti.json", "contratti", {1}, false, "Contratti, senza importi."},
@@ -72,10 +75,10 @@ const std::vector<FileDati>& file_dati() {
         {"profili_schede_persona.json", "profili_schede_persona", {1}, false,
          "Profili di lettura delle schede persona di un committente (K-031): il foglio, i titoli su una o due righe (con le caselle unite), "
          "le colonne, i giorni, le forme di anni, date e ore, le parole, chi fa i viaggi senza ditte scritte e la tabella delle ditte."},
-        {"schede_persona.json", "schede_persona", {1}, false,
+        {"schede_persona.json", "schede_persona", {1, 2}, false,
          "Schede persona (K-031): la domanda di trasporto di una persona, una scheda per verso, con le versioni (lette o scritte a mano), "
          "le persone e le decisioni (stessa persona o diverse), le scelte della ditta sull'orario e su chi fa il viaggio, le sospensioni "
-         "e le eccezioni alla consegna di base. Solo nel livello completo."},
+         "e le eccezioni alla consegna di base; dalla versione 2 le deroghe alla finestra oraria del centro. Solo nel livello completo."},
         {"giri.json", "giri", {1}, false,
          "Decisioni dell'azienda sui giri delle schede (K-028): i limiti dei posti (per mezzo, per servizio del committente, per giro) "
          "e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti)."},

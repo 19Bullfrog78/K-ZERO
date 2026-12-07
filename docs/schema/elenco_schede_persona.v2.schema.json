@@ -1,0 +1,1523 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - elenco_schede_persona, versione 2",
+  "description": "Uscita di kzero schede-persona (K-031) con --formato json: le persone (con le loro schede e le unioni), le schede persona con le versioni (periodo, verso, partenza, arrivo, giorni con le ore del committente, ditte, chi fa i viaggi; i dati particolari solo con i dati particolari), le scelte della ditta (orario, chi fa), con --data il viaggio di quel giorno, le sospensioni e le eccezioni alla consegna (contate soltanto senza i dati particolari). Nomi, case e indirizzi solo con i dati personali e particolari insieme. Legge soltanto. Versione 2 (K-032): per ogni versione il luogo che conta (la scuola o il centro, il calendario) e la finestra di ogni giorno della settimana a tratti di giorni (orario del centro, regola e regolamento, accordi, orari autorizzati, bordo della ditta, o perche' non si controlla); con --data il calendario del giorno e il giudizio dell'orario (fuori dalla regola e' un fatto comune; se una deroga lo copre, solo con i dati particolari); le deroghe (senza i dati particolari 'riservate' sempre, anche quando non ce ne sono).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "pacchetto",
+    "giorno",
+    "nomi_mostrati",
+    "particolari_mostrati",
+    "persone",
+    "schede",
+    "sospensioni",
+    "consegne",
+    "deroghe"
+  ],
+  "properties": {
+    "schema": {
+      "const": "elenco_schede_persona"
+    },
+    "schema_versione": {
+      "const": 2
+    },
+    "comando": {
+      "const": "schede-persona"
+    },
+    "pacchetto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "nome"
+      ],
+      "properties": {
+        "codice": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "nome": {
+          "type": "string"
+        }
+      }
+    },
+    "giorno": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      ]
+    },
+    "nomi_mostrati": {
+      "type": "boolean"
+    },
+    "particolari_mostrati": {
+      "type": "boolean"
+    },
+    "persone": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "nome",
+          "unita_a",
+          "nata",
+          "data",
+          "schede"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string",
+            "pattern": "^PT-[0-9]{6}$"
+          },
+          "nome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "unita_a": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^PT-[0-9]{6}$"
+              }
+            ]
+          },
+          "nata": {
+            "enum": [
+              "file",
+              "a_mano"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "schede": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^SP-[0-9]{6}$"
+            }
+          }
+        }
+      }
+    },
+    "schede": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "committente",
+          "contratto",
+          "profilo",
+          "numero",
+          "anno",
+          "persona",
+          "nome",
+          "versioni",
+          "orari",
+          "chi_fa",
+          "viaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string",
+            "pattern": "^SP-[0-9]{6}$"
+          },
+          "committente": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          },
+          "contratto": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          },
+          "profilo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              }
+            ]
+          },
+          "numero": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "anno": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          },
+          "persona": {
+            "type": "string",
+            "pattern": "^PT-[0-9]{6}$"
+          },
+          "nome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "versioni": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "versione",
+                "dal",
+                "al",
+                "origine",
+                "periodo",
+                "rinnovo",
+                "verso",
+                "partenza",
+                "arrivo",
+                "giorni",
+                "ditte",
+                "chi",
+                "particolari",
+                "luogo_che_conta",
+                "finestre"
+              ],
+              "properties": {
+                "versione": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "al": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "origine": {
+                  "enum": [
+                    "file",
+                    "a_mano"
+                  ]
+                },
+                "periodo": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "dal",
+                    "al"
+                  ],
+                  "properties": {
+                    "dal": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "al": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  }
+                },
+                "rinnovo": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "verso": {
+                  "enum": [
+                    "andata",
+                    "ritorno"
+                  ]
+                },
+                "partenza": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tipo",
+                    "luogo",
+                    "testo",
+                    "indirizzo"
+                  ],
+                  "properties": {
+                    "tipo": {
+                      "enum": [
+                        "casa",
+                        "luogo",
+                        "testo"
+                      ]
+                    },
+                    "luogo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                        }
+                      ]
+                    },
+                    "testo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "indirizzo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "via",
+                            "via2",
+                            "citta",
+                            "valle"
+                          ],
+                          "properties": {
+                            "via": {
+                              "type": "string"
+                            },
+                            "via2": {
+                              "type": "string"
+                            },
+                            "citta": {
+                              "type": "string"
+                            },
+                            "valle": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                "arrivo": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "tipo",
+                    "luogo",
+                    "testo",
+                    "indirizzo"
+                  ],
+                  "properties": {
+                    "tipo": {
+                      "enum": [
+                        "casa",
+                        "luogo",
+                        "testo"
+                      ]
+                    },
+                    "luogo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                        }
+                      ]
+                    },
+                    "testo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "indirizzo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "via",
+                            "via2",
+                            "citta",
+                            "valle"
+                          ],
+                          "properties": {
+                            "via": {
+                              "type": "string"
+                            },
+                            "via2": {
+                              "type": "string"
+                            },
+                            "citta": {
+                              "type": "string"
+                            },
+                            "valle": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                "giorni": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "giorno",
+                      "arrivo",
+                      "partenza"
+                    ],
+                    "properties": {
+                      "giorno": {
+                        "enum": [
+                          "lunedi",
+                          "martedi",
+                          "mercoledi",
+                          "giovedi",
+                          "venerdi",
+                          "sabato",
+                          "domenica"
+                        ]
+                      },
+                      "arrivo": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                          }
+                        ]
+                      },
+                      "partenza": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "ditte": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "testo",
+                      "azienda"
+                    ],
+                    "properties": {
+                      "testo": {
+                        "type": "string"
+                      },
+                      "azienda": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "chi": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "fa",
+                    "azienda",
+                    "nome"
+                  ],
+                  "properties": {
+                    "fa": {
+                      "enum": [
+                        "nostra",
+                        "altra",
+                        "da_decidere"
+                      ]
+                    },
+                    "azienda": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "nome": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "particolari": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "attrezzato",
+                        "accompagnatore",
+                        "accompagnatore_di",
+                        "tipo"
+                      ],
+                      "properties": {
+                        "attrezzato": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "boolean"
+                            }
+                          ]
+                        },
+                        "accompagnatore": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "boolean"
+                            }
+                          ]
+                        },
+                        "accompagnatore_di": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "enum": [
+                                "committente",
+                                "famiglia",
+                                "centro",
+                                "azienda",
+                                "altro"
+                              ]
+                            }
+                          ]
+                        },
+                        "tipo": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "luogo_che_conta": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "luogo",
+                    "scuola",
+                    "piu_scuole",
+                    "calendario"
+                  ],
+                  "properties": {
+                    "luogo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                        }
+                      ]
+                    },
+                    "scuola": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                        }
+                      ]
+                    },
+                    "piu_scuole": {
+                      "type": "boolean"
+                    },
+                    "calendario": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "finestre": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "giorno",
+                      "tratti"
+                    ],
+                    "properties": {
+                      "giorno": {
+                        "enum": [
+                          "lunedi",
+                          "martedi",
+                          "mercoledi",
+                          "giovedi",
+                          "venerdi",
+                          "sabato",
+                          "domenica"
+                        ]
+                      },
+                      "tratti": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "dal",
+                            "al",
+                            "finestra"
+                          ],
+                          "properties": {
+                            "dal": {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                            },
+                            "al": {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                            },
+                            "finestra": {
+                              "$ref": "#/definitions/finestra"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "orari": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorno",
+                "dal",
+                "stato",
+                "orario",
+                "orario_committente"
+              ],
+              "properties": {
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                },
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "stato": {
+                  "enum": [
+                    "provvisorio",
+                    "confermato",
+                    "cambiato"
+                  ]
+                },
+                "orario": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                },
+                "orario_committente": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "chi_fa": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorno",
+                "dal",
+                "chi"
+              ],
+              "properties": {
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                },
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "chi": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "fa",
+                    "azienda",
+                    "nome"
+                  ],
+                  "properties": {
+                    "fa": {
+                      "enum": [
+                        "nostra",
+                        "altra",
+                        "da_decidere"
+                      ]
+                    },
+                    "azienda": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "nome": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "viaggio": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "orario_committente",
+                  "stato",
+                  "orario_ditta",
+                  "chi",
+                  "sospesa",
+                  "motivo",
+                  "consegna",
+                  "calendario",
+                  "finestra"
+                ],
+                "properties": {
+                  "orario_committente": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                      }
+                    ]
+                  },
+                  "stato": {
+                    "enum": [
+                      "provvisorio",
+                      "confermato",
+                      "cambiato"
+                    ]
+                  },
+                  "orario_ditta": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                      }
+                    ]
+                  },
+                  "chi": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "fa",
+                      "azienda",
+                      "nome"
+                    ],
+                    "properties": {
+                      "fa": {
+                        "enum": [
+                          "nostra",
+                          "altra",
+                          "da_decidere"
+                        ]
+                      },
+                      "azienda": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "nome": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "sospesa": {
+                    "type": "boolean"
+                  },
+                  "motivo": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "enum": [
+                          "chiusura",
+                          "assenza",
+                          "altro"
+                        ]
+                      }
+                    ]
+                  },
+                  "consegna": {
+                    "enum": [
+                      "responsabile",
+                      "eccezione",
+                      "riservata"
+                    ]
+                  },
+                  "calendario": {
+                    "enum": [
+                      "nessuno",
+                      "fuori_periodo",
+                      "aperto",
+                      "chiuso"
+                    ]
+                  },
+                  "finestra": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "orario",
+                          "di",
+                          "giudizio",
+                          "coperto_da_deroga",
+                          "deroga_riservata",
+                          "finestra"
+                        ],
+                        "properties": {
+                          "orario": {
+                            "type": "string",
+                            "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                          },
+                          "di": {
+                            "enum": [
+                              "ditta",
+                              "committente"
+                            ]
+                          },
+                          "giudizio": {
+                            "enum": [
+                              "dentro",
+                              "fuori_regola",
+                              "fuori_orario_centro",
+                              "non_controllabile"
+                            ]
+                          },
+                          "coperto_da_deroga": {
+                            "oneOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          },
+                          "deroga_riservata": {
+                            "type": "boolean"
+                          },
+                          "finestra": {
+                            "$ref": "#/definitions/finestra"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "sospensioni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "per",
+          "codice",
+          "dal",
+          "al",
+          "motivo"
+        ],
+        "properties": {
+          "per": {
+            "enum": [
+              "scheda",
+              "persona",
+              "luogo"
+            ]
+          },
+          "codice": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+          },
+          "dal": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "al": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "motivo": {
+            "enum": [
+              "chiusura",
+              "assenza",
+              "altro"
+            ]
+          }
+        }
+      }
+    },
+    "consegne": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "numero",
+        "voci"
+      ],
+      "properties": {
+        "numero": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "voci": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "persona",
+                  "verso",
+                  "casa",
+                  "luogo",
+                  "documento",
+                  "autorizzata_da",
+                  "dal",
+                  "al"
+                ],
+                "properties": {
+                  "persona": {
+                    "type": "string",
+                    "pattern": "^PT-[0-9]{6}$"
+                  },
+                  "verso": {
+                    "enum": [
+                      "andata",
+                      "ritorno"
+                    ]
+                  },
+                  "casa": {
+                    "type": "boolean"
+                  },
+                  "luogo": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+                      }
+                    ]
+                  },
+                  "documento": {
+                    "type": "string"
+                  },
+                  "autorizzata_da": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "dal": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  "al": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "deroghe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "riservate",
+        "voci"
+      ],
+      "properties": {
+        "riservate": {
+          "type": "boolean"
+        },
+        "voci": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "scheda",
+                  "giorni",
+                  "dal",
+                  "al",
+                  "dalle",
+                  "alle",
+                  "motivo",
+                  "autorizzata_da",
+                  "data",
+                  "riferimento"
+                ],
+                "properties": {
+                  "scheda": {
+                    "type": "string",
+                    "pattern": "^SP-[0-9]{6}$"
+                  },
+                  "giorni": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "lunedi",
+                        "martedi",
+                        "mercoledi",
+                        "giovedi",
+                        "venerdi",
+                        "sabato",
+                        "domenica"
+                      ]
+                    }
+                  },
+                  "dal": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  "al": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  "dalle": {
+                    "type": "string",
+                    "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                  },
+                  "alle": {
+                    "type": "string",
+                    "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                  },
+                  "motivo": {
+                    "type": "string"
+                  },
+                  "autorizzata_da": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "data": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  "riferimento": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "description": "Le deroghe delle schede mostrate (K-032): senza i dati particolari riservate sempre (voci null), anche quando non ce ne sono."
+    }
+  },
+  "definitions": {
+    "finestra": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "controllabile",
+        "non_controllabile",
+        "scuola",
+        "centro",
+        "orario_centro",
+        "regola",
+        "regolamento",
+        "attesa",
+        "intervallo_regola",
+        "con_accordi",
+        "appuntamento",
+        "autorizzati",
+        "bordo_ditta",
+        "anticipo_ditta_minuti",
+        "testo"
+      ],
+      "properties": {
+        "controllabile": {
+          "type": "boolean"
+        },
+        "non_controllabile": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "non_scuola",
+                "piu_scuole",
+                "senza_orario",
+                "terapia_senza_orario"
+              ]
+            }
+          ]
+        },
+        "scuola": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          ]
+        },
+        "centro": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "orario_centro": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dalle",
+                "alle"
+              ],
+              "properties": {
+                "dalle": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                },
+                "alle": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "regola": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "finestra",
+                "orario_fisso",
+                "attese",
+                "mancante"
+              ]
+            }
+          ]
+        },
+        "regolamento": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+            }
+          ]
+        },
+        "attesa": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "enum": [
+                "concordata",
+                "regolamento"
+              ]
+            }
+          ]
+        },
+        "intervallo_regola": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dalle",
+                "alle"
+              ],
+              "properties": {
+                "dalle": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                },
+                "alle": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "con_accordi": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dalle",
+                "alle"
+              ],
+              "properties": {
+                "dalle": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                },
+                "alle": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "appuntamento": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+            }
+          ]
+        },
+        "autorizzati": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+          }
+        },
+        "bordo_ditta": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dalle",
+                "alle"
+              ],
+              "properties": {
+                "dalle": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                },
+                "alle": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "anticipo_ditta_minuti": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1440
+            }
+          ],
+          "description": "Con l'orario fisso: l'anticipo del bordo della ditta (aziende.json); all'andata e' anche in bordo_ditta, al ritorno si scrive soltanto e non si controlla."
+        },
+        "testo": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -435,8 +435,10 @@ scelte di chi pianifica, valide per tutto il pacchetto. Schemi: versione 3 (K-01
 corse) [docs/schema/aziende.v3.schema.json](schema/aziende.v3.schema.json), che si legge ancora; versione 4 (K-018: le
 parole sulla salute dell'azienda) [docs/schema/aziende.v4.schema.json](schema/aziende.v4.schema.json); versione 2 (K-011, orari
 di lavoro), che si legge ancora, [docs/schema/aziende.v2.schema.json](schema/aziende.v2.schema.json); versione 1, che si legge
-ancora (senza le categorie di tempo: avviso K-CTR-101), [docs/schema/aziende.v1.schema.json](schema/aziende.v1.schema.json). Per
-passare alla 3 o alla 4 si scrive `"schema_versione"`: nient'altro cambia (la 4 aggiunge un campo facoltativo).
+ancora (senza le categorie di tempo: avviso K-CTR-101), [docs/schema/aziende.v1.schema.json](schema/aziende.v1.schema.json);
+versione 5 (K-032: il bordo della ditta sulle finestre dei centri, `finestre_centri`)
+[docs/schema/aziende.v5.schema.json](schema/aziende.v5.schema.json). Per passare alla 3, alla 4 o alla 5 si scrive
+`"schema_versione"`: nient'altro cambia (la 4 e la 5 aggiungono un campo facoltativo).
 
 | Campo | Obbl. | Classe | Significato |
 |---|---|---|---|
@@ -457,6 +459,7 @@ passare alla 3 o alla 4 si scrive `"schema_versione"`: nient'altro cambia (la 4 
 | `aziende[].tipi_fermo[]` | no | comune | Tipi di fermo dei mezzi (es. revisione, manutenzione): `codice`, `nome`, `nota` |
 | `aziende[].competenze[]` | no | comune | Competenze che un turno o un servizio puo' richiedere (es. conosce la linea B610, formato per la pedana): `codice`, `nome`, `nota` |
 | `aziende[].parole_sulla_salute[]` | no (v4) | comune | K-018: parole ed espressioni in piu' di quelle delle norme del paese che per l'azienda lasciano capire un dato sulla salute (es. il nome di un centro, una sigla usata in azienda): per l'avviso K-CTR-137 sui testi dell'azienda e su quelli che non sono di un'azienda (docs/controlli.md, "Testi comuni") |
+| `aziende[].finestre_centri[]` | no (v5) | comune | K-032: il **bordo della ditta**, per centro (`scuola`, un centro di `scuole.json`): `andata_minuti` e `ritorno_minuti` (con la finestra del regolamento: arrivo dall'apertura a tanti minuti dopo, partenza da tanti minuti prima della chiusura alla chiusura) oppure `anticipo_minuti` (con l'orario fisso: arrivo almeno tanti minuti prima dell'appuntamento), `nota`. Solo piu' stretto della regola: piu' largo, con l'altra forma, su una scuola o due volte e' un errore (K-CTR-223). Sotto, "Finestre dei centri" |
 | `aziende[].nota` | no | comune | Note |
 
 Le impostazioni sono solo dati: il costo delle scelte lo mostrera' il calcolo. Nel codice non c'e' nessun tipo di
@@ -635,8 +638,10 @@ Tratti di strada tra due luoghi con i loro limiti (es. un sottopasso, una strada
 
 Un regolamento e' l'insieme dei parametri di un territorio o di un committente (es. il testo unico di una
 Provincia). **Il programma non conosce nessun valore: li legge da qui.** Ogni contratto indica il
-regolamento che vale per i suoi servizi. Schemi: [docs/schema/regolamenti.v4.schema.json](schema/regolamenti.v4.schema.json)
-(versione attuale, K-028: gli usi dei mezzi per i passeggeri in piedi, `passeggeri_in_piedi.usi_dei_mezzi`; per passare alla 4 si cambia
+regolamento che vale per i suoi servizi. Schemi: [docs/schema/regolamenti.v5.schema.json](schema/regolamenti.v5.schema.json)
+(versione attuale, K-032: la finestra oraria dei centri, `finestra_centri`; per passare alla 5 si cambia solo `"schema_versione"`),
+[docs/schema/regolamenti.v4.schema.json](schema/regolamenti.v4.schema.json)
+(versione 4, ancora letta, K-028: gli usi dei mezzi per i passeggeri in piedi, `passeggeri_in_piedi.usi_dei_mezzi`; per passare alla 4 si cambia
 solo `"schema_versione"`), [docs/schema/regolamenti.v3.schema.json](schema/regolamenti.v3.schema.json)
 (versione 3, ancora letta, K-012: il tipo di servizio `ncc` negli elenchi dei tipi; per passare alla 3 si cambia solo
 `"schema_versione"`), [docs/schema/regolamenti.v2.schema.json](schema/regolamenti.v2.schema.json) (versione 2, ancora
@@ -673,6 +678,7 @@ da quello del regolamento) e `fonte.riferimenti` (altre norme citate), piu' una 
 | `combinazioni_vietate` | `combinazioni[]` di `primo` e `secondo` | Passeggeri che non possono viaggiare insieme (per grado o tipo di gruppo) |
 | `usi_dei_mezzi` | `valori[]` di `tipi_servizio` e `usi` | Versione 2. Usi dei mezzi ammessi per tipo di servizio, se il territorio decide diversamente dalle norme del paese (codici degli usi di `norme.json`) |
 | `autorizzazione_del_committente` | `tipi_servizio[]` | Versione 2. Per questi tipi di servizio l'autista deve avere un'autorizzazione del committente del contratto (es. un cartellino di riconoscimento) |
+| `finestra_centri` | `valori[]` di `tipi_centro` con `andata_minuti` e `ritorno_minuti`, oppure `orario_fisso: true` | Versione 5 (K-032). La finestra oraria dei centri per le schede persona, per tipo di centro: con i minuti, l'arrivo all'andata dall'apertura a `andata_minuti` dopo, la partenza al ritorno da `ritorno_minuti` prima della chiusura alla chiusura; con l'orario fisso (es. le terapie) l'orario della scheda e' l'appuntamento. Un tipo che non c'e': nessuna regola (avviso K-CTR-224); lo stesso tipo in due valori: errore K-CTR-229. Sotto, "Finestre dei centri" |
 
 `valori[]` per grado: elenco di `{ "gradi": [...], "valore": n }`. Gradi: `infanzia`, `primaria`,
 `secondaria_primo_grado`, `secondaria_secondo_grado`.
@@ -783,7 +789,9 @@ stesso (K-CTR-049), direttamente o attraverso altri, e' un errore.
 
 ### scuole.json
 
-Scuole e centri (prima "destinazioni"). Schema: [docs/schema/scuole.v1.schema.json](schema/scuole.v1.schema.json).
+Scuole e centri (prima "destinazioni"). Schemi: [docs/schema/scuole.v2.schema.json](schema/scuole.v2.schema.json) (versione
+attuale, K-032: il `calendario` e, solo per i centri di terapie, gli orari facoltativi; per passare alla 2 si cambia solo
+`"schema_versione"`) e [docs/schema/scuole.v1.schema.json](schema/scuole.v1.schema.json) (versione 1, ancora letta).
 
 | Campo | Obbl. | Classe | Significato |
 |---|---|---|---|
@@ -794,15 +802,16 @@ Scuole e centri (prima "destinazioni"). Schema: [docs/schema/scuole.v1.schema.js
 | `scuole[].tipo` | si' | comune | `scuola` oppure `centro` |
 | `scuole[].grado` | per le scuole | comune | `infanzia`, `primaria`, `secondaria_primo_grado`, `secondaria_secondo_grado` |
 | `scuole[].tipo_centro` | per i centri | comune | `valore`: `diurno`, `terapie`, `socio_educativo` oppure `altro` con `descrizione` |
-| `scuole[].orari[]` | si' | comune | Orari per periodo e giorni della settimana (sotto) |
+| `scuole[].orari[]` | si' (v2: no per i centri di terapie) | comune | Orari per periodo e giorni della settimana (sotto). Un centro di terapie senza orari (versione 2): il bordo duro non si controlla, la regola dell'appuntamento si' (K-CTR-225 variante 3) |
+| `scuole[].calendario` | no (v2) | comune | K-032: il calendario (`calendari.json`) dei giorni in cui la scuola o il centro e' aperto, per le schede persona che arrivano li' all'andata o partono da li' al ritorno: un giorno chiuso, niente viaggio. Senza, o fuori dal suo periodo, i viaggi si contano come senza calendario (avviso K-CTR-226) |
 | `scuole[].durata_massima_a_bordo_minuti` | no | comune | Durata massima a bordo per chi va in questa scuola |
 | `scuole[].salita_non_prima_di` | no | comune | Ora piu' presto di salita |
 | `scuole[].nota` | no | comune | Note |
 | `orari[].dal`, `orari[].al`, `orari[].giorni[]` | si' | comune | Periodo e giorni a cui vale l'orario |
 | `orari[].inizio`, `orari[].fine` | si' | comune | Inizio e fine delle lezioni, o apertura e chiusura |
 | `orari[].arrivo_entro` | no | comune | Ora di arrivo richiesta (es. centro: arrivo entro le 09:00) |
-| `orari[].attesa_concordata` | no | comune | `prima_minuti`, `dopo_minuti` accettati dalla scuola, con il riferimento dell'`accordo`; devono stare dentro i limiti del regolamento del contratto (errore K-CTR-021) |
-| `orari[].orari_autorizzati[]` | no | comune | Orari di `arrivo` o di `ripresa` autorizzati, con il riferimento dell'`accordo` |
+| `orari[].attesa_concordata` | no | comune | `prima_minuti`, `dopo_minuti` accettati dalla scuola, con il riferimento dell'`accordo`; devono stare dentro i limiti del regolamento del contratto (errore K-CTR-021). Per un centro (K-032) sono dentro l'orario: arrivo entro `prima_minuti` dall'apertura, partenza da `dopo_minuti` prima della chiusura, mai piu' larghi della finestra del regolamento (K-CTR-021 varianti 2 e 3) |
+| `orari[].orari_autorizzati[]` | no | comune | Orari di `arrivo` o di `ripresa` autorizzati, con il riferimento dell'`accordo`. Per un centro dentro l'orario del centro (fuori: errore K-CTR-228, non vale) |
 
 ### committenti.json
 
@@ -2154,7 +2163,9 @@ ditta scritta, ed e' un'altra azienda del pacchetto o un nome che la tabella non
 (K-031) Le **schede persona**: la domanda di trasporto di una persona, **una scheda per verso** (l'andata e il ritorno hanno Numeri diversi), con
 le sue **versioni**; le **persone**; le **scelte della ditta** (l'orario e chi fa il viaggio), fuori dalle versioni; le **sospensioni**; le
 **eccezioni alla consegna**. Lo scrivono solo i comandi (`kzero leggi-schede-persona` e i comandi a mano, sotto); facoltativo; solo nel livello
-"completo" (K-CTR-019 variante 11). Schema: [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json).
+"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v2.schema.json](schema/schede_persona.v2.schema.json) (versione
+attuale, K-032: le `deroghe` alla finestra oraria del centro) e [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json)
+(versione 1, ancora letta; la scrive di nuovo alla 2 il primo comando che scrive le schede persona).
 
 **Riservatezza (D3 dell'arbitro).** Una scheda persona dice che quella persona ha bisogno di un trasporto speciale, quindi **ogni persona e
 ogni scheda sono legate** (come chi va in un luogo sensibile): il nome, i testi e gli indirizzi dei lati stanno nella sezione dei legati della
@@ -2182,6 +2193,7 @@ codici.
 | `sospensioni[]` | no | comune | `per` (`scheda`, `persona`, `luogo`), `codice`, `dal`, `al`, `motivo` (`chiusura`, `assenza`, `altro`): quei giorni il viaggio non si fa; la scheda resta com'e' |
 | `consegne[]` | no | particolare (`autorizzata_da`: personale) | Le eccezioni alla consegna di base (a un responsabile): `persona`, `verso`, `casa` o `luogo`, `documento`, `autorizzata_da`, `dal`, `al`. Senza documento e chi l'ha autorizzata non si scrive |
 | `tolte[]` | no | comune | Le versioni tolte con `kzero togli-scheda-persona`: `scheda`, `versioni[]`, `riferimento`, `data` |
+| `deroghe[]` | no (v2) | particolare (`autorizzata_da`: personale, legato) | K-032: le **deroghe alla finestra oraria** del centro: `scheda`, `giorni[]` (della settimana), `dal`, `al`, `dalle` e `alle` (la finestra ammessa, mai oltre l'orario del centro), `motivo`, `autorizzata_da`, la data, il riferimento, l'utente. Senza il motivo e chi l'ha autorizzata non si scrive. Sotto, "Finestre dei centri" |
 
 **Per il calcolo di dopo** (K-032 e seguenti, scritto qui come regola): una discesa si pianifica **sempre con la consegna a un responsabile**
 (alla porta di casa o al centro), tranne nei giorni di un'eccezione alla consegna valida (dal-al compresi), solo per la persona, il verso e il
@@ -2215,9 +2227,76 @@ con `--riferimento ... --data ... --utente U [--scrivi <pacchetto>]`:
 - `kzero orario-persona --scheda SP --dal ... [--togli]` (`lunedi: confermato`, `martedi: 08:10`, `tutti: provvisorio`) e `kzero
   chi-fa-viaggio --scheda SP --dal ... [--togli]` (`lunedi: nostra`, `tutti: da decidere`): una lettura nuova non cancella mai le scelte;
 - `kzero sospendi-schede-persona (--scheda SP | --persona PT | --luogo L) --dal ... --al ... [--togli]` (`motivo: chiusura`);
-- `kzero consegna-persona --persona PT --dal ... --al ... [--togli]` (`verso`, `luogo: casa` o il codice, `documento`, `autorizzata da`).
+- `kzero consegna-persona --persona PT --dal ... --al ... [--togli]` (`verso`, `luogo: casa` o il codice, `documento`, `autorizzata da`);
+- (K-032) `kzero deroga-persona --scheda SP --dal ... --al ...` (`giorni: lunedi, mercoledi` o `giorni: tutti`, `dalle: 09:00`, `alle: 09:45`,
+  `motivo: ...`, `autorizzata da: ...`, tutte obbligatorie) e `kzero deroga-persona --scheda SP --dal ... --togli` (toglie la deroga che
+  comincia quel giorno). Sotto, "Finestre dei centri".
 Legge soltanto: `kzero schede-persona <cartella> [--contratto CT] [--persona PT] [--scheda SP] [--data AAAA-MM-GG]` (con `--data` il viaggio di
-quel giorno: l'orario, chi lo fa, la sospensione, la consegna).
+quel giorno: l'orario, chi lo fa, la sospensione, la consegna; dal K-032 anche il calendario del luogo e il giudizio dell'orario sulla
+finestra). Dal K-032 per ogni versione il luogo che conta e la finestra di ogni giorno (a tratti, quando cambia nel periodo), e le deroghe:
+"riservate" senza i dati particolari, sempre, anche quando non ce n'e' nessuna.
+
+### Finestre dei centri (K-032)
+
+Il programma conosce solo le **forme** della finestra; minuti, orari, accordi e deroghe sono dati (regolamenti.json, aziende.json, scuole.json,
+schede_persona.json). Vale per le schede persona.
+
+**Il luogo che conta** e' l'arrivo all'andata e la partenza al ritorno (lo stesso dell'ora di riferimento della scheda). La finestra si
+controlla se quel luogo e' riconosciuto, ha **una sola** scuola o un solo centro e quella scuola o quel centro ha **un solo** orario quel
+giorno; altrimenti "non controllabile" (K-CTR-225), mai una scelta a caso.
+
+**I centri.**
+- **Il bordo duro** e' l'orario del giorno del centro, dall'apertura alla chiusura, per i due versi. Nessuna deroga lo supera; un orario fuori
+  e' un avviso (K-CTR-219) e il calcolo non lo usa mai.
+- **La regola** e' quella del regolamento del contratto della scheda (`finestra_centri`, per il tipo del centro):
+  - con la **finestra** (`andata_minuti`, `ritorno_minuti`): all'andata l'arrivo dall'apertura a `andata_minuti` dopo; al ritorno la partenza
+    da `ritorno_minuti` prima della chiusura alla chiusura. Gli **accordi** del centro la stringono (`arrivo_entro`; `attesa_concordata`,
+    dentro l'orario: arrivo entro `prima_minuti` dall'apertura, partenza da `dopo_minuti` prima della chiusura; piu' larga della regola e'
+    l'errore K-CTR-021 varianti 2 e 3); gli **orari autorizzati** del verso la allargano, mai oltre il bordo duro;
+  - con l'**orario fisso** (es. le terapie): l'orario della scheda e' l'appuntamento. Andata: arrivo **non dopo** l'appuntamento; ritorno:
+    partenza **non prima** della fine della seduta; nessun margine, nessun accordo, nessun orario autorizzato. Che il mezzo sia sul posto
+    non dopo la fine della seduta e' una regola scritta qui, che il programma **non controlla** (manca ancora il legame ai giri). Un centro di
+    terapie puo' non avere orari (scuole.json versione 2): il bordo duro allora "non si controlla" (K-CTR-225 variante 3), ma la regola vale;
+  - senza la regola per il tipo del centro (o senza il regolamento, o senza `finestra_centri`) vale **solo il bordo duro** (avviso K-CTR-224);
+    per gli orari della ditta vale anche il suo bordo, se c'e'.
+- **Il bordo della ditta** (`aziende.json`, `finestre_centri`, dell'azienda del contratto) stringe la regola, orari autorizzati compresi:
+  con la finestra `andata_minuti` e `ritorno_minuti` contati come quelli della regola; con l'orario fisso `anticipo_minuti`, l'arrivo almeno
+  tanti minuti prima dell'appuntamento (all'andata si controlla; al ritorno l'anticipo si scrive soltanto, per quando ci sara' il legame ai
+  giri). **Solo piu' stretto della regola**: piu' largo, con l'altra forma, su una scuola o due volte e' l'errore K-CTR-223, e con la forma
+  sbagliata o su una scuola non vale. Vale solo per gli orari della ditta, mai per quello del committente.
+
+**Le scuole.** Nessun bordo duro e nessun bordo della ditta. La regola sono le **attese**: quella concordata (`attesa_concordata`), se no
+quella del regolamento (`attesa_massima_prima_minuti`, `attesa_massima_dopo_minuti`): all'andata l'arrivo da tanti minuti prima dell'inizio
+all'inizio (stretto da `arrivo_entro`), al ritorno la partenza dalla fine a tanti minuti dopo; in piu' gli orari autorizzati. Senza attese:
+nessuna regola (K-CTR-224 variante 1).
+
+**Le deroghe** (`schede_persona.json` versione 2, `kzero deroga-persona`) sono dati particolari: dicono che una persona ha bisogno di un orario
+diverso. Una deroga vale per **la sua scheda**, **i suoi giorni della settimana** e **il suo periodo** (dal-al compresi), con la sua finestra
+(dalle-alle), **mai oltre il bordo duro**: il comando la rifiuta se esce dall'orario del centro in un giorno del periodo, se non serve (la
+regola ammette gia' tutta la finestra, o non ci sono viaggi nei suoi giorni), se si sovrappone a un'altra deroga della stessa scheda nello
+stesso giorno, o se un giorno non e' della scheda in quel periodo (K-ERR-070). Fuori dal suo periodo non conta: dopo la fine l'orario torna
+"fuori dalla regola" (K-CTR-220 variante 1, deroga scaduta). Le deroghe si vedono solo con i dati particolari; senza, "riservato" sempre,
+anche quando non ce ne sono. "Coperto da deroga" e' un dato particolare; "fuori dalla regola" e' comune.
+
+**La regola per il calcolo** (scritta qui per il calcolo dei giri; oggi la seguono i controlli e i comandi):
+- il calcolo usa un orario **solo se e' dentro la regola** (accordi, orari autorizzati e bordo della ditta compresi) **o dentro una deroga
+  valida** quel giorno;
+- **fuori dal bordo duro mai**, nemmeno con una deroga;
+- un orario **provvisorio del committente fuori dalla regola** e senza deroga **non si usa**: e' un **"orario da confermare"** (K-CTR-221),
+  finche' la ditta non sceglie un orario (`kzero orario-persona`) o non c'e' una deroga;
+- **senza regola** basta il bordo duro;
+- una finestra **non controllabile** da' un risultato "non verificato", mai "dentro".
+
+**I comandi.** `kzero orario-persona` controlla gli orari della ditta (confermati o cambiati) dal `--dal` alla fine della versione che vale
+quel giorno: un orario fuori dal bordo duro, o fuori dalla regola senza una deroga che lo ammetta, ferma il comando (K-ERR-071, niente
+cambia: prima la deroga, poi l'orario); `--togli` non controlla nulla. **La lettura del file del committente non rifiuta mai** per la
+finestra: un orario del committente fuori dall'orario del centro o dalla regola e' solo un avviso (K-CTR-219 variante 1, K-CTR-221).
+
+**Il calendario.** Il calendario della scuola o del centro del luogo che conta (`scuole.json` versione 2, `calendario`) dice i giorni di
+apertura: in un giorno chiuso la scheda non ha viaggio (come una sospensione, ma la scheda resta com'e'); fuori dal periodo del calendario, o
+senza, il viaggio si conta come senza calendario (avviso K-CTR-226). Una sospensione per luogo (`kzero sospendi-schede-persona --luogo`)
+resta valida anche con il calendario; se non toglie nessun giorno in piu' del calendario e' un avviso (K-CTR-227): si puo' togliere, non
+smette mai di valere da sola.
 
 ## Ricerca dei luoghi per nome o codice esterno
 

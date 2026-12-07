@@ -800,3 +800,41 @@ Formato: data - decisione - perche'.
 - 2026-12-03 - K-031 - **Codici e schemi** (P22-P24): K-CTR-205 ... 218 (218: il profilo che non torna, non previsto in P23), K-CTR-019 v11;
   K-ERR-064 ... 069. Dati `profili_schede_persona` 1 e `schede_persona` 1; uscite `lettura_schede_persona` 1, `scheda_persona` 1,
   `elenco_schede_persona` 1. Un pacchetto "solo numeri" non prende schede persona: K-ERR-065.
+- 2026-12-06 - K-032 - **La finestra di un viaggio** (P1-P5, D2-D4, D6): conta l'arrivo all'andata e la partenza al ritorno. Tre livelli:
+  il **bordo duro** (per un centro l'orario del giorno, dall'apertura alla chiusura, per i due versi: nessuna deroga lo supera), la **regola**
+  (nel regolamento del contratto, parametro `finestra_centri` per tipo di centro: i minuti dopo l'apertura e prima della chiusura, oppure
+  l'orario fisso; `arrivo_entro` e l'attesa concordata del centro la stringono, gli orari autorizzati la allargano dentro il bordo duro) e il
+  **bordo della ditta** (`aziende.json`, per azienda e centro: puo' solo stringere la regola; vale per gli orari della ditta, non per quelli
+  del committente). Le scuole: la regola sono le attese di oggi (concordata, se no del regolamento), con deroghe e orari autorizzati, senza
+  bordo duro (K-034) e senza bordo della ditta (K-CTR-223 v2). Senza regola vale solo il bordo duro (K-CTR-224). I numeri sono dati:
+  nel programma solo i tipi di regola.
+- 2026-12-06 - K-032 - **Terapie, orario fisso** (D1 precisata): l'orario della scheda e' l'appuntamento all'andata e la fine della seduta al
+  ritorno. Andata: arrivo non dopo l'appuntamento; ritorno: partenza non prima della fine; nessun margine. L'anticipo della ditta (N minuti)
+  all'andata si controlla (arrivo almeno N minuti prima), al ritorno si scrive soltanto ("mezzo sul posto almeno N minuti prima", con il
+  K-034); "mezzo sul posto non dopo la fine della seduta" e' nella regola per il calcolo, non controllato. Senza l'orario del centro il bordo
+  duro e' "non controllabile" (K-CTR-225 v3), ma la regola dell'appuntamento vale.
+- 2026-12-06 - K-032 - **Deroghe** (P6, D5, D9, P9): per scheda, giorni della settimana, dal-al, con la sua finestra (dalle-alle) dentro il
+  bordo duro, il motivo e chi l'ha autorizzata; tutte **particolari** (chi autorizza tra i legati). `kzero deroga-persona` rifiuta una deroga
+  che non serve o che esce dall'orario del centro (K-ERR-070). "Coperto da deroga" e' particolare, "fuori dalla regola" e' comune; senza i
+  dati particolari le deroghe sono "riservato" e K-CTR-220 e 222 non sono verificati. Nell'elenco di una scheda si vedono solo le deroghe
+  delle schede mostrate.
+- 2026-12-06 - K-032 - **`kzero orario-persona` e' rigido** (P7, D10, D11, D14): dal `--dal` alla fine della versione in vigore, nei giorni
+  con un viaggio (calendario e sospensioni contano), un orario fuori dal bordo duro o fuori dalla regola senza una deroga **valida quel
+  giorno** si rifiuta (K-ERR-071); una deroga finita prima non basta, anche nei giorni dopo la sua fine. Per questo la "deroga scaduta"
+  (K-CTR-220 v1) nasce solo dopo: togliendo una scelta successiva (`--togli`, che non controlla nulla) o con una versione nuova della
+  scheda che allunga il periodo; togliere la deroga (`kzero deroga-persona --togli`, che non controlla nulla) lascia l'orario fuori regola
+  senza deroga (K-CTR-220 v0). `kzero controlla` li trova. Finestra non controllabile: si accetta e l'uscita lo dice. La lettura del file
+  del committente non rifiuta mai: avvisi K-CTR-219 v1 e 221.
+- 2026-12-06 - K-032 - **La regola per il calcolo** (P10, D12): il calcolo usa un orario solo dentro la regola o dentro una deroga valida
+  quel giorno; fuori dal bordo duro mai; un orario provvisorio del committente fuori dalla regola senza deroga e' un **"orario da
+  confermare"** e non si usa finche' la ditta non sceglie o non c'e' una deroga; senza regola basta il bordo duro; finestra non
+  controllabile = "non verificato" (formato-dati.md, "Finestre dei centri").
+- 2026-12-06 - K-032 - **Calendario** (P8, D8, D13): sulla scuola o sul centro (`scuole.json` versione 2, campo `calendario`), uguale per
+  tutte le persone; un giorno chiuso non ha viaggio. Senza calendario, o nei giorni che non copre, i viaggi si contano come senza (K-CTR-226).
+  Le sospensioni per luogo valgono anche con il calendario; una che non toglie niente in piu' e' K-CTR-227, mai tolta da sola. `kzero
+  controlla` guarda i nostri viaggi e quelli da decidere, non quelli di un'altra ditta.
+- 2026-12-06 - K-032 - **Codici e schemi**: K-CTR-219 ... 229, K-CTR-021 varianti 2 e 3, K-CTR-214 variante 10; K-ERR-070 e 071. Dati
+  `regolamenti` 5, `scuole` 2, `aziende` 5, `schede_persona` 2; uscite `scheda_persona` 2, `elenco_schede_persona` 2 (le versioni di prima
+  si leggono ancora). R-TN (demo) alla versione 5 con la regola dei centri (Carta della mobilita' 2013, punto 5); k007 resta alla 1, k010,
+  k011 e k012 non cambiano. K-CTR-223 variante 1 e' "forma diversa dalla regola" (la variante 1 proposta prima, un bordo su un centro con
+  l'orario fisso, non si fa: li' si scrive l'anticipo).

@@ -101,6 +101,8 @@ enum class Errore {
     SceltaViaggioNonAmmessa,       // K-031: scelta sull'orario o su chi fa il viaggio non ammessa
     SospensioneNonAmmessa,         // K-031: sospensione delle schede persona non ammessa
     ConsegnaNonAmmessa,            // K-031: eccezione alla consegna non ammessa (mai senza documento)
+    DerogaNonAmmessa,              // K-032: deroga alla finestra oraria non ammessa (kzero deroga-persona)
+    OrarioFuoriFinestra,           // K-032: orario della ditta fuori dalla finestra (kzero orario-persona)
 };
 
 struct DefinizioneErrore {

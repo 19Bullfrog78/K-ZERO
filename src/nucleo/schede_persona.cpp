@@ -1209,7 +1209,7 @@ const DeliveryException* person_delivery_on(const Package& p, const Code& person
     return nullptr;
 }
 
-std::optional<PersonTripDay> person_trip(const Package& p, const PersonCard& c, Day d) {
+std::optional<PersonTripDay> person_trip(const Package& p, const Index& idx, const PersonCard& c, Day d) {
     const PersonCardVersion* v = person_version_on(c, d);
     const Weekday w = weekday_of(d);
     if (!v || !v->content.has_day(w)) return std::nullopt;
@@ -1236,6 +1236,9 @@ std::optional<PersonTripDay> person_trip(const Package& p, const PersonCard& c, 
         t.companies_changed = ora != s->client_companies;
     }
     t.suspension = person_suspension_on(p, c, *v, d);
+    t.institute = person_institute(idx, v->content);
+    t.calendar = institute_calendar_on(idx, t.institute, d);
+    t.calendar_closed = t.calendar == CalendarCover::Closed;
     return t;
 }
 
@@ -1463,6 +1466,34 @@ PersonLines parse_person_lines(const std::vector<std::string>& lines, PersonLine
                     if (!in.home) in.place = s->place;
                 } else if (campo == "documento") {
                     if (!testo(in.document, false)) return male();
+                } else if (campo == "autorizzata da") {
+                    if (!testo(in.authorized_by, false)) return male();
+                } else {
+                    return sbagliata(PersonLinesFault::UnknownField, campo);
+                }
+                continue;
+            case PersonLinesMode::Derogation:
+                if (campo == "giorni") {
+                    if (chiave(valore) == "tutti") {
+                        in.all_days = true;
+                        in.weekdays = std::vector<Weekday>{};
+                        continue;
+                    }
+                    std::vector<Weekday> g;
+                    for (const std::string& x : dividi(valore, ",")) {
+                        const std::optional<Weekday> w = person_weekday_from(x);
+                        if (!w || std::find(g.begin(), g.end(), *w) != g.end()) return male();
+                        g.push_back(*w);
+                    }
+                    if (g.empty()) return male();
+                    std::sort(g.begin(), g.end());
+                    in.weekdays = g;
+                } else if (campo == "dalle" || campo == "alle") {
+                    const auto m = minutes_from_text(valore);
+                    if (!m || *m >= 48 * 60) return male();
+                    (campo == "dalle" ? in.from_time : in.to_time) = *m;
+                } else if (campo == "motivo") {
+                    if (!testo(in.motive, false)) return male();
                 } else if (campo == "autorizzata da") {
                     if (!testo(in.authorized_by, false)) return male();
                 } else {
@@ -1706,8 +1737,8 @@ void check_person_cards(const Package& p, const Index& idx, std::vector<Problem>
         std::optional<Day> primo_dd, primo_pr, primo_orario, primo_ditte;
         std::set<Weekday> g_dd, g_pr, g_orario, g_ditte;
         for (Day d = periodo.from; d <= periodo.to; ++d) {
-            const std::optional<PersonTripDay> t = person_trip(p, c, d);
-            if (!t || t->suspension) continue;
+            const std::optional<PersonTripDay> t = person_trip(p, idx, c, d);
+            if (!t || !t->runs()) continue;
             const Weekday w = weekday_of(d);
             switch (t->who.who) {
                 case TripWho::Undecided:

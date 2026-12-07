@@ -1172,13 +1172,75 @@
   clang con i sanitizer e gli avvisi come errori, nessun avviso (le prove con i sanitizer nel resoconto per l'arbitro); fuzzing: i 50
   bersagli per 20 secondi (i due guasti del codice di prova sopra), poi 5 minuti su persone-righe, persone-campi, schede_persona.json,
   profili_schede_persona.json ed elenco-foglio: nessun guasto. Le uscite "Mostrami" rifatte con il programma finale (nel resoconto).
+- 2026-12-03 - K-032 punto 0 (prove, proposta "K-032: finestre dei centri e calendario"). Le tre prove mancanti del K-031, in
+  tests/test_schede_persona.cpp: A09 `LaSospensionePerPersonaSegueLUnione` (una sospensione per persona scritta prima di `kzero stessa-persona`
+  vale anche sulle schede spostate dall'unione; la scheda dell'altra persona no); A11 `SenzaLOraDiRiferimentoLaRigaSiFerma` (una riga di andata
+  senza l'ora di arrivo, o di ritorno senza la partenza, si ferma con il suo messaggio; un giorno senza nessuna ora si salta e la riga si legge);
+  A12 `IlPeriodoFuoriDagliAnniFermaLaRiga` (Dal prima dell'anno o Al dopo l'anno dopo: la riga si ferma; Al all'ultimo giorno ammesso: si legge;
+  a mano K-ERR-065). Il programma non cambia: le prove passano sul codice del K-031. Sabotaggi, ognuno ricompilato e provato da solo, tutti
+  presi solo dalla prova nuova: 5 (A09 la sospensione per la persona scritta sulla scheda e non sulla persona di oggi; A11 il controllo
+  dell'ora di riferimento tolto, una volta tenendo il giorno e una saltandolo; A12 il periodo fuori dagli anni tolto dalla lettura e dai
+  comandi a mano). Verifiche: gcc con gli avvisi come errori, nessun avviso, 1460 prove su 1460 (comprese le 237 degli schemi).
+- 2026-12-07 - K-032 (programma, proposta "K-032: finestre dei centri e calendario"). Prima le domande e le proposte per l'arbitro
+  (K-032-domande-per-l-arbitro.md), poi le risposte: P1-P11 accettate, D1 precisata (terapie), D6 ne' A ne' B (scuole: le attese, senza
+  bordo duro), D12 con la parola "orario da confermare", le altre A. **Nucleo** (src/nucleo/finestre.*): il luogo che conta (l'arrivo
+  all'andata, la partenza al ritorno), la finestra di un giorno (bordo duro = orario del centro; regola del regolamento per tipo di centro,
+  stretta da `arrivo_entro` e dall'attesa concordata, allargata dagli orari autorizzati; orario fisso delle terapie; bordo della ditta), il
+  giudizio degli orari della ditta e del committente, le deroghe, i controlli; `person_trip` con il calendario della scuola o del centro.
+  **Dati**: `regolamenti` 5 (`finestra_centri`), `scuole` 2 (`calendario`; orari facoltativi per le terapie), `aziende` 5
+  (`finestre_centri`, il bordo della ditta), `schede_persona` 2 (`deroghe`, particolari). R-TN alla versione 5 nel demo e in demo-numeri
+  (Carta della mobilita' 2013, punto 5: centri 30 e 30 minuti, terapie l'orario fisso); k007 resta alla 1, k010, k011 e k012 non cambiano.
+  **Comandi**: `kzero deroga-persona` (nuovo, K-ERR-070); `kzero orario-persona` controlla la finestra dal `--dal` alla fine della versione
+  in vigore e rifiuta (K-ERR-071); la lettura del file non rifiuta mai (avvisi K-CTR-219 v1 e 221); `kzero schede-persona` mostra il luogo
+  che conta, le finestre, il calendario e, con i dati particolari, le deroghe (uscite `scheda_persona` 2 ed `elenco_schede_persona` 2).
+  Codici nuovi K-CTR-219 ... 229, K-CTR-021 varianti 2 e 3, K-CTR-214 variante 10, K-ERR-070 e 071. **D15**: nei dati di prova del K-031
+  cambiano solo i numeri: la scheda 1001 arriva al Faro alle 09:00 (era 08:30, prima dell'apertura) e le prove che la confermano o la
+  leggono dicono 09:00; il senso delle prove resta. La prova `persone_orario` (venerdi' alle 08:20) passa ancora perche' il Faro del demo
+  non ha l'orario del venerdi': finestra non controllabile, si accetta (D10). Trovati e corretti strada facendo: la prova "senza regola"
+  pensava che per gli orari della ditta bastasse il bordo duro, mentre il bordo della ditta vale anche senza regola (scritto in
+  formato-dati.md); il messaggio della deroga scaduta (K-CTR-220 v1) non diceva la data di fine; con clang una lambda catturava una
+  variabile legata a piu' nomi (una cosa del C++20): corretta; la tabella "cosa rivela" di docs/controlli.md non aveva K-CTR-214 v10, 220 e
+  222 (la prova `controlli_dichiarano_cosa_rivelano` l'ha trovato); dopo le uscite "Mostrami" tre testi rifatti (un orario dentro la regola
+  ma fuori dal bordo della ditta ora si dice "fuori dal bordo della ditta"; due parentesi una dentro l'altra o di fila); il primo giro
+  completo ha trovato sette prove di prima da aggiornare, tutte per i cambi voluti: il numero dei controlli (229), le versioni del demo
+  (regolamenti 5, aziende 3), i campi riservati delle deroghe negli schemi, la tabella dei testi liberi (la nota del bordo della ditta e la
+  fonte della finestra), un pacchetto con una deroga nella prova dei campi riservati, una prova del K-028 che metteva i regolamenti alla
+  versione 4 (ora almeno 4) e l'elenco dei controlli non verificati senza i dati particolari (in piu' K-CTR-220 e 222); con il sabotaggio 5
+  (la regola ignorata per un tipo di centro) una prova interna si fermava di colpo invece di fallire, perche' leggeva la regola senza prima
+  controllare che ci fosse: ora controlla prima, e il sabotaggio la fa fallire con il suo messaggio (il programma non c'entrava). Pacchetto
+  di prova con dati inventati tests/esempi/k032-finestre (aggiunte.json e schede.tsv sopra il pacchetto del K-031), 15 prove in
+  tests/test_finestre.cpp, una in tests/test_unione.cpp (le deroghe nella cassaforte) e un pacchetto con una deroga nella prova dei campi
+  riservati, 30 prove sul programma (`finestre.prepara` e `finestre_*`: 24 sul programma e 5 sugli schemi), il modo della deroga nel
+  bersaglio di fuzzing `persone-campi` e i semi delle versioni nuove (scuole 2, aziende 5, schede_persona 2). Il demo cambia solo per R-TN:
+  `kzero dimostrazione` e `kzero controlla esempi/demo` uguali (0 errori, 32 avvisi). Verifiche: gcc con gli avvisi come errori, nessun
+  avviso, 1506 prove su 1506 (comprese le 242 degli schemi e le 16 del deposito); clang con i sanitizer e gli avvisi come errori, nessun
+  avviso, 1504 prove su 1504 (le due che mancano, niente rete e protezioni del compilatore, si fanno solo nella costruzione normale);
+  sabotaggi: 14, ognuno ricompilato e provato da solo, tutti presi (i 10 del mandato; l'1, il 2, il 4 e il 6 in due modi; la tabella nel
+  resoconto per l'arbitro); fuzzing: i 50 bersagli per 20 secondi, nessun guasto, poi 5 minuti ciascuno su persone-campi (1.860.220 casi),
+  schede_persona.json, scuole.json, aziende.json e regolamenti.json (da 4.028 a 5.580 casi): nessun guasto. Le uscite "Mostrami" rifatte con
+  il programma finale (file a parte per l'arbitro).
 ## Bug e limiti noti
-- (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo periodo
-  (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una sospensione (es. la
-  chiusura del centro) non le toglie; il calendario e il legame con i giri sono del K-032. K-CTR-208 resta su ogni viaggio della nostra ditta
-  finche' l'orario non e' confermato o cambiato (e' voluto: l'orario del committente e' provvisorio). K-CTR-206 dice "finisce prima del
-  periodo" anche per una scheda che finisce a giugno in un pacchetto che arriva ad agosto. Le colonne senza titolo del file vero (accanto a
-  "Via") non si leggono: se tengono il numero civico, l'indirizzo letto resta senza (da chiedere all'arbitro).
+- (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo
+  periodo (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una
+  sospensione (es. la chiusura del centro) non le toglie; dal K-032 c'e' il calendario (riga sotto), il legame con i giri e' del K-034.
+  K-CTR-208 resta su ogni viaggio della nostra ditta finche' l'orario non e' confermato o cambiato (e' voluto: l'orario del committente e'
+  provvisorio). K-CTR-206 dice "finisce prima del periodo" anche per una scheda che finisce a giugno in un pacchetto che arriva ad agosto.
+  Le colonne senza titolo del file vero (accanto a "Via") non si leggono: se tengono il numero civico, l'indirizzo letto resta senza (da
+  chiedere all'arbitro).
+- (K-032) Dal K-032 il calendario della scuola o del centro toglie i giorni chiusi (anche dagli avvisi K-CTR-207 e 208); senza calendario,
+  o nei giorni che il calendario non copre, i viaggi si contano come nel K-031 (K-CTR-226).
+- (K-032) Lo stesso grado scritto due volte nei valori di un regolamento (es. `distanza_minima_casa_scuola_m`) non e' controllato: vale in
+  silenzio uno dei due valori. Per la finestra dei centri lo stesso caso e' un errore (K-CTR-229). Limite noto, deciso dall'arbitro: non
+  ora.
+- (K-032) Al ritorno delle terapie l'anticipo della ditta e "mezzo sul posto non dopo la fine della seduta" si scrivono soltanto: il
+  controllo arriva con il legame ai giri (K-034). Le scuole non hanno un bordo duro (K-034).
+- (K-032) `kzero orario-persona` e' rigido: un orario fuori dalla regola vuole una deroga valida in ogni giorno dal `--dal` alla fine della
+  versione in vigore. Per tenere un orario solo per un periodo si scrive prima la scelta che vale dopo (es. "confermato" dal giorno dopo la
+  fine della deroga), poi l'orario. Le versioni dopo quella in vigore le giudica `kzero controlla` (K-CTR-220).
+- (K-032) Un centro con due orari che valgono nello stesso giorno (es. mattina e pomeriggio) e' "non controllabile" (K-CTR-225 v2): il
+  programma non ne sceglie uno.
+- (K-032) Il rifiuto di `kzero orario-persona` (K-ERR-071) e il conto dei viaggi fuori dalla regola dicono se una deroga c'e': il comando
+  vuole gia' i dati personali e particolari, quindi lo legge solo chi puo' vedere le deroghe (docs/sicurezza.md).
 - (K-018) L'avviso sui nomi liberi trova solo il nome scritto come nei dati (senza maiuscole ne' accenti, parole intere):
   non i nomi scritti male, i soprannomi, le iniziali, le sigle ("S-DIS"), un nome dentro una parola piu' lunga, le parole
   sulla salute che non sono negli elenchi, i numeri dei codici esterni (scelta del supervisore del 12/11). Un nome uguale a
@@ -1324,6 +1386,10 @@
   committente. Le schede della ditta non si leggono da un file Excel (D9: un mandato a parte, con un profilo della ditta).
 
 ## Idee
+- (K-032) Secondo valgrind circa due terzi del tempo di `kzero controlla esempi/demo` vanno nella compilazione delle espressioni
+  regolari dei campi con un formato fisso, durante il controllo con gli schemi, e sembra rifatta a ogni controllo: e' la ragione
+  probabile dei pochi casi al secondo dei bersagli di fuzzing che leggono il pacchetto intero. Compilarle una volta sola accorcerebbe
+  controllo, prove e fuzzing (con un mandato: tocca il modo in cui si usa la libreria degli schemi).
 - Generare scenari "gonfiati" (50-500 mezzi) dai giri reali per provare il carico.
 - Chiedere i giri ad altre aziende del consorzio come secondo banco di prova.
 - Indicatori: % km a vuoto e minuti fermi, per turno e per flotta.

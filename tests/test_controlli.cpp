@@ -1006,5 +1006,17 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::PersonManualKept).codice, "K-CTR-216");
     EXPECT_EQ(api::definizione_controllo(Check::PersonChoiceVoid).codice, "K-CTR-217");
     EXPECT_EQ(api::definizione_controllo(Check::PersonProfileInvalid).codice, "K-CTR-218");
-    EXPECT_EQ(api::catalogo_controlli().size(), 218u);
+    // K-032: le finestre dei centri e il calendario delle schede persona.
+    EXPECT_EQ(api::definizione_controllo(Check::WindowOutsideHard).codice, "K-CTR-219");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowCompanyOutsideRule).codice, "K-CTR-220");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowClientOutsideRule).codice, "K-CTR-221");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowDerogationUseless).codice, "K-CTR-222");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowCompanyInvalid).codice, "K-CTR-223");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowRuleMissing).codice, "K-CTR-224");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowUncheckable).codice, "K-CTR-225");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowCalendarMissing).codice, "K-CTR-226");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowSuspensionDouble).codice, "K-CTR-227");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowCenterTimesInvalid).codice, "K-CTR-228");
+    EXPECT_EQ(api::definizione_controllo(Check::WindowRuleRepeated).codice, "K-CTR-229");
+    EXPECT_EQ(api::catalogo_controlli().size(), 229u);
 }

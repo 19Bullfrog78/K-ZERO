@@ -1065,7 +1065,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_persone() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, livello completo, per scrivere)."}};
-    const Schema uscita{"scheda_persona", 1};
+    const Schema uscita{"scheda_persona", 2};
     const auto testo = [](const char* nome, bool obbligatorio, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
         DefinizioneParametro x;
         x.nome = nome;
@@ -1229,7 +1229,9 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "Scrive l'orario della ditta per giorno della settimana, da --dal: \"lunedi: confermato\" (l'orario del committente va bene), "
                      "\"martedi: 08:10\" (cambiato: l'orario della ditta), \"tutti: provvisorio\". Ogni scelta ricorda l'orario del committente di "
                      "quel momento: se il committente lo cambia, un avviso lo dice (K-CTR-209); una lettura nuova non cancella mai le scelte. "
-                     "Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     "L'orario della ditta (confermato o cambiato) deve stare nella finestra del centro o della scuola in ogni viaggio, da --dal "
+                     "finche' vale la scelta (K-032): mai fuori dall'orario del centro; fuori dalla regola o dal bordo della ditta solo con una "
+                     "deroga della scheda (kzero deroga-persona). Senza --scrivi mostra soltanto cosa cambierebbe.",
                      cartella, p, uscita, esegui_scheda_persona});
     }
     {
@@ -1280,6 +1282,21 @@ std::vector<DefinizioneComando> comandi_persone() {
                      cartella, p, uscita, esegui_scheda_persona});
     }
     {
+        auto p = base_scrittura("della deroga");
+        p.push_back(scheda(true, "La scheda persona (codice, es. SP-000001)."));
+        p.push_back(dal(true, "Il primo giorno della deroga (con --togli: la deroga da togliere)."));
+        p.push_back(al(false, "L'ultimo giorno della deroga (incluso): fuori dal periodo vale di nuovo la regola."));
+        p.push_back(interruttore("--togli", "Toglie la deroga della scheda che comincia da --dal (sull'ingresso niente).",
+                                 [](Parametri& par, const std::string&) { par.togli = true; }));
+        c.push_back({"deroga-persona",
+                     "Scrive una deroga alla finestra oraria del centro (K-032) per una scheda persona, dal --dal all'--al: nei giorni della "
+                     "settimana scritti l'orario della ditta puo' stare fuori dalla regola (o dal bordo della ditta) dentro la finestra della "
+                     "deroga, mai fuori dall'orario del centro. Sull'ingresso standard, tutte obbligatorie: \"giorni: lunedi, mercoledi\" (o "
+                     "\"tutti\"), \"dalle: 09:30\", \"alle: 09:45\", \"motivo: ...\", \"autorizzata da: ...\". Dato particolare. Una deroga che non "
+                     "serve in nessun giorno non si scrive. Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
                                             parametro_dati_personali(), parametro_dati_particolari()};
         p.push_back(parametro_codice("--contratto", "Solo le schede di questo contratto.", false,
@@ -1293,8 +1310,11 @@ std::vector<DefinizioneComando> comandi_persone() {
         c.push_back({"schede-persona",
                      "L'elenco delle persone e delle schede persona: per ogni scheda le versioni (periodo, verso, partenza, arrivo, giorni con "
                      "l'ora del committente, ditte, chi fa i viaggi), le scelte della ditta (orario, chi fa), le sospensioni e le eccezioni alla "
-                     "consegna. Con --data il viaggio di quel giorno. Nomi e case solo con i dati personali e particolari insieme. Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_schede_persona", 1}, esegui_schede_persona});
+                     "consegna; dal K-032 il luogo che conta (scuola o centro, calendario), la finestra di ogni giorno della settimana (orario del centro, "
+                     "regola e da dove viene, accordi, orari autorizzati, bordo della ditta, o perche' non si controlla) e le deroghe (dato "
+                     "particolare). Con --data il viaggio di quel giorno, con il calendario e il giudizio dell'orario. Nomi e case solo con i dati "
+                     "personali e particolari insieme. Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_schede_persona", 2}, esegui_schede_persona});
     }
     return c;
 }
@@ -1406,7 +1426,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"schede", 1},        {"schede", 2},        {"schede", 3},        {"schede", 4},
         {"giornata", 1},      {"giornata", 2},      {"giornata", 3},  {"giornata", 4},  {"giornata", 5},
         {"ore", 1},           {"ore", 2},
-        {"posti_liberi", 1},  {"confronto_schede", 1}};   // K-029: l'origine della scheda e il Nr vuoto per le schede della ditta
+        {"posti_liberi", 1},  {"confronto_schede", 1},   // K-029: l'origine della scheda e il Nr vuoto per le schede della ditta
+        {"scheda_persona", 1}, {"elenco_schede_persona", 1}};   // K-032: finestre, calendario e deroghe
     return s;
 }
 

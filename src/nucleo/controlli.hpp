@@ -133,6 +133,18 @@ enum class Check {
     PersonManualKept,          // modifica a mano e file (K-CTR-216, solo lettura)
     PersonChoiceVoid,          // scelta su un viaggio che la scheda non ha piu' (K-CTR-217)
     PersonProfileInvalid,      // profilo delle schede persona incoerente (K-CTR-218)
+    // Finestre dei centri e calendario delle schede persona (K-032, finestre.hpp).
+    WindowOutsideHard,         // orario fuori dal bordo duro (K-CTR-219)
+    WindowCompanyOutsideRule,  // orario della ditta fuori dalla regola senza deroga (K-CTR-220, particolare)
+    WindowClientOutsideRule,   // orario provvisorio del committente fuori dalla regola (K-CTR-221)
+    WindowDerogationUseless,   // deroga che non serve o che esce dal bordo duro (K-CTR-222, particolare)
+    WindowCompanyInvalid,      // bordo della ditta che non torna (K-CTR-223)
+    WindowRuleMissing,         // regola mancante (K-CTR-224)
+    WindowUncheckable,         // finestra non controllabile (K-CTR-225)
+    WindowCalendarMissing,     // calendario del centro che manca o non copre (K-CTR-226)
+    WindowSuspensionDouble,    // sospensione per luogo doppione del calendario (K-CTR-227)
+    WindowCenterTimesInvalid,  // orari del centro oltre il bordo duro (K-CTR-228)
+    WindowRuleRepeated,        // tipo di centro ripetuto in finestra_centri (K-CTR-229)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

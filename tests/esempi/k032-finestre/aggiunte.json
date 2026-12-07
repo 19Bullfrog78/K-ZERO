@@ -1,0 +1,29 @@
+{
+  "descrizione": "K-032, prove: da aggiungere al pacchetto di prova del K-031 (demo con i codici esterni del K-019, contratto CT-PERSONE e profilo PSP-CVA). Un centro socio-educativo (09:00-16:30, con il suo calendario: chiuso a Natale, aperto a Carnevale), un centro di terapie senza orari, il calendario della scuola media, il bordo della ditta ALFA sui due centri. Dati inventati.",
+  "luoghi": [
+    {"codice": "L-SOCIO", "tipo": "centro", "nome": "Pradello, Centro socio-educativo Il Girasole", "comune": "Pradello", "coordinate": {"lat": 46.4121, "lon": 11.0613}, "sensibile": true},
+    {"codice": "L-TERAPIE", "tipo": "centro", "nome": "Valfonda, Centro terapie Il Ponte", "comune": "Valfonda", "coordinate": {"lat": 46.3977, "lon": 11.0502}, "sensibile": true}
+  ],
+  "scuole": [
+    {"codice": "SC-SOCIO", "nome": "Centro socio-educativo Il Girasole", "luogo": "L-SOCIO", "tipo": "centro", "tipo_centro": {"valore": "socio_educativo"},
+     "codici_esterni": [{"sistema": "Consorzio Valle Alta", "tipo": "scuola", "codice": "Centro socio-educativo Il Girasole"}],
+     "calendario": "CAL-SOCIO",
+     "orari": [{"dal": "2026-09-01", "al": "2027-07-31", "giorni": ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi"], "inizio": "09:00", "fine": "16:30"}]},
+    {"codice": "SC-TERAPIE", "nome": "Centro terapie Il Ponte", "luogo": "L-TERAPIE", "tipo": "centro", "tipo_centro": {"valore": "terapie"},
+     "codici_esterni": [{"sistema": "Consorzio Valle Alta", "tipo": "scuola", "codice": "Centro terapie Il Ponte"}],
+     "calendario": "CAL-LV-FER",
+     "nota": "Senza orari: gli appuntamenti sono quelli delle schede (dati inventati)."}
+  ],
+  "calendari_scuole": {"SC-MEDIE": "CAL-SCUOLA"},
+  "calendari": [
+    {"codice": "CAL-SOCIO", "nome": "Centro socio-educativo: da lunedi' a venerdi', chiuso a Natale", "dal": "2026-09-01", "al": "2027-07-31",
+     "giorni": ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi"], "toglie": {"festivita": ["FEST-IT"]},
+     "sospensioni": [{"dal": "2026-12-24", "al": "2027-01-06", "motivo": "Chiusura di Natale"}]}
+  ],
+  "finestre_centri": {
+    "ALFA": [
+      {"scuola": "SC-SOCIO", "andata_minuti": 20, "ritorno_minuti": 20, "nota": "Bordo della ditta: arrivo entro le 09:20, partenza dalle 16:10 (inventato)."},
+      {"scuola": "SC-TERAPIE", "anticipo_minuti": 5, "nota": "Arrivo almeno 5 minuti prima dell'appuntamento (inventato)."}
+    ]
+  }
+}
