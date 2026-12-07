@@ -2375,6 +2375,12 @@ struct PersonSuspension {
 };
 // L'eccezione alla consegna di base (a un responsabile): scendere senza un responsabile in un luogo, con il documento, chi l'ha
 // autorizzata e il periodo. Dato particolare ("autorizzata da" personale: tra i legati). known falso: c'e' ma l'utente non puo' leggerla.
+// K-033: un accorciamento (--fino-al) di un punto o di un'eccezione alla consegna: la fine di prima, chi e quando. Si accorcia soltanto.
+struct Shortening {
+    Day previous_to = 0;
+    ManualMark mark;
+    Code user;
+};
 struct DeliveryException {
     bool known = true;
     Code person;
@@ -2386,6 +2392,7 @@ struct DeliveryException {
     DateRange range;
     std::optional<Weekdays> days;  // K-033 (versione 3): i giorni della settimana in cui vale (nessuno = tutti)
     Code point;                    // K-033: il punto fuori casa scritto insieme (kzero punto-persona, consegna: nessuno)
+    std::vector<Shortening> shortened;   // K-033: gli accorciamenti, in ordine
     ManualMark mark;
     Code user;
     Source src;
@@ -2433,6 +2440,7 @@ struct PersonPoint {
     bool has_document = false;
     std::string document;          // il testo (particolare)
     std::string authorized_by;     // personale tra i legati; vuoto a chi non puo' leggerlo
+    std::vector<Shortening> shortened;   // gli accorciamenti, in ordine
     ManualMark mark;
     Code user;
     Source src;

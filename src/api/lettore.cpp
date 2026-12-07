@@ -2459,6 +2459,18 @@ void schede_servizi(const JsonDati& d, Package& pk) {
 // --- Schede della ditta (K-029) -------------------------------------------------------------------------------------------
 
 ManualMark segno_di(const Conversione& c, const JsonDati& o) { return ManualMark{o.at("riferimento").get<std::string>(), c.data(o.at("data"))}; }
+// K-033: gli accorciamenti di un punto o di un'eccezione alla consegna (versione 3 di schede_persona.json).
+std::vector<Shortening> accorciamenti_di(const Conversione& c, const JsonDati& o) {
+    std::vector<Shortening> out;
+    for (const auto& a : c.elenco(o, "accorciamenti")) {
+        Shortening s;
+        s.previous_to = c.data(a.at("al_prima"));
+        s.mark = segno_di(c, a);
+        s.user = a.at("utente").get<std::string>();
+        out.push_back(std::move(s));
+    }
+    return out;
+}
 
 CompanyCardState stato_ditta(const std::string& s) {
     if (s == "mandata") return CompanyCardState::Sent;
@@ -2993,6 +3005,7 @@ void schede_persona(const JsonDati& d, Package& pk) {
             x.days = g;
         }
         x.point = c.testo(o, "punto");
+        x.shortened = accorciamenti_di(c, o);
         x.mark = ManualMark{c.testo(o, "riferimento"), o.contains("data") ? c.data(o.at("data")) : 0};
         x.user = c.testo(o, "utente");
         pk.deliveries.push_back(std::move(x));
@@ -3058,6 +3071,7 @@ void schede_persona(const JsonDati& d, Package& pk) {
             x.authorized_by = c.testo(doc, "autorizzata_da");   // personale tra i legati: manca a chi non ha i due permessi
             x.has_document = !c.vero(doc, "nessuno") && (doc.contains("testo") || doc.contains("autorizzata_da"));
         }
+        x.shortened = accorciamenti_di(c, o);
         x.mark = segno_di(c, o);
         x.user = o.at("utente").get<std::string>();
         x.src = c.src(indice("/punti", i));

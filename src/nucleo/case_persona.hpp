@@ -90,6 +90,21 @@ struct PointUse {
 // (andata) o arrivano (ritorno) dal lato della casa e ci sono (nessuna sospensione, calendario aperto).
 PointUse person_point_use(const Package& p, const Index& idx, const PersonPoint& pt);
 
+// --- Per i comandi ---------------------------------------------------------------------------------------------------------------
+// Il primo giorno in comune tra due periodi con i loro giorni della settimana (nessuno = tutti), se c'e'.
+std::optional<Day> first_common_day(const DateRange& a, const std::optional<Weekdays>& da, const DateRange& b, const std::optional<Weekdays>& db);
+// D2: il codice nuovo di una casa o di un punto (dato comune) non deve contenere una parola (almeno tre lettere, dopo normalize_name) del
+// nome della persona o dell'indirizzo: chi lo sceglie non deve poter scrivere un dato personale in un dato comune.
+enum class CodeReveals { No, Name, Address };
+CodeReveals code_reveals(const Code& code, const std::string& name, const std::vector<std::string>& address);
+// K-CTR-232: le case della persona, nei giorni della versione dentro il periodo del pacchetto, con un indirizzo diverso da quello che la
+// versione scrive sul lato della casa (via, e citta' uguale al comune o alla frazione); seen: c'e' gia' il "visto" (kzero indirizzo-visto).
+struct AddressDiff {
+    Code home;
+    bool seen = false;
+};
+std::vector<AddressDiff> file_address_differs(const Package& p, const Index& idx, const PersonCard& c, const PersonCardVersion& v);
+
 // --- Controlli (kzero controlla) -----------------------------------------------------------------------------------------------
 // K-CTR-214 (varianti 11-14), 230 (senza casa), 231 (casa da completare), 232 (indirizzo del file diverso), 233 (salita fuori casa senza
 // l'ok della famiglia), 234 (salita fuori casa senza il documento obbligatorio), 235 (regola della salita mancante), 236 (eccezione alla

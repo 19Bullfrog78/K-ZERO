@@ -786,6 +786,38 @@
           "al": {
             "$ref": "#/definitions/data"
           },
+          "accorciamenti": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "al_prima",
+                "data",
+                "riferimento",
+                "utente"
+              ],
+              "properties": {
+                "al_prima": {
+                  "$ref": "#/definitions/data",
+                  "description": "La fine di prima: l'accorciamento ha tolto i giorni dopo la fine nuova ('al'), mai quelli prima."
+                },
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha accorciato."
+                }
+              }
+            },
+            "description": "Versione 3 (K-033): gli accorciamenti (--fino-al), in ordine: si accorcia soltanto, mai si allunga; i giorni prima della fine nuova non cambiano."
+          },
           "data": {
             "$ref": "#/definitions/data",
             "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
@@ -1070,6 +1102,38 @@
             },
             "description": "Il documento della famiglia (testo e chi l'ha autorizzato) oppure 'nessuno': sempre scritto, cosi' chi non puo' leggere i dati particolari non sa nemmeno se c'e'. Per scendere fuori casa serve sempre; per salire, come dice il regolamento del contratto (salita_fuori_casa). Dato particolare; chi l'ha autorizzato e' personale, tra i legati.",
             "x-kzero-classe": "particolare"
+          },
+          "accorciamenti": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "al_prima",
+                "data",
+                "riferimento",
+                "utente"
+              ],
+              "properties": {
+                "al_prima": {
+                  "$ref": "#/definitions/data",
+                  "description": "La fine di prima: l'accorciamento ha tolto i giorni dopo la fine nuova ('al'), mai quelli prima."
+                },
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio)."
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha accorciato."
+                }
+              }
+            },
+            "description": "Versione 3 (K-033): gli accorciamenti (--fino-al), in ordine: si accorcia soltanto, mai si allunga; i giorni prima della fine nuova non cambiano."
           },
           "data": {
             "$ref": "#/definitions/data",

@@ -1916,9 +1916,10 @@ void check_person_cards(const Package& p, const Index& idx, std::vector<Problem>
     // K-CTR-210: stessa persona? (senza i nomi: solo i codici).
     for (const PersonPair& pp : person_pairs(p.transported, p.person_decisions))
         add(Check::PersonMaybeSame, pp.variant, pp.b->src, {text_param("persona", pp.a->code), text_param("altra", pp.b->code)});
-    // K-CTR-211: un'eccezione di consegna che finisce dentro il periodo (dopo torna la consegna di base).
+    // K-CTR-211: un'eccezione di consegna che finisce dentro il periodo (dopo torna la consegna di base). K-033: non quella accorciata a mano
+    // (--fino-al, la revoca dell'autonomia): la fine e' voluta, non c'e' niente da rinnovare.
     for (const DeliveryException& e : p.deliveries)
-        if (e.known && e.range.to >= periodo.from && e.range.to < periodo.to)
+        if (e.known && e.shortened.empty() && e.range.to >= periodo.from && e.range.to < periodo.to)
             add(Check::PersonDeliveryEnding, 0, e.src, {text_param("persona", e.person), date_param("fine", e.range.to)});
 }
 

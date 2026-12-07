@@ -26,12 +26,8 @@ HomeOfDay valore_di(const PersonHome& e) {
     return h;
 }
 
-// I giorni in comune tra due periodi con i loro giorni della settimana: il primo, se c'e'.
 std::optional<Day> primo_comune(const DateRange& a, const std::optional<Weekdays>& ga, const DateRange& b, const std::optional<Weekdays>& gb) {
-    const Day da = std::max(a.from, b.from), al = std::min(a.to, b.to);
-    for (Day d = da; d <= al && d < da + 7; ++d)
-        if (covers_weekday(ga, d) && covers_weekday(gb, d)) return d;
-    return std::nullopt;
+    return first_common_day(a, ga, b, gb);
 }
 
 int numero_pu(const Code& c) {
@@ -119,6 +115,51 @@ std::vector<HomeSpan> person_home_spans(const Package& p, const Code& person, Da
 }
 
 bool covers_weekday(const std::optional<Weekdays>& days, Day d) { return !days || days->has(weekday_of(d)); }
+
+std::optional<Day> first_common_day(const DateRange& a, const std::optional<Weekdays>& da, const DateRange& b, const std::optional<Weekdays>& db) {
+    const Day dal = std::max(a.from, b.from), al = std::min(a.to, b.to);
+    for (Day d = dal; d <= al && d < dal + 7; ++d)
+        if (covers_weekday(da, d) && covers_weekday(db, d)) return d;
+    return std::nullopt;
+}
+
+namespace {
+// Le parole di un testo normalizzato (lettere e cifre; un byte oltre l'ASCII conta come lettera).
+std::vector<std::string> parole(const std::string& normalizzato) {
+    std::vector<std::string> out;
+    std::string w;
+    for (char ch : normalizzato) {
+        const unsigned char x = static_cast<unsigned char>(ch);
+        if ((x >= 'A' && x <= 'Z') || (x >= 'a' && x <= 'z') || (x >= '0' && x <= '9') || x >= 0x80) {
+            w += static_cast<char>(x >= 'a' && x <= 'z' ? x - 'a' + 'A' : x);
+        } else if (!w.empty()) {
+            out.push_back(w);
+            w.clear();
+        }
+    }
+    if (!w.empty()) out.push_back(w);
+    return out;
+}
+int lettere(const std::string& w) {
+    int n = 0;
+    for (char ch : w) n += (ch >= '0' && ch <= '9') ? 0 : 1;
+    return n;
+}
+}  // namespace
+
+CodeReveals code_reveals(const Code& code, const std::string& name, const std::vector<std::string>& address) {
+    std::string unito;   // il codice senza separatori: "CASA-ROSSI-2" -> "CASAROSSI2"
+    for (const std::string& w : parole(normalize_name(code))) unito += w;
+    const auto dentro_il_codice = [&](const std::string& testo) {
+        for (const std::string& w : parole(normalize_name(testo)))
+            if (lettere(w) >= 3 && unito.find(w) != std::string::npos) return true;
+        return false;
+    };
+    if (!name.empty() && dentro_il_codice(name)) return CodeReveals::Name;
+    for (const std::string& a : address)
+        if (!a.empty() && dentro_il_codice(a)) return CodeReveals::Address;
+    return CodeReveals::No;
+}
 
 PointOfDay person_point_on(const Package& p, const Code& person, Direction direction, Day d) {
     const Code chi = person_now(p, person);
@@ -221,6 +262,31 @@ PointUse person_point_use(const Package& p, const Index& idx, const PersonPoint&
 
 // --- Controlli -------------------------------------------------------------------------------------------------------------------
 
+std::vector<AddressDiff> file_address_differs(const Package& p, const Index& idx, const PersonCard& c, const PersonCardVersion& v) {
+    std::vector<AddressDiff> out;
+    const PersonSide* s = lato_casa(v);
+    if (!s || !s->address || s->address->street.empty() || s->address->town.empty()) return out;
+    const DateRange periodo = p.manifest.period;
+    const DateRange r{std::max(v.valid.from, periodo.from), std::min(v.valid.to, periodo.to)};
+    if (r.from > r.to) return out;
+    std::set<Code> fatte;
+    for (const HomeSpan& h : person_home_spans(p, c.person, r)) {
+        if (h.home.state != HomeState::Home || !fatte.insert(h.home.home).second) continue;
+        const Place* l = idx.place(h.home.home);
+        if (!l || l->street.empty() || (l->municipality.empty() && l->hamlet.empty())) continue;
+        const std::string citta = normalize_name(s->address->town);
+        const bool uguale = normalize_name(s->address->street) == normalize_name(l->street) &&
+                            ((!l->municipality.empty() && citta == normalize_name(l->municipality)) ||
+                             (!l->hamlet.empty() && citta == normalize_name(l->hamlet)));
+        if (uguale) continue;
+        AddressDiff a;
+        a.home = h.home.home;
+        for (const AddressSeen& x : p.addresses_seen) a.seen = a.seen || (x.card == c.code && x.version == v.number && x.home == a.home);
+        out.push_back(a);
+    }
+    return out;
+}
+
 void check_person_homes(const Package& p, const Index& idx, std::vector<Problem>& out) {
     if (!p.has_person_cards) return;
     const auto add = [&](Check c, int variant, const Source& where, std::vector<Param> params) {
@@ -314,27 +380,10 @@ void check_person_homes(const Package& p, const Index& idx, std::vector<Problem>
     // K-CTR-232: l'indirizzo del file diverso da quello della casa (via, e citta' uguale al comune o alla frazione).
     for (const PersonCard& c : p.person_cards) {
         if (!persone.count(c.person)) continue;
-        for (const PersonCardVersion& v : c.versions) {
-            const PersonSide* s = lato_casa(v);
-            if (!s || !s->address || s->address->street.empty() || s->address->town.empty()) continue;
-            const DateRange r{std::max(v.valid.from, periodo.from), std::min(v.valid.to, periodo.to)};
-            std::set<Code> fatte;
-            for (const HomeSpan& h : person_home_spans(p, c.person, r)) {
-                if (h.home.state != HomeState::Home || !fatte.insert(h.home.home).second) continue;
-                const Place* l = idx.place(h.home.home);
-                if (!l || l->street.empty() || (l->municipality.empty() && l->hamlet.empty())) continue;
-                const std::string citta = normalize_name(s->address->town);
-                const bool uguale = normalize_name(s->address->street) == normalize_name(l->street) &&
-                                    ((!l->municipality.empty() && citta == normalize_name(l->municipality)) ||
-                                     (!l->hamlet.empty() && citta == normalize_name(l->hamlet)));
-                if (uguale) continue;
-                bool visto = false;
-                for (const AddressSeen& a : p.addresses_seen) visto = visto || (a.card == c.code && a.version == v.number && a.home == h.home.home);
-                if (!visto)
-                    add(Check::HomeAddressDiffers, 0, v.src,
-                        {text_param("scheda", c.code), number_param("versione", v.number), text_param("casa", h.home.home)});
-            }
-        }
+        for (const PersonCardVersion& v : c.versions)
+            for (const AddressDiff& a : file_address_differs(p, idx, c, v))
+                if (!a.seen)
+                    add(Check::HomeAddressDiffers, 0, v.src, {text_param("scheda", c.code), number_param("versione", v.number), text_param("casa", a.home)});
     }
     // K-CTR-233, 234, 235: la salita fuori casa (i punti all'andata).
     for (const PersonPoint& pt : p.person_points) {
