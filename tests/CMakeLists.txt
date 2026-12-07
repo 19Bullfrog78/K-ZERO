@@ -2449,11 +2449,12 @@ kzero_persone(persone_cambia_persona letto USCITA 0 FORMATO testo
               CONTIENE "Persona PT-000003 (Bianchi, Luca): nome cambiato."
                        "Avviso K-CTR-210: Le persone PT-000002 e PT-000003 hanno lo stesso nome"
               ARGOMENTI cambia-persona @PACCHETTO@ --persona PT-000003 ${K031_RIF} ${K031_TUTTI})
+# K-033, punto 0: il ritorno del mercoledi' (15:45 dentro la regola del centro, 15:30-16:00), non piu' un giorno senza l'orario del centro.
 kzero_persone(persone_orario letto USCITA 0 FORMATO testo
-              RIGHE "lunedi: confermato" "venerdi: 08:20"
-              CONTIENE "Scheda persona SP-000001, dal 2026-09-21 (i giorni prima non cambiano):"
-                       "  venerdi: orario del committente 09:00, orario della ditta cambiato 08:20."
-              ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-21 ${K031_RIF} --scrivi @PACCHETTO@)
+              RIGHE "lunedi: confermato" "mercoledi: 15:45"
+              CONTIENE "Scheda persona SP-000002, dal 2026-09-21 (i giorni prima non cambiano):"
+                       "  mercoledi: orario del committente 16:00, orario della ditta cambiato 15:45."
+              ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000002 --dal 2026-09-21 ${K031_RIF} --scrivi @PACCHETTO@)
 kzero_persone(persone_chi_fa letto USCITA 0 FORMATO json SCHEMA scheda_persona
               RIGHE "tutti: nostra"
               ARGOMENTI chi-fa-viaggio @PACCHETTO@ --scheda SP-000002 --dal 2026-09-21 ${K031_RIF} --formato json)
