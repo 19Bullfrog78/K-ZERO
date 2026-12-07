@@ -127,22 +127,26 @@ TEST(Finestre, IlLuogoCheContaEIlBordoDuro) {
     ASSERT_NE(a.institute, nullptr);
     EXPECT_EQ(a.institute->code, "SC-SOCIO");
     EXPECT_TRUE(a.center);
+    // Prima si controlla che ci sia, poi si legge: senza la regola (es. un sabotaggio) la prova fallisce, non si ferma.
     ASSERT_TRUE(a.hard);
-    EXPECT_EQ(*a.hard->from, ore("09:00"));
-    EXPECT_EQ(*a.hard->to, ore("16:30"));
+    EXPECT_EQ(a.hard->from, ore("09:00"));
+    EXPECT_EQ(a.hard->to, ore("16:30"));
     EXPECT_EQ(a.rule_kind, WindowRuleKind::Window);
-    EXPECT_EQ(*a.rule->from, ore("09:00"));
-    EXPECT_EQ(*a.rule->to, ore("09:30"));
+    ASSERT_TRUE(a.rule);
+    EXPECT_EQ(a.rule->from, ore("09:00"));
+    EXPECT_EQ(a.rule->to, ore("09:30"));
     ASSERT_TRUE(a.company);
-    EXPECT_EQ(*a.company->to, ore("09:20"));
+    EXPECT_EQ(a.company->to, ore("09:20"));
 
     const TripWindow r = finestra(p, "SP-000002", "2026-09-14");   // il ritorno: la partenza dal centro
     ASSERT_NE(r.institute, nullptr);
     EXPECT_EQ(r.institute->code, "SC-SOCIO");
     EXPECT_EQ(r.uncheckable, WindowUncheckable::None);
-    EXPECT_EQ(*r.rule->from, ore("16:00"));
-    EXPECT_EQ(*r.rule->to, ore("16:30"));
-    EXPECT_EQ(*r.company->from, ore("16:10"));
+    ASSERT_TRUE(r.rule);
+    EXPECT_EQ(r.rule->from, ore("16:00"));
+    EXPECT_EQ(r.rule->to, ore("16:30"));
+    ASSERT_TRUE(r.company);
+    EXPECT_EQ(r.company->from, ore("16:10"));
     EXPECT_EQ(ditta(p, "SP-000002", "2026-09-14", "16:35"), TimeVerdict::OutsideHard);
     EXPECT_EQ(ditta(p, "SP-000002", "2026-09-14", "16:05"), TimeVerdict::OutsideRule);   // dentro la regola, fuori dal bordo della ditta
     EXPECT_EQ(ditta(p, "SP-000002", "2026-09-14", "16:10"), TimeVerdict::Inside);
@@ -153,8 +157,9 @@ TEST(Finestre, IlLuogoCheContaEIlBordoDuro) {
     EXPECT_FALSE(s.hard);
     EXPECT_FALSE(s.company);
     EXPECT_EQ(s.rule_kind, WindowRuleKind::Waits);
-    EXPECT_EQ(*s.agreed->from, ore("07:35"));
-    EXPECT_EQ(*s.agreed->to, ore("07:55"));
+    ASSERT_TRUE(s.agreed);
+    EXPECT_EQ(s.agreed->from, ore("07:35"));
+    EXPECT_EQ(s.agreed->to, ore("07:55"));
     EXPECT_EQ(ditta(p, "SP-000007", "2026-09-14", "06:00"), TimeVerdict::OutsideRule);   // nessun bordo duro per le scuole
 
     EXPECT_EQ(finestra(p, "SP-000006", "2026-09-17").uncheckable, WindowUncheckable::NotInstitute);   // la palestra, non riconosciuta
@@ -213,7 +218,7 @@ TEST(Finestre, TerapieConLOrarioFisso) {
     EXPECT_FALSE(a.hard);
     EXPECT_EQ(a.appointment, ore("10:00"));
     ASSERT_TRUE(a.company);
-    EXPECT_EQ(*a.company->to, ore("09:55"));
+    EXPECT_EQ(a.company->to, ore("09:55"));
     EXPECT_EQ(ditta(p, "SP-000004", "2026-09-15", "10:05"), TimeVerdict::OutsideRule);
     EXPECT_EQ(ditta(p, "SP-000004", "2026-09-15", "10:00"), TimeVerdict::OutsideRule);   // l'anticipo della ditta
     EXPECT_EQ(ditta(p, "SP-000004", "2026-09-15", "09:55"), TimeVerdict::Inside);
