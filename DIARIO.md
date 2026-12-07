@@ -1219,7 +1219,35 @@
   resoconto per l'arbitro); fuzzing: i 50 bersagli per 20 secondi, nessun guasto, poi 5 minuti ciascuno su persone-campi (1.860.220 casi),
   schede_persona.json, scuole.json, aziende.json e regolamenti.json (da 4.028 a 5.580 casi): nessun guasto. Le uscite "Mostrami" rifatte con
   il programma finale (file a parte per l'arbitro).
+- 2026-12-07 - K-033 punto 0 (prove e un guasto, proposta "K-033: casa e punto della persona"). Prima del codice le domande e le
+  proposte per l'arbitro sui punti 1-3 (K-033-domande-per-l-arbitro.md, consegnato come file); il codice dei punti 1-3 aspetta le
+  risposte. **Le prove che mancavano al K-032**, in tests/test_finestre.cpp: (1) la deroga di una scheda non ammette l'orario di un'altra
+  scheda dello stesso centro, nello stesso giorno e verso; (2) `arrivo_entro` dentro la regola e l'attesa concordata piu' stretta della
+  regola: un orario tra l'accordo e la regola e' fuori dalla regola, all'andata e al ritorno, anche dentro il bordo della ditta; (3)
+  l'orario autorizzato di ripresa vale solo al ritorno, quello di arrivo solo all'andata; (4) scuola: un ritorno prima della fine delle
+  lezioni e' fuori dalla regola (con l'attesa concordata e con quella del regolamento); (5) il bordo della ditta piu' largo solo al ritorno
+  e' K-CTR-223; (6) una sospensione per luogo che comincia in un giorno chiuso e continua in giorni aperti non da' K-CTR-227; (7) senza i
+  dati particolari l'elenco con --data non dice mai "senza una deroga" (ne' "coperto"), in testo e in JSON; (8) una deroga con "alle"
+  oltre la chiusura del centro si rifiuta (K-ERR-070). Il programma non cambia per queste otto: passano sul codice del K-032. (9) La prova
+  `persone_orario` e la prova interna `OrarioEChiFaSceltiAMano` non dipendono piu' dal venerdi' senza orario del centro del demo: usano
+  il ritorno del mercoledi' (15:45, dentro la regola 15:30-16:00). **Il guasto del K-031** (10): `person_delivery_on` non guardava il
+  luogo, quindi `kzero schede-persona --data` diceva "eccezione" su ogni viaggio di quel verso. Ora l'eccezione vale solo dove la persona
+  scende: all'andata il centro (un'eccezione con quel luogo), al ritorno la casa (un'eccezione "a casa"); un'eccezione al centro scritta
+  per il ritorno, o "a casa" per l'andata, non vale mai e la consegna resta "a un responsabile" (il lato prudente). Prova nuova
+  `LEccezioneValeSoloDoveLaPersonaScende` in tests/test_schede_persona.cpp; docs/formato-dati.md lo diceva gia' ("solo per il luogo
+  dell'eccezione"), ora dice anche qual e' il luogo. Sabotaggi, ognuno ricompilato e provato da solo, tutti presi
+  dalla prova giusta: 14 (l'1, il 3, il 4, il 5, il 6, l'8 e il 10 una volta; il 2 in tre modi: `arrivo_entro`, l'attesa all'andata,
+  l'attesa al ritorno; il 7 in due: il testo e il JSON; il 9 in due: la scelta che vale prima del suo dal, nel nucleo, e l'orario
+  cambiato registrato male, sul programma). Due sabotaggi al primo giro non si erano costruiti (un parametro rimasto senza uso, che il
+  compilatore tratta come errore) e uno girava con un filtro che non trovava la prova (`persone_orario` invece di
+  `programma.persone_orario`): rifatti, presi. Una prova scritta male al primo giro (gli orari autorizzati con i tipi scambiati: l'andata
+  prende l'arrivo delle 15:50, non nessun orario) corretta nella prova, il programma era giusto. Verifiche: gcc con gli avvisi come errori,
+  nessun avviso, 1515 prove su 1515 (comprese le 242 degli schemi e le 16 del deposito). Sanitizer e fuzzing: nel controllo GitHub
+  della proposta.
 ## Bug e limiti noti
+- (K-033 punto 0) Le eccezioni alla consegna gia' scritte per un luogo dove la persona non scende (all'andata "a casa", al ritorno il centro)
+  dopo la correzione non valgono piu' (la consegna e' a un responsabile), e oggi nessun avviso lo dice: l'avviso e' proposto per il punto 3
+  del K-033 (K-CTR-236). `kzero consegna-persona` le accetta ancora finche' non arrivano le regole del punto 2.
 - (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo
   periodo (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una
   sospensione (es. la chiusura del centro) non le toglie; dal K-032 c'e' il calendario (riga sotto), il legame con i giri e' del K-034.

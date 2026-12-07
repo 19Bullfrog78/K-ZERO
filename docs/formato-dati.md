@@ -2197,7 +2197,9 @@ codici.
 
 **Per il calcolo di dopo** (K-032 e seguenti, scritto qui come regola): una discesa si pianifica **sempre con la consegna a un responsabile**
 (alla porta di casa o al centro), tranne nei giorni di un'eccezione alla consegna valida (dal-al compresi), solo per la persona, il verso e il
-luogo dell'eccezione (la casa, o il luogo scritto); fuori da quei giorni torna la consegna a un responsabile. Nei giorni di una sospensione
+luogo dell'eccezione (la casa, o il luogo scritto), e solo se e' il luogo dove la persona scende quel giorno: l'arrivo della versione, cioe'
+all'andata il centro o la scuola (un'eccezione con quel luogo) e al ritorno la casa (un'eccezione "a casa"). Un'eccezione scritta per un altro
+luogo (es. "a casa" all'andata) non vale mai (K-033, punto 0); fuori da quei giorni torna la consegna a un responsabile. Nei giorni di una sospensione
 (della scheda, della persona o di un suo luogo) il viaggio non si fa. L'orario da usare e' quello della ditta quando c'e' una scelta
 (confermato o cambiato), altrimenti quello del committente, provvisorio; chi fa il viaggio e' la scelta a mano, altrimenti la regola scritta
 nella versione; solo i viaggi della nostra ditta entrano nei nostri conti.
