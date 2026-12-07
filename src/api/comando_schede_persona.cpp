@@ -2197,7 +2197,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
         if (!v.particolari) {
             x.consegna = "riservata";
         } else {
-            x.consegna = kzero::person_delivery_on(p, c.person, x.t->version->content.direction, *giorno) ? "eccezione" : "responsabile";
+            x.consegna = kzero::person_delivery_on(p, c.person, *x.t->version, *giorno) ? "eccezione" : "responsabile";
         }
         if (x.t->runs() && x.t->who.who != kzero::TripWho::Other) {
             x.della_ditta = x.t->state != kzero::PersonTimeState::Provisional && x.t->company_time;

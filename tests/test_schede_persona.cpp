@@ -471,17 +471,20 @@ TEST(SchedePersona, SchedaScrittaAManoCambiataETolta) {
     EXPECT_EQ(e.versions[0].valid.to, g("2027-06-30"));
 }
 
-// L'orario della ditta e chi fa il viaggio, per giorno della settimana da un giorno; i giorni prima restano. Sabotaggio: la scelta che vale
-// anche prima del suo dal.
+// L'orario della ditta e chi fa il viaggio, per giorno della settimana da un giorno; i giorni prima restano. Dal K-033 (punto 0) l'orario
+// cambiato e' dentro la regola del centro in un giorno con l'orario (il ritorno del mercoledi', 15:45 nella regola 15:30-16:00): la prova non
+// dipende piu' da un giorno senza l'orario del centro del demo. Sabotaggio: la scelta che vale anche prima del suo dal.
 TEST(SchedePersona, OrarioEChiFaSceltiAMano) {
     const PacchettoInMemoria m = letto();
-    const PacchettoInMemoria a = passo(m, "orario-persona", su_scheda("SP-000001", "2026-09-21"), {"lunedi: confermato", "martedi: confermato", "mercoledi: confermato", "giovedi: confermato", "venerdi: 08:20"}).m;
+    const PacchettoInMemoria a = passo(m, "orario-persona", su_scheda("SP-000002", "2026-09-21"), {"lunedi: confermato", "mercoledi: 15:45"}).m;
     const Package p = pacchetto(a);
-    const PersonCard& c = scheda(p, "SP-000001");
+    const PersonCard& c = scheda(p, "SP-000002");
     EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-14"))->state, PersonTimeState::Provisional);
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-16"))->state, PersonTimeState::Provisional);   // il mercoledi' prima del dal
     EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-21"))->state, PersonTimeState::Confirmed);
-    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-25"))->state, PersonTimeState::Changed);
-    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-25"))->company_time, ore("08:20"));
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-22"))->state, PersonTimeState::Provisional);   // martedi': nessuna scelta
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-23"))->state, PersonTimeState::Changed);
+    EXPECT_EQ(person_trip(p, Index(p), c, g("2026-09-23"))->company_time, ore("15:45"));
     // Un giorno senza viaggi, la nostra ditta scritta come "ditta": errori, niente cambia.
     EXPECT_TRUE(contiene(errore([&] { passo(m, "orario-persona", su_scheda("SP-000001", "2026-09-21"), {"sabato: confermato"}); }), "K-ERR-067"));
     EXPECT_TRUE(contiene(errore([&] { passo(m, "chi-fa-viaggio", su_scheda("SP-000002", "2026-09-21"), {"lunedi: ditta ALFA"}); }), "K-ERR-067"));
@@ -516,14 +519,69 @@ TEST(SchedePersona, SospensioniEConsegne) {
     c.al = day_from_text("2026-12-22");
     const Package q = pacchetto(
         passo(a, "consegna-persona", c, {"verso: ritorno", "luogo: casa", "documento: modulo di prova", "autorizzata da: genitore di prova"}).m);
-    EXPECT_NE(person_delivery_on(q, "PT-000001", Direction::Return, g("2026-12-22")), nullptr);
-    EXPECT_EQ(person_delivery_on(q, "PT-000001", Direction::Return, g("2026-12-23")), nullptr);
-    EXPECT_EQ(person_delivery_on(q, "PT-000001", Direction::Outbound, g("2026-12-22")), nullptr);
+    const PersonCardVersion& ritorno = scheda(q, "SP-000002").versions.at(0);
+    const PersonCardVersion& andata = scheda(q, "SP-000001").versions.at(0);
+    EXPECT_NE(person_delivery_on(q, "PT-000001", ritorno, g("2026-12-22")), nullptr);
+    EXPECT_EQ(person_delivery_on(q, "PT-000001", ritorno, g("2026-12-23")), nullptr);
+    EXPECT_EQ(person_delivery_on(q, "PT-000001", andata, g("2026-12-22")), nullptr);
     // Senza documento, o senza chi l'ha autorizzata: no.
     EXPECT_TRUE(contiene(errore([&] { passo(a, "consegna-persona", c, {"verso: ritorno", "luogo: casa", "autorizzata da: genitore di prova"}); }),
                          "K-ERR-069"));
     EXPECT_TRUE(contiene(errore([&] { passo(a, "consegna-persona", c, {"verso: ritorno", "luogo: casa", "documento: modulo di prova"}); }),
                          "K-ERR-069"));
+}
+
+// K-033, punto 0 (un guasto del K-031): l'eccezione alla consegna vale solo nel luogo dove la persona scende quel giorno, cioe' l'arrivo della
+// versione: all'andata il centro (un'eccezione con quel luogo), al ritorno la casa (un'eccezione "a casa"). Un'eccezione al centro scritta per
+// il ritorno, o "a casa" per l'andata, non vale mai, e nell'elenco con --data la consegna resta "a un responsabile". Sabotaggio: l'eccezione
+// confrontata senza il luogo (valeva su ogni viaggio del suo verso).
+TEST(SchedePersona, LEccezioneValeSoloDoveLaPersonaScende) {
+    const PacchettoInMemoria m = letto();
+    Parametri c = par("modulo firmato (prova)", "2026-09-12");
+    c.persona = "PT-000001";
+    c.dal = day_from_text("2026-09-14");
+    c.al = day_from_text("2026-12-22");
+    const auto con = [&](const char* verso, const char* luogo) {
+        return passo(m, "consegna-persona", c,
+                     {std::string("verso: ") + verso, std::string("luogo: ") + luogo, "documento: modulo di prova", "autorizzata da: genitore di prova"})
+            .m;
+    };
+    const Day mercoledi = g("2026-09-16");
+    const auto vale = [&](const PacchettoInMemoria& x, const char* codice) {
+        const Package p = pacchetto(x);
+        const PersonCard& s = scheda(p, codice);
+        const PersonCardVersion* v = person_version_on(s, mercoledi);
+        if (!v) throw std::logic_error("nessuna versione quel giorno");
+        return person_delivery_on(p, s.person, *v, mercoledi) != nullptr;
+    };
+    const auto consegna = [&](const PacchettoInMemoria& x, const char* codice) {
+        Parametri p = par("", "2026-09-12");
+        p.argomenti = {"(in memoria)"};
+        p.scheda = codice;
+        p.data = mercoledi;
+        p.includi_dati_personali = true;
+        p.includi_dati_particolari = true;
+        accesso::LetturaPerComando lc;
+        lc.lettura = lettura(x);
+        lc.visibilita = Visibilita{true, true};
+        return schede_persona_su(*trova_comando("schede-persona"), p, std::move(lc)).uscita;
+    };
+    // Al ritorno la persona scende a casa (SP-000002): vale "a casa", non il centro.
+    const PacchettoInMemoria casa = con("ritorno", "casa"), centro_al_ritorno = con("ritorno", "L-CENTRO");
+    EXPECT_TRUE(vale(casa, "SP-000002"));
+    EXPECT_FALSE(vale(casa, "SP-000001"));   // un altro verso
+    EXPECT_FALSE(vale(centro_al_ritorno, "SP-000002"));
+    // All'andata la persona scende al centro (SP-000001): vale il centro, non "a casa".
+    const PacchettoInMemoria centro = con("andata", "L-CENTRO"), casa_all_andata = con("andata", "casa");
+    EXPECT_TRUE(vale(centro, "SP-000001"));
+    EXPECT_FALSE(vale(casa_all_andata, "SP-000001"));
+    EXPECT_FALSE(vale(con("andata", "L-MEDIE"), "SP-000001"));   // un altro luogo, dove la persona non scende
+    // L'elenco con --data: l'eccezione solo sul viaggio dove vale.
+    EXPECT_TRUE(contiene(consegna(centro, "SP-000001"), "consegna con l'eccezione scritta")) << consegna(centro, "SP-000001");
+    EXPECT_TRUE(contiene(consegna(centro_al_ritorno, "SP-000002"), "consegna a un responsabile")) << consegna(centro_al_ritorno, "SP-000002");
+    EXPECT_FALSE(contiene(consegna(centro_al_ritorno, "SP-000002"), "eccezione scritta")) << consegna(centro_al_ritorno, "SP-000002");
+    EXPECT_TRUE(contiene(consegna(casa_all_andata, "SP-000001"), "consegna a un responsabile")) << consegna(casa_all_andata, "SP-000001");
+    EXPECT_TRUE(contiene(consegna(casa, "SP-000002"), "consegna con l'eccezione scritta")) << consegna(casa, "SP-000002");
 }
 
 // Stessa persona solo quando una persona lo dice: unite (le schede passano, il codice resta) o diverse (l'avviso non torna). Sabotaggio:

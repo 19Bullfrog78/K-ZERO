@@ -238,8 +238,10 @@ std::optional<PersonTripDay> person_trip(const Package& p, const Index& idx, con
 const PersonCardVersion* person_version_on(const PersonCard& c, Day d);
 // La sospensione che vale quel giorno per la scheda (per la scheda, la sua persona o un luogo della versione).
 const PersonSuspension* person_suspension_on(const Package& p, const PersonCard& c, const PersonCardVersion& v, Day d);
-// L'eccezione di consegna che vale quel giorno per la persona e il verso (nullptr: la consegna di base, a un responsabile).
-const DeliveryException* person_delivery_on(const Package& p, const Code& person, Direction dir, Day d);
+// L'eccezione di consegna che vale quel giorno per la persona, nel verso della versione e nel luogo dove la persona scende: l'arrivo della
+// versione (all'andata il centro o la scuola, un'eccezione con quel luogo; al ritorno la casa, un'eccezione "a casa"). nullptr: la consegna di
+// base, a un responsabile. Un'eccezione scritta per un altro luogo non vale mai (K-033, punto 0), nemmeno con un arrivo non riconosciuto.
+const DeliveryException* person_delivery_on(const Package& p, const Code& person, const PersonCardVersion& v, Day d);
 
 // --- I valori dall'ingresso standard ----------------------------------------------------------------------------------------
 // Una riga per valore, "campo: valore" (docs/formato-dati.md, "Schede persona"); le righe arrivano gia' pulite e nei limiti (l'API).

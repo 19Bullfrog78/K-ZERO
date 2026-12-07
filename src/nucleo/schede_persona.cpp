@@ -1202,10 +1202,15 @@ const PersonSuspension* person_suspension_on(const Package& p, const PersonCard&
     return nullptr;
 }
 
-const DeliveryException* person_delivery_on(const Package& p, const Code& person, Direction dir, Day d) {
+const DeliveryException* person_delivery_on(const Package& p, const Code& person, const PersonCardVersion& v, Day d) {
     const Code chi = person_now(p, person);
-    for (const DeliveryException& e : p.deliveries)
-        if (e.known && e.direction == dir && dentro(e.range, d) && person_now(p, e.person) == chi) return &e;
+    const PersonSide& scende = v.content.arrival;   // dove la persona scende: il centro all'andata, la casa al ritorno
+    for (const DeliveryException& e : p.deliveries) {
+        if (!e.known || e.direction != v.content.direction || !dentro(e.range, d) || person_now(p, e.person) != chi) continue;
+        const bool stesso_luogo = e.home ? scende.kind == PersonSideKind::Home
+                                         : scende.kind == PersonSideKind::Place && scende.place == e.place;
+        if (stesso_luogo) return &e;
+    }
     return nullptr;
 }
 
