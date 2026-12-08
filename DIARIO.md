@@ -1317,7 +1317,9 @@
   o che ha un altro luogo) non aveva una prova; aggiunta (la prima versione della prova usava un punto con lo stesso luogo, che la variante
   giustamente non segnala: corretta nella prova). Uno non si era costruito (una variabile rimasta senza uso, che il compilatore tratta come
   errore): rifatto, preso. **Verifiche**: gcc con gli avvisi come errori, nessun avviso, 1629 prove su 1629 (comprese le 249 degli schemi e le 16 del
-  deposito). Sanitizer e fuzzing: nel controllo GitHub della proposta. Le domande e le proposte per i punti 1-3 sono nel file
+  deposito). Con clang (sanitizer) la prima costruzione si e' fermata: la ricerca degli usi del luogo catturava in una funzione il nome di
+  un legame strutturato, che in C++17 non si puo' (gcc lo lasciava passare): corretto con nomi veri, niente cambia nel risultato.
+  Sanitizer e fuzzing: nel controllo GitHub della proposta. Le domande e le proposte per i punti 1-3 sono nel file
   K-034-domande-per-l-arbitro.md (consegnato al supervisore): nessun codice dei punti 1-3 prima delle risposte.
 ## Bug e limiti noti
 - (K-033 punto 0) Le eccezioni alla consegna gia' scritte per un luogo dove la persona non scende (all'andata "a casa", al ritorno il centro)
