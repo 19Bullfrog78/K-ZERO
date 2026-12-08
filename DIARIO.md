@@ -1291,6 +1291,34 @@
   schemi e le 16 del deposito). Sanitizer (clang, AddressSanitizer e UndefinedBehaviorSanitizer, avvisi come errori): le 192 prove del
   K-031, K-032 e K-033 verdi. Fuzzing: `persone-campi`, `pacchetto-schede_persona.json`, `pacchetto-luoghi.json` e
   `pacchetto-regolamenti.json` 300 secondi ciascuno, poi i 50 bersagli 20 secondi ciascuno: nessun guasto.
+- 2026-12-08 - K-034 punto 0 (programma, proposta "K-034: legame persona e scheda servizio"). **E1** (riservatezza, trovato dall'arbitro):
+  `kzero punto-persona --punto PU --togli` lasciava in `luoghi.json` il luogo privato creato per il punto, non piu' legato: con il porta a
+  porta sensibile spento il suo indirizzo si vedeva con i soli dati personali. Ora il comando cerca il codice del luogo in tutti i file del
+  pacchetto: nessuno lo usa = il luogo se ne va (anche il suo indirizzo dalla cassaforte); qualcuno lo usa = resta solo se resta legato,
+  altrimenti rifiuto K-ERR-073 con chi lo usa, niente cambia (src/api/comando_schede_persona.cpp, `usi_del_luogo` e
+  `luogo_del_punto_tolto`). Uscita `scheda_persona` 4 (`luogo.tolto`; la 3 tra le ritirate). Prove con il porta a porta sensibile spento: 3
+  interne (tolto, resta legato perche' e' il punto di un'altra persona, rifiuto per una consegna e per un passeggero di un servizio; con il
+  porta a porta sensibile acceso lo stesso togli e' accettato), `Unione.LuogoDelPuntoToltoNellaCassaforte` (nessuna voce del luogo tolto; le
+  voci legate del luogo che resta) e 3 sul programma (`punto_togli_luogo_usato`, `punto_togli_luogo_legato`, `punto_togli_json`, sulla copia
+  nuova "e1" di tests/programma/prepara_k033.cmake). **Prove mancanti del K-033** (il programma era giusto), in tests/test_casa_punto.cpp:
+  persone unite con case diverse e un'eccezione "a casa" (consegna a un responsabile), la casa di una voce sostituita resta legata,
+  K-CTR-237 variante 1, K-CTR-214 varianti 11 ... 14 su file scritti a mano (la 13 e la 14 con le loro due cause), la stessa via in un altro
+  comune (K-CTR-232), coordinate senza civico (niente K-CTR-231), un codice con il nome del luogo (rifiutato), due eccezioni nello stesso
+  luogo in giorni diversi. **Prove mancanti del K-030**, in tests/test_schede_ditta.cpp: W1 (due versioni nuove del committente una dopo
+  l'altra: due avvisi K-CTR-201), W2 (un buco e poi tanti giorni: due avvisi, non uno per giorno), W3 (due schede della ditta attaccate:
+  due avvisi). **Sabotaggi**, ognuno ricompilato e provato da solo: 22, tutti presi, ognuno dalla sua prova: E1 (luogo non tolto; tolto anche se usato; `--togli` accettato con il
+  luogo senza legame; il legame che resta non guardato: rifiuto sempre), K-033 (l'eccezione "a casa" che vale con la casa da decidere; solo
+  le voci non sostituite legano la casa; K-CTR-237 variante 1 mai data; K-CTR-214 variante 11, 12, 13 per il punto, 13 per l'eccezione
+  legata, 13 solo per il punto che non c'e', 14 per la correzione, 14 per il "visto", ognuna mai data; K-CTR-232 con la sola via; K-CTR-231
+  variante 0 senza guardare le coordinate; il nome del luogo non guardato nel codice nuovo; la sovrapposizione delle eccezioni senza i
+  giorni), K-030 (la versione del committente tolta dalla chiave di `CardCounting::conflicts`; la mappa dell'ultimo avviso non aggiornata
+  quando nasce un avviso nuovo con una chiave gia' vista; la scheda della ditta tolta dalla chiave: ognuno preso solo dalla sua prova, Z2
+  resta verde). Al primo giro uno non era preso: la seconda causa della variante 13 di K-CTR-214 (l'eccezione legata a un punto che non c'e'
+  o che ha un altro luogo) non aveva una prova; aggiunta (la prima versione della prova usava un punto con lo stesso luogo, che la variante
+  giustamente non segnala: corretta nella prova). Uno non si era costruito (una variabile rimasta senza uso, che il compilatore tratta come
+  errore): rifatto, preso. **Verifiche**: gcc con gli avvisi come errori, nessun avviso, 1629 prove su 1629 (comprese le 249 degli schemi e le 16 del
+  deposito). Sanitizer e fuzzing: nel controllo GitHub della proposta. Le domande e le proposte per i punti 1-3 sono nel file
+  K-034-domande-per-l-arbitro.md (consegnato al supervisore): nessun codice dei punti 1-3 prima delle risposte.
 ## Bug e limiti noti
 - (K-033 punto 0) Le eccezioni alla consegna gia' scritte per un luogo dove la persona non scende (all'andata "a casa", al ritorno il centro)
   dopo la correzione non valgono piu' (la consegna e' a un responsabile): dal K-033 lo dice l'avviso K-CTR-236 (variante 0), e
