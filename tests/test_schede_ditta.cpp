@@ -74,15 +74,15 @@ std::vector<std::string> controlla(const PacchettoInMemoria& m, Check solo) {
     return messaggi(l, check_package(l.pacchetto), solo);
 }
 
-// Una versione nuova della 4000911/1 letta dopo (Lagobello 9 invece di 10), che vale dal giorno "dal", come kzero leggi-schede (con le
-// sospensioni dei conti rifatte).
-PacchettoInMemoria con_la_versione_nuova(const PacchettoInMemoria& m, const char* presa, const char* dal) {
+// Una versione nuova della 4000911/1 letta dopo (Lagobello 9 invece di 10, o il numero "lagobello"), che vale dal giorno "dal", come kzero
+// leggi-schede (con le sospensioni dei conti rifatte). Il totale e chi scende alla 2a scuola seguono Lagobello.
+PacchettoInMemoria con_la_versione_nuova(const PacchettoInMemoria& m, const char* presa, const char* dal, int lagobello = 9) {
     prove::schede::Fogli f = fogli_k028();
     for (auto& x : f.schede)
-        if (x.at(0) == "4000911 / 1") x.at(13) = "#34";
+        if (x.at(0) == "4000911 / 1") x.at(13) = "#" + std::to_string(25 + lagobello);
     for (auto& x : f.fermate) {
-        if (x.at(0) == "4000911 / 1" && x.at(1) == "07:22") x.at(4) = "#9";
-        if (x.at(0) == "4000911 / 1" && x.at(1) == "07:35") x.at(5) = "#15";
+        if (x.at(0) == "4000911 / 1" && x.at(1) == "07:22") x.at(4) = "#" + std::to_string(lagobello);
+        if (x.at(0) == "4000911 / 1" && x.at(1) == "07:35") x.at(5) = "#" + std::to_string(6 + lagobello);
     }
     const Lettura l = punti::lettura(m);
     const Index idx(l.pacchetto);
@@ -824,4 +824,96 @@ TEST(SchedeDitta, RiepilogoUtentiSottoLaLoroFermata) {
         << t;
     EXPECT_EQ(fermate_con(t, "LILLA NINO,"), (std::vector<int>{1, 2})) << t;
     EXPECT_EQ(fermate_con(t, "PERLA GINO,"), (std::vector<int>{1, 4})) << t;
+}
+
+// --- Prove mancanti del K-030 (K-034, punto 0c) ----------------------------------------------------------------------------------
+// L'unione dei giorni degli avvisi K-CTR-201 (CardCounting::conflicts): un giorno si unisce all'avviso con la stessa chiave (variante, scheda
+// della ditta, scheda del committente, versione, altra scheda) il cui periodo finisce il giorno prima; la mappa tiene, per ogni chiave, l'avviso
+// piu' recente. Il programma era giusto, ma nessuna prova se ne sarebbe accorta se si rompeva: ognuna dice il suo sabotaggio.
+
+namespace {
+
+// Il legame tolto da un giorno (la scheda della ditta e' accettata: --dal).
+PacchettoInMemoria legame_tolto(const PacchettoInMemoria& m, const char* ditta, const char* dal) {
+    Parametri q = par("fine del legame (prova)", "2026-11-22");
+    q.scheda = ditta;
+    q.committente = "SCH-4000911-1";
+    q.togli = true;
+    q.dal = g(dal);
+    return passo(m, "lega-scheda-ditta", q).m;
+}
+// I periodi degli avvisi K-CTR-201 come li dice conflicts(): variante, scheda della ditta, versione del committente, dal e al.
+std::vector<std::string> periodi_da_decidere(const PacchettoInMemoria& m) {
+    const Package p = punti::lettura(m).pacchetto;
+    std::vector<std::string> out;
+    for (const CardConflict& c : CardCounting(p).conflicts())
+        out.push_back("v" + std::to_string(c.variant) + " " + c.company->code + " versione " + std::to_string(c.client_version->number) + " " +
+                      text_from_day(c.range.from) + " " + text_from_day(c.range.to));
+    return out;
+}
+
+}  // namespace
+
+// W1: due versioni nuove della scheda del committente, una dopo l'altra (la 2 dal 26, la 3 dal 30), che nessuna scelta conosceva: due avvisi
+// K-CTR-201 v0, uno per versione, anche se i periodi sono attaccati; mai uno solo con la versione 2 fino alla fine. Sabotaggio: in
+// CardCounting::conflicts la versione del committente tolta dalla chiave.
+TEST(SchedeDitta, W1DueVersioniNuoveUnaDopoLAltraDueAvvisi) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "mandata", "2026-11-21");
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    m = con_la_versione_nuova(m, "2026-11-24", "2026-11-26");
+    m = con_la_versione_nuova(m, "2026-11-27", "2026-11-30", 8);
+    const Package p = punti::lettura(m).pacchetto;
+    ASSERT_EQ(scheda(p, "SCH-4000911-1").versions.size(), 3u);
+    EXPECT_EQ(versione(p, "SCH-4000911-1", 2).valid.to, g("2026-11-29"));
+    EXPECT_EQ(periodi_da_decidere(m), (std::vector<std::string>{"v0 SD-000001 versione 2 2026-11-26 2026-11-29",
+                                                                "v0 SD-000001 versione 3 2026-11-30 2027-06-12"}));
+    const std::vector<std::string> v = controlla(m, Check::CompanyCardsToDecide);
+    ASSERT_EQ(v.size(), 2u) << ::testing::PrintToString(v);
+    EXPECT_NE(v[0].find("ma la versione 2 di SCH-4000911-1, che nessuna scelta conosceva (letta dopo), vale anche dal 2026-11-26 al 2026-11-29"),
+              std::string::npos)
+        << v[0];
+    EXPECT_NE(v[1].find("ma la versione 3 di SCH-4000911-1, che nessuna scelta conosceva (letta dopo), vale anche dal 2026-11-30 al 2027-06-12"),
+              std::string::npos)
+        << v[1];
+}
+
+// W2: i giorni dell'avviso, un buco, poi tanti giorni di fila: il legame tolto dal 25 e scritto di nuovo dal 27 (quando la versione 2 non
+// c'era ancora), poi la versione 2 dal 23: K-CTR-201 v0 il 23 e il 24, niente il 25 e il 26 (nessun legame), di nuovo dal 27. Due avvisi in
+// tutto, mai tre o piu'. Sabotaggio: in CardCounting::conflicts la mappa dell'ultimo avviso non aggiornata quando nasce un avviso nuovo con una
+// chiave gia' vista (ultimo.emplace al posto di ultimo[k] =).
+TEST(SchedeDitta, W2UnBucoPoiGiorniDiFilaDueAvvisi) {
+    PacchettoInMemoria m = stato(con_la_copia(base(), true), "SD-000001", "accettata", "2026-11-20", "2026-11-23");
+    m = legame_tolto(m, "SD-000001", "2026-11-25");
+    m = legata(m, "SD-000001", "SCH-4000911-1", "2026-11-27");
+    m = con_la_versione_nuova(m, "2026-11-22", "2026-11-23");
+    const Package p = punti::lettura(m).pacchetto;
+    for (const char* d : {"2026-11-23", "2026-11-24", "2026-11-27", "2026-11-30"}) EXPECT_FALSE(conta(p, "SCH-4000911-1", 2, d)) << d;
+    for (const char* d : {"2026-11-25", "2026-11-26"}) EXPECT_TRUE(conta(p, "SCH-4000911-1", 2, d)) << d;
+    EXPECT_EQ(periodi_da_decidere(m), (std::vector<std::string>{"v0 SD-000001 versione 2 2026-11-23 2026-11-24",
+                                                                "v0 SD-000001 versione 2 2026-11-27 2027-06-12"}));
+    const std::vector<std::string> v = controlla(m, Check::CompanyCardsToDecide);
+    ASSERT_EQ(v.size(), 2u) << ::testing::PrintToString(std::vector<std::string>(v.begin(), v.begin() + std::min<std::size_t>(v.size(), 4)));
+    EXPECT_NE(v[0].find("vale anche dal 2026-11-23 al 2026-11-24: conta SD-000001"), std::string::npos) << v[0];
+    EXPECT_NE(v[1].find("vale anche dal 2026-11-27 al 2027-06-12: conta SD-000001"), std::string::npos) << v[1];
+}
+
+// W3: due schede della ditta sulla stessa scheda del committente, con la stessa variante, in periodi attaccati: SD-000001 ne prende il posto
+// fino al 26 (legame tolto dal 27), SD-000002 dal 27; la versione 2 dal 25, che nessuna scelta conosceva: K-CTR-201 v0 per SD-000001 il 25 e il
+// 26 e per SD-000002 dal 27. Due avvisi, mai uno solo con SD-000001 fino alla fine. Sabotaggio: in CardCounting::conflicts la scheda della ditta
+// tolta dalla chiave.
+TEST(SchedeDitta, W3DueSchedeDellaDittaAttaccateDueAvvisi) {
+    PacchettoInMemoria m = con_la_seconda_copia(con_la_copia(base(), true));
+    m = legata(m, "SD-000002", "SCH-4000911-1");
+    m = stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    m = stato(m, "SD-000002", "accettata", "2026-11-24", "2026-11-25");
+    m = legame_tolto(m, "SD-000001", "2026-11-27");
+    m = con_la_versione_nuova(m, "2026-11-24", "2026-11-25");
+    EXPECT_EQ(periodi_da_decidere(m), (std::vector<std::string>{"v0 SD-000001 versione 2 2026-11-25 2026-11-26",
+                                                                "v0 SD-000002 versione 2 2026-11-27 2027-06-12"}));
+    const std::vector<std::string> v = controlla(m, Check::CompanyCardsToDecide);
+    ASSERT_EQ(v.size(), 2u) << ::testing::PrintToString(v);
+    EXPECT_EQ(v[0].rfind("K-CTR-201 v0: La scheda della ditta SD-000001 prende il posto della scheda del committente SCH-4000911-1", 0), 0u) << v[0];
+    EXPECT_NE(v[0].find("vale anche dal 2026-11-25 al 2026-11-26: conta SD-000001"), std::string::npos) << v[0];
+    EXPECT_EQ(v[1].rfind("K-CTR-201 v0: La scheda della ditta SD-000002 prende il posto della scheda del committente SCH-4000911-1", 0), 0u) << v[1];
+    EXPECT_NE(v[1].find("vale anche dal 2026-11-27 al 2027-06-12: conta SD-000002"), std::string::npos) << v[1];
 }

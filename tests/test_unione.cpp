@@ -1019,6 +1019,54 @@ TEST(Unione, CaseEPuntiNellaCassaforte) {
     }
 }
 
+// K-034, punto 0 (difetto E1 trovato dall'arbitro): dopo "kzero punto-persona --punto PU --togli" il luogo privato del punto non resta senza
+// legame. Porta a porta non sensibile. 1) Nessuno lo usa: se ne va, e nella cassaforte e nei file normali non c'e' piu' niente di lui. 2) E'
+// anche il punto di un'altra persona: resta, e i suoi campi restano legati (tutti e due i permessi). Sabotaggi: il luogo non tolto (i suoi
+// valori restano nella cassaforte, personali); il luogo tolto anche se usato.
+TEST(Unione, LuogoDelPuntoToltoNellaCassaforte) {
+    namespace pe = kzero::prove::persone;
+    InMemoria k033 = pacchetto_k033();   // PP-05: il luogo privato nuovo del punto PU-000001 di PT-000001
+    JsonDati mf = JsonDati::parse(k033.file.at("pacchetto.json"));
+    mf["impostazioni"]["porta_a_porta_sensibile"] = false;
+    k033.file["pacchetto.json"] = mf.dump(2);
+    PacchettoInMemoria m;
+    m.file = k033.file;
+    Parametri t = pe::par("telefonata del 12/9 (prova)", "2026-09-12");
+    t.punto = "PU-000001";
+    t.togli = true;
+    const auto voci_di = [](const Chiuso& z, const std::string& codice) {
+        std::set<std::string> out;
+        for (const Voce& v : z.voci)
+            if (v.file == "luoghi.json" && v.percorso.size() >= 2 && v.percorso[1].at("codice") == codice)
+                out.insert((v.campo.empty() ? std::string("(elemento)") : v.campo) + (v.legato ? " legato" : v.classe == Classe::Particolare ? " particolare" : " personale"));
+        return out;
+    };
+    // 1) Nessuno lo usa.
+    {
+        InMemoria dopo;
+        dopo.file = pe::passo(m, "punto-persona", t).m.file;
+        const Chiuso z = chiudi(dopo);
+        EXPECT_TRUE(voci_di(z, "PP-05").empty());
+        const std::string normale = z.normali.file.at("luoghi.json");
+        EXPECT_EQ(normale.find("PP-05"), std::string::npos);
+        EXPECT_EQ(normale.find("Tigli"), std::string::npos);
+    }
+    // 2) Anche il punto di PT-000002 (andata, il mercoledi'): resta legato.
+    {
+        Parametri p2 = pe::par("telefonata del 12/9 (prova)", "2026-09-12");
+        p2.persona = "PT-000002";
+        p2.dal = kzero::day_from_text("2026-09-14");
+        p2.al = kzero::day_from_text("2027-06-30");
+        const PacchettoInMemoria due = pe::passo(m, "punto-persona", p2, {"verso: andata", "luogo: PP-05", "giorni: mercoledi"}).m;
+        InMemoria dopo;
+        dopo.file = pe::passo(due, "punto-persona", t).m.file;
+        const Chiuso z = chiudi(dopo);
+        const std::set<std::string> attese = {"civico legato", "comune legato", "nome legato", "via legato"};
+        EXPECT_EQ(voci_di(z, "PP-05"), attese);
+        EXPECT_EQ(z.normali.file.at("luoghi.json").find("Tigli"), std::string::npos);
+    }
+}
+
 TEST(Unione, ElencoUtentiNellaCassaforte) {
     const InMemoria chiaro = pacchetto_k019();
     const Lettura l = leggi_pacchetto(chiaro);

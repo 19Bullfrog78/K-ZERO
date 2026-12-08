@@ -2878,7 +2878,28 @@ kzero_casa(punto_a_casa casa USCITA 2 FORMATO testo ERRORE K-ERR-073
 # Togliere: un punto senza eccezione si toglie; con l'eccezione legata prima si toglie quella.
 kzero_casa(punto_togli punti USCITA 0 FORMATO testo
            CONTIENE "Punto fuori casa PU-000002 tolto (il codice non si da' piu'): era per la persona PT-000001 (ritorno): scende in PP-05, mercoledi"
+                    "Tolto anche il luogo privato PP-05 da luoghi.json, con il suo indirizzo: nessun altro dato lo usava."
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 --togli ${K031_RIF} --scrivi @PACCHETTO@)
+# K-034, punto 0 (difetto E1): con porta_a_porta_sensibile falso il luogo privato del punto tolto non resta senza legame. Lo usa ancora
+# un'eccezione alla consegna (che non lega il luogo): rifiutato, dice chi lo usa; e' anche il punto di un'altra persona: resta, legato.
+# Sabotaggi: --togli accettato con il luogo senza legame; il luogo tolto anche se usato.
+kzero_casa(punto_togli_luogo_usato e1 USCITA 2 FORMATO testo ERRORE K-ERR-073
+           PREPARA consegna-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}" "verso: ritorno" "luogo: PP-05" "giorni: mercoledi" "documento: modulo (inventato)"
+                            "autorizzata da: la madre (inventato)"
+           CONTIENE "Il luogo privato PP-05 del punto PU-000002 e' usato ancora da: schede_persona.json /consegne/"
+                    "Senza il punto non sarebbe piu' legato" "Niente e' cambiato."
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 --togli ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_togli_luogo_legato e1 USCITA 0 FORMATO testo
+           PREPARA punto-persona @PACCHETTO@ --persona PT-000002 --dal 2026-09-14 --al 2027-06-30 ${K031_RIF} --scrivi @PACCHETTO@
+                   --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}" "verso: andata" "luogo: PP-05" "giorni: mercoledi"
+           CONTIENE "Punto fuori casa PU-000002 tolto"
+                    "Il luogo privato PP-05 resta in luoghi.json: lo usano altri dati, e resta legato"
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 --togli ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_togli_json e1 USCITA 0 FORMATO json SCHEMA scheda_persona
+           CONTIENE "\"tolto\": true" "\"codice\": \"PP-05\""
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 --togli ${K031_RIF} --formato json)
 kzero_casa(punto_togli_con_eccezione punti USCITA 2 FORMATO testo ERRORE K-ERR-073
            CONTIENE "Al punto PU-000003 e' legata l'eccezione alla consegna dal 2026-09-14: prima si toglie quella"
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000003 --togli ${K031_RIF} --scrivi @PACCHETTO@)
