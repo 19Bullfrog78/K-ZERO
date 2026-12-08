@@ -711,7 +711,8 @@ disabilita' (D3), quindi si legge solo con tutti e due i permessi (personali e p
   che non c'e' o due voci non sostituite della stessa persona con lo stesso giorno; 12 un punto con il codice ripetuto, fuori forma o oltre
   l'ultimo numero, la persona o il luogo che non ci sono, un ricovero, il periodo rovesciato o un altro punto della stessa persona e verso
   negli stessi giorni; 13 (rivela un dato particolare) un punto per scendere fuori casa senza il documento, o un'eccezione alla consegna
-  legata a un punto che non c'e' o che ha un altro luogo; 14 una correzione dell'indirizzo o un "visto" su una casa che non e' un luogo
+  legata a un punto che non c'e', che ha un altro luogo, che e' dell'altro verso o che ha un altro codice persona (K-034: le eccezioni dei
+  comandi hanno sempre il loro punto e la stessa persona, anche dopo un'unione, che sposta solo le schede persona); 14 una correzione dell'indirizzo o un "visto" su una casa che non e' un luogo
   privato porta a porta, o su una scheda che non c'e';
 - **K-CTR-215** (avviso, nella lettura, rivela un dato personale: il codice): il nome nel file e' diverso da quello della persona della
   scheda; la persona non cambia da sola (`kzero cambia-persona`);

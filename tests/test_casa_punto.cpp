@@ -704,6 +704,35 @@ TEST(CasaPunto, file_scritto_a_mano_varianti_11_14) {
         EXPECT_TRUE(solo(p13b, "13")) << altro << ": " << tutti(p13b);
         EXPECT_TRUE(uno_con(p13b, altro)) << altro << ": " << tutti(p13b);
     }
+    // 13, le due cause del K-034 (D2), ognuna da sola: l'eccezione del ritorno legata a un punto dell'andata nello stesso luogo (PU-000001, a
+    // F-PRADELLO come PU-000003); il punto dell'eccezione con un altro codice persona (PU-000003 di PT-000002, l'eccezione di PT-000001).
+    // Sabotaggi: il verso non guardato; la persona non guardata.
+    {
+        int legate = 0;
+        const PacchettoInMemoria verso = fi::cambia(pu, "schede_persona.json", [&](JsonDati& d) {
+            for (JsonDati& x : d.at("consegne"))
+                if (x.contains("punto")) {
+                    x["punto"] = "PU-000001";
+                    ++legate;
+                }
+        });
+        ASSERT_EQ(legate, 1);
+        const std::vector<std::string> pv = problemi(verso, {Check::PersonCardsInvalid});
+        EXPECT_TRUE(solo(pv, "13")) << tutti(pv);
+        EXPECT_TRUE(uno_con(pv, "PU-000001")) << tutti(pv);
+        int punti = 0;
+        const PacchettoInMemoria persona = fi::cambia(pu, "schede_persona.json", [&](JsonDati& d) {
+            for (JsonDati& x : d.at("punti"))
+                if (x.at("codice") == "PU-000003") {
+                    x["persona"] = "PT-000002";
+                    ++punti;
+                }
+        });
+        ASSERT_EQ(punti, 1);
+        const std::vector<std::string> pp = problemi(persona, {Check::PersonCardsInvalid});
+        EXPECT_TRUE(solo(pp, "13")) << tutti(pp);
+        EXPECT_TRUE(uno_con(pp, "PU-000003")) << tutti(pp);
+    }
     // 14: una correzione dell'indirizzo e un "visto" su una casa che non e' porta a porta.
     const JsonDati segno = {{"data", "2026-09-12"}, {"riferimento", "a mano (prova)"}, {"utente", "TITOLARE"}};
     const PacchettoInMemoria v14 = fi::cambia(c, "schede_persona.json", [&](JsonDati& d) {

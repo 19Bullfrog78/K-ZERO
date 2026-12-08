@@ -338,7 +338,10 @@ void check_person_homes(const Package& p, const Index& idx, std::vector<Problem>
     for (const DeliveryException& e : p.deliveries) {
         if (!e.known || e.point.empty()) continue;
         const auto it = punti.find(e.point);
-        if (it == punti.end() || e.home || it->second->place != e.place) add(Check::PersonCardsInvalid, 13, e.src, {text_param("codice", e.point)});
+        // K-034 (D2): anche un punto dell'altro verso o con un altro codice persona (i comandi scrivono l'eccezione sempre con il suo punto e la
+        // stessa persona, anche dopo un'unione: le unioni spostano solo le schede persona).
+        if (it == punti.end() || e.home || it->second->place != e.place || it->second->direction != e.direction || it->second->person != e.person)
+            add(Check::PersonCardsInvalid, 13, e.src, {text_param("codice", e.point)});
     }
     // K-CTR-214 (14): correzioni e "visto" che rimandano a una casa o a una scheda che non c'e'.
     std::set<Code> schede;
