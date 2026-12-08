@@ -148,7 +148,7 @@ enum class Check {
     // Casa e punto della persona (K-033, case_persona.hpp).
     PersonWithoutHome,         // persona senza casa nei viaggi del periodo (K-CTR-230)
     HomeToComplete,            // casa o punto privato da completare (K-CTR-231)
-    HomeAddressDiffers,        // indirizzo del file diverso da quello della casa (K-CTR-232)
+    HomeAddressDiffers,        // indirizzo della scheda diverso da quello della casa (K-CTR-232)
     BoardingDocumentMissing,   // salita fuori casa senza l'ok della famiglia (K-CTR-233, particolare)
     BoardingDocumentRequired,  // salita fuori casa senza il documento obbligatorio (K-CTR-234, particolare)
     BoardingRuleMissing,       // regola della salita fuori casa mancante (K-CTR-235)

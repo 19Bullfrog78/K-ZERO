@@ -90,7 +90,9 @@ int prova_semi_ditta();
 // "?1"/"?0" una casella vero/falso, "!" una cella che non si legge) letto con il profilo di prova a due righe dei titoli: mai una riga che non
 // torna accettata (la casa da un lato solo e il verso da li', i giorni con l'ora di riferimento, chi fa come la regola del profilo), la stessa
 // lettura due volte, e lo stesso file riletto nel pacchetto mai una scheda o una versione nuova. "persone-campi": le righe di tutti i comandi
-// a mano, mai un'eccezione, la stessa lettura due volte, mai valori di un altro comando; una scheda a mano scritta torna sempre.
+// a mano, mai un'eccezione, la stessa lettura due volte, mai valori di un altro comando; una scheda a mano scritta torna sempre. Dal K-033
+// anche le righe della casa, della correzione dell'indirizzo e del punto: mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro
+// comando, mai un campo vuoto (togliere) fuori dalla correzione, le coordinate sempre nei limiti.
 void prova_persone_righe(const std::uint8_t* dati, std::size_t n);
 void prova_persone_campi(const std::uint8_t* dati, std::size_t n);
 void scrivi_semi_persone(const std::string& cartella);

@@ -64,7 +64,10 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
   particolari, con l'anteprima senza `--scrivi`; i valori dall'ingresso standard dopo la password, mai dagli argomenti; del file Excel si
   tiene solo l'impronta. `kzero schede-persona` legge con i permessi che l'utente ha (nomi e case solo con tutti e due). Dal K-032 anche
   `kzero deroga-persona` (le deroghe alla finestra dei centri), con la stessa scrittura e gli stessi permessi; nell'elenco le deroghe si
-  vedono solo con i dati particolari (senza, "riservato").
+  vedono solo con i dati particolari (senza, "riservato"). Dal K-033 anche `kzero casa-persona`, `indirizzo-casa`, `indirizzo-visto` e
+  `punto-persona`, con la stessa scrittura e gli stessi permessi: scrivono `schede_persona.json` e, per un luogo nuovo o corretto,
+  `luoghi.json` (l'indirizzo nella sezione dei legati); nell'elenco gli indirizzi si vedono solo con tutti e due i permessi, il documento
+  della famiglia solo con i dati particolari.
 - **Utenti**: `kzero aggiungi-utente`, `kzero togli-utente`, `kzero password` (la propria, o una nuova per un altro con
   `--per-utente`); **conservazione**: `kzero conservazione`; **cancellazione**: `kzero cancella`; **vedere**:
   `kzero cassaforte` (utenti, permessi, conteggi) e `kzero registro`.
@@ -134,7 +137,12 @@ Una regola sola, ricavata dalle marcature degli schemi (`x-kzero-classe`, src/ap
   sospensioni sono comuni (una prova controlla che nel file normale non resti nessun nome, via o testo); dal K-032 le **deroghe** alla
   finestra dei centri sono tutte particolari (dicono un bisogno di salute) e chi le ha autorizzate, personale dentro un dato particolare, sta
   tra i **legati**; gli orari e i calendari dei centri (`scuole.json`), le regole (`regolamenti.json`) e il bordo della ditta (`aziende.json`)
-  sono comuni e restano nei file normali;
+  sono comuni e restano nei file normali; dal K-033 (P15 dell'arbitro) l'**indirizzo** delle case e dei punti privati delle persone delle
+  schede persona (nome, via, civico, frazione, comune, cap, coordinate, nota del luogo in `luoghi.json`, per tutta la storia, anche le voci
+  sostituite) sta sempre tra i **legati**, anche senza luoghi sensibili e senza `porta_a_porta_sensibile` (`LegameSensibile`); il
+  **documento** di un punto e' particolare e chi l'ha autorizzato, personale dentro un dato particolare, sta tra i legati; la storia delle
+  case, i punti (codici, giorni, periodo), le correzioni (i nomi dei campi, mai i valori) e i "visto" sono comuni (una prova,
+  `CaseEPuntiNellaCassaforte`, controlla che nei file normali non resti nessun indirizzo ne' documento);
 - per la stessa ragione **un campo personale dentro un dato particolare** va tra i legati (regola ricavata dagli schemi, K-011
   aggiunta 2): oggi motivo e chi della dichiarazione del modo delle corse (dato particolare). Chi ha solo i particolari
   riceve la dichiarazione senza motivo e chi; chi ha solo i personali non la riceve. Un elemento marcato intero non puo'

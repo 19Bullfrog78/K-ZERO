@@ -98,7 +98,8 @@ std::optional<Day> first_common_day(const DateRange& a, const std::optional<Week
 enum class CodeReveals { No, Name, Address };
 CodeReveals code_reveals(const Code& code, const std::string& name, const std::vector<std::string>& address);
 // K-CTR-232: le case della persona, nei giorni della versione dentro il periodo del pacchetto, con un indirizzo diverso da quello che la
-// versione scrive sul lato della casa (via, e citta' uguale al comune o alla frazione); seen: c'e' gia' il "visto" (kzero indirizzo-visto).
+// versione scrive sul lato della casa (la via, senza civico o con il civico della casa, con uno qualunque se la casa non lo ha, e la citta'
+// uguale al comune o alla frazione); seen: c'e' gia' il "visto" (kzero indirizzo-visto).
 struct AddressDiff {
     Code home;
     bool seen = false;
@@ -106,7 +107,7 @@ struct AddressDiff {
 std::vector<AddressDiff> file_address_differs(const Package& p, const Index& idx, const PersonCard& c, const PersonCardVersion& v);
 
 // --- Controlli (kzero controlla) -----------------------------------------------------------------------------------------------
-// K-CTR-214 (varianti 11-14), 230 (senza casa), 231 (casa da completare), 232 (indirizzo del file diverso), 233 (salita fuori casa senza
+// K-CTR-214 (varianti 11-14), 230 (senza casa), 231 (casa da completare), 232 (indirizzo della scheda diverso), 233 (salita fuori casa senza
 // l'ok della famiglia), 234 (salita fuori casa senza il documento obbligatorio), 235 (regola della salita mancante), 236 (eccezione alla
 // consegna che non vale mai o finita per un cambio di casa), 237 (persone unite con case o punti diversi).
 void check_person_homes(const Package& p, const Index& idx, std::vector<Problem>& out);

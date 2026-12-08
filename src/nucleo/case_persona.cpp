@@ -274,8 +274,19 @@ std::vector<AddressDiff> file_address_differs(const Package& p, const Index& idx
         if (h.home.state != HomeState::Home || !fatte.insert(h.home.home).second) continue;
         const Place* l = idx.place(h.home.home);
         if (!l || l->street.empty() || (l->municipality.empty() && l->hamlet.empty())) continue;
+        // La via della scheda comprende di solito il civico ("Via dei Castagni 7"): uguale alla via della casa, senza civico o con il suo
+        // civico; se la casa non ha il civico (da completare, K-CTR-231), con un civico qualunque (una parola finale che comincia con una
+        // cifra): l'indirizzo non e' diverso, e' piu' preciso.
         const std::string citta = normalize_name(s->address->town);
-        const bool uguale = normalize_name(s->address->street) == normalize_name(l->street) &&
+        const std::string via = normalize_name(s->address->street);
+        const std::string via_casa = normalize_name(l->street);
+        bool stessa_via = via == via_casa;
+        if (!l->number.empty()) stessa_via = stessa_via || via == normalize_name(l->street + " " + l->number);
+        else if (via.size() > via_casa.size() + 1 && via.compare(0, via_casa.size(), via_casa) == 0 && via[via_casa.size()] == ' ') {
+            const std::string resto = via.substr(via_casa.size() + 1);
+            stessa_via = resto.find(' ') == std::string::npos && resto.front() >= '0' && resto.front() <= '9';
+        }
+        const bool uguale = stessa_via &&
                             ((!l->municipality.empty() && citta == normalize_name(l->municipality)) ||
                              (!l->hamlet.empty() && citta == normalize_name(l->hamlet)));
         if (uguale) continue;
@@ -377,7 +388,7 @@ void check_person_homes(const Package& p, const Index& idx, std::vector<Problem>
         else if (!l->street.empty() && l->number.empty() && !l->coord) variante = 0;
         if (variante >= 0) add(Check::HomeToComplete, variante, l->src, {text_param("luogo", c)});
     }
-    // K-CTR-232: l'indirizzo del file diverso da quello della casa (via, e citta' uguale al comune o alla frazione).
+    // K-CTR-232: l'indirizzo della scheda diverso da quello della casa (file_address_differs).
     for (const PersonCard& c : p.person_cards) {
         if (!persone.count(c.person)) continue;
         for (const PersonCardVersion& v : c.versions)

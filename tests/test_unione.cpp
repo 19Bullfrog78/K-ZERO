@@ -933,6 +933,92 @@ TEST(Unione, DerogheNellaCassaforte) {
     }
 }
 
+// K-033 (P15 dell'arbitro): nella cassaforte gli indirizzi delle case e dei punti in un luogo privato (nome, via, civico, frazione, comune,
+// cap, coordinate in luoghi.json) stanno tra i legati anche senza luoghi sensibili; i codici (le case e i punti in schede_persona.json) sono
+// comuni; il documento di un punto e' particolare e chi l'ha autorizzato, personale dentro un dato particolare, tra i legati. Nei file normali
+// nessun indirizzo, nessun documento. Chi apre solo i dati personali non riceve gli indirizzi; chi apre solo i particolari riceve il documento
+// ma non chi l'ha autorizzato. Sabotaggi: la casa legata solo quando e' sensibile (LegameSensibile senza le case delle schede persona); il
+// documento comune nello schema.
+// K-033: il pacchetto delle finestre (K-032) con la casa di PT-000001 scritta per intero (via, civico, frazione, comune, cap, coordinate) e il
+// punto dai nonni con il documento (luoghi 3 e schede_persona 3). Dati inventati.
+InMemoria pacchetto_k033() {
+    namespace pe = kzero::prove::persone;
+    namespace fi = kzero::prove::finestre;
+    const auto per = [](const char* persona, const char* dal, const char* al) {
+        Parametri c = pe::par("telefonata del 12/9 (prova)", "2026-09-12");
+        c.persona = persona;
+        c.dal = kzero::day_from_text(dal);
+        if (al) c.al = kzero::day_from_text(al);
+        return c;
+    };
+    auto m = pe::passo(fi::letto(), "casa-persona", per("PT-000001", "2026-09-14", nullptr),
+                       {"casa: CASA-0001", "via: Via dei Castagni", "civico: 7", "frazione: Borgo di sopra", "comune: Pradello", "cap: 38099",
+                        "coordinate: 46.4102, 11.0598"}).m;
+    m = pe::passo(m, "punto-persona", per("PT-000001", "2026-09-14", "2027-06-30"),
+                  {"verso: ritorno", "luogo: PP-05", "nome: casa dei nonni", "via: Via dei Tigli", "civico: 12", "comune: Pradello",
+                   "giorni: mercoledi", "documento: modulo firmato dai genitori il 10/9 (inventato)",
+                   "autorizzata da: la madre (inventato)"}).m;
+    InMemoria chiaro;
+    chiaro.file = m.file;
+    return chiaro;
+}
+
+// Le case e i punti sono legati sempre (K-033, P9 e P15): anche con "porta_a_porta_sensibile" falso, quando la regola di prima (tutto il porta a
+// porta del pacchetto) non li legherebbe. Sabotaggio: la casa legata solo con le regole di prima.
+TEST(Unione, CaseEPuntiNellaCassaforte) {
+    for (const bool porta_a_porta_sensibile : {true, false}) {
+        SCOPED_TRACE(porta_a_porta_sensibile ? "porta_a_porta_sensibile vero" : "porta_a_porta_sensibile falso");
+        InMemoria chiaro = pacchetto_k033();
+        JsonDati m = JsonDati::parse(chiaro.file.at("pacchetto.json"));
+        ASSERT_TRUE(m.at("impostazioni").at("porta_a_porta_sensibile").get<bool>());   // il demo: vero
+        m["impostazioni"]["porta_a_porta_sensibile"] = porta_a_porta_sensibile;
+        chiaro.file["pacchetto.json"] = m.dump(2);
+        const Chiuso z = chiudi(chiaro);
+        std::set<std::string> luoghi, schede;
+        for (const Voce& v : z.voci) {
+            const std::string campo = v.campo.empty() ? std::string("(elemento)") : v.campo;
+            const std::string classe = v.legato ? " legato" : v.classe == Classe::Particolare ? " particolare" : " personale";
+            if (v.file == "luoghi.json") {
+                ASSERT_GE(v.percorso.size(), 2u) << v.percorso.dump();
+                const std::string codice = v.percorso[1].at("codice").get<std::string>();
+                if (codice == "CASA-0001" || codice == "PP-05") luoghi.insert(codice + "/" + campo + classe);
+            } else if (v.file == "schede_persona.json" && !v.percorso.empty() && v.percorso[0] == "punti") {
+                schede.insert(campo + classe);
+            }
+        }
+        const std::set<std::string> attesi_luoghi = {
+            "CASA-0001/cap legato",     "CASA-0001/civico legato", "CASA-0001/comune legato", "CASA-0001/coordinate legato",
+            "CASA-0001/frazione legato", "CASA-0001/via legato",   "PP-05/civico legato",     "PP-05/comune legato",
+            "PP-05/nome legato",        "PP-05/via legato"};
+        EXPECT_EQ(luoghi, attesi_luoghi);
+        const std::set<std::string> attese_schede = {"autorizzata_da legato", "testo particolare"};   // dentro "documento"
+        EXPECT_EQ(schede, attese_schede);
+        for (const char* f : {"luoghi.json", "schede_persona.json"}) {
+            const std::string normale = z.normali.file.at(f);
+            for (const char* x : {"Castagni", "Tigli", "Borgo di sopra", "38099", "46.4102", "casa dei nonni", "la madre", "modulo firmato"})
+                EXPECT_EQ(normale.find(x), std::string::npos) << f << ": " << x;
+        }
+        // I codici restano comuni: la casa e il punto si vedono nel file normale.
+        EXPECT_NE(z.normali.file.at("schede_persona.json").find("CASA-0001"), std::string::npos);
+        EXPECT_NE(z.normali.file.at("schede_persona.json").find("PP-05"), std::string::npos);
+        for (const auto& [v, atteso] : std::vector<std::pair<Visibilita, std::string>>{
+                 {Visibilita{true, true}, "CASA-0001:Via dei Castagni 7 PP-05:Via dei Tigli 12 | modulo firmato dai genitori il 10/9 (inventato) / la madre (inventato)"},
+                 {Visibilita{true, false}, "CASA-0001: PP-05: | (non noto)"},
+                 {Visibilita{false, true}, "CASA-0001: PP-05: | modulo firmato dai genitori il 10/9 (inventato) / "}}) {
+            const ValoriCassaforte x = valori(z, v);
+            const Lettura lv = leggi_pacchetto(z.normali, &x);
+            ASSERT_TRUE(lv.forma_valida()) << elenco_problemi(lv.problemi);
+            std::string visti;
+            for (const kzero::Place& l : lv.pacchetto.places)
+                if (l.code == "CASA-0001" || l.code == "PP-05") visti += l.code + ":" + l.street + (l.number.empty() ? "" : " " + l.number) + " ";
+            visti += "|";
+            for (const kzero::PersonPoint& pt : lv.pacchetto.person_points)
+                visti += !pt.document_known ? std::string(" (non noto)") : " " + pt.document + " / " + pt.authorized_by;
+            EXPECT_EQ(visti, atteso);
+        }
+    }
+}
+
 TEST(Unione, ElencoUtentiNellaCassaforte) {
     const InMemoria chiaro = pacchetto_k019();
     const Lettura l = leggi_pacchetto(chiaro);
@@ -1314,6 +1400,23 @@ TEST(Unione, OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve) {
         k032.file = pe::passo(fi::letto(), "deroga-persona", c, {"giorni: lunedi", "dalle: 09:30", "alle: 09:45", "motivo: motivo di prova",
                                                                  "autorizzata da: responsabile di prova"}).m.file;
         pacchetti.push_back({"k032-finestre", k032});
+    }
+    {
+        // K-033: i luoghi del pacchetto dei servizi alla versione 3 (la 3 contiene la 2 con le stesse classi: aggiunge via, civico, frazione e
+        // cap), cosi' i campi dei luoghi privati di prima contano anche per l'ultima versione; poi il pacchetto con la casa e il punto.
+        bool trovato = false;
+        for (const PacchettoDiProva& p : pacchetti_delle_prove())
+            if (p.nome == "/esempi/k012-servizi") {
+                InMemoria v3 = p.chiaro;
+                JsonDati l = JsonDati::parse(v3.file.at("luoghi.json"));
+                ASSERT_EQ(l.at("schema_versione"), 2);
+                l["schema_versione"] = 3;
+                v3.file["luoghi.json"] = l.dump(2);
+                pacchetti.push_back({"k012-servizi-luoghi-v3", v3});
+                trovato = true;
+            }
+        EXPECT_TRUE(trovato);
+        pacchetti.push_back({"k033-casa", pacchetto_k033()});
     }
     for (const PacchettoDiProva& p : pacchetti)
         for (const auto& [file, testo] : p.chiaro.file) {

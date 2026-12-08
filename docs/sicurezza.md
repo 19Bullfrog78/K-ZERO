@@ -176,7 +176,9 @@ scelta-giro` (bersaglio `giri-campi`); dal K-029 i valori delle schede della dit
 `stato-scheda-ditta`, `quale-vale`: bersaglio `ditta-campi`); dal K-031 i valori dei comandi delle schede persona (`kzero
 nuova-scheda-persona`, `cambia-scheda-persona`, `cambia-persona`, `orario-persona`, `chi-fa-viaggio`, `sospendi-schede-persona`,
 `consegna-persona`: bersaglio `persone-campi`); dal K-032 i valori di `kzero deroga-persona` (giorni, dalle, alle, motivo, chi l'ha
-autorizzata: stesso bersaglio `persone-campi`). Resta
+autorizzata: stesso bersaglio `persone-campi`); dal K-033 i valori di `kzero casa-persona`, `indirizzo-casa` e `punto-persona` (la casa,
+le righe dell'indirizzo, il verso, il luogo, i giorni, il documento, chi l'ha autorizzato, la consegna: stesso bersaglio `persone-campi`,
+mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando). Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -496,6 +498,19 @@ non ha una password; non protegge da tutto. Detto onestamente:
   accettato, dei giorni e delle ore delle schede persona (K-031, punto 1 sopra); (3) il motivo e chi ha autorizzato sono testi scritti a
   mano: "terapia del mattino" va bene, una diagnosi no; il nome di chi autorizza sta tra i legati, ma nel riferimento (testo comune) non va
   scritto (K-CTR-136 lo vede).
+- **La casa e il punto della persona** (K-033). La casa di una persona delle schede persona dice dove abita qualcuno che ha bisogno di un
+  trasporto speciale: per questo **l'indirizzo delle case e dei punti privati e' sempre legato** (P9 e P15 dell'arbitro), anche dove le altre
+  case porta a porta non lo sono, e si vede solo con i dati personali e particolari insieme. Il **documento della famiglia** e le **eccezioni
+  alla consegna** sono particolari (dicono che la persona puo', o non puo', restare da sola). I **codici** (la casa di un giorno, il luogo del
+  punto, i giorni, il periodo) sono comuni: servono al calcolo senza permessi. Le correzioni dell'indirizzo tengono solo i nomi dei campi
+  cambiati, mai i valori. Gli avvisi che leggono un indirizzo (K-CTR-231, 232) senza tutti e due i permessi non sono verificati; quelli sul
+  documento e sulle eccezioni (K-CTR-233, 234, 236) senza i dati particolari si contano soltanto. **Rischi che restano**: (1) il codice di
+  una casa o di un punto nuovo lo sceglie chi scrive ed e' comune: il programma rifiuta un codice con una parola (almeno tre lettere) del nome
+  della persona o dell'indirizzo (D2), non un soprannome o una parola che non sta in quei testi; si consiglia un codice senza significato
+  (es. `CASA-0007`); (2) chi ha il file normale vede che la persona `PT-000001` sale a una fermata pubblica il lunedi': non chi e', ne'
+  perche', lo stesso rischio accettato dei giorni e delle ore delle schede persona (K-031); (3) il riferimento e' un testo comune: "telefonata
+  della madre" va bene, il nome no (K-CTR-136 lo vede); (4) quando la persona scende in autonomia K-Zero non sa se c'e' un adulto alla discesa
+  (limite noto del K-033): la responsabilita' resta di chi firma il documento e di chi lo registra.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

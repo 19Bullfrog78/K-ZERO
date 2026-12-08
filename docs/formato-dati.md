@@ -533,9 +533,12 @@ anche i regimi sugli orari R-L138 (L. 138/1958), R-561 (Reg. CE 561/2006), R-234
 ### luoghi.json
 
 Tutti i luoghi: `luoghi` (pubblici) e `luoghi_privati` (case di persone, dati personali). Schema:
-[docs/schema/luoghi.v2.schema.json](schema/luoghi.v2.schema.json); la versione 1
-([docs/schema/luoghi.v1.schema.json](schema/luoghi.v1.schema.json), senza `sensibile`) si legge ancora: per passare alla
-2 si scrive `"schema_versione": 2` e si segnano i luoghi sensibili.
+[docs/schema/luoghi.v3.schema.json](schema/luoghi.v3.schema.json) (versione attuale, K-033: l'indirizzo dei luoghi privati a campi, `via`,
+`civico`, `frazione`, `cap`); la versione 2 ([docs/schema/luoghi.v2.schema.json](schema/luoghi.v2.schema.json)) e la versione 1
+([docs/schema/luoghi.v1.schema.json](schema/luoghi.v1.schema.json), senza `sensibile`) si leggono ancora: per passare alla
+2 si scrive `"schema_versione": 2` e si segnano i luoghi sensibili; per passare alla 3 si cambia solo `"schema_versione"`. I comandi del K-033
+(`kzero casa-persona`, `kzero indirizzo-casa`, `kzero punto-persona` con un luogo nuovo) scrivono il file alla versione 3 solo quando un luogo
+privato ha un campo nuovo; altrimenti lo lasciano alla sua versione.
 
 Tipi dei luoghi pubblici: `fermata` (fermata pubblica), `scuola`, `centro` (diurno, terapie, socio-educativo...),
 `rimessa`, `ricovero_esterno`, `punto_sosta` (dove il mezzo aspetta), `punto_trasbordo` (punto di trasbordo
@@ -559,7 +562,8 @@ autorizzato). Tipi dei luoghi privati: `porta_a_porta` (la casa del passeggero, 
 | `luoghi_privati[].codice` | si' | comune | Codice del luogo (resta visibile: e' quello che compare al posto dei dati personali) |
 | `luoghi_privati[].tipo` | si' | comune | `porta_a_porta` oppure `ricovero_esterno` |
 | `luoghi_privati[].nome` | no | personale | Nome (es. "Casa Bianchi") |
-| `luoghi_privati[].indirizzo` | no | personale | Indirizzo |
+| `luoghi_privati[].indirizzo` | no | personale | Indirizzo in un testo solo (il vecchio modo: dalla versione 3 si scrive a campi; il programma non lo divide mai da solo, avviso K-CTR-231 variante 1 sulle case delle schede persona). Non va insieme a `via` o `civico` (i comandi lo rifiutano: togliere la riga "indirizzo:") |
+| `luoghi_privati[].via`, `civico`, `frazione`, `cap` | no | personale | Versione 3 (K-033): l'indirizzo a campi. La via senza civico ne' coordinate di una casa o di un punto delle schede persona: avviso K-CTR-231 |
 | `luoghi_privati[].comune` | no | personale | Comune |
 | `luoghi_privati[].coordinate` | no | personale | Posizione |
 | `luoghi_privati[].codici_esterni[]` | no | personale | Codici in altri sistemi |
@@ -567,6 +571,16 @@ autorizzato). Tipi dei luoghi privati: `porta_a_porta` (la casa del passeggero, 
 
 Un punto di trasbordo e' un luogo di tipo `punto_trasbordo`, oppure un altro luogo pubblico (es. un punto di
 sosta) con il blocco `trasbordo`. Una casa non e' mai un punto di trasbordo.
+
+**Le case e i punti delle schede persona** (K-033, P14 e P15 dell'arbitro). Un **codice nuovo** scritto con `kzero casa-persona` o con `kzero
+punto-persona` crea **solo un luogo privato porta a porta** (mai un luogo pubblico, mai un ricovero): con le righe dell'indirizzo sull'ingresso.
+Il codice e' un **dato comune** (si vede senza permessi, al posto dell'indirizzo): non deve contenere una parola del nome della persona o
+dell'indirizzo (K-ERR-072 o K-ERR-073; es. `CASA-0007`, `PP-05`). L'**indirizzo** (nome, via, civico, frazione, comune, cap, coordinate, nota)
+di una casa o di un punto privato di una persona delle schede persona e' sempre **legato** (sezione dei legati della cassaforte: si vede solo
+con i dati personali e particolari insieme), anche senza luoghi sensibili e senza `porta_a_porta_sensibile`: la persona e' gia' legata (la
+scheda dice la disabilita') e la sua casa direbbe dove abita. Restano **comuni** i codici (la casa di un giorno, il luogo di un punto, i giorni
+e il periodo); il **documento della famiglia**, chi l'ha autorizzato e le **eccezioni alla consegna** sono dati particolari (chi ha autorizzato:
+personale dentro un dato particolare, tra i legati).
 
 **Luoghi sensibili** (K-009; regola nuova dal K-010). Il nome e la posizione di un centro diurno sono dati comuni (e' un
 luogo pubblico), ma "Bianchi Luca scende al centro diurno", o "la corsa passa da Casa Bianchi e arriva al centro diurno",
@@ -638,8 +652,10 @@ Tratti di strada tra due luoghi con i loro limiti (es. un sottopasso, una strada
 
 Un regolamento e' l'insieme dei parametri di un territorio o di un committente (es. il testo unico di una
 Provincia). **Il programma non conosce nessun valore: li legge da qui.** Ogni contratto indica il
-regolamento che vale per i suoi servizi. Schemi: [docs/schema/regolamenti.v5.schema.json](schema/regolamenti.v5.schema.json)
-(versione attuale, K-032: la finestra oraria dei centri, `finestra_centri`; per passare alla 5 si cambia solo `"schema_versione"`),
+regolamento che vale per i suoi servizi. Schemi: [docs/schema/regolamenti.v6.schema.json](schema/regolamenti.v6.schema.json)
+(versione attuale, K-033: il documento per salire fuori casa, `salita_fuori_casa`; per passare alla 6 si cambia solo `"schema_versione"`),
+[docs/schema/regolamenti.v5.schema.json](schema/regolamenti.v5.schema.json)
+(versione 5, ancora letta, K-032: la finestra oraria dei centri, `finestra_centri`; per passare alla 5 si cambia solo `"schema_versione"`),
 [docs/schema/regolamenti.v4.schema.json](schema/regolamenti.v4.schema.json)
 (versione 4, ancora letta, K-028: gli usi dei mezzi per i passeggeri in piedi, `passeggeri_in_piedi.usi_dei_mezzi`; per passare alla 4 si cambia
 solo `"schema_versione"`), [docs/schema/regolamenti.v3.schema.json](schema/regolamenti.v3.schema.json)
@@ -679,6 +695,7 @@ da quello del regolamento) e `fonte.riferimenti` (altre norme citate), piu' una 
 | `usi_dei_mezzi` | `valori[]` di `tipi_servizio` e `usi` | Versione 2. Usi dei mezzi ammessi per tipo di servizio, se il territorio decide diversamente dalle norme del paese (codici degli usi di `norme.json`) |
 | `autorizzazione_del_committente` | `tipi_servizio[]` | Versione 2. Per questi tipi di servizio l'autista deve avere un'autorizzazione del committente del contratto (es. un cartellino di riconoscimento) |
 | `finestra_centri` | `valori[]` di `tipi_centro` con `andata_minuti` e `ritorno_minuti`, oppure `orario_fisso: true` | Versione 5 (K-032). La finestra oraria dei centri per le schede persona, per tipo di centro: con i minuti, l'arrivo all'andata dall'apertura a `andata_minuti` dopo, la partenza al ritorno da `ritorno_minuti` prima della chiusura alla chiusura; con l'orario fisso (es. le terapie) l'orario della scheda e' l'appuntamento. Un tipo che non c'e': nessuna regola (avviso K-CTR-224); lo stesso tipo in due valori: errore K-CTR-229. Sotto, "Finestre dei centri" |
+| `salita_fuori_casa` | `documento` (`obbligatorio` o `consigliato`), `fonte`, `nota` | Versione 6 (K-033). Il documento della famiglia per **salire** fuori casa (un punto all'andata delle schede persona): `obbligatorio` = il punto non si scrive senza (K-ERR-073; se la regola arriva dopo, avviso K-CTR-234); `consigliato` = il punto si scrive, con l'avviso K-CTR-233 finche' manca. Senza il parametro: come `consigliato`, con l'avviso K-CTR-235. Per **scendere** fuori casa il documento serve sempre, qualunque cosa dica il regolamento. Sotto, "Casa e punto della persona" |
 
 `valori[]` per grado: elenco di `{ "gradi": [...], "valore": n }`. Gradi: `infanzia`, `primaria`,
 `secondaria_primo_grado`, `secondaria_secondo_grado`.
@@ -2163,9 +2180,11 @@ ditta scritta, ed e' un'altra azienda del pacchetto o un nome che la tabella non
 (K-031) Le **schede persona**: la domanda di trasporto di una persona, **una scheda per verso** (l'andata e il ritorno hanno Numeri diversi), con
 le sue **versioni**; le **persone**; le **scelte della ditta** (l'orario e chi fa il viaggio), fuori dalle versioni; le **sospensioni**; le
 **eccezioni alla consegna**. Lo scrivono solo i comandi (`kzero leggi-schede-persona` e i comandi a mano, sotto); facoltativo; solo nel livello
-"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v2.schema.json](schema/schede_persona.v2.schema.json) (versione
-attuale, K-032: le `deroghe` alla finestra oraria del centro) e [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json)
-(versione 1, ancora letta; la scrive di nuovo alla 2 il primo comando che scrive le schede persona).
+"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v3.schema.json](schema/schede_persona.v3.schema.json) (versione
+attuale, K-033: le `case`, i `punti` fuori casa, gli `indirizzi_scritti` e gli `indirizzi_visti`; nelle `consegne` i `giorni`, il `punto` e gli
+`accorciamenti`), [docs/schema/schede_persona.v2.schema.json](schema/schede_persona.v2.schema.json) (versione 2, ancora letta, K-032: le
+`deroghe` alla finestra oraria del centro) e [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json) (versione 1,
+ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 3.
 
 **Riservatezza (D3 dell'arbitro).** Una scheda persona dice che quella persona ha bisogno di un trasporto speciale, quindi **ogni persona e
 ogni scheda sono legate** (come chi va in un luogo sensibile): il nome, i testi e gli indirizzi dei lati stanno nella sezione dei legati della
@@ -2191,15 +2210,20 @@ codici.
 | `schede[].orari[]` | no | comune | Le scelte della ditta sull'orario, per giorno della settimana, da `dal`: `stato` (`provvisorio`, `confermato`, `cambiato` con l'`orario` della ditta) e l'`orario_committente` di quel momento (per l'avviso K-CTR-209) |
 | `schede[].chi_fa[]` | no | comune | Le scelte su chi fa il viaggio, per giorno, da `dal`: `fa`, `azienda` o `nome`, e le `ditte_committente` di quel momento |
 | `sospensioni[]` | no | comune | `per` (`scheda`, `persona`, `luogo`), `codice`, `dal`, `al`, `motivo` (`chiusura`, `assenza`, `altro`): quei giorni il viaggio non si fa; la scheda resta com'e' |
-| `consegne[]` | no | particolare (`autorizzata_da`: personale) | Le eccezioni alla consegna di base (a un responsabile): `persona`, `verso`, `casa` o `luogo`, `documento`, `autorizzata_da`, `dal`, `al`. Senza documento e chi l'ha autorizzata non si scrive |
+| `consegne[]` | no | particolare (`autorizzata_da`: personale) | Le eccezioni alla consegna di base (a un responsabile): `persona`, `verso`, `casa` o `luogo`, `documento`, `autorizzata_da`, `dal`, `al`. Senza documento e chi l'ha autorizzata non si scrive. Dalla versione 3 (K-033): `giorni[]` (della settimana; mancano = tutti), `punto` (l'eccezione scritta con un punto, "consegna: nessuno": si toglie prima di togliere il punto), `accorciamenti[]` (`al_prima`, la data, il riferimento, l'utente: un'eccezione si accorcia soltanto, `kzero consegna-persona --fino-al`) |
 | `tolte[]` | no | comune | Le versioni tolte con `kzero togli-scheda-persona`: `scheda`, `versioni[]`, `riferimento`, `data` |
 | `deroghe[]` | no (v2) | particolare (`autorizzata_da`: personale, legato) | K-032: le **deroghe alla finestra oraria** del centro: `scheda`, `giorni[]` (della settimana), `dal`, `al`, `dalle` e `alle` (la finestra ammessa, mai oltre l'orario del centro), `motivo`, `autorizzata_da`, la data, il riferimento, l'utente. Senza il motivo e chi l'ha autorizzata non si scrive. Sotto, "Finestre dei centri" |
+| `case[]` | no (v3) | comune | K-033: la **storia delle case** di una persona: `persona`, `dal`, `casa` (il codice di un luogo privato porta a porta) oppure `nessuna: true` (da quel giorno la casa non e' nota), `anche_per[]` (le persone unite alla persona quel giorno: la voce vale anche per loro), `sostituita` (la data e il riferimento della voce che l'ha sostituita: resta scritta e non conta piu'), la data, il riferimento, l'utente. Solo codici: l'indirizzo sta in luoghi.json |
+| `punti[]`, `punti_ultimo_numero` | no (v3) | comune (`documento`: particolare; `documento.autorizzata_da`: personale, legato) | K-033: i **punti fuori casa**: `codice` (`PU-000001`, dato dal programma, mai riusato), `persona`, `verso`, `giorni[]` (mancano = tutti), `dal`, `al`, `luogo` (il codice), `documento` (`testo` e `autorizzata_da`, oppure `nessuno: true`, solo per salire dove il regolamento lo ammette), `accorciamenti[]`, la data, il riferimento, l'utente |
+| `indirizzi_scritti[]` | no (v3) | comune | K-033: le correzioni dell'indirizzo di una casa (`kzero indirizzo-casa`): `casa`, `campi[]` (i nomi dei campi cambiati, **mai i valori**), la data, il riferimento, l'utente |
+| `indirizzi_visti[]` | no (v3) | comune | K-033: il "visto, va bene" sull'indirizzo che una versione di una scheda scrive diverso da quello della casa (`kzero indirizzo-visto`): `scheda`, `versione`, `casa`, la data, il riferimento, l'utente. L'avviso K-CTR-232 non torna per quella versione e quella casa |
 
 **Per il calcolo di dopo** (K-032 e seguenti, scritto qui come regola): una discesa si pianifica **sempre con la consegna a un responsabile**
 (alla porta di casa o al centro), tranne nei giorni di un'eccezione alla consegna valida (dal-al compresi), solo per la persona, il verso e il
 luogo dell'eccezione (la casa, o il luogo scritto), e solo se e' il luogo dove la persona scende quel giorno: l'arrivo della versione, cioe'
-all'andata il centro o la scuola (un'eccezione con quel luogo) e al ritorno la casa (un'eccezione "a casa"). Un'eccezione scritta per un altro
-luogo (es. "a casa" all'andata) non vale mai (K-033, punto 0); fuori da quei giorni torna la consegna a un responsabile. Nei giorni di una sospensione
+all'andata il centro o la scuola (un'eccezione con quel luogo) e al ritorno la casa (un'eccezione "a casa") o, dal K-033, il punto fuori casa
+del giorno (un'eccezione con il luogo del punto). Un'eccezione scritta per un altro luogo (es. "a casa" all'andata) non vale mai (K-033, punto
+0; avviso K-CTR-236); fuori da quei giorni torna la consegna a un responsabile. Nei giorni di una sospensione
 (della scheda, della persona o di un suo luogo) il viaggio non si fa. L'orario da usare e' quello della ditta quando c'e' una scelta
 (confermato o cambiato), altrimenti quello del committente, provvisorio; chi fa il viaggio e' la scelta a mano, altrimenti la regola scritta
 nella versione; solo i viaggi della nostra ditta entrano nei nostri conti.
@@ -2229,14 +2253,23 @@ con `--riferimento ... --data ... --utente U [--scrivi <pacchetto>]`:
 - `kzero orario-persona --scheda SP --dal ... [--togli]` (`lunedi: confermato`, `martedi: 08:10`, `tutti: provvisorio`) e `kzero
   chi-fa-viaggio --scheda SP --dal ... [--togli]` (`lunedi: nostra`, `tutti: da decidere`): una lettura nuova non cancella mai le scelte;
 - `kzero sospendi-schede-persona (--scheda SP | --persona PT | --luogo L) --dal ... --al ... [--togli]` (`motivo: chiusura`);
-- `kzero consegna-persona --persona PT --dal ... --al ... [--togli]` (`verso`, `luogo: casa` o il codice, `documento`, `autorizzata da`);
+- `kzero consegna-persona --persona PT --dal ... --al ... [--togli]` (`verso`, `luogo: casa` o il codice, `documento`, `autorizzata da`; dal
+  K-033 `giorni: lunedi, venerdi` o `tutti`) e `kzero consegna-persona --persona PT --dal ... --fino-al ...` (`verso`, `luogo`): accorcia
+  l'eccezione che comincia quel giorno (la revoca dell'autonomia), solo prima della sua fine e non prima del suo primo giorno (per toglierla
+  tutta, `--togli`); i giorni prima non cambiano;
 - (K-032) `kzero deroga-persona --scheda SP --dal ... --al ...` (`giorni: lunedi, mercoledi` o `giorni: tutti`, `dalle: 09:00`, `alle: 09:45`,
   `motivo: ...`, `autorizzata da: ...`, tutte obbligatorie) e `kzero deroga-persona --scheda SP --dal ... --togli` (toglie la deroga che
-  comincia quel giorno). Sotto, "Finestre dei centri".
+  comincia quel giorno). Sotto, "Finestre dei centri";
+- (K-033) `kzero casa-persona --persona PT --dal ...` (`casa: CODICE` con le righe dell'indirizzo per un codice nuovo, o `casa: nessuna`),
+  `kzero indirizzo-casa --casa CODICE` (le righe dell'indirizzo, a pezzi), `kzero indirizzo-visto --scheda SP [--versione N]` e `kzero
+  punto-persona --persona PT --dal ... --al ...` (`verso`, `luogo`, `giorni`, `documento`, `autorizzata da`, `consegna: nessuno`) oppure
+  `--punto PU [--togli | --fino-al ...]`. Sotto, "Casa e punto della persona".
 Legge soltanto: `kzero schede-persona <cartella> [--contratto CT] [--persona PT] [--scheda SP] [--data AAAA-MM-GG]` (con `--data` il viaggio di
 quel giorno: l'orario, chi lo fa, la sospensione, la consegna; dal K-032 anche il calendario del luogo e il giudizio dell'orario sulla
 finestra). Dal K-032 per ogni versione il luogo che conta e la finestra di ogni giorno (a tratti, quando cambia nel periodo), e le deroghe:
-"riservate" senza i dati particolari, sempre, anche quando non ce n'e' nessuna.
+"riservate" senza i dati particolari, sempre, anche quando non ce n'e' nessuna. Dal K-033 con `--data` anche il lato della casa di quel
+giorno (sale o scende a casa o al punto; "casa non scritta", "nessuna casa" o "da decidere"), e per la persona la storia delle case, i punti e, con tutti e due i
+permessi, gli indirizzi.
 
 ### Finestre dei centri (K-032)
 
@@ -2299,6 +2332,62 @@ apertura: in un giorno chiuso la scheda non ha viaggio (come una sospensione, ma
 senza, il viaggio si conta come senza calendario (avviso K-CTR-226). Una sospensione per luogo (`kzero sospendi-schede-persona --luogo`)
 resta valida anche con il calendario; se non toglie nessun giorno in piu' del calendario e' un avviso (K-CTR-227): si puo' togliere, non
 smette mai di valere da sola.
+
+### Casa e punto della persona (K-033)
+
+Il programma conosce solo le **forme**: la casa di un giorno, il punto fuori casa, il documento della famiglia, la consegna. Gli indirizzi, i
+documenti e le regole dei committenti sono dati (luoghi.json, schede_persona.json, regolamenti.json). Vale per le schede persona.
+
+**La casa** e' un luogo privato porta a porta di luoghi.json (sopra, "Le case e i punti delle schede persona"). La **storia delle case** di una
+persona (`case[]`) e' come quella dei punti degli utenti dell'elenco (K-027): una voce dal giorno D vale da D fino alla voce dopo; una voce
+nuova dal giorno D **sostituisce** le voci che cominciavano da D in poi (restano scritte, `sostituita`) e **non cambia mai i giorni prima di
+D** (un trasloco e' una casa nuova da un giorno). `casa: nessuna` dice che da quel giorno la casa non e' nota. Due persone possono avere la
+stessa casa (es. fratelli): il comando lo dice. La lettura del file del committente **non scrive mai la casa**: l'indirizzo della scheda resta
+quello del file (nel lato della casa della versione) e, se e' diverso da quello della casa, e' l'avviso K-CTR-232 (per le versioni che la
+lettura scrive e in `kzero controlla`). Uguale vuol dire la stessa via, senza civico o con il civico della casa (con uno qualunque se la casa
+non lo ha ancora), e la citta' uguale al comune o alla frazione; maiuscole, accenti, punteggiatura e spazi non contano (la normalizzazione
+della ricerca dei luoghi, sotto). La casa non cambia mai da sola: un
+trasloco (`kzero casa-persona`), una casa sbagliata (`kzero indirizzo-casa`, che corregge l'indirizzo per tutti i giorni) o va bene cosi'
+(`kzero indirizzo-visto`, per quella versione: con una versione nuova o un'altra casa l'avviso torna).
+
+**Le persone unite** (`kzero stessa-persona`): ogni persona tiene la sua storia; se nello stesso giorno le case del gruppo sono diverse la
+casa e' **"da decidere"** (avviso K-CTR-237), mai una scelta del programma. Una voce scritta dopo sulla persona che resta vale anche per le
+persone unite (`anche_per`), dal suo giorno in poi.
+
+**Il punto fuori casa** (`punti[]`, `kzero punto-persona`) e' il luogo dove la persona **sale** (andata) o **scende** (ritorno) **invece che a
+casa**, per la persona e il verso, **nei suoi giorni della settimana e nel suo periodo** (dal-al compresi); fuori da li' vale la casa. Il luogo
+e' una fermata, un altro luogo pubblico o un luogo privato porta a porta (un codice nuovo, con le righe dell'indirizzo, crea un luogo privato:
+P14), mai la casa della persona in tutti i giorni del punto, mai un ricovero. Il comando rifiuta un punto che non servirebbe (nessun viaggio
+della persona in quel verso, giorni e periodo parte o arriva a casa) e un punto che si sovrappone a un altro dello stesso verso. Due punti del
+gruppo nello stesso giorno e verso (persone unite) sono "da decidere" (K-CTR-237). Un punto **si accorcia soltanto** (`--fino-al`, prima della
+sua fine e non prima del suo primo giorno: per toglierlo tutto `--togli`), resta scritto l'accorciamento, i giorni prima non cambiano; per un
+documento nuovo si accorcia e se ne scrive uno nuovo dal giorno dopo.
+
+**Il documento della famiglia** (dato particolare; chi l'ha autorizzato: personale, legato):
+- per **scendere** fuori casa serve **sempre** (K-ERR-073 senza): e' chi lascia la persona fuori casa che deve poterlo mostrare;
+- per **salire** fuori casa lo dice il regolamento del contratto della scheda, `salita_fuori_casa` (regolamenti.json versione 6): `obbligatorio`
+  = il punto non si scrive senza (K-ERR-073; se il regolamento cambia dopo, avviso K-CTR-234); `consigliato` = si scrive, con l'avviso K-CTR-233
+  finche' manca; senza la regola, come `consigliato` e l'avviso K-CTR-235. Contano i contratti delle schede i cui viaggi passano dal punto;
+  **con piu' schede vince la regola piu' severa**, mai quella di un altro contratto;
+- con `--punto PU` si scrive il documento che mancava (una volta: un documento c'e' gia' = rifiuto).
+
+**La consegna** (eccezioni alla consegna, K-031 e punto 0 del K-033). Di base la consegna e' **a un responsabile**. Un'eccezione vale solo
+**dove la persona scende quel giorno**: all'andata il centro o la scuola, al ritorno il punto del giorno o, senza punto, la casa; un'eccezione
+scritta per un luogo dove la persona non scende mai nei suoi giorni non vale (avviso K-CTR-236 variante 0). Un punto al ritorno con
+`consegna: nessuno` scrive anche l'eccezione **legata al punto** (l'autonomia: la persona scende da sola), con lo stesso documento; prima di
+togliere il punto si toglie l'eccezione. **L'eccezione "a casa"** vale per la casa del suo primo giorno che ne ha una; dal primo giorno con una
+casa diversa (un trasloco, `nessuna`, "da decidere") e' **finita** per il resto del suo periodo, anche se la casa torna quella di prima (avviso
+K-CTR-236 variante 1: va riscritta con il documento della famiglia); prima della prima casa vale come prima del K-033. Un'eccezione **si
+accorcia soltanto** (`kzero consegna-persona --fino-al`, la revoca: dal giorno dopo torna la consegna a un responsabile), con
+l'accorciamento scritto; i giorni prima non cambiano.
+
+**Un limite noto** (P13 dell'arbitro): quando la persona scende in autonomia K-Zero non sa se a casa o alla fermata c'e' un adulto; "adulto
+alla discesa" non e' un dato del formato (DIARIO.md, limiti noti del K-033).
+
+**Chi vede cosa** (P15): i codici (la casa del giorno, il luogo del punto, giorni e periodo) sono comuni; gli indirizzi sono legati (tutti e
+due i permessi); il documento, chi l'ha autorizzato e le eccezioni sono particolari. Nei messaggi dei controlli solo codici; i controlli che
+leggono gli indirizzi (K-CTR-231, 232) senza tutti e due i permessi non sono verificati, quelli sul documento e sulle eccezioni (K-CTR-233,
+234, 236) senza i dati particolari si contano soltanto.
 
 ## Ricerca dei luoghi per nome o codice esterno
 

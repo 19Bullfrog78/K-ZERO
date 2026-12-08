@@ -1018,5 +1018,14 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::WindowSuspensionDouble).codice, "K-CTR-227");
     EXPECT_EQ(api::definizione_controllo(Check::WindowCenterTimesInvalid).codice, "K-CTR-228");
     EXPECT_EQ(api::definizione_controllo(Check::WindowRuleRepeated).codice, "K-CTR-229");
-    EXPECT_EQ(api::catalogo_controlli().size(), 229u);
+    // K-033: la casa e il punto della persona.
+    EXPECT_EQ(api::definizione_controllo(Check::PersonWithoutHome).codice, "K-CTR-230");
+    EXPECT_EQ(api::definizione_controllo(Check::HomeToComplete).codice, "K-CTR-231");
+    EXPECT_EQ(api::definizione_controllo(Check::HomeAddressDiffers).codice, "K-CTR-232");
+    EXPECT_EQ(api::definizione_controllo(Check::BoardingDocumentMissing).codice, "K-CTR-233");
+    EXPECT_EQ(api::definizione_controllo(Check::BoardingDocumentRequired).codice, "K-CTR-234");
+    EXPECT_EQ(api::definizione_controllo(Check::BoardingRuleMissing).codice, "K-CTR-235");
+    EXPECT_EQ(api::definizione_controllo(Check::DeliveryNeverValid).codice, "K-CTR-236");
+    EXPECT_EQ(api::definizione_controllo(Check::PersonUnionConflict).codice, "K-CTR-237");
+    EXPECT_EQ(api::catalogo_controlli().size(), 237u);
 }

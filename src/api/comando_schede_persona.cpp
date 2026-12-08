@@ -900,17 +900,37 @@ Risultato uscita_lettura(const DefinizioneComando& comando, const Parametri& par
     Problemi problemi;
     for (const kzero::Problem& p : c.confronto.problems) mostra_problema(problemi, p, pr, v);
     // K-032: gli orari provvisori del committente fuori dalla finestra (K-CTR-219 variante 1 e K-CTR-221) delle schede scritte da questa
-    // lettura, nei giorni senza una scelta della ditta: avvisi. La lettura non rifiuta mai un orario del committente.
+    // lettura, nei giorni senza una scelta della ditta: avvisi. La lettura non rifiuta mai un orario del committente. K-033: anche
+    // l'indirizzo della versione scritta diverso da quello della casa della persona (K-CTR-232): la lettura non cambia mai la casa.
     {
         std::set<kzero::Code> scritte;
+        std::set<std::pair<kzero::Code, long long>> versioni_scritte;   // K-CTR-232: solo la versione scritta, non quelle di prima
         for (const kzero::PersonCardOutcome& o : c.confronto.outcomes)
-            if (o.kind == kzero::PersonCardOutcome::Kind::New || o.kind == kzero::PersonCardOutcome::Kind::NewVersion) scritte.insert(o.card);
+            if (o.kind == kzero::PersonCardOutcome::Kind::New || o.kind == kzero::PersonCardOutcome::Kind::NewVersion) {
+                scritte.insert(o.card);
+                versioni_scritte.insert({o.card, o.version});
+            }
         std::vector<kzero::Problem> finestre;
-        if (!scritte.empty()) kzero::check_center_windows(c.nuova.pacchetto, kzero::Index(c.nuova.pacchetto), finestre);
+        if (!scritte.empty()) {
+            const kzero::Index idx(c.nuova.pacchetto);
+            kzero::check_center_windows(c.nuova.pacchetto, idx, finestre);
+            kzero::check_person_homes(c.nuova.pacchetto, idx, finestre);
+        }
         for (const kzero::Problem& p : finestre) {
-            if (!(p.check == kzero::Check::WindowOutsideHard && p.variant == 1) && p.check != kzero::Check::WindowClientOutsideRule) continue;
+            if (!(p.check == kzero::Check::WindowOutsideHard && p.variant == 1) && p.check != kzero::Check::WindowClientOutsideRule &&
+                p.check != kzero::Check::HomeAddressDiffers)
+                continue;
             bool sua = false;
             for (const kzero::Param& x : p.params) sua = sua || (x.name == "scheda" && scritte.count(x.text));
+            if (sua && p.check == kzero::Check::HomeAddressDiffers) {
+                kzero::Code scheda;
+                long long versione = 0;
+                for (const kzero::Param& x : p.params) {
+                    if (x.name == "scheda") scheda = x.text;
+                    if (x.name == "versione") versione = x.number;
+                }
+                sua = versioni_scritte.count({scheda, versione}) > 0;
+            }
             if (sua) mostra_problema(problemi, p, pr, v);
         }
     }
@@ -2605,7 +2625,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                                                                                         "trasloco, kzero casa-persona).\n";
             break;
         case Azione::IndirizzoVisto:
-            t += "Scheda persona " + u.scheda + ", versione " + std::to_string(u.versione) + ": \"visto\" sull'indirizzo del file diverso da quello di " +
+            t += "Scheda persona " + u.scheda + ", versione " + std::to_string(u.versione) + ": \"visto\" sull'indirizzo della scheda diverso da quello di " +
                  elenco_testo(u.case_viste) + ". L'avviso K-CTR-232 non torna per questa versione e queste case; torna con una versione nuova o un'altra casa.\n";
             break;
         case Azione::IndirizzoVistoTolto:

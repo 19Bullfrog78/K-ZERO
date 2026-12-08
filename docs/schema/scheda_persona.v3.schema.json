@@ -58,11 +58,15 @@
       "enum": [
         "cambia-persona",
         "cambia-scheda-persona",
+        "casa-persona",
         "chi-fa-viaggio",
         "consegna-persona",
         "deroga-persona",
+        "indirizzo-casa",
+        "indirizzo-visto",
         "nuova-scheda-persona",
         "orario-persona",
+        "punto-persona",
         "sospendi-schede-persona",
         "stessa-persona",
         "togli-scheda-persona"

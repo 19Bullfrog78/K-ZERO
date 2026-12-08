@@ -2453,7 +2453,7 @@ struct AddressWritten {
     Code user;
     Source src;
 };
-// "Visto, va bene" sull'indirizzo del file diverso da quello della casa (K-CTR-232), per una versione di una scheda e una casa.
+// "Visto, va bene" sull'indirizzo della scheda diverso da quello della casa (K-CTR-232), per una versione di una scheda e una casa.
 struct AddressSeen {
     Code card;
     int version = 1;

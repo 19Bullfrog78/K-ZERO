@@ -1271,7 +1271,9 @@ std::vector<DefinizioneComando> comandi_persone() {
         auto p = base_scrittura("dell'eccezione");
         p.push_back(persona(true, "La persona (PT-000001)."));
         p.push_back(dal(true, "Il primo giorno dell'eccezione (con --togli: l'eccezione da togliere)."));
-        p.push_back(al(false, "L'ultimo giorno dell'eccezione (incluso): fuori dal periodo la consegna torna a un responsabile."));
+        DefinizioneParametro a = al(false, "L'ultimo giorno dell'eccezione (incluso): fuori dal periodo la consegna torna a un responsabile.");
+        a.incompatibili = {"--fino-al", "--togli"};
+        p.push_back(a);
         DefinizioneParametro to = interruttore("--togli", "Toglie l'eccezione che comincia da --dal (sull'ingresso il verso e, se dal --dal ce n'e' "
                                                           "piu' d'una, il luogo).",
                                                [](Parametri& par, const std::string&) { par.togli = true; });
@@ -1358,9 +1360,11 @@ std::vector<DefinizioneComando> comandi_persone() {
         DefinizioneParametro a = al(false, "L'ultimo giorno del punto nuovo (incluso): fuori dal periodo la persona sale o scende a casa.");
         a.incompatibili = {"--punto"};
         p.push_back(a);
-        p.push_back(parametro_codice("--punto", "Un punto che c'e' (PU-000001): da solo completa il documento (\"documento:\" e \"autorizzata da:\" "
-                                                "sull'ingresso), con --togli lo toglie, con --fino-al lo accorcia.",
-                                     false, [](Parametri& par, const std::string& v) { par.punto = v; }));
+        DefinizioneParametro pu = parametro_codice("--punto", "Un punto che c'e' (PU-000001): da solo completa il documento (\"documento:\" e "
+                                                              "\"autorizzata da:\" sull'ingresso), con --togli lo toglie, con --fino-al lo accorcia.",
+                                                   false, [](Parametri& par, const std::string& v) { par.punto = v; });
+        pu.incompatibili = {"--al", "--dal", "--persona"};
+        p.push_back(pu);
         DefinizioneParametro to = interruttore("--togli", "Toglie il punto --punto (non con un'eccezione alla consegna legata: prima quella).",
                                                [](Parametri& par, const std::string&) { par.togli = true; });
         to.incompatibili = {"--fino-al"};
@@ -1513,7 +1517,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"giornata", 1},      {"giornata", 2},      {"giornata", 3},  {"giornata", 4},  {"giornata", 5},
         {"ore", 1},           {"ore", 2},
         {"posti_liberi", 1},  {"confronto_schede", 1},   // K-029: l'origine della scheda e il Nr vuoto per le schede della ditta
-        {"scheda_persona", 1}, {"elenco_schede_persona", 1}};   // K-032: finestre, calendario e deroghe
+        {"scheda_persona", 1}, {"elenco_schede_persona", 1},    // K-032: finestre, calendario e deroghe
+        {"scheda_persona", 2}, {"elenco_schede_persona", 2}};   // K-033: casa e punti della persona
     return s;
 }
 

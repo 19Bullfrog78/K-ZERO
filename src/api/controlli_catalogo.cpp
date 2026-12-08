@@ -743,9 +743,9 @@ void aggiungi_case(std::vector<DefinizioneControllo>& c) {
                   "da solo.",
                   "Il luogo privato {luogo} (la casa o il punto di una persona delle schede persona) non ha nessun indirizzo e nessuna "
                   "coordinata: completarlo con kzero indirizzo-casa."}});
-    c.push_back({Check::HomeAddressDiffers, "K-CTR-232", A, PE, "Indirizzo del file diverso da quello della casa",
-                 {"Scheda persona {scheda}, versione {versione}: l'indirizzo scritto nel file del committente e' diverso da quello della casa "
-                  "{casa}. La casa non cambia da sola: se la persona ha traslocato, kzero casa-persona; se e' sbagliata la casa, kzero "
+    c.push_back({Check::HomeAddressDiffers, "K-CTR-232", A, PE, "Indirizzo della scheda diverso da quello della casa",
+                 {"Scheda persona {scheda}, versione {versione}: l'indirizzo scritto sulla scheda (nel file del committente o a mano) e' "
+                  "diverso da quello della casa {casa}. La casa non cambia da sola: se la persona ha traslocato, kzero casa-persona; se e' sbagliata la casa, kzero "
                   "indirizzo-casa; se va bene cosi' (es. una via scritta in un altro modo), kzero indirizzo-visto."}});
     c.push_back({Check::BoardingDocumentMissing, "K-CTR-233", A, PA, "Salita fuori casa senza l'ok della famiglia",
                  {"Il punto {punto} (andata): la persona sale fuori casa senza il documento della famiglia. Il regolamento lo consiglia (o non "
@@ -769,7 +769,7 @@ void aggiungi_case(std::vector<DefinizioneControllo>& c) {
                  {"La persona {persona} e le persone unite a lei hanno case diverse (dal {primo}): la casa e' da decidere, il programma non "
                   "sceglie. Scrivere la casa sulla persona {persona} (kzero casa-persona).",
                   "La persona {persona} e le persone unite a lei hanno punti diversi nello stesso giorno e verso (dal {primo}): il punto e' da "
-                  "decidere, il programma non sceglie. Toglierne uno (kzero punto-persona --punto ... --togli)."}});
+                  "decidere, il programma non sceglie. Toglierne uno (kzero punto-persona --punto CODICE --togli)."}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
@@ -1948,14 +1948,14 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::PersonMaybeSame, PQ},
             {Check::PersonNameDiffers, PQ},
             {Check::PersonDeliveryEnding, Q},
-            {Check::PlaceWithoutCoordinates, PQ},
+            {Check::PlaceWithoutCoordinates, PQ},     // le coordinate dei luoghi privati (le case legate: tutti e due i permessi)
             // K-033: l'indirizzo delle case e dei punti privati delle persone (legati: tutti e due i permessi); il documento dei punti e le
             // eccezioni alla consegna (particolari).
             {Check::HomeToComplete, PQ},
             {Check::HomeAddressDiffers, PQ},
             {Check::BoardingDocumentMissing, Q},
             {Check::BoardingDocumentRequired, Q},
-            {Check::DeliveryNeverValid, Q},     // le coordinate dei luoghi privati (le case legate: tutti e due i permessi)
+            {Check::DeliveryNeverValid, Q},
             {Check::DwellTimesUndefined, Q},          // chi viaggia (tipi dei gruppi)
             {Check::MaxRideUndefined, Q},             // regole dei regolamenti per tipo di servizio e di gruppo
             {Check::AssistantNotRequested, Q},        // esigenze dei passeggeri

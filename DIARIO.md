@@ -1244,10 +1244,60 @@
   prende l'arrivo delle 15:50, non nessun orario) corretta nella prova, il programma era giusto. Verifiche: gcc con gli avvisi come errori,
   nessun avviso, 1515 prove su 1515 (comprese le 242 degli schemi e le 16 del deposito). Sanitizer e fuzzing: nel controllo GitHub
   della proposta.
+- 2026-12-07 - K-033 punti 1-3 (programma, stessa proposta "K-033: casa e punto della persona"). Dopo le risposte dell'arbitro
+  (P1-P19 accettate; D1-D5 A, D7 B; "a casa" finita dal primo giorno con un'altra casa, anche se la casa torna; K-CTR-234 avviso;
+  all'andata "consegna: nessuno" rifiutato; `--fino-al` solo per accorciare). **Dati**: `luoghi` 3 (via, civico, frazione, cap del luogo
+  privato; il vecchio testo `indirizzo` mai insieme a via o civico; i comandi alzano il file alla 3 solo se usano un campo nuovo),
+  `schede_persona` 3 (`case`, `punti` con `punti_ultimo_numero`, `indirizzi_scritti`, `indirizzi_visti`; nelle consegne `giorni`, `punto`
+  e gli accorciamenti), `regolamenti` 6 (`salita_fuori_casa`: documento obbligatorio o consigliato, con la fonte). R-TN alla versione 6 nel
+  demo e in demo-numeri ("consigliato", punto 2.A.6 del Testo unico del trasporto scolastico, la delibera del regolamento): il resto del demo non cambia e le uscite della
+  dimostrazione (tests/attesi/dimostrazione*) sono uguali. **Nucleo** (src/nucleo/case_persona.*): la casa del giorno (con la storia per
+  persona, le persone unite e "da decidere" se le case sono diverse), il punto del giorno per verso, dove la persona sale e scende, la
+  consegna del ritorno (al punto l'eccezione del punto; "a casa" vale dalla prima casa e finisce al primo cambio di casa, anche se la casa
+  torna), la regola della salita fuori casa (dal regolamento del contratto di ogni scheda che usa il punto, vince il piu' severo, mai un
+  altro contratto), l'indirizzo del file confrontato con quello della casa (maiuscole, accenti, punteggiatura e spazi non contano; il
+  civico solo se scritto da tutte e due le parti). **Comandi**: `kzero casa-persona`, `kzero indirizzo-casa`, `kzero indirizzo-visto`,
+  `kzero punto-persona` (nuovo, completare il documento, togliere, accorciare con `--fino-al`, che accorcia anche l'eccezione legata),
+  `kzero consegna-persona` con `giorni:` e `--fino-al`; errori nuovi K-ERR-072 (casa) e 073 (punto), gli accorciamenti delle consegne
+  K-ERR-069. La lettura del file non scrive mai la casa: un indirizzo diverso e' l'avviso K-CTR-232. `kzero schede-persona` (uscite
+  `scheda_persona` 3 ed `elenco_schede_persona` 3) mostra la casa, i punti e, con `--data`, dove sale e scende e a chi e' consegnata.
+  **Controlli** nuovi K-CTR-230 ... 237 (senza casa, casa da completare, indirizzo diverso, salita senza l'ok della famiglia, salita senza il
+  documento obbligatorio, regola mancante, eccezione che non vale, persone unite con case o punti diversi) e K-CTR-214 dalla variante 11.
+  **Chi vede cosa** (P15): l'indirizzo delle case e dei punti privati e' sempre legato (nella cassaforte nella sezione dei legati), i codici
+  comuni, il documento, chi l'ha autorizzato e le eccezioni particolari; con i soli dati personali i controlli sugli indirizzi non sono
+  verificati e quelli sul documento si contano. Il legame con il luogo sensibile (`LegameSensibile`) comprende tutte le case e i punti
+  privati. Pacchetto di prova con dati inventati tests/esempi/k033-casa (il regolamento R-OBB "obbligatorio" e il contratto CT-OBB sopra il
+  pacchetto del K-032), 13 prove in tests/test_casa_punto.cpp, una in tests/test_unione.cpp (case e punti nella cassaforte), le prove sul
+  programma `casa_*`, `punto_*` e `consegna_*` (tests/programma/prepara_k033.cmake, che prepara cinque copie: base, casa, punti, trasloco, unite),
+  i modi della casa, dell'indirizzo e del punto nel bersaglio di fuzzing `persone-campi` e i semi di `luoghi` 3 e `schede_persona` 3.
+  Prove di prima cambiate, tutte per cambi voluti: i regolamenti del demo alla versione 6 (`Api.pacchetto_demo_letto`), i controlli non
+  verificati con i soli dati personali (K-CTR-231 ... 236 in piu'), i campi personali e particolari delle schede persona, i pacchetti delle
+  prove con i campi riservati nuovi (`luoghi` 3 e il pacchetto del K-033), la tabella dei testi comuni in docs/controlli.md; due erano mie
+  dimenticanze (le incompatibilita' nuove tra parametri scritte in un verso solo, le uscite `scheda_persona` 2 ed `elenco_schede_persona` 2
+  non tra quelle ritirate) e una il testo di K-CTR-237 ("--punto CODICE"). **Sabotaggi**, ognuno ricompilato e provato da solo: 28, tutti
+  presi da una prova interna; tutti anche da una prova sul programma, tranne due che dal programma non si vedono con le copie di prova
+  (la casa legata solo con un luogo sensibile: le copie hanno il porta a porta sensibile acceso, che lega gia' tutto; la regola meno severa:
+  serve una persona con due contratti). Al primo giro quattro non si erano costruiti (un nome rimasto senza uso, che il compilatore tratta
+  come errore): rifatti, presi. Dieci non erano visti da una delle prove scelte; prove rafforzate e sabotaggi rifatti, presi: la prova della
+  cassaforte (Unione.CaseEPuntiNellaCassaforte) con il porta a porta sensibile acceso e spento; `punto_elenco_solo_personali` non deve
+  contenere "Indirizzo di"; nella prova interna dell'autonomia un punto del martedi' alla stessa fermata (l'eccezione del venerdi' fuori dai
+  suoi giorni, l'eccezione di un altro luogo) e il punto visto dalla persona unita; il punto accorciato prima del suo dal nella prova interna;
+  prove nuove sul programma `casa_lettura_non_cambia_le_altre_case`, `consegna_accorciata_ultimo_venerdi`, `consegna_altro_giorno`,
+  `consegna_altro_luogo` e `punto_persone_unite` (sulla copia nuova "unite": il punto scritto prima dell'unione); la prova chiamata
+  `punto_elenco_fuori_periodo` provava un martedi' (nessun punto), non un giorno fuori dal periodo: ora si chiama `punto_elenco_martedi`, e
+  il giorno fuori dal periodo lo prova `punto_accorciato_nell_elenco`. Per due sabotaggi la prova sul programma scelta prima era quella
+  sbagliata (il trasloco: `casa_trasloco_giorno_prima`; l'eccezione accorciata: anche `consegna_accorciata`). **Verifiche**: gcc con gli
+  avvisi come errori, nessun avviso, 1610 prove su 1610 (comprese le 248 degli schemi e le 16 del deposito). @@SAN@@ @@FUZZ@@
 ## Bug e limiti noti
 - (K-033 punto 0) Le eccezioni alla consegna gia' scritte per un luogo dove la persona non scende (all'andata "a casa", al ritorno il centro)
-  dopo la correzione non valgono piu' (la consegna e' a un responsabile), e oggi nessun avviso lo dice: l'avviso e' proposto per il punto 3
-  del K-033 (K-CTR-236). `kzero consegna-persona` le accetta ancora finche' non arrivano le regole del punto 2.
+  dopo la correzione non valgono piu' (la consegna e' a un responsabile): dal K-033 lo dice l'avviso K-CTR-236 (variante 0), e
+  `kzero consegna-persona` le accetta ancora (la regola del luogo e' nell'avviso, non nel comando).
+- (K-033) Chi riceve la persona alla discesa: il programma sa solo se c'e' un'eccezione alla consegna (scrive "a un responsabile" o "senza un
+  responsabile"); che alla discesa ci sia davvero un adulto (la nonna, un genitore) non lo sa e non lo controlla: e' scritto solo nel testo
+  del documento. Il codice di una casa o di un punto nuovi lo sceglie l'utente: il programma rifiuta le parole del nome della persona e
+  dell'indirizzo del luogo (almeno tre lettere, nome del luogo compreso), non le altre (es. "PP-ZIA" con il nome "casa della sorella della
+  madre" passa). Il messaggio di K-CTR-211 (eccezione che finisce prima del periodo) dice
+  solo la persona e la fine: due eccezioni della stessa persona che finiscono lo stesso giorno danno due righe uguali.
 - (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo
   periodo (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una
   sospensione (es. la chiusura del centro) non le toglie; dal K-032 c'e' il calendario (riga sotto), il legame con i giri e' del K-034.
