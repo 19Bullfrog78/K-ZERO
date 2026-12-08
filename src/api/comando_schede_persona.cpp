@@ -571,7 +571,10 @@ struct UsoDelLuogo {
 
 std::vector<UsoDelLuogo> usi_del_luogo(const Lettura& l, const kzero::Code& luogo) {
     std::vector<UsoDelLuogo> usi;
-    for (const auto& [file, doc] : l.documenti) {
+    for (const auto& voce : l.documenti) {
+        // (nomi veri, non legami strutturati: la funzione qui sotto li cattura, e in C++17 non si puo')
+        const std::string& file = voce.first;
+        const JsonDati& doc = voce.second;
         const std::function<void(const JsonDati&, const std::string&, const std::string&)> cerca = [&](const JsonDati& x, const std::string& p,
                                                                                                         const std::string& elemento) {
             if (x.is_string()) {
