@@ -8,6 +8,7 @@
 #include <tuple>
 
 #include "elenco.hpp"
+#include "legami_persona.hpp"
 #include "ricerca.hpp"
 #include "schede.hpp"
 
@@ -434,6 +435,7 @@ struct DayCounts {
     std::vector<ComparedPassage> passages;
     std::vector<Code> not_attending, not_counted;
     std::vector<ComparedRide> rides;   // K-028
+    std::vector<LinkedRide> linked;    // K-034
 };
 
 std::string signature(const DayCounts& c) {
@@ -442,15 +444,22 @@ std::string signature(const DayCounts& c) {
         for (const Code& x : v) s += x + ",";
         s += ";";
     };
+    const auto legate = [&](const std::vector<LinkedRide>& v) {
+        for (const LinkedRide& r : v) s += r.person + "/" + r.card + "@" + std::to_string(r.from_row) + "-" + std::to_string(r.to_row) + ",";
+        s += ";";
+    };
     for (const ComparedPassage& p : c.passages) {
         lista(p.boarding);
         lista(p.alighting);
         lista(p.doubles);
         lista(p.doubles_same_card);
+        legate(p.linked_boarding);
+        legate(p.linked_alighting);
     }
     lista(c.not_attending);
     lista(c.not_counted);
     for (const ComparedRide& r : c.rides) s += r.user + "@" + std::to_string(r.from_row) + "-" + std::to_string(r.to_row) + ",";
+    legate(c.linked);
     return s;
 }
 
@@ -487,6 +496,7 @@ public:
             }
         }
         for (const ClientList& l : p_.client_lists) elenco(l);
+        legate();
         PointsComparison out;
         for (const ServiceCard& s : p_.service_cards) {
             if (!scelta(s)) continue;
@@ -523,6 +533,27 @@ private:
                 const ProfileLeg* pl = profile->leg(lg.leg);
                 if (!pl) continue;
                 tratta(l, u, lg, *pl, da, a);
+            }
+        }
+    }
+
+    // K-034: le persone legate contano ai loro passaggi come gli utenti con il punto (all'andata salgono alla casa o al punto e scendono al
+    // centro o al punto di trasbordo, mai alla scuola di scarico), una volta per persona, solo nei giorni del confronto (con l'elenco).
+    void legate() {
+        for (const auto& [chiave, corse] : linked_rides(p_, idx_, cal_, range_)) {
+            const auto g = giorni_.find(chiave.first);
+            if (g == giorni_.end()) continue;
+            const auto h = g->second.find(chiave.second);
+            if (h == g->second.end()) continue;
+            DayCounts& dc = h->second;
+            for (const LinkedRide& r : corse) {
+                if (r.to_row >= dc.passages.size()) continue;
+                const auto una_volta = [&](std::vector<LinkedRide>& v) {
+                    if (std::none_of(v.begin(), v.end(), [&](const LinkedRide& x) { return x.person == r.person; })) v.push_back(r);
+                };
+                una_volta(dc.passages[r.from_row].linked_boarding);
+                una_volta(dc.passages[r.to_row].linked_alighting);
+                dc.linked.push_back(r);
             }
         }
     }
@@ -703,9 +734,9 @@ private:
                     x.not_attending = c.not_attending;
                     x.not_counted = c.not_counted;
                     x.rides = c.rides;
+                    x.linked = c.linked;
                     for (const ComparedPassage& q : x.passages)
-                        x.differs = x.differs || static_cast<int>(q.boarding.size()) != q.card_boarding ||
-                                    static_cast<int>(q.alighting.size()) != q.card_alighting;
+                        x.differs = x.differs || q.counted_boarding() != q.card_boarding || q.counted_alighting() != q.card_alighting;
                     out.periods.push_back(std::move(x));
                     corrente = &out.periods.back();
                     firma_corrente = firma;
@@ -727,7 +758,7 @@ private:
                 for (std::size_t i = 0; i < pe.passages.size(); ++i) {
                     const ComparedPassage& q = pe.passages[i];
                     if (q.school != (variante == 1)) continue;
-                    if (static_cast<int>(q.boarding.size()) == q.card_boarding && static_cast<int>(q.alighting.size()) == q.card_alighting) continue;
+                    if (q.counted_boarding() == q.card_boarding && q.counted_alighting() == q.card_alighting) continue;
                     passaggi.insert(i);
                     giorni.insert(giorni.end(), pe.days.begin(), pe.days.end());
                     const Day d = pe.days.front();
@@ -744,15 +775,15 @@ private:
             add(Check::PointsCountsDiffer, variante, v.src,
                 {card_param(s), number_param("versione", v.number), number_param("passaggi", static_cast<long long>(passaggi.size())),
                  ref_param("luogo", Element::Place, f.place), number_param("volta", card_occurrence(v.card, i)), time_param("orario", f.time),
-                 number_param("scheda_salgono", q->card_boarding), number_param("salgono", static_cast<long long>(q->boarding.size())),
-                 number_param("scheda_scendono", q->card_alighting), number_param("scendono", static_cast<long long>(q->alighting.size())), g});
+                 number_param("scheda_salgono", q->card_boarding), number_param("salgono", q->counted_boarding()),
+                 number_param("scheda_scendono", q->card_alighting), number_param("scendono", q->counted_alighting()), g});
         }
         for (const ComparedPeriod& pe : cv.periods)
             for (std::size_t i = 0; i < pe.passages.size(); ++i) {
                 const ComparedPassage& q = pe.passages[i];
                 if (q.school) continue;
                 const int sulla_scheda = andata ? q.card_boarding : q.card_alighting;
-                const std::size_t assegnati = andata ? q.boarding.size() : q.alighting.size();
+                const int assegnati = andata ? q.counted_boarding() : q.counted_alighting();
                 if (sulla_scheda <= 0 || assegnati > 0) continue;
                 const CardStop& f = v.card.stops[i];
                 for (const Day d : pe.days)

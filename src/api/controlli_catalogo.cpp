@@ -943,7 +943,10 @@ void aggiungi_posti(std::vector<DefinizioneControllo>& c) {
                   "(forse tolta): non vale."}});
     c.push_back({Check::SeatsWheelchairs, "K-CTR-199", A, PA, "Scheda attrezzata: le carrozzine non sono contate nei posti",
                  {"Scheda {scheda} (versione {versione}): e' attrezzata (serve la pedana): i posti a sedere persi per le carrozzine non sono "
-                  "contati nei posti liberi (arriveranno con le schede persona), quindi i posti liberi veri possono essere meno."}});
+                  "contati nei posti liberi (arriveranno con le schede persona), quindi i posti liberi veri possono essere meno.",
+                  "Scheda {scheda} (versione {versione}): la persona legata {persona} (scheda persona {scheda_persona}) ha la scheda attrezzata "
+                  "(carrozzina): e' contata come un posto, i posti a sedere persi per la carrozzina no, quindi i posti liberi veri possono "
+                  "essere meno."}});
     c.push_back({Check::SeatsCoincidence, "K-CTR-200", A, N, "Coincidenza non contata sulla scheda che prosegue",
                  {"Scheda {scheda} (versione {versione}): al punto di trasbordo {luogo} (alle {orario}) {arrivano:arriva # persona|arrivano # persone} "
                   "dalle schede {schede} (coincidenza), e sulla scheda li' ne salgono {contati}: {mancano:quella che manca e' contata|le # "

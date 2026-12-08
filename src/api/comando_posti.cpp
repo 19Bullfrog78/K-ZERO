@@ -258,16 +258,30 @@ std::string periodo_righe(const kzero::SeatsPeriod& pe, const Nomi& nomi) {
         return t;
     };
     std::string t = "    " + periodo_testo(pe) + ": a bordo " + std::to_string(g.card) + " secondo la scheda";
-    if (g.points) {
-        t += ", " + std::to_string(*g.points) + " secondo i punti (";
+    // I pezzi del conto secondo i punti (K-034: le persone legate a parte, mai tra gli utenti dell'elenco).
+    const auto pezzi_dei_punti = [&](bool utenti) {
         std::vector<std::string> pezzi;
-        pezzi.push_back(std::to_string(g.active) + (g.active == 1 ? " attivo" : " attivi"));
-        if (g.unlocked) pezzi.push_back(std::to_string(g.unlocked) + (g.unlocked == 1 ? " sbloccato" : " sbloccati"));
-        if (g.doubles) pezzi.push_back(std::to_string(g.doubles) + (g.doubles == 1 ? " doppia" : " doppie"));
+        if (utenti) {
+            pezzi.push_back(std::to_string(g.active) + (g.active == 1 ? " attivo" : " attivi"));
+            if (g.unlocked) pezzi.push_back(std::to_string(g.unlocked) + (g.unlocked == 1 ? " sbloccato" : " sbloccati"));
+            if (g.doubles) pezzi.push_back(std::to_string(g.doubles) + (g.doubles == 1 ? " doppia" : " doppie"));
+        }
+        if (g.linked) pezzi.push_back(std::to_string(g.linked) + (g.linked == 1 ? " persona legata" : " persone legate"));
         if (g.escort) pezzi.push_back("1 accompagnatore");
         if (g.others) pezzi.push_back(std::to_string(g.others) + " da altre schede");
-        for (std::size_t i = 0; i < pezzi.size(); ++i) t += (i ? ", " : "") + pezzi[i];
+        std::string x;
+        for (std::size_t i = 0; i < pezzi.size(); ++i) x += (i ? ", " : "") + pezzi[i];
+        return x;
+    };
+    if (g.points) {
+        // D5 a: c'e' l'elenco ma nessun suo utente ha il punto sulla scheda: il conto e' completo con le sole persone legate.
+        t += ", " + std::to_string(*g.points) + " secondo i punti (" + pezzi_dei_punti(!g.no_list_users);
+        if (g.no_list_users) t += std::string(g.linked || g.escort || g.others ? "; " : "") + "nessun utente dell'elenco su questa scheda";
         t += ")";
+    } else if (g.points_at_least) {
+        // D5 b: senza l'elenco del committente il conto non e' completo.
+        t += ", almeno " + std::to_string(*g.points_at_least) + " secondo i punti (manca l'elenco del committente: contate solo le persone legate; " +
+             pezzi_dei_punti(false) + ")";
     } else {
         t += " (senza l'elenco del committente: niente punti)";
     }
@@ -298,10 +312,12 @@ std::string periodo_righe(const kzero::SeatsPeriod& pe, const Nomi& nomi) {
             t += " (il numero della scheda: " + std::to_string(g.card - *g.points) +
                  (g.card - *g.points == 1 ? " persona in piu' dei punti, forse senza punto" : " persone in piu' dei punti, forse senza punto") +
                  "; secondo i punti liberi " + std::to_string(*g.free_points) + ")";
-        else if (g.prudent_from == kzero::PrudentFrom::Points)
-            t += " (il numero dei punti: " + std::to_string(*g.points - g.card) +
-                 (*g.points - g.card == 1 ? " persona in piu' della scheda" : " persone in piu' della scheda") + "; secondo la scheda liberi " +
+        else if (g.prudent_from == kzero::PrudentFrom::Points) {
+            const int punti = g.points ? *g.points : *g.points_at_least;
+            t += std::string(g.points ? " (il numero dei punti: " : " (almeno il numero dei punti: ") + std::to_string(punti - g.card) +
+                 (punti - g.card == 1 ? " persona in piu' della scheda" : " persone in piu' della scheda") + "; secondo la scheda liberi " +
                  std::to_string(*g.free_card) + ")";
+        }
         else if (g.points)
             t += " (la scheda e i punti uguali)";
         t += ".";
@@ -326,6 +342,12 @@ std::string periodo_righe(const kzero::SeatsPeriod& pe, const Nomi& nomi) {
         t.back() = '.';
         t += "\n";
     }
+    // K-034: le persone legate solo con il codice (uguale per ogni utente).
+    if (!g.linked_persons.empty()) {
+        t += "      Persone legate:";
+        for (std::size_t i = 0; i < g.linked_persons.size(); ++i) t += (i ? ", " : " ") + g.linked_persons[i];
+        t += ".\n";
+    }
     return t;
 }
 
@@ -347,6 +369,8 @@ Json periodo_json(const kzero::SeatsPeriod& pe, const Nomi& nomi) {
     for (const kzero::OtherOnBoard& o : g.others_from) altre.push_back({{"scheda", o.card}, {"persone", o.count}, {"coincidenza", o.coincidence}});
     Json sconosciute = Json::array();
     for (const kzero::Code& c : g.unknown_cards) sconosciute.push_back(c);
+    Json legate = Json::array();
+    for (const kzero::Code& c : g.linked_persons) legate.push_back({{"persona", c}});
     const auto opz = [](const std::optional<int>& x) { return x ? Json(*x) : Json(nullptr); };
     Json limite = nullptr;
     if (g.limit)
@@ -369,12 +393,14 @@ Json periodo_json(const kzero::SeatsPeriod& pe, const Nomi& nomi) {
             {"al", kzero::text_from_day(pe.days.back())},
             {"giorni", giorni},
             {"a_bordo",
-             {{"scheda", g.card}, {"punti", opz(g.points)}, {"attivi", g.active}, {"sbloccati", g.unlocked}, {"doppie", g.doubles},
-              {"accompagnatore", g.escort}, {"altre_schede", g.others}, {"con_diritto", g.active_load}, {"prudente", g.prudent},
+             {{"scheda", g.card}, {"punti", opz(g.points)}, {"punti_almeno", opz(g.points_at_least)}, {"elenco_mancante", g.list_missing},
+              {"nessun_utente_elenco", g.no_list_users}, {"attivi", g.active}, {"sbloccati", g.unlocked}, {"doppie", g.doubles},
+              {"persone_legate", g.linked}, {"accompagnatore", g.escort}, {"altre_schede", g.others}, {"con_diritto", g.active_load}, {"prudente", g.prudent},
               {"prudente_da", g.prudent_from == kzero::PrudentFrom::Card ? "scheda" : g.prudent_from == kzero::PrudentFrom::Points ? "punti" : "uguali"},
               {"forse_incompleto", g.maybe_incomplete}, {"schede_sconosciute", sconosciute}}},
             {"utenti", {{"attivi", utenti_json(g.active_users, nomi)}, {"sbloccati", utenti_json(g.unlocked_users, nomi)},
                         {"doppie", utenti_json(g.double_users, nomi)}}},
+            {"persone_legate", legate},
             {"altre_schede", altre},
             {"posti", {{"a_sedere", opz(g.seats)}, {"in_piedi_ammessi", g.standing}, {"in_piedi_servirebbero", g.standing_needed},
                        {"in_piedi", g.standing_needed ? Json(nome_rifiuto(g.standing_refusal)) : Json(nullptr)}}},

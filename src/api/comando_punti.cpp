@@ -1,5 +1,5 @@
 // K-Zero API - i punti degli utenti dell'elenco (K-027): kzero proponi-punti, assegna-punto, conferma-punti, non-frequenta e
-// confronta-schede. Uscite: schemi "proposte_punti", "punti" e "confronto_schede".
+// confronta-schede. Uscite: schemi "proposte_punti", "punti" e "confronto_schede" (dal K-034 con le persone legate).
 //
 // K-Zero propone, una persona conferma: proponi-punti non scrive niente; assegna-punto (un punto scritto a mano) e conferma-punti (le
 // righe pronte della proposta, una per punto) scrivono solo con --scrivi, con la scrittura e i permessi dell'elenco (elenco_scrittura.hpp).
@@ -28,6 +28,7 @@
 #include "elenco_scrittura.hpp"
 #include "errori.hpp"
 #include "esecutori.hpp"
+#include "legami_persona.hpp"
 #include "punti.hpp"
 #include "riservatezza.hpp"
 
@@ -743,11 +744,21 @@ Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Param
     if (par.dal && par.al && *par.al < *par.dal) throw ErroreKZero(Errore::ValoreScrittoMale, "--al e' prima di --dal.");
     const kzero::DateRange periodo = par.dal ? kzero::DateRange{*par.dal, *par.al} : p.manifest.period;
     kzero::PointsComparison c = kzero::compare_points(p, idx, periodo, par.scheda);
+    {
+        // K-034: i problemi dei legami nei giorni del confronto. Il confronto e' uguale per ogni utente: K-CTR-242 (l'accompagnatore della
+        // scheda persona, dato particolare) lo dice soltanto kzero controlla.
+        std::vector<kzero::Problem> legami;
+        kzero::check_person_link_days(p, idx, kzero::PointsCalendar(p, idx), periodo, par.scheda, legami);
+        for (kzero::Problem& x : legami)
+            if (x.check != kzero::Check::LinkEscortMissing) c.problems.push_back(std::move(x));
+    }
     std::vector<kzero::Problem> problemi = kzero::group_by_days(std::move(c.problems));
-    // "Senza punto" in testa (D5: grave, ha diritto), poi gli altri nell'ordine del controllo.
-    std::stable_sort(problemi.begin(), problemi.end(), [](const kzero::Problem& a, const kzero::Problem& b) {
-        return (a.check == kzero::Check::PointsMissing) > (b.check == kzero::Check::PointsMissing);
-    });
+    // In testa (D5 del K-027 e K-034: gravi, la persona ha diritto) "senza punto" e "legame mancante", poi gli altri nell'ordine del controllo.
+    const auto in_testa = [](const kzero::Problem& x) {
+        return x.check == kzero::Check::PointsMissing ? 0 : x.check == kzero::Check::LinkMissing ? 1 : 2;
+    };
+    std::stable_sort(problemi.begin(), problemi.end(),
+                     [&](const kzero::Problem& a, const kzero::Problem& b) { return in_testa(a) < in_testa(b); });
     const Nomi nomi(lc.lettura, lc.visibilita);
     const Presentatore pr(&lc.lettura.pacchetto, &lc.lettura.versioni, lc.visibilita);
     const auto codici_con_nomi = [&](const std::vector<kzero::Code>& v) {
@@ -769,6 +780,17 @@ Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Param
         }
         return a;
     };
+    // K-034: le persone legate solo con i codici (uguali per ogni utente).
+    const auto legate_json = [](const std::vector<kzero::LinkedRide>& v) {
+        Json a = Json::array();
+        for (const kzero::LinkedRide& r : v) a.push_back({{"persona", r.person}, {"scheda_persona", r.card}});
+        return a;
+    };
+    const auto legate_testo = [](const std::vector<kzero::LinkedRide>& v) {
+        std::string t;
+        for (const kzero::LinkedRide& r : v) t += (t.empty() ? "" : ", ") + r.person + " (" + r.card + ")";
+        return t;
+    };
     int diversi = 0;
     for (const kzero::ComparedVersion& v : c.versions)
         for (const kzero::ComparedPeriod& pe : v.periods) diversi += pe.differs ? 1 : 0;
@@ -788,9 +810,10 @@ Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Param
                     const kzero::ComparedPassage& q = pe.passages[i];
                     pas.push_back({{"riga", i + 1}, {"luogo", k.stops[i].place}, {"volta", kzero::card_occurrence(k, i)},
                                    {"orario", kzero::text_from_minutes(k.stops[i].time)}, {"scuola", q.school},
-                                   {"scheda_salgono", q.card_boarding}, {"salgono", q.boarding.size()}, {"scheda_scendono", q.card_alighting},
-                                   {"scendono", q.alighting.size()}, {"utenti_salgono", lista_json(q.boarding)},
-                                   {"utenti_scendono", lista_json(q.alighting)}, {"doppi", lista_json(q.doubles)},
+                                   {"scheda_salgono", q.card_boarding}, {"salgono", q.counted_boarding()}, {"scheda_scendono", q.card_alighting},
+                                   {"scendono", q.counted_alighting()}, {"utenti_salgono", lista_json(q.boarding)},
+                                   {"utenti_scendono", lista_json(q.alighting)}, {"legate_salgono", legate_json(q.linked_boarding)},
+                                   {"legate_scendono", legate_json(q.linked_alighting)}, {"doppi", lista_json(q.doubles)},
                                    {"doppi_stessa_scheda", lista_json(q.doubles_same_card)}});
                 }
                 Json giorni = Json::array();
@@ -819,7 +842,7 @@ Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Param
                     kzero::text_from_day(periodo.to) + (par.scheda.empty() ? "" : ", scheda " + par.scheda) +
                     ". Il programma non corregge ne' la scheda ne' l'elenco.\n";
     for (const kzero::Problem& x : problemi)
-        if (x.check == kzero::Check::PointsMissing) t += "Avviso K-CTR-183: " + pr.messaggio(x) + "\n";
+        if (in_testa(x) < 2) t += "Avviso " + definizione_controllo(x.check).codice + ": " + pr.messaggio(x) + "\n";
     for (const kzero::ComparedVersion& v : c.versions) {
         const kzero::Card& k = v.version->card;
         // K-029: una scheda della ditta non ha il Nr del committente.
@@ -834,13 +857,15 @@ Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Param
                  ": " + (pe.differs ? "numeri diversi" : "numeri uguali") + ".\n";
             for (std::size_t i = 0; i < pe.passages.size(); ++i) {
                 const kzero::ComparedPassage& q = pe.passages[i];
-                const bool diverso = static_cast<int>(q.boarding.size()) != q.card_boarding || static_cast<int>(q.alighting.size()) != q.card_alighting;
+                const bool diverso = q.counted_boarding() != q.card_boarding || q.counted_alighting() != q.card_alighting;
                 t += "    " + kzero::text_from_minutes(k.stops[i].time) + " " + k.stops[i].place + " (" + std::to_string(kzero::card_occurrence(k, i)) +
                      "a volta" + (q.school ? ", scuola" : "") + "): salgono " + std::to_string(q.card_boarding) + " sulla scheda, " +
-                     std::to_string(q.boarding.size()) + " con il punto; scendono " + std::to_string(q.card_alighting) + " sulla scheda, " +
-                     std::to_string(q.alighting.size()) + " con il punto" + (diverso ? " (diverso)" : "");
+                     std::to_string(q.counted_boarding()) + " con il punto o legate; scendono " + std::to_string(q.card_alighting) + " sulla scheda, " +
+                     std::to_string(q.counted_alighting()) + " con il punto o legate" + (diverso ? " (diverso)" : "");
                 if (!q.boarding.empty() && !q.school) t += ". Salgono: " + codici_con_nomi(q.boarding);
                 if (!q.alighting.empty() && !q.school) t += ". Scendono: " + codici_con_nomi(q.alighting);
+                if (!q.linked_boarding.empty()) t += ". Persone legate che salgono: " + legate_testo(q.linked_boarding);
+                if (!q.linked_alighting.empty()) t += ". Persone legate che scendono: " + legate_testo(q.linked_alighting);
                 if (!q.doubles.empty()) t += ". Doppi (contati anche su un altro passaggio): " + codici_con_nomi(q.doubles);
                 if (!q.doubles_same_card.empty())
                     t += ". Doppi sulla stessa scheda (a bordo un posto solo: i posti li conta il K-028): " + codici_con_nomi(q.doubles_same_card);
@@ -851,7 +876,7 @@ Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Param
         }
     }
     for (const kzero::Problem& x : problemi) {
-        if (x.check == kzero::Check::PointsMissing) continue;
+        if (in_testa(x) < 2) continue;
         const DefinizioneControllo& d = definizione_controllo(x.check);
         t += std::string(d.livello == Livello::Errore ? "Errore " : "Avviso ") + d.codice + ": " + pr.messaggio(x) + "\n";
     }

@@ -653,7 +653,21 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
 
     // Nel periodo del pacchetto: K-CTR-238 ... 244, giorno per giorno (i giorni uguali si uniscono dopo).
     const PointsCalendar cal(p, idx);
-    const DateRange periodo = p.manifest.period;
+    check_person_link_days(p, idx, cal, p.manifest.period, std::string(), out);
+}
+
+void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, const std::string& only_card,
+                            std::vector<Problem>& out) {
+    if (!p.has_person_cards) return;
+    const auto add = [&](Check c, int variant, const Source& where, std::vector<Param> params) {
+        out.push_back(Problem{c, variant, where, std::move(params)});
+    };
+    // Con una scheda sola: solo i problemi dei legami su quella scheda.
+    const auto scelta = [&](const LinkDay& ld) {
+        if (only_card.empty()) return true;
+        if (ld.card) return ld.card->code == only_card || ld.card->id == only_card;
+        return ld.rule && ld.rule->card_id == only_card;
+    };
     std::map<const CardVersion*, CardGiri> giri;
     // K-CTR-244: i legami validi della stessa persona in un giorno e verso.
     struct Valido {
@@ -676,6 +690,7 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
             const LinkDay ld = person_link_day(p, idx, cal, c, d);
             if (!ld.ours) continue;
             if (!ld.rule) {
+                if (!only_card.empty()) continue;
                 // K-CTR-240 (legame mancante) solo senza nessuna regola quel giorno, mai nei giorni da decidere ne' in quelli con K-CTR-230, 237
                 // o 213 (cambio 1 dell'arbitro).
                 if (ld.undecided || ld.blocked) continue;
@@ -699,6 +714,7 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
                 continue;
             }
             const PersonLinkRule& r = *ld.rule;
+            if (!scelta(ld)) continue;
             if (ld.fault != LinkFault::None) {
                 // Nei giorni da decidere tacciono le varianti di giorno di K-CTR-238; nei giorni bloccati le varianti 4 e 5 (non si calcolano).
                 if (ld.undecided && link_fault_of_day(ld.fault)) continue;
@@ -753,6 +769,7 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
         }
     }
     // K-CTR-244: la stessa persona con due legami validi diversi nello stesso giorno e verso (es. due schede persona di persone unite).
+    if (!only_card.empty()) return;
     for (const auto& [k, v] : validi) {
         bool diversi = false;
         for (std::size_t i = 1; i < v.size(); ++i)

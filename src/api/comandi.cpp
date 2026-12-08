@@ -752,7 +752,7 @@ std::vector<DefinizioneComando> comandi_punti() {
                      "chi sale e chi scende a ogni passaggio (attivi e sospesi sbloccati quel giorno, meno chi non frequenta) contro St. Car. e "
                      "St. Scar. (l'accompagnatore tolto), anche alla scuola di scarico; i \"doppi\"; chi non frequenta e chi non e' contato; gli "
                      "avvisi (in testa gli utenti con diritto senza punto). Non corregge niente.",
-                     cartella, p, Schema{"confronto_schede", 2}, esegui_confronta_schede});
+                     cartella, p, Schema{"confronto_schede", 3}, esegui_confronta_schede});
     }
     return c;
 }
@@ -836,7 +836,7 @@ std::vector<DefinizioneComando> comandi_posti() {
                      "secondo i punti degli utenti (attivi, sbloccati, doppie, accompagnatore, da altre schede), i posti liberi (tutti e due, "
                      "e il numero piu' prudente) e lo stato (dentro, da decidere, deciso, grave, non calcolabili), con gli avvisi. Legge "
                      "soltanto; i nomi solo con --includi-dati-personali.",
-                     cartella, p, Schema{"posti_liberi", 2}, esegui_posti_liberi});
+                     cartella, p, Schema{"posti_liberi", 3}, esegui_posti_liberi});
     }
     {
         auto p = base_scrittura("del limite");
@@ -1519,7 +1519,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"posti_liberi", 1},  {"confronto_schede", 1},   // K-029: l'origine della scheda e il Nr vuoto per le schede della ditta
         {"scheda_persona", 1}, {"elenco_schede_persona", 1},    // K-032: finestre, calendario e deroghe
         {"scheda_persona", 2}, {"elenco_schede_persona", 2},    // K-033: casa e punti della persona
-        {"scheda_persona", 3}};                                 // K-034, punto 0: il luogo privato del punto tolto
+        {"scheda_persona", 3},                                  // K-034, punto 0: il luogo privato del punto tolto
+        {"posti_liberi", 2},  {"confronto_schede", 2}};         // K-034: le persone legate
     return s;
 }
 

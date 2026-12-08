@@ -107,12 +107,6 @@ LinkDay person_link_day(const Package& p, const Index& idx, const PointsCalendar
 
 // --- Le persone legate a bordo (confronto e posti) ----------------------------------------------------------------------------------
 
-struct LinkedRide {
-    Code person;                    // la persona di oggi (seguendo le unioni)
-    Code card;                      // la scheda persona (la prima in ordine di codice, se la persona ne ha due sulla stessa riga)
-    std::size_t from_row = 0, to_row = 0;   // sale, scende: a bordo sui tratti from_row ... to_row - 1
-    bool operator==(const LinkedRide& o) const { return person == o.person && card == o.card && from_row == o.from_row && to_row == o.to_row; }
-};
 // Le persone legate a bordo di ogni versione di scheda servizio, giorno per giorno, nei giorni di range: solo i legami validi (anche nei
 // giorni da decidere: il lato prudente). In ordine di persona, poi di riga. Una persona con due legami uguali (stessa versione e stesse
 // righe) una volta sola.
@@ -208,5 +202,9 @@ LinkLines parse_link_lines(const std::vector<std::string>& lines, LinkLinesMode 
 // --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------------
 // K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 244.
 void check_person_links(const Package& p, const Index& idx, std::vector<Problem>& out);
+// K-CTR-238 ... 244 nei giorni di range (anche per kzero confronta-schede). only_card (codice o ID): solo i problemi dei legami su quella
+// scheda (238, 239, 241, 242); vuoto = tutti.
+void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range, const std::string& only_card,
+                            std::vector<Problem>& out);
 
 }  // namespace kzero

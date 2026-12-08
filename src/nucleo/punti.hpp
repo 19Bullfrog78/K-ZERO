@@ -148,6 +148,15 @@ std::vector<PointCandidate> point_candidates(const Package& p, const Index& idx,
 
 // --- Il confronto con le schede ----------------------------------------------------------------------------------------------
 
+// K-034: una persona legata a bordo della versione (legami_persona.hpp): sale alla riga from_row e scende alla riga to_row (a bordo sui
+// tratti from_row ... to_row - 1).
+struct LinkedRide {
+    Code person;                    // la persona di oggi (seguendo le unioni)
+    Code card;                      // la scheda persona (la prima in ordine di codice, se la persona ne ha due sulla stessa riga)
+    std::size_t from_row = 0, to_row = 0;
+    bool operator==(const LinkedRide& o) const { return person == o.person && card == o.card && from_row == o.from_row && to_row == o.to_row; }
+};
+
 struct ComparedPassage {
     int card_boarding = 0, card_alighting = 0;   // dalla scheda, accompagnatore tolto
     // Gli utenti contati, in ordine. A una fermata ognuno una volta; alla scuola una volta per ogni passaggio contato quel giorno sulla
@@ -156,6 +165,10 @@ struct ComparedPassage {
     std::vector<Code> doubles;                   // utenti "doppi" (D7): contati anche su un altro passaggio quel giorno
     std::vector<Code> doubles_same_card;         // ... su un altro passaggio della stessa versione (a bordo un posto solo: K-028)
     bool school = false;                         // e' il passaggio di una scuola (andata: discese; ritorno: salite)
+    // K-034: le persone legate che salgono e scendono qui (una volta per persona), in ordine di persona. Contano come gli utenti con il punto.
+    std::vector<LinkedRide> linked_boarding, linked_alighting;
+    int counted_boarding() const { return static_cast<int>(boarding.size() + linked_boarding.size()); }
+    int counted_alighting() const { return static_cast<int>(alighting.size() + linked_alighting.size()); }
 };
 // K-028: un utente contato a bordo della versione, dalla riga from_row alla riga to_row (a bordo sui tratti from_row ... to_row - 1).
 // Andata: dal passaggio del punto alla riga della sua scuola; ritorno: dalla riga della sua scuola al passaggio. Senza la riga della
@@ -170,6 +183,7 @@ struct ComparedPeriod {
     std::vector<Day> days;                       // i giorni del periodo (quel giorno della settimana), in ordine
     std::vector<ComparedPassage> passages;       // una per riga della scheda
     std::vector<ComparedRide> rides;             // K-028: chi e' a bordo e dove (in ordine di utente, poi di riga)
+    std::vector<LinkedRide> linked;              // K-034: le persone legate a bordo (in ordine di persona, poi di riga)
     std::vector<Code> not_attending;             // con un punto qui, ma "non frequenta"
     std::vector<Code> not_counted;               // con un punto qui, non contati: sospesi senza sblocco, punti che non valgono
     bool differs = false;
@@ -181,10 +195,11 @@ struct ComparedVersion {
 };
 struct PointsComparison {
     std::vector<ComparedVersion> versions;       // nell'ordine del registro
-    std::vector<Problem> problems;               // K-CTR-181 ... 189 (giorni non ancora raggruppati)
+    std::vector<Problem> problems;               // K-CTR-181 ... 189 (giorni non ancora raggruppati; i legami: check_person_link_days)
 };
-// Confronta i punti degli utenti con i numeri delle schede, nei giorni di range (dentro l'anno scolastico dell'elenco del committente
-// della scheda). only_card: solo la scheda con quel codice o ID (vuoto = tutte).
+// Confronta i punti degli utenti e, dal K-034, le persone legate con i numeri delle schede, nei giorni di range (dentro l'anno scolastico
+// dell'elenco del committente della scheda: senza l'elenco quel giorno il confronto non si fa). only_card: solo la scheda con quel codice o
+// ID (vuoto = tutte).
 PointsComparison compare_points(const Package& p, const Index& idx, DateRange range, const std::string& only_card = std::string());
 
 // --- I valori dall'ingresso standard (kzero assegna-punto, conferma-punti, non-frequenta, sblocco --a-voce) ---------------------

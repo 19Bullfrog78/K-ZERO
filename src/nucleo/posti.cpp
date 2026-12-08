@@ -8,9 +8,11 @@
 #include <sstream>
 #include <tuple>
 
+#include "legami_persona.hpp"
 #include "ricerca.hpp"
 #include "schede.hpp"
 #include "schede_ditta.hpp"
+#include "schede_persona.hpp"
 
 namespace kzero {
 
@@ -231,6 +233,9 @@ struct Giorno {
     std::size_t ver = 0;                                // indice nelle versioni
     bool punti = false;                                 // c'e' il confronto dei punti quel giorno
     std::vector<std::vector<Code>> persone;             // per tratto: gli utenti a bordo (persone diverse)
+    bool utenti = false;                                // con l'elenco: almeno un suo utente ha il punto sulla scheda quel giorno
+    std::vector<std::vector<Code>> legate;              // K-034: per tratto, le persone legate a bordo (una volta per persona)
+    bool con_legate = false;
     std::vector<int> coinc;                             // per tratto: da una coincidenza non contata
     std::vector<std::vector<Fonte>> fonti;              // per tratto: le altre schede (sovrapposte e coincidenze)
     std::vector<int> altre;                             // per tratto: da altre schede (totale)
@@ -257,11 +262,13 @@ std::string firma(const GiroSeats& g) {
         for (const Code& c : v) o << c << ',';
         o << ';';
     };
-    o << g.card << '|' << (g.points ? std::to_string(*g.points) : "-") << '|' << g.active << '|' << g.unlocked << '|' << g.doubles << '|'
-      << g.escort << '|' << g.others << '|';
+    o << g.card << '|' << (g.points ? std::to_string(*g.points) : "-") << '|' << g.list_missing << '|'
+      << (g.points_at_least ? std::to_string(*g.points_at_least) : "-") << '|' << g.no_list_users << '|' << g.active << '|' << g.unlocked << '|'
+      << g.doubles << '|' << g.escort << '|' << g.others << '|' << g.linked << '|';
     lista(g.active_users);
     lista(g.unlocked_users);
     lista(g.double_users);
+    lista(g.linked_persons);
     for (const OtherOnBoard& x : g.others_from) o << x.card << ':' << x.count << ':' << x.coincidence << ',';
     o << '|' << g.active_load << '|' << g.prudent << '|' << static_cast<int>(g.prudent_from) << '|' << g.maybe_incomplete << '|';
     lista(g.unknown_cards);
@@ -370,6 +377,9 @@ private:
         for (const ComparedVersion& cv : confronto_.versions)
             for (const ComparedPeriod& pe : cv.periods)
                 for (Day d : pe.days) periodo_[{cv.version, d}] = &pe;
+        // K-034: le persone legate, anche nei giorni senza l'elenco del committente (D5 b dell'arbitro).
+        legate_ = linked_rides(p_, idx_, cal_, range_);
+        for (const PersonCard& c : p_.person_cards) schede_persona_[c.code] = &c;
     }
 
     Giorno giorno(std::size_t i, Day d) {
@@ -392,7 +402,25 @@ private:
                 for (std::size_t j = r.from_row; j < r.to_row && j < tratti; ++j)
                     if (std::find(g.persone[j].begin(), g.persone[j].end(), r.user) == g.persone[j].end()) g.persone[j].push_back(r.user);
             for (auto& v : g.persone) std::sort(v.begin(), v.end());
+            g.utenti = !pe.rides.empty();
         }
+        // K-034 (D5 d): una persona legata una volta per persona, sui tratti uniti di tutti i suoi legami validi.
+        g.legate.resize(tratti);
+        const auto lt = legate_.find({x.v, d});
+        if (lt != legate_.end())
+            for (const LinkedRide& r : lt->second) {
+                for (std::size_t j = r.from_row; j < r.to_row && j < tratti; ++j)
+                    if (std::find(g.legate[j].begin(), g.legate[j].end(), r.person) == g.legate[j].end()) {
+                        g.legate[j].push_back(r.person);
+                        g.con_legate = true;
+                    }
+                // P13: la carrozzina di una persona legata non e' contata (K-CTR-199 variante 1, dato particolare).
+                const auto c = schede_persona_.find(r.card);
+                if (c != schede_persona_.end())
+                    if (const PersonCardVersion* pv = person_version_on(*c->second, d); pv && pv->content.equipped == true)
+                        attrezzate_[x.v].insert({r.person, r.card});
+            }
+        for (auto& v : g.legate) std::sort(v.begin(), v.end());
         return g;
     }
 
@@ -400,7 +428,8 @@ private:
     // i punti, piu' le coincidenze non contate.
     int proprio(const Giorno& g, std::size_t j) const {
         const Versione& x = versioni_[g.ver];
-        const int punti = g.punti ? static_cast<int>(g.persone[j].size()) + x.giri.escort[j] : 0;
+        const int punti =
+            g.punti || g.con_legate ? static_cast<int>(g.persone[j].size() + g.legate[j].size()) + x.giri.escort[j] : 0;
         return std::max(x.giri.load[j], punti) + g.coinc[j];
     }
 
@@ -595,7 +624,11 @@ private:
             const CardGiro& giro = x.giri.giri[gi];
             GiroSeats r;
             std::vector<int> totale(x.giri.load.size(), 0);
-            std::set<Code> attivi, sbloccati, doppie;
+            std::set<Code> attivi, sbloccati, doppie, legate;
+            // K-034: il conto dei punti c'e' con l'elenco (completo) o, senza, con persone legate nel giro ("almeno").
+            bool legate_nel_giro = false;
+            for (std::size_t i = giro.first_row; i < giro.last_row && i < g.legate.size(); ++i) legate_nel_giro = legate_nel_giro || !g.legate[i].empty();
+            const bool conto = g.punti || legate_nel_giro;
             std::map<Code, std::pair<int, bool>> fonti;   // scheda -> (massimo, coincidenza)
             int massimo_punti = -1, massimo_attivi = -1;
             std::size_t carico = giro.first_row;
@@ -616,16 +649,20 @@ private:
                         sbloccati.insert(u);
                     }
                 }
-                const int punti = static_cast<int>(g.persone[i].size()) + x.giri.escort[i] + altre;
-                const int solo_attivi = att + x.giri.escort[i] + altre;
-                totale[i] = g.punti ? std::max(scheda, punti) : scheda;
-                if (g.punti) {
+                // Le persone legate contano tra gli attivi (hanno diritto al servizio), mai tra sbloccati o doppie (D5 d).
+                const int leg = static_cast<int>(g.legate[i].size());
+                legate.insert(g.legate[i].begin(), g.legate[i].end());
+                const int punti = static_cast<int>(g.persone[i].size()) + leg + x.giri.escort[i] + altre;
+                const int solo_attivi = att + leg + x.giri.escort[i] + altre;
+                totale[i] = conto ? std::max(scheda, punti) : scheda;
+                if (conto) {
                     if (punti > massimo_punti) {
                         massimo_punti = punti;
                         carico = i;
                         r.active = att;
                         r.unlocked = sbl;
                         r.doubles = dop;
+                        r.linked = leg;
                         r.escort = x.giri.escort[i];
                         r.others = altre;
                     }
@@ -643,14 +680,22 @@ private:
                 }
             }
             (void)carico;
+            r.list_missing = !g.punti;
+            r.no_list_users = g.punti && !g.utenti;
             if (g.punti) r.points = std::max(massimo_punti, 0);
+            else if (legate_nel_giro) r.points_at_least = std::max(massimo_punti, 0);
             r.active_users.assign(attivi.begin(), attivi.end());
             r.unlocked_users.assign(sbloccati.begin(), sbloccati.end());
             r.double_users.assign(doppie.begin(), doppie.end());
+            r.linked_persons.assign(legate.begin(), legate.end());
             for (const auto& [c, v] : fonti) r.others_from.push_back({c, v.first, v.second});
-            r.active_load = g.punti ? std::max(r.card, std::max(massimo_attivi, 0)) : r.card;
-            r.prudent = r.points ? std::max(r.card, *r.points) : r.card;
-            r.prudent_from = !r.points || r.card > *r.points ? PrudentFrom::Card : *r.points > r.card ? PrudentFrom::Points : PrudentFrom::Same;
+            r.active_load = conto ? std::max(r.card, std::max(massimo_attivi, 0)) : r.card;
+            // Il numero piu' prudente resta il massimo tra la scheda e i punti (senza l'elenco: il loro "almeno").
+            const std::optional<int> secondo_i_punti = r.points ? r.points : r.points_at_least;
+            r.prudent = secondo_i_punti ? std::max(r.card, *secondo_i_punti) : r.card;
+            r.prudent_from = !secondo_i_punti || r.card > *secondo_i_punti ? PrudentFrom::Card
+                             : *secondo_i_punti > r.card                   ? PrudentFrom::Points
+                                                                            : PrudentFrom::Same;
             // K-CTR-193: altre schede sovrapposte al giro senza mezzo riconosciuto.
             for (const auto& [c, vb] : g.sconosciute) {
                 if (vb->card.stops.size() < 2 || k.stops.empty()) continue;
@@ -799,6 +844,10 @@ private:
             add(Check::SeatsNotComputable, x.stato == SeatsVehicle::NotWritten ? 0 : x.stato == SeatsVehicle::NotRecognized ? 1 : 2, x.v->src, par);
         }
         if (x.v->card.equipped && *x.v->card.equipped) add(Check::SeatsWheelchairs, 0, x.v->src, {sp, vp});
+        // P13 (K-034): una persona legata con la scheda persona attrezzata vale un posto; la sua carrozzina non e' contata.
+        if (const auto a = attrezzate_.find(x.v); a != attrezzate_.end())
+            for (const auto& [persona, scheda] : a->second)
+                add(Check::SeatsWheelchairs, 1, x.v->src, {sp, vp, text_param("persona", persona), text_param("scheda_persona", scheda)});
         // K-CTR-193, giorno per giorno (raggruppati dopo).
         for (std::size_t k = 0; k < x.giri.giri.size(); ++k)
             for (const Periodo& pe : periodi_[indice_.at(x.v)][k])
@@ -837,6 +886,9 @@ private:
     DateRange range_;
     std::string only_;
     PointsCalendar cal_;
+    LinkedRides legate_;                                                     // K-034
+    std::map<Code, const PersonCard*> schede_persona_;
+    std::map<const CardVersion*, std::set<std::pair<Code, Code>>> attrezzate_;   // P13: persona e scheda persona attrezzata
     std::vector<Versione> versioni_;
     std::map<const CardVersion*, std::size_t> indice_;
     PointsComparison confronto_;

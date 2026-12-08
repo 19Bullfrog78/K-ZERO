@@ -92,12 +92,23 @@ struct OtherOnBoard {
 struct GiroSeats {
     // A bordo (il massimo sui tratti del giro).
     int card = 0;                          // secondo la scheda, con l'accompagnatore e le altre schede
-    std::optional<int> points;             // secondo i punti (nessun valore: senza l'elenco del committente quel giorno)
+    // Secondo i punti: gli utenti dell'elenco con il punto e, dal K-034, le persone legate, con l'accompagnatore e le altre schede. Un numero
+    // vuol dire sempre un conto completo: senza l'elenco del committente quel giorno nessun valore (list_missing), anche con persone legate.
+    std::optional<int> points;
+    // K-034 (D5 dell'arbitro). b) Manca l'elenco del committente quel giorno (anche fuori dal suo anno scolastico): con persone legate nel giro
+    // il conto delle sole persone legate (con l'accompagnatore e le altre schede) e' "almeno" (points_at_least). a) C'e' l'elenco ma nessun
+    // suo utente ha il punto sulla scheda quel giorno: il conto e' completo con le sole persone legate (no_list_users).
+    bool list_missing = false;
+    std::optional<int> points_at_least;
+    bool no_list_users = false;
     int active = 0, unlocked = 0, doubles = 0, escort = 0, others = 0;   // nel tratto piu' carico (dei punti, o della scheda senza punti)
+    int linked = 0;                        // K-034: le persone legate nel tratto piu' carico (contano tra gli attivi, mai sbloccati o doppie)
     std::vector<Code> active_users, unlocked_users, double_users;     // a bordo nel giro (attivi, sospesi sbloccati, doppie: D10)
+    std::vector<Code> linked_persons;      // K-034: le persone legate a bordo nel giro (una volta per persona, il codice di oggi)
     std::vector<OtherOnBoard> others_from;                             // le altre schede a bordo nel giro
     int active_load = 0;                   // il piu' prudente degli attivi: il massimo tra la scheda e i punti senza sbloccati e doppie
-    int prudent = 0;                       // il piu' prudente: il massimo tra la scheda e i punti
+                                           // (con le persone legate; senza l'elenco almeno le persone legate)
+    int prudent = 0;                       // il piu' prudente: il massimo tra la scheda e i punti (o il loro "almeno")
     PrudentFrom prudent_from = PrudentFrom::Same;
     bool maybe_incomplete = false;         // K-CTR-193: un'altra scheda sovrapposta, senza mezzo riconosciuto
     std::vector<Code> unknown_cards;

@@ -2052,7 +2052,7 @@ kzero_punti(punti_sblocco_fino_al punti USCITA 0 FORMATO testo
             ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000903-1 --dal 2026-11-25 --al 2026-12-02)
 kzero_punti(punti_confronta punti USCITA 0 FORMATO testo
             CONTIENE "Scheda SCH-4000903-1 (4000903/1, Andata Mattino), versione 1, dal 2026-09-14 al 2027-06-12:"
-                     "07:40 F-CASTELROVO (1a volta): salgono 2 sulla scheda, 2 con il punto; scendono 0 sulla scheda, 0 con il punto. Salgono: U-000003, U-000008."
+                     "07:40 F-CASTELROVO (1a volta): salgono 2 sulla scheda, 2 con il punto o legate; scendono 0 sulla scheda, 0 con il punto o legate. Salgono: U-000003, U-000008."
                      "Non frequentano (non contati): U-000004." "Con il punto qui ma non contati (vedi gli avvisi): U-000003."
                      "Avviso K-CTR-186: L'utente U-000003 e' sospeso"
             NON_CONTIENE "VERDI" "VIOLA"
