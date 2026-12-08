@@ -633,7 +633,12 @@ void aggiungi_schede_persona(std::vector<DefinizioneControllo>& c) {
                   "Il punto {codice}: per scendere fuori casa manca il documento della famiglia, o un'eccezione alla consegna rimanda al punto "
                   "ma il punto non c'e' o ha un altro luogo." + comandi,
                   "La correzione dell'indirizzo o il \"visto\" per {codice}: la casa non e' un luogo privato porta a porta, o la scheda non "
-                  "c'e'." + comandi},
+                  "c'e'." + comandi,
+                  // K-034
+                  "I legami della scheda persona {codice} non tornano: la scheda persona non c'e' o ha due elenchi; due voci che contano hanno "
+                  "lo stesso giorno di inizio; una voce finisce prima di cominciare, e' sostituita e tolta insieme, o e' sostituita, tolta o "
+                  "accorciata senza data, riferimento o utente; una regola ha l'elenco dei giorni vuoto, la volta 0 o un luogo che non c'e'; "
+                  "due regole della stessa voce hanno un giorno in comune." + comandi},
                  {{10, PA}, {13, PA}}});
     c.push_back({Check::PersonNameDiffers, "K-CTR-215", A, PE, "Nome diverso da quello della persona",
                  {"Scheda {scheda}: il nome scritto nel file e' diverso da quello della persona {persona}. La persona non cambia da sola: "
@@ -770,6 +775,68 @@ void aggiungi_case(std::vector<DefinizioneControllo>& c) {
                   "sceglie. Scrivere la casa sulla persona {persona} (kzero casa-persona).",
                   "La persona {persona} e le persone unite a lei hanno punti diversi nello stesso giorno e verso (dal {primo}): il punto e' da "
                   "decidere, il programma non sceglie. Toglierne uno (kzero punto-persona --punto CODICE --togli)."}});
+}
+
+// K-034: il legame persona -> scheda servizio. Messaggi solo con i codici (schede persona, persone, schede servizio, luoghi): il legame e' un
+// dato comune, uguale per ogni utente. Solo K-CTR-242 dice un dato particolare (l'accompagnatore della scheda persona): senza i dati
+// particolari si conta soltanto.
+void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
+    const Livello A = Livello::Avviso;
+    const Classe N = Classe::Comune, PA = Classe::Particolare;
+    const std::string chi = "Scheda persona {scheda} (persona {persona}): ";
+    const std::string riscrivere = " Confermare di nuovo il legame (kzero proponi-legami, poi kzero conferma-legami o kzero lega-persona).";
+    c.push_back({Check::LinkNotValid, "K-CTR-238", A, N, "Legame che non vale",
+                 {chi + "la scheda {scheda_servizio} del legame (versione {versione}) non gira {giorni} (calendario o interruzioni), e la persona "
+                        "viaggia con la nostra ditta: in quei giorni il legame non conta." + riscrivere,
+                  chi + "la scheda {scheda_servizio} del legame non ha una versione in vigore {giorni}, e la persona viaggia con la nostra ditta: "
+                        "in quei giorni il legame non conta." + riscrivere,
+                  chi + "il legame e' su una scheda con l'ID \"{scheda_servizio}\", che non e' nel registro delle schede (forse tolta): il legame "
+                        "non conta {giorni}." + riscrivere,
+                  chi + "la scheda {scheda_servizio} del legame e' sostituita dalla scheda della ditta {ditta} {giorni}: in quei giorni il "
+                        "legame non conta. Il programma non lo sposta: legare la persona alla scheda della ditta." + riscrivere,
+                  chi + "la salita (andata) o la discesa (ritorno) del legame sulla scheda {scheda_servizio} e' a {luogo}, che non e' piu' la "
+                        "casa o il punto della persona {giorni} (trasloco o punto nuovo): il legame non conta, mai riagganciato." + riscrivere,
+                  chi + "il legame sulla scheda {scheda_servizio} passa da {luogo}, che non e' piu' il luogo della scheda persona {giorni} (una "
+                        "versione nuova della scheda persona): il legame non conta, mai riagganciato." + riscrivere,
+                  chi + "la scheda della ditta {scheda_servizio} del legame e' fuori dai conti {giorni} (vale la scheda del committente "
+                        "{committente}): in quei giorni il legame non conta." + riscrivere,
+                  chi + "la scheda {scheda_servizio} del legame e' di un altro committente o di un contratto di un'altra azienda rispetto alla "
+                        "scheda persona: il legame non conta {giorni}." + riscrivere}});
+    c.push_back({Check::LinkPassageChanged, "K-CTR-239", A, N, "Passaggio del legame forse cambiato tra le versioni della scheda",
+                 {chi + "il legame passa da {luogo} ({volta}a volta) sulla scheda {scheda_servizio}, confermato sulla versione {confermata}, che "
+                        "passa da li' {volte_prima:# volta|# volte}; la versione {versione} ci passa {volte:# volta|# volte}: forse e' un altro "
+                        "passaggio. Il programma non lo riaggancia: il legame non conta {giorni}." + riscrivere,
+                  chi + "il legame e' stato confermato sulla versione {confermata} della scheda {scheda_servizio}, che non c'e' piu' (tolta): i "
+                        "passaggi non si riconoscono nella versione {versione}. Il legame non conta {giorni}." + riscrivere,
+                  chi + "nella versione {versione} della scheda {scheda_servizio} la salita del legame non viene prima della discesa: il legame "
+                        "non conta {giorni}." + riscrivere}});
+    c.push_back({Check::LinkMissing, "K-CTR-240", A, N, "Persona che viaggia con la nostra ditta senza legame",
+                 {chi + "la persona viaggia con la nostra ditta {giorni}, ma non e' legata a nessuna scheda servizio: ha diritto al servizio e "
+                        "non e' contata nel confronto ne' nei posti. Legarla: kzero proponi-legami, poi kzero conferma-legami o kzero "
+                        "lega-persona."}});
+    const std::string completare = " Il legame A -> B delle coincidenze verra' con un mandato dopo: finche' manca la persona e' contata fino al "
+                                   "trasbordo (andata) o dal trasbordo (ritorno).";
+    c.push_back({Check::LinkToComplete, "K-CTR-241", A, N, "Legame da completare (coincidenza)",
+                 {chi + "all'andata il legame sulla scheda {scheda_servizio} finisce al punto di trasbordo {luogo}, non al centro: da completare "
+                        "{giorni}." + completare,
+                  chi + "al ritorno il legame sulla scheda {scheda_servizio} comincia al punto di trasbordo {luogo}, non al centro: da "
+                        "completare {giorni}." + completare,
+                  chi + "all'andata il legame sulla scheda {scheda_servizio} finisce al punto di trasbordo {luogo}, non al centro: da completare "
+                        "{giorni}. Il trasbordo e' autorizzato solo a voce: manca il documento." + completare,
+                  chi + "al ritorno il legame sulla scheda {scheda_servizio} comincia al punto di trasbordo {luogo}, non al centro: da "
+                        "completare {giorni}. Il trasbordo e' autorizzato solo a voce: manca il documento." + completare}});
+    c.push_back({Check::LinkEscortMissing, "K-CTR-242", A, PA, "Accompagnatore mancante sulla scheda del legame",
+                 {chi + "la scheda persona vuole l'accompagnatore, e la scheda {scheda_servizio} del legame non ha l'accompagnatore a bordo su "
+                        "tutti i tratti della persona {giorni}. Il posto non cambia: l'accompagnatore lo conta la scheda servizio."}});
+    c.push_back({Check::LinkMaybeSameHome, "K-CTR-243", A, N, "Forse la stessa casa con due codici",
+                 {chi + "nessuna scheda passa dalla casa {casa} e poi dal luogo della persona, ma la scheda {scheda_servizio} passa dal luogo "
+                        "privato {luogo} ({volta}a volta), che non e' la casa ne' il punto di nessuno, e poi dal luogo della persona {giorni}: "
+                        "forse e' la stessa casa con due codici. Se e' cosi', scrivere la casa della persona con il codice della scheda (kzero "
+                        "casa-persona), poi kzero proponi-legami. Il programma non unisce mai da solo."}});
+    c.push_back({Check::LinkTwoLinks, "K-CTR-244", A, N, "Due legami diversi per la stessa persona",
+                 {"La persona {persona} ha due legami validi diversi ({verso}, schede persona {schede}) {giorni}: da decidere, il programma "
+                  "non sceglie (nei posti la persona e' contata una volta, sui tratti di tutti e due). Togliere il legame sbagliato (kzero "
+                  "lega-persona --togli)."}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
@@ -1916,6 +1983,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_schede_persona(c);
         aggiungi_finestre(c);
         aggiungi_case(c);
+        aggiungi_legami(c);
         // Controlli che usano dati personali o particolari per giudicare altro (K-010, "non verificato" per chi non li puo'
         // aprire). P = personali, Q = particolari.
         struct Richiede {
@@ -1956,6 +2024,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::BoardingDocumentMissing, Q},
             {Check::BoardingDocumentRequired, Q},
             {Check::DeliveryNeverValid, Q},
+            {Check::LinkEscortMissing, Q},        // l'accompagnatore della scheda persona
             {Check::DwellTimesUndefined, Q},          // chi viaggia (tipi dei gruppi)
             {Check::MaxRideUndefined, Q},             // regole dei regolamenti per tipo di servizio e di gruppo
             {Check::AssistantNotRequested, Q},        // esigenze dei passeggeri

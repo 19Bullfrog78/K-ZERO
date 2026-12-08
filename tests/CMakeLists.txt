@@ -1869,7 +1869,7 @@ kzero_schede24(schede24_controlla_personali USCITA 0 FORMATO testo UTENTE PERSON
                PREPARA leggi-schede ${KZERO_K024}/k024.xlsx @PACCHETTO@ ${K024_LEGGI} --scrivi @PACCHETTO@ --utente TITOLARE
                        --password-da-ingresso
                PREPARA_INGRESSO "${PW_K021}"
-               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236)"
+               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236, K-CTR-242)"
                NON_CONTIENE "Errore" "Avviso K-CTR-177" "RT-1" "disabile su"
                ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 # --- Rilettura delle schede (K-025): lo stesso pacchetto del K-024, il file delle quattro schede di tests/esempi/k025-schede -------------
@@ -2488,7 +2488,7 @@ kzero_persone(persone_controlla letto USCITA 0 FORMATO testo
               NON_CONTIENE "Errore" "K-CTR-214" "K-CTR-218" "Rossi" "Bianchi"
               ARGOMENTI controlla @PACCHETTO@)
 kzero_persone(persone_controlla_solo_personali letto UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
-              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
+              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236, K-CTR-242)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
               NON_CONTIENE "Errore" "Avviso K-CTR-210" "Rossi"
               ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 

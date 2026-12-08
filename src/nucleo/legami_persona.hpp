@@ -1,0 +1,212 @@
+#pragma once
+// K-Zero - il legame persona -> scheda servizio (K-034): su quale scheda (del committente o della ditta) viaggia la persona di una scheda
+// persona, dove sale e dove scende (luogo e volta), da quando e chi l'ha deciso; la proposta (K-Zero propone, una persona conferma); i
+// giorni in cui il legame vale; le persone legate a bordo, per il confronto e i posti; i controlli. Nessun testo: i problemi hanno il loro
+// codice (catalogo dell'API).
+//
+// Regole (docs/formato-dati.md, "Il legame persona -> scheda servizio"; DECISIONI.md, K-034):
+// - il legame sta sulla scheda persona (una persona puo' avere due schede nello stesso verso) e punta ai passaggi (luogo e volta), mai al
+//   solo luogo; in un'altra versione della scheda servizio e' lo stesso passaggio solo se il luogo c'e' lo stesso numero di volte: mai
+//   riagganciato (K-CTR-239);
+// - la storia e' come quella dei punti del K-027: una voce dal giorno D chiude quella di prima al giorno D-1, le voci da D in poi restano
+//   scritte, sostituite; una voce tolta resta scritta e non conta; si accorcia soltanto; i giorni prima di D non cambiano mai;
+// - il legame vale in un giorno solo se: la persona viaggia (versione, calendario del centro, sospensioni) e il viaggio e' nostro (o da
+//   decidere: lato prudente); la scheda servizio e' dello stesso committente e della stessa azienda; ha una versione in vigore che conta e
+//   gira; i passaggi si riconoscono (stesse volte, salita prima della discesa); il luogo della persona e' ancora quello della regola (la casa
+//   o il punto del giorno, il luogo della scheda persona o, nella coincidenza, un punto di trasbordo autorizzato all'ultimo passaggio
+//   all'andata o al primo al ritorno: "da completare");
+// - il verso della scheda servizio non conta: conta l'ordine dei passaggi;
+// - mai un legame senza conferma: la proposta non scrive niente; i candidati sono ordinati per vicinanza all'orario della persona, mai
+//   esclusi; una riga pronta solo per i giorni con un candidato solo;
+// - tutto e' comune (codici): il confronto e i posti sono uguali per ogni utente.
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "case_persona.hpp"
+#include "controlli.hpp"
+#include "domain_models.hpp"
+#include "pacchetto.hpp"
+#include "punti.hpp"
+#include "schede_persona.hpp"
+
+namespace kzero {
+
+// --- La storia ---------------------------------------------------------------------------------------------------------------------
+
+// I legami della scheda persona (il primo elenco con quel codice; due elenchi: K-CTR-214 variante 15), nullptr se nessuno.
+const PersonLinks* person_links_of(const Package& p, const Code& card);
+// La voce che vale quel giorno: l'ultima (per dal) che conta, con il dal non dopo il giorno; nullptr se nessuna, o se il giorno e' dopo il
+// suo "al" (accorciata: da li' nessun legame, la voce di prima non torna).
+const PersonLinkEntry* link_entry_on(const PersonLinks& l, Day d);
+// L'ultimo giorno della voce: il suo "al" o il giorno prima della voce dopo che conta (nessun valore: senza fine).
+std::optional<Day> link_entry_end(const PersonLinks& l, const PersonLinkEntry& e);
+bool link_rule_covers(const PersonLinkRule& r, Weekday w);
+// Le regole della voce del giorno per quel giorno della settimana (piu' di una solo in un file scritto a mano: K-CTR-214 variante 15).
+std::vector<const PersonLinkRule*> link_rules_on(const PersonLinks& l, Day d);
+// Scrive una voce nuova nella storia: le voci che contano con un dal uguale o dopo diventano sostituite, con la data e il riferimento della
+// voce nuova; la voce che valeva il giorno prima resta com'e' (finisce da sola il giorno prima della nuova). Restituisce i dal sostituiti.
+std::vector<Day> add_link_entry(PersonLinks& l, const PersonLinkEntry& e);
+
+// --- Il punto di trasbordo (la sola parte del tipo di luogo di card_end_without_school, K-023) ---------------------------------------
+
+// Un luogo pubblico con il blocco "trasbordo" (anche quello di una scuola, es. un asilo): nessun valore se non e' autorizzato.
+struct LinkTransferPlace {
+    bool verbal = false;   // autorizzato solo a voce (senza documento)
+};
+std::optional<LinkTransferPlace> link_transfer_place(const Index& idx, const Code& place);
+
+// --- Il legame in un giorno -------------------------------------------------------------------------------------------------------
+
+// Perche' il legame non vale quel giorno: K-CTR-238 (varianti 0-7) e K-CTR-239 (varianti 0-2).
+enum class LinkFault {
+    None,
+    NotRunning,          // 238/0: la scheda servizio non gira (calendario della versione, interruzioni)
+    NoVersion,           // 238/1: nessuna versione in vigore
+    NotInRegister,       // 238/2: la scheda non e' nel registro
+    Replaced,            // 238/3: scheda del committente sostituita da una scheda della ditta
+    HomeChanged,         // 238/4: la salita (andata) o la discesa (ritorno) non e' piu' la casa o il punto del giorno
+    PlaceChanged,        // 238/5: il luogo della scheda persona (arrivo all'andata, partenza al ritorno) non e' piu' quello della regola
+    CompanyCardOut,      // 238/6: la scheda della ditta quel giorno non conta (vale la scheda del committente)
+    OtherClientOrCompany,   // 238/7: la scheda servizio e' di un altro committente o di un'altra azienda
+    PassageCount,        // 239/0: un luogo c'e' un numero diverso di volte (o non c'e' quella volta)
+    ConfirmedGone,       // 239/1: la versione confermata non c'e' piu'
+    BoardAfterAlight,    // 239/2: nella versione in vigore la salita non viene prima della discesa
+};
+Check link_fault_check(LinkFault f);
+int link_fault_variant(LinkFault f);
+// Le varianti "di giorno" (238: 0, 1, 3, 4, 5, 6): tacciono nei giorni in cui chi fa il viaggio e' da decidere.
+bool link_fault_of_day(LinkFault f);
+
+struct LinkDay {
+    const PersonCardVersion* version = nullptr;   // la versione della scheda persona, se la persona viaggia quel giorno con noi
+    bool ours = false;          // la persona viaggia (nessuna sospensione, calendario aperto) e il viaggio e' nostro o da decidere
+    bool undecided = false;     // chi fa il viaggio e' da decidere (K-CTR-207)
+    // Il luogo della persona non si puo' verificare: senza casa (K-CTR-230), casa o punto da decidere (K-CTR-237), luogo non riconosciuto
+    // (K-CTR-213). Il legame conta lo stesso (il lato prudente, come nei giorni da decidere), senza K-CTR-238 varianti 4 e 5 e senza K-CTR-240.
+    bool blocked = false;
+    PersonStop home_stop;       // il lato della casa (o il lato della partenza all'andata, dell'arrivo al ritorno, se nessuno e' la casa)
+    const PersonLinks* links = nullptr;
+    const PersonLinkEntry* entry = nullptr;
+    const PersonLinkRule* rule = nullptr;    // la regola del giorno (nullptr: nessuna regola quel giorno)
+    LinkFault fault = LinkFault::None;
+    bool valid = false;                      // il legame conta quel giorno
+    const ServiceCard* card = nullptr;
+    const CardVersion* card_version = nullptr;   // la versione in vigore della scheda servizio
+    std::size_t board_row = 0, alight_row = 0;   // valid: le righe dei due passaggi nella versione in vigore
+    bool transfer = false, verbal = false;       // valid: fino a (o da) un punto di trasbordo autorizzato: da completare (K-CTR-241)
+    const ServiceCard* replaced_by = nullptr;    // Replaced: la scheda della ditta
+    std::string client_card;                     // CompanyCardOut: il codice (o l'ID) della scheda del committente che vale
+    Code place;                                  // PassageCount: il luogo; HomeChanged, PlaceChanged: il luogo del legame che non torna
+    int count_confirmed = 0, count_now = 0;      // PassageCount: le volte nella versione confermata e in quella in vigore
+    int occurrence = 0;                          // PassageCount: la volta della regola
+};
+LinkDay person_link_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Day d);
+
+// --- Le persone legate a bordo (confronto e posti) ----------------------------------------------------------------------------------
+
+struct LinkedRide {
+    Code person;                    // la persona di oggi (seguendo le unioni)
+    Code card;                      // la scheda persona (la prima in ordine di codice, se la persona ne ha due sulla stessa riga)
+    std::size_t from_row = 0, to_row = 0;   // sale, scende: a bordo sui tratti from_row ... to_row - 1
+    bool operator==(const LinkedRide& o) const { return person == o.person && card == o.card && from_row == o.from_row && to_row == o.to_row; }
+};
+// Le persone legate a bordo di ogni versione di scheda servizio, giorno per giorno, nei giorni di range: solo i legami validi (anche nei
+// giorni da decidere: il lato prudente). In ordine di persona, poi di riga. Una persona con due legami uguali (stessa versione e stesse
+// righe) una volta sola.
+using LinkedRides = std::map<std::pair<const CardVersion*, Day>, std::vector<LinkedRide>>;
+LinkedRides linked_rides(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range);
+
+// --- La proposta --------------------------------------------------------------------------------------------------------------------
+
+struct LinkCandidate {
+    const ServiceCard* card = nullptr;
+    const CardVersion* version = nullptr;
+    LinkPassage board, alight;
+    std::size_t board_row = 0, alight_row = 0;
+    bool transfer = false, verbal = false;   // fino a (o da) un punto di trasbordo autorizzato: da completare
+    std::optional<Minutes> time;             // l'ora della riga al luogo della persona (andata: dove scende; ritorno: dove sale)
+    std::optional<Minutes> distance;         // la distanza dall'orario della persona (nessuna: senza ora confrontabile)
+    bool same(const LinkCandidate& o) const {
+        return card == o.card && board_row == o.board_row && alight_row == o.alight_row;
+    }
+};
+// Perche' un giorno della settimana non ha proposta (oltre ai candidati che mancano).
+enum class LinkBlock { None, NoHome, Undecided, TextSide };
+// Forse la stessa casa con due codici (K-CTR-243): una scheda che passa da un luogo privato porta a porta che non e' la casa ne' il punto di
+// nessuno, e poi dal luogo della persona (all'andata; prima al ritorno).
+struct LinkSameHome {
+    const ServiceCard* card = nullptr;
+    const CardVersion* version = nullptr;
+    Code place;
+    int occurrence = 1;
+};
+struct LinkDayProposal {
+    Weekday weekday = Weekday::Monday;
+    Day day = 0;                              // il primo giorno di quel giorno della settimana dal --dal, nella versione
+    bool undecided = false;                   // chi fa il viaggio e' da decidere
+    std::optional<Minutes> person_time;       // l'orario della persona (quello della ditta se confermato o cambiato, se no del committente)
+    LinkBlock block = LinkBlock::None;
+    Code home_place, center_place;            // il luogo del lato della casa (casa o punto) e quello della scheda persona
+    bool home_is_home = false;                // il lato della casa e' la casa (non un punto)
+    std::vector<LinkCandidate> candidates;    // in ordine: per distanza, poi quelli senza ora; poi scheda e righe
+    std::vector<LinkSameHome> same_home;      // senza candidati: forse la stessa casa con due codici
+};
+enum class LinkProposalReason { None, NoVersion, NoOurTrips };
+struct LinkProposal {
+    const PersonCard* card = nullptr;
+    const PersonCardVersion* version = nullptr;   // la versione in vigore il --dal
+    Code person;
+    LinkProposalReason reason = LinkProposalReason::None;
+    bool has_link = false;                    // ha gia' una voce con regole il --dal (si propone solo con "tutti")
+    std::vector<LinkDayProposal> days;        // i giorni della settimana della versione in cui la persona viaggia con noi (o da decidere)
+    std::vector<PersonLinkRule> ready;        // le regole pronte: i giorni con un candidato solo (i giorni sempre scritti)
+};
+// Le schede persona del filtro (card_filter: una scheda; person_filter: le schede della persona e di quelle unite a lei; vuoti: tutte), con
+// il --dal "from". Senza filtro solo le schede con viaggi nostri e senza voce con regole il --dal (con "all" anche quelle con il legame).
+// Non scrive niente.
+std::vector<LinkProposal> propose_links(const Package& p, const Index& idx, Day from, const Code& card_filter, const Code& person_filter, bool all);
+// I candidati di un giorno della settimana per la scheda persona c (la versione v, il primo giorno "day"): servono anche a kzero
+// conferma-legami (la riga deve essere ancora un candidato) e a K-CTR-243.
+LinkDayProposal link_day_proposal(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, const PersonCardVersion& v,
+                                  Weekday w, Day day);
+
+// --- I valori dall'ingresso standard (kzero lega-persona, conferma-legami) -------------------------------------------------------------
+// Una riga per valore, mai come argomenti; le righe arrivano gia' pulite e nei limiti (lo fa l'API, che le legge).
+// - lega-persona: "regola: <scheda> / <luogo> [/ <volta>] -> <luogo> [/ <volta>] [/ <giorni>]" (una riga per regola), oppure "nessuno";
+// - conferma-legami: "<SP>: <scheda> / <luogo> / <volta> -> <luogo> / <volta> [/ <giorni>]" (le righe pronte di kzero proponi-legami).
+// La scheda e' il codice del registro o l'ID (o il codice di una scheda della ditta); i luoghi i codici; i giorni nomi della settimana
+// separati da virgole.
+enum class LinkLinesMode { Link, Confirm };
+struct LinkLine {
+    Code person_card;            // conferma: la scheda persona
+    std::string card;            // codice o ID della scheda servizio, com'e' scritto
+    LinkPassage board, alight;
+    bool board_occurrence = false, alight_occurrence = false;   // la volta e' scritta
+    std::optional<Weekdays> days;
+    int line = 0;                // da 1
+};
+enum class LinkLinesFault {
+    None,
+    UnknownField,       // una riga che non e' di quel comando
+    Syntax,             // le parti non si leggono (scheda / luogo [/ volta] -> luogo [/ volta] [/ giorni])
+    Day,                // un giorno della settimana che non esiste
+    Number,             // la volta non e' un numero da 1 a 99
+    Missing,            // nessuna regola (e nemmeno "nessuno")
+    NobodyWithRules,    // "nessuno" insieme a delle regole
+};
+struct LinkLines {
+    std::vector<LinkLine> rules;
+    bool nobody = false;
+    LinkLinesFault fault = LinkLinesFault::None;
+    int line = 0;
+};
+LinkLines parse_link_lines(const std::vector<std::string>& lines, LinkLinesMode mode);
+
+// --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------------
+// K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 244.
+void check_person_links(const Package& p, const Index& idx, std::vector<Problem>& out);
+
+}  // namespace kzero

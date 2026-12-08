@@ -9,6 +9,7 @@
 #include "case_persona.hpp"
 #include "elenco.hpp"
 #include "finestre.hpp"
+#include "legami_persona.hpp"
 #include "schede.hpp"
 #include "schede_ditta.hpp"
 #include "schede_persona.hpp"
@@ -1405,6 +1406,7 @@ std::vector<Problem> check_package(const Package& p, const HoursRequest* request
     check_person_cards(p, idx, out);   // K-031: schede persona
     check_center_windows(p, idx, out);   // K-032: finestre dei centri e calendario delle schede persona
     check_person_homes(p, idx, out);     // K-033: la casa e il punto della persona
+    check_person_links(p, idx, out);     // K-034: il legame persona -> scheda servizio
     PlanCollector collector(p);
     check_shifts(p, out, &collector);
     // Orari di lavoro (K-011): i dati, poi il piano di tutto il periodo (le giornate raccolte dai controlli sui turni).
