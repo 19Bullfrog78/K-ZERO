@@ -145,6 +145,15 @@ enum class Check {
     WindowSuspensionDouble,    // sospensione per luogo doppione del calendario (K-CTR-227)
     WindowCenterTimesInvalid,  // orari del centro oltre il bordo duro (K-CTR-228)
     WindowRuleRepeated,        // tipo di centro ripetuto in finestra_centri (K-CTR-229)
+    // Casa e punto della persona (K-033, case_persona.hpp).
+    PersonWithoutHome,         // persona senza casa nei viaggi del periodo (K-CTR-230)
+    HomeToComplete,            // casa o punto privato da completare (K-CTR-231)
+    HomeAddressDiffers,        // indirizzo della scheda diverso da quello della casa (K-CTR-232)
+    BoardingDocumentMissing,   // salita fuori casa senza l'ok della famiglia (K-CTR-233, particolare)
+    BoardingDocumentRequired,  // salita fuori casa senza il documento obbligatorio (K-CTR-234, particolare)
+    BoardingRuleMissing,       // regola della salita fuori casa mancante (K-CTR-235)
+    DeliveryNeverValid,        // eccezione alla consegna che non vale mai o finita per un cambio di casa (K-CTR-236, particolare)
+    PersonUnionConflict,       // persone unite con case o punti diversi (K-CTR-237)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

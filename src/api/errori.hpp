@@ -103,6 +103,8 @@ enum class Errore {
     ConsegnaNonAmmessa,            // K-031: eccezione alla consegna non ammessa (mai senza documento)
     DerogaNonAmmessa,              // K-032: deroga alla finestra oraria non ammessa (kzero deroga-persona)
     OrarioFuoriFinestra,           // K-032: orario della ditta fuori dalla finestra (kzero orario-persona)
+    CasaNonAmmessa,                // K-033: casa o indirizzo non ammessi (kzero casa-persona, indirizzo-casa, indirizzo-visto)
+    PuntoPersonaNonAmmesso,        // K-033: punto fuori casa non ammesso (kzero punto-persona)
 };
 
 struct DefinizioneErrore {

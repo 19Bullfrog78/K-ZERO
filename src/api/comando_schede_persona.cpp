@@ -10,6 +10,7 @@
 // --scrivi. Del file del committente si tiene solo l'impronta. Nelle uscite i nomi e le case si vedono solo con i dati personali e
 // particolari insieme; le consegne (dato particolare) solo con i particolari.
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -32,9 +33,11 @@
 #include "errori.hpp"
 #include "esecutori.hpp"
 #include "excel.hpp"
+#include "case_persona.hpp"
 #include "riservatezza.hpp"
 #include "schede.hpp"
 #include "schede_persona.hpp"
+#include "schede_scrittura.hpp"
 
 namespace kzero::api {
 
@@ -152,6 +155,13 @@ struct Stato {
     std::vector<kzero::DeliveryException> consegne;
     std::vector<kzero::PersonDerogation> deroghe;   // K-032
     std::vector<kzero::RemovedPersonCardVersions> tolte;
+    // K-033
+    int punti_ultimo = 0;
+    std::vector<kzero::PersonHome> case_;
+    std::vector<kzero::PersonPoint> punti;
+    std::vector<kzero::AddressWritten> scritti;
+    std::vector<kzero::AddressSeen> visti;
+    std::optional<JsonDati> luoghi;   // luoghi.json cambiato (una casa o un luogo nuovo, un indirizzo corretto)
 };
 
 Stato stato_di(const kzero::Package& p) {
@@ -165,11 +175,33 @@ Stato stato_di(const kzero::Package& p) {
     s.consegne = p.deliveries;
     s.deroghe = p.person_derogations;
     s.tolte = p.removed_person_cards;
+    s.punti_ultimo = p.points_last_number;
+    s.case_ = p.person_homes;
+    s.punti = p.person_points;
+    s.scritti = p.addresses_written;
+    s.visti = p.addresses_seen;
     return s;
 }
 
 JsonDati segno_json(const kzero::ManualMark& m, const kzero::Code& utente) {
     return {{"data", kzero::text_from_day(m.date)}, {"riferimento", m.reference}, {"utente", utente}};
+}
+
+// K-033: i giorni della settimana (nessuno = tutti) e gli accorciamenti di un punto o di un'eccezione alla consegna.
+JsonDati giorni_json(const kzero::Weekdays& g) {
+    JsonDati v = JsonDati::array();
+    for (int i = 0; i < 7; ++i)
+        if (g.has(static_cast<kzero::Weekday>(i))) v.push_back(kzero::person_weekday_name(static_cast<kzero::Weekday>(i)));
+    return v;
+}
+JsonDati accorciamenti_json(const std::vector<kzero::Shortening>& v) {
+    JsonDati a = JsonDati::array();
+    for (const kzero::Shortening& s : v) {
+        JsonDati y = {{"al_prima", kzero::text_from_day(s.previous_to)}};
+        y.update(segno_json(s.mark, s.user));
+        a.push_back(y);
+    }
+    return a;
 }
 
 JsonDati lato_json(const kzero::PersonSide& s) {
@@ -233,8 +265,9 @@ JsonDati contenuto_json(const kzero::PersonCardContent& k) {
 }
 
 JsonDati documento_persone(const Stato& st) {
-    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 2}, {"persone_ultimo_numero", st.persone_ultimo},
+    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 3}, {"persone_ultimo_numero", st.persone_ultimo},
                   {"schede_ultimo_numero", st.schede_ultimo}};
+    if (st.punti_ultimo > 0) d["punti_ultimo_numero"] = st.punti_ultimo;
     std::vector<const kzero::TransportedPerson*> persone;
     for (const kzero::TransportedPerson& t : st.persone) persone.push_back(&t);
     std::stable_sort(persone.begin(), persone.end(), [](auto a, auto b) { return a->code < b->code; });
@@ -326,10 +359,13 @@ JsonDati documento_persone(const Stato& st) {
             JsonDati y = {{"persona", e.person}, {"verso", nome_verso(e.direction)}};
             if (e.home) y["casa"] = true;
             else y["luogo"] = e.place;
+            if (e.days) y["giorni"] = giorni_json(*e.days);   // K-033
+            if (!e.point.empty()) y["punto"] = e.point;
             y["documento"] = e.document;
             y["autorizzata_da"] = e.authorized_by;
             y["dal"] = kzero::text_from_day(e.range.from);
             y["al"] = kzero::text_from_day(e.range.to);
+            if (!e.shortened.empty()) y["accorciamenti"] = accorciamenti_json(e.shortened);
             y.update(segno_json(e.mark, e.user));
             v.push_back(y);
         }
@@ -356,10 +392,172 @@ JsonDati documento_persone(const Stato& st) {
             v.push_back({{"scheda", x.card}, {"versioni", x.versions}, {"riferimento", x.reference}, {"data", kzero::text_from_day(x.date)}});
         d["tolte"] = v;
     }
+    // K-033 (versione 3): la storia delle case (in ordine di persona e di dal), i punti (in ordine di codice), le correzioni e i "visto".
+    if (!st.case_.empty()) {
+        std::vector<const kzero::PersonHome*> v;
+        for (const kzero::PersonHome& e : st.case_) v.push_back(&e);
+        std::stable_sort(v.begin(), v.end(), [](auto a, auto b) { return std::make_pair(a->person, a->from) < std::make_pair(b->person, b->from); });
+        JsonDati a = JsonDati::array();
+        for (const kzero::PersonHome* e : v) {
+            JsonDati y = {{"persona", e->person}, {"dal", kzero::text_from_day(e->from)}};
+            if (e->home) y["casa"] = *e->home;
+            else y["nessuna"] = true;
+            if (!e->also_for.empty()) y["anche_per"] = e->also_for;
+            if (e->replaced) y["sostituita"] = {{"riferimento", e->replaced->reference}, {"data", kzero::text_from_day(e->replaced->date)}};
+            y.update(segno_json(e->mark, e->user));
+            a.push_back(y);
+        }
+        d["case"] = a;
+    }
+    if (!st.punti.empty()) {
+        std::vector<const kzero::PersonPoint*> v;
+        for (const kzero::PersonPoint& x : st.punti) v.push_back(&x);
+        std::stable_sort(v.begin(), v.end(), [](auto a, auto b) { return a->code < b->code; });
+        JsonDati a = JsonDati::array();
+        for (const kzero::PersonPoint* x : v) {
+            if (!x->document_known) throw std::logic_error("punto con il documento non noto da scrivere");   // chi scrive ha i permessi
+            JsonDati y = {{"codice", x->code}, {"persona", x->person}, {"verso", nome_verso(x->direction)}};
+            if (x->days) y["giorni"] = giorni_json(*x->days);
+            y["dal"] = kzero::text_from_day(x->range.from);
+            y["al"] = kzero::text_from_day(x->range.to);
+            y["luogo"] = x->place;
+            y["documento"] = x->has_document ? JsonDati{{"testo", x->document}, {"autorizzata_da", x->authorized_by}} : JsonDati{{"nessuno", true}};
+            if (!x->shortened.empty()) y["accorciamenti"] = accorciamenti_json(x->shortened);
+            y.update(segno_json(x->mark, x->user));
+            a.push_back(y);
+        }
+        d["punti"] = a;
+    }
+    if (!st.scritti.empty()) {
+        JsonDati a = JsonDati::array();
+        for (const kzero::AddressWritten& x : st.scritti) {
+            JsonDati y = {{"casa", x.home}, {"campi", x.fields}};
+            y.update(segno_json(x.mark, x.user));
+            a.push_back(y);
+        }
+        d["indirizzi_scritti"] = a;
+    }
+    if (!st.visti.empty()) {
+        JsonDati a = JsonDati::array();
+        for (const kzero::AddressSeen& x : st.visti) {
+            JsonDati y = {{"scheda", x.card}, {"versione", x.version}, {"casa", x.home}};
+            y.update(segno_json(x.mark, x.user));
+            a.push_back(y);
+        }
+        d["indirizzi_visti"] = a;
+    }
     return d;
 }
 
-Lettura pacchetto_nuovo(const Lettura& vecchia, const Stato& st) { return elenco::con_documento(vecchia, kFile, documento_persone(st)); }
+Lettura pacchetto_nuovo(const Lettura& vecchia, const Stato& st) {
+    if (!st.luoghi) return elenco::con_documento(vecchia, kFile, documento_persone(st));
+    return schede::con_documenti(vecchia, {{kFile, documento_persone(st)}, {"luoghi.json", *st.luoghi}});
+}
+
+// --- K-033: luoghi.json (la casa o il luogo nuovo di un punto, la correzione dell'indirizzo) ---------------------------------------
+
+JsonDati& luoghi_di(Stato& st, const Lettura& vecchia) {
+    if (!st.luoghi) {
+        const auto it = vecchia.documenti.find("luoghi.json");
+        st.luoghi = it != vecchia.documenti.end() ? it->second : JsonDati{{"schema", "luoghi"}, {"schema_versione", 3}, {"luoghi", JsonDati::array()}};
+        if (!st.luoghi->contains("luoghi_privati")) (*st.luoghi)["luoghi_privati"] = JsonDati::array();
+    }
+    return *st.luoghi;
+}
+
+JsonDati* luogo_privato_in(JsonDati& luoghi, const kzero::Code& codice) {
+    if (!luoghi.contains("luoghi_privati")) return nullptr;
+    for (JsonDati& x : luoghi["luoghi_privati"])
+        if (x.contains("codice") && x.at("codice") == codice) return &x;
+    return nullptr;
+}
+
+// I campi dell'indirizzo nel luogo privato (JSON), nell'ordine fisso di indirizzi_scritti.
+const std::vector<std::pair<const char*, const char*>>& campi_indirizzo() {
+    static const std::vector<std::pair<const char*, const char*>> c = {{"nome", "nome"},         {"indirizzo", "indirizzo"}, {"via", "via"},
+                                                                       {"civico", "civico"},     {"frazione", "frazione"},   {"comune", "comune"},
+                                                                       {"cap", "cap"},           {"coordinate", "coordinate"}, {"nota", "nota"}};
+    return c;
+}
+
+// Le righe dell'indirizzo sul luogo privato: un valore vuoto toglie il campo. Restituisce i nomi dei campi che cambiano.
+std::vector<std::string> indirizzo_su(JsonDati& luogo, const kzero::PersonLines::AddressLines& a) {
+    const JsonDati prima = luogo;
+    const auto metti = [&](const char* campo, const std::optional<std::string>& v) {
+        if (!v) return;
+        if (v->empty()) luogo.erase(campo);
+        else luogo[campo] = *v;
+    };
+    metti("nome", a.name);
+    metti("indirizzo", a.legacy);
+    metti("via", a.street);
+    metti("civico", a.number);
+    metti("frazione", a.hamlet);
+    metti("comune", a.municipality);
+    metti("cap", a.postcode);
+    metti("nota", a.note);
+    if (a.coord_set) {
+        if (a.coord) luogo["coordinate"] = {{"lat", a.coord->lat}, {"lon", a.coord->lon}};
+        else luogo.erase("coordinate");
+    }
+    std::vector<std::string> cambiati;
+    for (const auto& [campo, nome] : campi_indirizzo()) {
+        const bool c1 = prima.contains(campo), c2 = luogo.contains(campo);
+        if (c1 != c2 || (c1 && prima.at(campo) != luogo.at(campo))) cambiati.push_back(nome);
+    }
+    return cambiati;
+}
+
+// La forma dell'indirizzo (luoghi.json versione 3): il vecchio indirizzo (un testo solo) non va con via o civico; il civico vuole la via.
+// riga_scritta: chi scrive ha scritto la riga "indirizzo:" (con un valore); altrimenti il vecchio indirizzo c'era gia'.
+void indirizzo_in_forma(const JsonDati& luogo, Errore errore, bool riga_scritta) {
+    if (luogo.contains("indirizzo") && (luogo.contains("via") || luogo.contains("civico")))
+        throw ErroreKZero(errore, riga_scritta ? std::string("Il vecchio \"indirizzo\" (un testo solo) non va insieme a \"via\" o \"civico\": togli la "
+                                                             "riga \"indirizzo:\" e scrivi l'indirizzo a campi (via, civico, frazione, comune, cap). "
+                                                             "Niente e' cambiato.")
+                                               : std::string("La casa ha il vecchio \"indirizzo\" (un testo solo), che non va insieme a \"via\" o "
+                                                             "\"civico\": aggiungi la riga \"indirizzo:\" vuota, che lo toglie, e scrivi l'indirizzo "
+                                                             "a campi. Il programma non divide mai il vecchio testo. Niente e' cambiato."));
+    if (luogo.contains("civico") && !luogo.contains("via"))
+        throw ErroreKZero(errore, "Il civico vuole la via (riga \"via: ...\"). Niente e' cambiato.");
+}
+
+// luoghi.json passa alla versione 3 quando un luogo privato ha l'indirizzo a campi.
+void luoghi_alla_versione(JsonDati& luoghi) {
+    bool a_campi = false;
+    if (luoghi.contains("luoghi_privati"))
+        for (const JsonDati& x : luoghi.at("luoghi_privati")) a_campi = a_campi || x.contains("via") || x.contains("civico") || x.contains("frazione") || x.contains("cap");
+    if (a_campi && luoghi.value("schema_versione", 0) < 3) luoghi["schema_versione"] = 3;
+}
+
+// D2: il codice nuovo di una casa o di un punto e' un dato comune: mai una parola del nome della persona o dell'indirizzo; e' nuovo nel
+// pacchetto. Il luogo nuovo e' sempre un luogo privato porta a porta (P14), mai uno pubblico.
+std::vector<std::string> luogo_nuovo(Stato& st, const Lettura& vecchia, const kzero::Code& codice, const kzero::PersonLines::AddressLines& a,
+                                     const std::string& nome_persona, Errore errore, const char* che_cosa) {
+    if (kzero::all_codes(vecchia.pacchetto, true).count(codice))
+        throw ErroreKZero(errore, "Il codice " + codice + " c'e' gia' nel pacchetto (non e' un luogo che si puo' usare come " + che_cosa +
+                                      "): un codice nuovo, o quello di un luogo che c'e'. Niente e' cambiato.");
+    std::vector<std::string> indirizzo;
+    for (const std::optional<std::string>* x : {&a.name, &a.legacy, &a.street, &a.hamlet, &a.municipality})
+        if (*x) indirizzo.push_back(**x);
+    switch (kzero::code_reveals(codice, nome_persona, indirizzo)) {
+        case kzero::CodeReveals::Name:
+            throw ErroreKZero(errore, "Il codice " + codice + " contiene una parola del nome della persona: il codice e' un dato comune (si vede "
+                                                              "senza permessi). Scegli un codice senza nomi, es. CASA-0007. Niente e' cambiato.");
+        case kzero::CodeReveals::Address:
+            throw ErroreKZero(errore, "Il codice " + codice + " contiene una parola dell'indirizzo (nome, via, frazione o comune): il codice e' un "
+                                                              "dato comune (si vede senza permessi). Scegli un codice senza indirizzo, es. CASA-0007. "
+                                                              "Niente e' cambiato.");
+        case kzero::CodeReveals::No: break;
+    }
+    JsonDati luogo = {{"codice", codice}, {"tipo", "porta_a_porta"}};
+    const std::vector<std::string> campi = indirizzo_su(luogo, a);
+    indirizzo_in_forma(luogo, errore, true);
+    JsonDati& luoghi = luoghi_di(st, vecchia);
+    luoghi["luoghi_privati"].push_back(luogo);
+    luoghi_alla_versione(luoghi);
+    return campi;
+}
 
 // --- Il pacchetto, il profilo, il contratto -----------------------------------------------------------------------------------
 
@@ -702,17 +900,37 @@ Risultato uscita_lettura(const DefinizioneComando& comando, const Parametri& par
     Problemi problemi;
     for (const kzero::Problem& p : c.confronto.problems) mostra_problema(problemi, p, pr, v);
     // K-032: gli orari provvisori del committente fuori dalla finestra (K-CTR-219 variante 1 e K-CTR-221) delle schede scritte da questa
-    // lettura, nei giorni senza una scelta della ditta: avvisi. La lettura non rifiuta mai un orario del committente.
+    // lettura, nei giorni senza una scelta della ditta: avvisi. La lettura non rifiuta mai un orario del committente. K-033: anche
+    // l'indirizzo della versione scritta diverso da quello della casa della persona (K-CTR-232): la lettura non cambia mai la casa.
     {
         std::set<kzero::Code> scritte;
+        std::set<std::pair<kzero::Code, long long>> versioni_scritte;   // K-CTR-232: solo la versione scritta, non quelle di prima
         for (const kzero::PersonCardOutcome& o : c.confronto.outcomes)
-            if (o.kind == kzero::PersonCardOutcome::Kind::New || o.kind == kzero::PersonCardOutcome::Kind::NewVersion) scritte.insert(o.card);
+            if (o.kind == kzero::PersonCardOutcome::Kind::New || o.kind == kzero::PersonCardOutcome::Kind::NewVersion) {
+                scritte.insert(o.card);
+                versioni_scritte.insert({o.card, o.version});
+            }
         std::vector<kzero::Problem> finestre;
-        if (!scritte.empty()) kzero::check_center_windows(c.nuova.pacchetto, kzero::Index(c.nuova.pacchetto), finestre);
+        if (!scritte.empty()) {
+            const kzero::Index idx(c.nuova.pacchetto);
+            kzero::check_center_windows(c.nuova.pacchetto, idx, finestre);
+            kzero::check_person_homes(c.nuova.pacchetto, idx, finestre);
+        }
         for (const kzero::Problem& p : finestre) {
-            if (!(p.check == kzero::Check::WindowOutsideHard && p.variant == 1) && p.check != kzero::Check::WindowClientOutsideRule) continue;
+            if (!(p.check == kzero::Check::WindowOutsideHard && p.variant == 1) && p.check != kzero::Check::WindowClientOutsideRule &&
+                p.check != kzero::Check::HomeAddressDiffers)
+                continue;
             bool sua = false;
             for (const kzero::Param& x : p.params) sua = sua || (x.name == "scheda" && scritte.count(x.text));
+            if (sua && p.check == kzero::Check::HomeAddressDiffers) {
+                kzero::Code scheda;
+                long long versione = 0;
+                for (const kzero::Param& x : p.params) {
+                    if (x.name == "scheda") scheda = x.text;
+                    if (x.name == "versione") versione = x.number;
+                }
+                sua = versioni_scritte.count({scheda, versione}) > 0;
+            }
             if (sua) mostra_problema(problemi, p, pr, v);
         }
     }
@@ -816,7 +1034,9 @@ Risultato uscita_lettura(const DefinizioneComando& comando, const Parametri& par
 
 enum class Azione {
     Nuova, Cambia, Togli, Stessa, Diverse, CambiaPersona, Orario, OrarioTolto, ChiFa, ChiFaTolto, Sospendi, SospensioneTolta, Consegna, ConsegnaTolta,
-    Deroga, DerogaTolta   // K-032
+    Deroga, DerogaTolta,   // K-032
+    // K-033
+    Casa, Indirizzo, IndirizzoVisto, IndirizzoVistoTolto, Punto, PuntoCompletato, PuntoTolto, PuntoAccorciato, ConsegnaAccorciata
 };
 const char* nome_azione(Azione a) {
     switch (a) {
@@ -836,6 +1056,15 @@ const char* nome_azione(Azione a) {
         case Azione::ConsegnaTolta: return "consegna_tolta";
         case Azione::Deroga: return "deroga";
         case Azione::DerogaTolta: return "deroga_tolta";
+        case Azione::Casa: return "casa";
+        case Azione::Indirizzo: return "indirizzo";
+        case Azione::IndirizzoVisto: return "indirizzo_visto";
+        case Azione::IndirizzoVistoTolto: return "indirizzo_visto_tolto";
+        case Azione::Punto: return "punto";
+        case Azione::PuntoCompletato: return "punto_completato";
+        case Azione::PuntoTolto: return "punto_tolto";
+        case Azione::PuntoAccorciato: return "punto_accorciato";
+        case Azione::ConsegnaAccorciata: return "consegna_accorciata";
     }
     return "?";
 }
@@ -877,6 +1106,15 @@ struct Uscita {
     std::optional<kzero::DeliveryException> consegna;
     std::optional<kzero::PersonDerogation> deroga;   // K-032 (dato particolare)
     int deroga_viaggi = 0;                           // i viaggi del periodo della deroga nei suoi giorni (comune)
+    // K-033
+    std::optional<kzero::PersonHome> casa;     // la voce scritta (kzero casa-persona)
+    int case_sostituite = 0;                   // le voci con un dal uguale o dopo, sostituite
+    kzero::Code luogo;                         // la casa corretta, la casa nuova o il luogo nuovo di un punto (vuoto: nessuno)
+    bool luogo_nuovo = false;                  // un luogo privato porta a porta nuovo in luoghi.json
+    std::vector<std::string> campi;            // i campi dell'indirizzo scritti (solo i nomi)
+    std::vector<kzero::Code> case_viste;       // kzero indirizzo-visto: le case segnate (o tolte)
+    std::optional<kzero::PersonPoint> punto;   // il punto scritto, completato, tolto o accorciato
+    std::optional<kzero::Day> al_prima;        // accorciamento: la fine di prima
     std::set<kzero::Code> toccati;       // per gli avvisi
 };
 
@@ -1449,25 +1687,54 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             break;
         }
         case Azione::Consegna:
-        case Azione::ConsegnaTolta: {
+        case Azione::ConsegnaTolta:
+        case Azione::ConsegnaAccorciata: {
             const kzero::Code chi = persona_viva(st, par.persona, Errore::ConsegnaNonAmmessa, "Niente e' cambiato.")->code;
             const kzero::Day dal = *par.dal;
             u.persona = chi;
             u.toccati = {chi};
             const kzero::PersonLines l = righe_lette(righe, kzero::PersonLinesMode::Delivery);
             if (!l.direction) throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Manca la riga \"verso: andata\" (o ritorno). Niente e' cambiato.");
-            if (azione == Azione::ConsegnaTolta) {
-                if (l.place || l.home || l.document || l.authorized_by)
-                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Per togliere un'eccezione basta il verso (con --persona e --dal). Niente e' cambiato.");
-                const auto it = std::find_if(st.consegne.begin(), st.consegne.end(), [&](const kzero::DeliveryException& e) {
-                    return e.person == chi && e.direction == *l.direction && e.range.from == dal;
-                });
-                if (it == st.consegne.end())
+            if (azione != Azione::Consegna) {
+                // K-033: dallo stesso giorno ci possono essere eccezioni in luoghi diversi: "luogo:" sceglie quella giusta.
+                if (l.document || l.authorized_by || l.weekdays)
+                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Per togliere o accorciare un'eccezione bastano il verso e, se dal --dal ce n'e' piu' "
+                                                                  "d'una, il luogo. Niente e' cambiato.");
+                std::vector<std::size_t> trovate;
+                for (std::size_t i = 0; i < st.consegne.size(); ++i) {
+                    const kzero::DeliveryException& e = st.consegne[i];
+                    if (e.known && e.person == chi && e.direction == *l.direction && e.range.from == dal && (!l.home || e.home) &&
+                        (!l.place || (!e.home && e.place == *l.place)))
+                        trovate.push_back(i);
+                }
+                if (trovate.empty())
                     throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Non c'e' un'eccezione alla consegna per " + chi + " (" + nome_verso(*l.direction) +
                                                                       ") dal " + kzero::text_from_day(dal) + ". Niente e' cambiato.");
-                u.consegna = *it;
-                st.consegne.erase(it);
-                c.nota = "eccezione alla consegna tolta: persona " + chi;
+                if (trovate.size() > 1)
+                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Dal " + kzero::text_from_day(dal) + " ci sono " + std::to_string(trovate.size()) +
+                                                                      " eccezioni alla consegna per " + chi + " (" + nome_verso(*l.direction) +
+                                                                      "): scrivi anche la riga \"luogo: ...\". Niente e' cambiato.");
+                kzero::DeliveryException& e = st.consegne[trovate.front()];
+                if (azione == Azione::ConsegnaTolta) {
+                    u.consegna = e;
+                    st.consegne.erase(st.consegne.begin() + static_cast<std::ptrdiff_t>(trovate.front()));
+                    c.nota = "eccezione alla consegna tolta: persona " + chi;
+                    break;
+                }
+                // --fino-al: si accorcia soltanto (la revoca dell'autonomia); i giorni prima della fine nuova non cambiano.
+                const kzero::Day fino = *par.fino_al;
+                if (fino < e.range.from)
+                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "--fino-al (" + kzero::text_from_day(fino) + ") e' prima del primo giorno dell'eccezione (" +
+                                                                      kzero::text_from_day(e.range.from) + "): per toglierla tutta, --togli. Niente e' cambiato.");
+                if (fino >= e.range.to)
+                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Un'eccezione si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (" +
+                                                                      kzero::text_from_day(e.range.to) + "). Per allungarla, un'eccezione nuova con il "
+                                                                      "documento. Niente e' cambiato.");
+                u.al_prima = e.range.to;
+                e.shortened.push_back(kzero::Shortening{e.range.to, segno, par.utente});
+                e.range.to = fino;
+                u.consegna = e;
+                c.nota = "eccezione alla consegna accorciata: persona " + chi;
                 break;
             }
             if (!par.al) throw ErroreKZero(Errore::ParametroObbligatorio, "Serve --al: l'ultimo giorno dell'eccezione (vale solo nel suo periodo).");
@@ -1481,16 +1748,25 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                                                               "sempre con il luogo, il documento e chi l'ha autorizzata. Niente e' cambiato.");
             if (l.place && !idx.place(*l.place))
                 throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Il luogo " + *l.place + " non c'e' nel pacchetto (luoghi.json). Niente e' cambiato.");
+            std::optional<kzero::Weekdays> giorni;   // K-033: nessuno = tutti
+            if (l.weekdays && !l.all_days) {
+                kzero::Weekdays g;
+                for (kzero::Weekday w : *l.weekdays) g.add(w);
+                giorni = g;
+            }
+            // K-033: si sovrappone un'eccezione della stessa persona, verso e luogo, in un giorno in comune.
             for (const kzero::DeliveryException& e : st.consegne)
-                if (e.person == chi && e.direction == *l.direction && e.range.from <= *par.al && e.range.to >= dal)
+                if (e.known && e.person == chi && e.direction == *l.direction && e.home == l.home && (l.home || e.place == *l.place) &&
+                    kzero::first_common_day(e.range, e.days, {dal, *par.al}, giorni))
                     throw ErroreKZero(Errore::ConsegnaNonAmmessa, "C'e' gia' un'eccezione alla consegna per " + chi + " (" + nome_verso(*l.direction) +
-                                                                      ") dal " + kzero::text_from_day(e.range.from) + " al " + kzero::text_from_day(e.range.to) +
-                                                                      " che si sovrappone. Niente e' cambiato.");
+                                                                      ", stesso luogo) dal " + kzero::text_from_day(e.range.from) + " al " +
+                                                                      kzero::text_from_day(e.range.to) + " che si sovrappone. Niente e' cambiato.");
             kzero::DeliveryException e;
             e.person = chi;
             e.direction = *l.direction;
             e.home = l.home;
             e.place = l.place.value_or(std::string());
+            e.days = giorni;
             e.document = *l.document;
             e.authorized_by = *l.authorized_by;
             e.range = {dal, *par.al};
@@ -1603,6 +1879,353 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             c.nota = "deroga: scheda persona " + s.code;
             break;
         }
+        // --- K-033: la casa ---------------------------------------------------------------------------------------------------------
+        case Azione::Casa: {
+            const kzero::TransportedPerson& t = *persona_viva(st, par.persona, Errore::CasaNonAmmessa, "Niente e' cambiato.");
+            const kzero::Code chi = t.code;
+            const kzero::Day dal = *par.dal;
+            u.persona = chi;
+            const kzero::PersonLines l = righe_lette(righe, kzero::PersonLinesMode::Home);
+            if (!l.home_code && !l.home_none)
+                throw ErroreKZero(Errore::CasaNonAmmessa, "Manca la riga \"casa: CODICE\" (una casa del pacchetto, o un codice nuovo con le righe "
+                                                          "dell'indirizzo) oppure \"casa: nessuna\". Niente e' cambiato.");
+            if (l.home_none && l.address_lines.any())
+                throw ErroreKZero(Errore::CasaNonAmmessa, "Con \"casa: nessuna\" non si scrive un indirizzo. Niente e' cambiato.");
+            if (l.home_code) {
+                if (const kzero::Place* luogo = idx.place(*l.home_code)) {
+                    if (l.address_lines.any())
+                        throw ErroreKZero(Errore::CasaNonAmmessa, "La casa " + *l.home_code + " c'e' gia': il suo indirizzo si corregge con kzero "
+                                                                  "indirizzo-casa --casa " + *l.home_code + " (vale per tutti i giorni). Niente e' cambiato.");
+                    if (!luogo->is_private)
+                        throw ErroreKZero(Errore::CasaNonAmmessa, *l.home_code + " e' un luogo pubblico: la casa e' sempre un luogo privato porta a porta "
+                                                                  "(una fermata dove la persona sale o scende si scrive come punto fuori casa: kzero "
+                                                                  "punto-persona). Niente e' cambiato.");
+                    if (luogo->type != kzero::PlaceType::DoorToDoor)
+                        throw ErroreKZero(Errore::CasaNonAmmessa, *l.home_code + " e' il ricovero di un mezzo presso un'abitazione, non una casa porta a "
+                                                                  "porta. Niente e' cambiato.");
+                } else {
+                    u.campi = luogo_nuovo(st, vecchia, *l.home_code, l.address_lines, t.name, Errore::CasaNonAmmessa, "casa");
+                    u.luogo_nuovo = true;
+                }
+                u.luogo = *l.home_code;
+            }
+            const std::vector<kzero::Code> gruppo = kzero::person_group(p, chi);
+            const auto del_gruppo = [&](const kzero::PersonHome& e) {
+                bool si = std::find(gruppo.begin(), gruppo.end(), e.person) != gruppo.end();
+                for (const kzero::Code& a : e.also_for) si = si || std::find(gruppo.begin(), gruppo.end(), a) != gruppo.end();
+                return si;
+            };
+            kzero::HomeOfDay nuova;
+            nuova.state = l.home_none ? kzero::HomeState::None : kzero::HomeState::Home;
+            if (l.home_code) nuova.home = *l.home_code;
+            bool dopo = false;
+            for (const kzero::PersonHome& e : st.case_) dopo = dopo || (!e.replaced && e.from >= dal && del_gruppo(e));
+            if (!dopo && kzero::person_home_on(p, chi, dal) == nuova)
+                throw ErroreKZero(Errore::CasaNonAmmessa, "Dal " + kzero::text_from_day(dal) + " la casa di " + chi + " e' gia' " +
+                                                              (l.home_none ? std::string("\"nessuna\"") : *l.home_code) + ": niente cambia. Niente e' cambiato.");
+            kzero::PersonHome e;
+            e.person = chi;
+            e.from = dal;
+            if (l.home_code) e.home = *l.home_code;
+            for (const kzero::Code& x : gruppo)
+                if (x != chi) e.also_for.push_back(x);
+            e.mark = segno;
+            e.user = par.utente;
+            // Le voci con un dal uguale o dopo (della persona e delle persone unite a lei) sono sostituite: i giorni prima non cambiano.
+            for (kzero::PersonHome& x : st.case_)
+                if (!x.replaced && x.from >= dal && del_gruppo(x)) {
+                    x.replaced = segno;
+                    ++u.case_sostituite;
+                }
+            st.case_.push_back(e);
+            u.casa = e;
+            u.toccati = {chi};
+            for (const kzero::Code& x : gruppo) u.toccati.insert(x);
+            if (!u.luogo.empty()) u.toccati.insert(u.luogo);
+            for (const kzero::PersonCard& s : st.schede)
+                if (u.toccati.count(s.person)) u.toccati.insert(s.code);
+            c.nota = "casa: persona " + chi;
+            break;
+        }
+        case Azione::Indirizzo: {
+            const kzero::Place* luogo = idx.place(par.casa);
+            if (!luogo || !luogo->is_private || luogo->type != kzero::PlaceType::DoorToDoor)
+                throw ErroreKZero(Errore::CasaNonAmmessa, "'" + par.casa + "' non e' una casa porta a porta del pacchetto (luoghi.json, luoghi privati). "
+                                                                           "Niente e' cambiato.");
+            const kzero::PersonLines l = righe_lette(righe, kzero::PersonLinesMode::Address);
+            if (!l.address_lines.any())
+                throw ErroreKZero(Errore::CasaNonAmmessa, "Nessuna riga dell'indirizzo sull'ingresso (es. \"via: ...\", \"civico: 12\"; una riga con il "
+                                                          "valore vuoto toglie il campo). Niente e' cambiato.");
+            JsonDati* x = luogo_privato_in(luoghi_di(st, vecchia), par.casa);
+            if (!x) throw std::logic_error("casa del pacchetto che non c'e' in luoghi.json");
+            u.campi = indirizzo_su(*x, l.address_lines);
+            indirizzo_in_forma(*x, Errore::CasaNonAmmessa, l.address_lines.legacy && !l.address_lines.legacy->empty());
+            if (u.campi.empty())
+                throw ErroreKZero(Errore::CasaNonAmmessa, "L'indirizzo della casa " + par.casa + " e' gia' cosi': niente cambia. Niente e' cambiato.");
+            luoghi_alla_versione(*st.luoghi);
+            kzero::AddressWritten w;
+            w.home = par.casa;
+            w.fields = u.campi;
+            w.mark = segno;
+            w.user = par.utente;
+            st.scritti.push_back(w);
+            u.luogo = par.casa;
+            u.toccati = {par.casa};
+            for (const kzero::PersonHome& e : st.case_)
+                if (e.home && *e.home == par.casa) u.toccati.insert(e.person);
+            for (const kzero::PersonCard& s : st.schede)
+                if (u.toccati.count(s.person)) u.toccati.insert(s.code);
+            c.nota = "indirizzo corretto: casa " + par.casa;
+            break;
+        }
+        case Azione::IndirizzoVisto:
+        case Azione::IndirizzoVistoTolto: {
+            if (par.versione < 0) throw ErroreKZero(Errore::ValoreScrittoMale, "--versione e' un numero da 1 in su.");
+            const kzero::PersonCard& s = *scheda_in(st, par.scheda);
+            const kzero::PersonCardVersion* v = nullptr;
+            for (const kzero::PersonCardVersion& x : s.versions)
+                if (par.versione > 0 ? x.number == par.versione : (!v || x.number > v->number)) v = &x;
+            if (!v)
+                throw ErroreKZero(Errore::CasaNonAmmessa, "La scheda " + s.code + " non ha la versione " + std::to_string(par.versione) +
+                                                              ". Niente e' cambiato.");
+            u.scheda = s.code;
+            u.versione = v->number;
+            u.persona = s.person;
+            u.toccati = {s.code, s.person};
+            if (azione == Azione::IndirizzoVistoTolto) {
+                for (auto it = st.visti.begin(); it != st.visti.end();) {
+                    if (it->card == s.code && it->version == v->number) {
+                        u.case_viste.push_back(it->home);
+                        it = st.visti.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+                if (u.case_viste.empty())
+                    throw ErroreKZero(Errore::CasaNonAmmessa, "La versione " + std::to_string(v->number) + " della scheda " + s.code +
+                                                                  " non ha un \"visto\" sull'indirizzo. Niente e' cambiato.");
+                c.nota = "visto tolto: scheda persona " + s.code;
+                break;
+            }
+            const std::vector<kzero::AddressDiff> diversi = kzero::file_address_differs(p, idx, s, *v);
+            if (diversi.empty())
+                throw ErroreKZero(Errore::CasaNonAmmessa, "La versione " + std::to_string(v->number) + " della scheda " + s.code +
+                                                              " non scrive un indirizzo diverso da quello della casa della persona (K-CTR-232): non c'e' "
+                                                              "niente da segnare. Niente e' cambiato.");
+            for (const kzero::AddressDiff& a : diversi) {
+                if (a.seen) continue;
+                kzero::AddressSeen x;
+                x.card = s.code;
+                x.version = v->number;
+                x.home = a.home;
+                x.mark = segno;
+                x.user = par.utente;
+                st.visti.push_back(x);
+                u.case_viste.push_back(a.home);
+            }
+            if (u.case_viste.empty())
+                throw ErroreKZero(Errore::CasaNonAmmessa, "La versione " + std::to_string(v->number) + " della scheda " + s.code +
+                                                              " ha gia' il \"visto\" per ogni casa. Niente e' cambiato.");
+            c.nota = "indirizzo visto: scheda persona " + s.code;
+            break;
+        }
+        // --- K-033: il punto fuori casa ------------------------------------------------------------------------------------------------
+        case Azione::Punto: {
+            if (par.persona.empty()) throw ErroreKZero(Errore::ParametroObbligatorio, "Serve --persona (o --punto per un punto che c'e').");
+            if (!par.dal) throw ErroreKZero(Errore::ParametroObbligatorio, "Serve --dal: il primo giorno del punto.");
+            if (!par.al) throw ErroreKZero(Errore::ParametroObbligatorio, "Serve --al: l'ultimo giorno del punto (vale solo nel suo periodo).");
+            const kzero::TransportedPerson& t = *persona_viva(st, par.persona, Errore::PuntoPersonaNonAmmesso, "Niente e' cambiato.");
+            const kzero::Code chi = t.code;
+            const kzero::DateRange periodo{*par.dal, *par.al};
+            if (periodo.to < periodo.from) throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "--al e' prima di --dal. Niente e' cambiato.");
+            u.persona = chi;
+            const kzero::PersonLines l = righe_lette(righe, kzero::PersonLinesMode::Point);
+            if (!l.direction) throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Manca la riga \"verso: andata\" (o ritorno). Niente e' cambiato.");
+            if (!l.place)
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Manca la riga \"luogo: CODICE\" (una fermata, un altro luogo, o un codice nuovo con le righe "
+                                                           "dell'indirizzo). Niente e' cambiato.");
+            const bool andata = *l.direction == kzero::Direction::Outbound;
+            std::string minuscolo = *l.place;
+            std::transform(minuscolo.begin(), minuscolo.end(), minuscolo.begin(), [](unsigned char x) { return static_cast<char>(std::tolower(x)); });
+            if (minuscolo == "casa")
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Il punto e' fuori casa: \"luogo:\" e' il codice di una fermata, di un altro luogo o di un luogo "
+                                                           "nuovo. Niente e' cambiato.");
+            const bool c_e_documento = l.document || l.authorized_by;
+            if (c_e_documento && (!l.document || !l.authorized_by))
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "\"documento:\" e \"autorizzata da:\" vanno insieme. Niente e' cambiato.");
+            if (l.delivery_none && *l.delivery_none && andata)
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "\"consegna: nessuno\" vale solo al ritorno (dove la persona scende): all'andata la persona sale. "
+                                                           "Niente e' cambiato.");
+            if (!andata && !c_e_documento)
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Per scendere fuori casa serve sempre il documento della famiglia: scrivi \"documento: ...\" "
+                                                           "e \"autorizzata da: ...\". Niente e' cambiato.");
+            kzero::PersonPoint pt;
+            pt.person = chi;
+            pt.direction = *l.direction;
+            if (l.weekdays && !l.all_days) {
+                kzero::Weekdays g;
+                for (kzero::Weekday w : *l.weekdays) g.add(w);
+                pt.days = g;
+            }
+            pt.range = periodo;
+            pt.place = *l.place;
+            pt.document_known = true;
+            pt.has_document = c_e_documento;
+            if (c_e_documento) {
+                pt.document = *l.document;
+                pt.authorized_by = *l.authorized_by;
+            }
+            pt.mark = segno;
+            pt.user = par.utente;
+            // I viaggi che passano dal punto e la regola dei regolamenti (sulle schede di oggi: il luogo non serve).
+            const kzero::PointUse uso = kzero::person_point_use(p, idx, pt);
+            if (!uso.trips)
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Nessun viaggio di " + chi + " (" + nome_verso(pt.direction) + ", nei giorni e nel periodo del "
+                                                                                          "punto) parte da casa o arriva a casa: il punto non servirebbe. "
+                                                                                          "Niente e' cambiato.");
+            for (const kzero::PersonPoint& x : st.punti)
+                if (person_now(p, x.person) == chi && x.person == chi && x.direction == pt.direction)
+                    if (const std::optional<kzero::Day> d = kzero::first_common_day(x.range, x.days, pt.range, pt.days))
+                        throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "C'e' gia' il punto " + x.code + " (" + nome_verso(x.direction) + ", dal " +
+                                                                       kzero::text_from_day(x.range.from) + " al " + kzero::text_from_day(x.range.to) +
+                                                                       ") che vale anche il " + kzero::text_from_day(*d) +
+                                                                       ": si sovrappone (si accorcia con --punto " + x.code + " --fino-al, o si toglie). "
+                                                                       "Niente e' cambiato.");
+            if (const kzero::Place* luogo = idx.place(pt.place)) {
+                if (l.address_lines.any())
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Il luogo " + pt.place + " c'e' gia': l'indirizzo di una casa si corregge con kzero "
+                                                               "indirizzo-casa. Niente e' cambiato.");
+                if (luogo->type == kzero::PlaceType::ExternalShelter)
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, pt.place + " e' il ricovero di un mezzo, non un punto dove salire o scendere. Niente "
+                                                                          "e' cambiato.");
+                bool sempre_casa = true;
+                for (const kzero::HomeSpan& h : kzero::person_home_spans(p, chi, pt.range))
+                    sempre_casa = sempre_casa && h.home.state == kzero::HomeState::Home && h.home.home == pt.place;
+                if (sempre_casa)
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, pt.place + " e' la casa di " + chi + " in tutti i giorni del punto: il punto e' fuori "
+                                                                                                     "casa. Niente e' cambiato.");
+            } else {
+                u.campi = luogo_nuovo(st, vecchia, pt.place, l.address_lines, t.name, Errore::PuntoPersonaNonAmmesso, "punto");
+                u.luogo_nuovo = true;
+                u.luogo = pt.place;
+            }
+            // Salire fuori casa: il documento lo chiede il regolamento del contratto della scheda; con piu' schede vince la regola piu' severa.
+            if (andata && !c_e_documento && uso.rule == kzero::BoardingDocument::Required) {
+                const kzero::PersonCard& s = *uso.required_by;
+                const kzero::Contract* ct = idx.contract(s.contract.code);
+                const kzero::Regulation* r = ct ? idx.regulation(ct->regulation.code) : nullptr;
+                std::string fonte;
+                if (r && r->boarding_outside) {
+                    const kzero::RuleSource& f = r->boarding_outside->source;
+                    fonte = (f.document.empty() ? std::string("punto ") : f.document + ", punto ") + f.point;
+                    if (f.point.empty()) fonte = f.document;
+                }
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso,
+                                  "Il regolamento " + (r ? r->code : std::string("?")) + (fonte.empty() ? "" : " (" + fonte + ")") + " del contratto " +
+                                      s.contract.code + " (scheda " + s.code + ") chiede il documento per salire fuori casa (\"obbligatorio\"). Prima: 1) "
+                                      "il documento firmato da chi puo' autorizzarlo; 2) il punto, con le righe \"documento: ...\" e \"autorizzata da: "
+                                      "...\". Niente e' cambiato.");
+            }
+            pt.code = kzero::next_person_code(p, st.punti_ultimo, "PU-");
+            if (l.delivery_none && *l.delivery_none) {   // al ritorno: l'eccezione alla consegna legata, nello stesso luogo, giorni e periodo
+                kzero::DeliveryException e;
+                e.person = chi;
+                e.direction = kzero::Direction::Return;
+                e.place = pt.place;
+                e.days = pt.days;
+                e.document = pt.document;
+                e.authorized_by = pt.authorized_by;
+                e.range = pt.range;
+                e.point = pt.code;
+                e.mark = segno;
+                e.user = par.utente;
+                for (const kzero::DeliveryException& x : st.consegne)
+                    if (x.known && x.person == chi && x.direction == e.direction && !x.home && x.place == e.place &&
+                        kzero::first_common_day(x.range, x.days, e.range, e.days))
+                        throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "C'e' gia' un'eccezione alla consegna per " + chi + " nello stesso luogo, dal " +
+                                                                       kzero::text_from_day(x.range.from) + " al " + kzero::text_from_day(x.range.to) +
+                                                                       ", che si sovrappone. Niente e' cambiato.");
+                st.consegne.push_back(e);
+                std::stable_sort(st.consegne.begin(), st.consegne.end(), [](const auto& a, const auto& b) {
+                    return std::make_tuple(a.person, static_cast<int>(a.direction), a.range.from) <
+                           std::make_tuple(b.person, static_cast<int>(b.direction), b.range.from);
+                });
+                u.consegna = e;
+            }
+            st.punti.push_back(pt);
+            u.punto = pt;
+            u.toccati = {chi, pt.code};
+            if (!u.luogo.empty()) u.toccati.insert(u.luogo);
+            c.nota = "punto fuori casa: persona " + chi;
+            break;
+        }
+        case Azione::PuntoCompletato:
+        case Azione::PuntoTolto:
+        case Azione::PuntoAccorciato: {
+            const auto it = std::find_if(st.punti.begin(), st.punti.end(), [&](const kzero::PersonPoint& x) { return x.code == par.punto; });
+            if (it == st.punti.end())
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Il punto '" + par.punto + "' non c'e' nel pacchetto (schede_persona.json). Niente e' cambiato.");
+            kzero::PersonPoint& pt = *it;
+            u.persona = pt.person;
+            u.toccati = {pt.person, pt.code};
+            std::vector<kzero::DeliveryException*> legate;
+            for (kzero::DeliveryException& e : st.consegne)
+                if (e.known && e.point == pt.code) legate.push_back(&e);
+            if (azione == Azione::PuntoCompletato) {
+                const kzero::PersonLines l = righe_lette(righe, kzero::PersonLinesMode::Point);
+                if (l.direction || l.place || l.weekdays || l.delivery_none || l.address_lines.any())
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Con --punto si scrivono soltanto \"documento:\" e \"autorizzata da:\" (per il resto, un punto "
+                                                               "nuovo). Niente e' cambiato.");
+                if (!l.document || !l.authorized_by)
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Servono le righe \"documento: ...\" e \"autorizzata da: ...\". Niente e' cambiato.");
+                if (pt.has_document)
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Il punto " + pt.code + " ha gia' il documento: per un documento nuovo, si accorcia il punto "
+                                                                                       "(--fino-al) e se ne scrive uno nuovo dal giorno dopo. Niente e' "
+                                                                                       "cambiato.");
+                pt.has_document = true;
+                pt.document = *l.document;
+                pt.authorized_by = *l.authorized_by;
+                u.punto = pt;
+                c.nota = "documento del punto: " + pt.code;
+                break;
+            }
+            if (azione == Azione::PuntoTolto) {
+                if (!legate.empty())
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Al punto " + pt.code + " e' legata l'eccezione alla consegna dal " +
+                                                                   kzero::text_from_day(legate.front()->range.from) + ": prima si toglie quella (kzero "
+                                                                   "consegna-persona --persona " + legate.front()->person + " --dal " +
+                                                                   kzero::text_from_day(legate.front()->range.from) + " --togli, con \"verso: ritorno\"). "
+                                                                   "Niente e' cambiato.");
+                u.punto = pt;
+                st.punti.erase(it);
+                c.nota = "punto tolto: " + par.punto;
+                break;
+            }
+            // --fino-al: si accorcia soltanto, il punto e l'eccezione legata; i giorni prima della fine nuova non cambiano.
+            const kzero::Day fino = *par.fino_al;
+            if (fino < pt.range.from)
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "--fino-al (" + kzero::text_from_day(fino) + ") e' prima del primo giorno del punto (" +
+                                                               kzero::text_from_day(pt.range.from) + "): per toglierlo tutto, --togli. Niente e' cambiato.");
+            if (fino >= pt.range.to)
+                throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Un punto si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (" +
+                                                               kzero::text_from_day(pt.range.to) + "). Per allungarlo, un punto nuovo. Niente e' cambiato.");
+            for (kzero::DeliveryException* e : legate)
+                if (e->range.from > fino)
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "L'eccezione alla consegna legata al punto comincia dopo il " + kzero::text_from_day(fino) +
+                                                                   ": prima si toglie quella. Niente e' cambiato.");
+            u.al_prima = pt.range.to;
+            pt.shortened.push_back(kzero::Shortening{pt.range.to, segno, par.utente});
+            pt.range.to = fino;
+            for (kzero::DeliveryException* e : legate)
+                if (e->range.to > fino) {
+                    e->shortened.push_back(kzero::Shortening{e->range.to, segno, par.utente});
+                    e->range.to = fino;
+                    u.consegna = *e;
+                }
+            u.punto = pt;
+            c.nota = "punto accorciato: " + par.punto;
+            break;
+        }
     }
     c.nuova = pacchetto_nuovo(vecchia, st);
     return c;
@@ -1627,6 +2250,85 @@ std::string finestra_testo(const FinestraScelta& f, const Visibilita& v) {
     return t + ".\n";
 }
 
+// --- K-033: la casa, l'indirizzo e il punto nell'uscita ---------------------------------------------------------------------------
+
+const char* nome_stato_casa(kzero::HomeState s) {
+    switch (s) {
+        case kzero::HomeState::Home: return "casa";
+        case kzero::HomeState::None: return "nessuna";
+        case kzero::HomeState::Missing: return "manca";
+        case kzero::HomeState::Undecided: return "da_decidere";
+    }
+    return "manca";
+}
+std::string casa_testo(const kzero::HomeOfDay& h) {
+    switch (h.state) {
+        case kzero::HomeState::Home: return h.home;
+        case kzero::HomeState::None: return "nessuna casa";
+        case kzero::HomeState::Missing: return "casa non scritta";
+        case kzero::HomeState::Undecided: return "da decidere (persone unite con case diverse)";
+    }
+    return std::string();
+}
+// Fin dove mostrare la casa giorno per giorno: la fine del periodo del pacchetto o dell'ultima versione delle schede del gruppo.
+kzero::Day fine_delle_case(const kzero::Package& p, const kzero::Code& chi, kzero::Day dal) {
+    kzero::Day fine = std::max(dal, p.manifest.period.to);
+    for (const kzero::PersonCard& s : p.person_cards)
+        if (kzero::person_now(p, s.person) == chi)
+            for (const kzero::PersonCardVersion& v : s.versions) fine = std::max(fine, v.valid.to);
+    return fine;
+}
+// Le altre persone (non unite a chi) con la stessa casa quel giorno.
+std::vector<kzero::Code> stessa_casa(const kzero::Package& p, const kzero::Code& chi, const kzero::Code& casa, kzero::Day d) {
+    std::vector<kzero::Code> out;
+    for (const kzero::TransportedPerson& t : p.transported) {
+        if (t.merged_into || t.code == chi) continue;
+        const kzero::HomeOfDay h = kzero::person_home_on(p, t.code, d);
+        if (h.state == kzero::HomeState::Home && h.home == casa) out.push_back(t.code);
+    }
+    return out;
+}
+// L'indirizzo di un luogo privato (dato personale, legato): solo con i dati personali e particolari insieme.
+Json indirizzo_json(const kzero::Place& l) {
+    const auto o = [](const std::string& x) { return x.empty() ? Json(nullptr) : Json(x); };
+    return {{"nome", o(l.name)},          {"indirizzo", o(l.address)}, {"via", o(l.street)}, {"civico", o(l.number)},
+            {"frazione", o(l.hamlet)},    {"comune", o(l.municipality)}, {"cap", o(l.postcode)},
+            {"coordinate", l.coord ? Json{{"lat", l.coord->lat}, {"lon", l.coord->lon}} : Json(nullptr)}, {"nota", o(l.note)}};
+}
+// Un numero delle coordinate senza gli zeri in fondo (46.100000 -> 46.1).
+std::string gradi_testo(double x) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%.6f", x);
+    std::string s = b;
+    while (!s.empty() && s.back() == '0') s.pop_back();
+    if (!s.empty() && s.back() == '.') s.pop_back();
+    return s;
+}
+std::string indirizzo_testo(const kzero::Place& l) {
+    std::vector<std::string> a;
+    if (!l.name.empty()) a.push_back("nome: " + l.name);
+    if (!l.address.empty()) a.push_back("indirizzo (un testo solo): " + l.address);
+    if (!l.street.empty()) a.push_back("via: " + l.street);
+    if (!l.number.empty()) a.push_back("civico: " + l.number);
+    if (!l.hamlet.empty()) a.push_back("frazione: " + l.hamlet);
+    if (!l.municipality.empty()) a.push_back("comune: " + l.municipality);
+    if (!l.postcode.empty()) a.push_back("cap: " + l.postcode);
+    if (l.coord) a.push_back("coordinate: " + gradi_testo(l.coord->lat) + ", " + gradi_testo(l.coord->lon));
+    if (!l.note.empty()) a.push_back("nota: " + l.note);
+    if (a.empty()) return "nessun dato dell'indirizzo";
+    std::string t;
+    for (const std::string& x : a) t += (t.empty() ? "" : "; ") + x;
+    return t;
+}
+std::vector<std::string> giorni_nomi(const std::optional<kzero::Weekdays>& g) {
+    std::vector<std::string> v;
+    if (!g) return v;
+    for (int i = 0; i < 7; ++i)
+        if (g->has(static_cast<kzero::Weekday>(i))) v.push_back(giorno_testo(static_cast<kzero::Weekday>(i)));
+    return v;
+}
+const char* nome_regola(kzero::BoardingDocument b) { return b == kzero::BoardingDocument::Required ? "obbligatorio" : "consigliato"; }
+
 Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const Calcolo& c, bool scritto, const cassaforte::Riepilogo& r, std::size_t voci,
                  const std::vector<accesso::AvvisoMostrato>& avvisi) {
     const Uscita& u = c.u;
@@ -1638,6 +2340,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
     const kzero::Index idx(p);
     kzero::check_person_cards(p, idx, tutti);
     kzero::check_center_windows(p, idx, tutti);   // K-032
+    kzero::check_person_homes(p, idx, tutti);     // K-033
     tutti = kzero::group_by_days(std::move(tutti));
     const Presentatore pr(&p, &c.nuova.versioni, v);
     Problemi problemi;
@@ -1653,6 +2356,18 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
     };
     const bool consegna_vista = u.consegna && v.particolari;
     const bool deroga_vista = u.deroga && v.particolari;   // K-032: la deroga e' un dato particolare ("autorizzata da" personale, tra i legati)
+    // K-033: la casa giorno per giorno dal --dal, le altre persone con la stessa casa; l'indirizzo (legato) solo con i nomi; il punto con i
+    // suoi viaggi e la regola (comuni) e il documento (particolare).
+    std::vector<kzero::HomeSpan> case_dal;
+    std::vector<kzero::Code> con_la_stessa;
+    if (u.casa) {
+        case_dal = kzero::person_home_spans(p, u.persona, {u.casa->from, fine_delle_case(p, u.persona, u.casa->from)});
+        if (u.casa->home) con_la_stessa = stessa_casa(p, u.persona, *u.casa->home, u.casa->from);
+    }
+    const kzero::Place* luogo_scritto = u.luogo.empty() ? nullptr : idx.place(u.luogo);
+    std::optional<kzero::PointUse> uso;
+    if (u.punto) uso = kzero::person_point_use(p, idx, *u.punto);
+    const bool accorciato_visto = u.al_prima && (u.azione == Azione::PuntoAccorciato || v.particolari);
     if (par.formato == Formato::Json) {
         Json j = documento(comando.schema);
         j["comando"] = comando.nome;
@@ -1703,6 +2418,8 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                                          : Json(nullptr);
         j["consegna"] = consegna_vista ? Json{{"verso", nome_verso(u.consegna->direction)}, {"casa", u.consegna->home},
                                               {"luogo", u.consegna->home ? Json(nullptr) : Json(u.consegna->place)},
+                                              {"giorni", u.consegna->days ? Json(giorni_nomi(u.consegna->days)) : Json(nullptr)},
+                                              {"punto", u.consegna->point.empty() ? Json(nullptr) : Json(u.consegna->point)},
                                               {"documento", u.consegna->document},
                                               {"autorizzata_da", nomi ? Json(u.consegna->authorized_by) : Json(nullptr)},
                                               {"dal", kzero::text_from_day(u.consegna->range.from)},
@@ -1726,6 +2443,57 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
             j["deroga"] = nullptr;
         }
         j["deroga_riservata"] = u.deroga.has_value() && !deroga_vista;
+        // K-033
+        if (u.casa) {
+            Json giorni = Json::array();
+            for (const kzero::HomeSpan& h : case_dal)
+                giorni.push_back({{"dal", kzero::text_from_day(h.from)}, {"al", kzero::text_from_day(h.to)}, {"stato", nome_stato_casa(h.home.state)},
+                                  {"casa", h.home.state == kzero::HomeState::Home ? Json(h.home.home) : Json(nullptr)}});
+            j["casa"] = {{"dal", kzero::text_from_day(u.casa->from)},
+                         {"casa", u.casa->home ? Json(*u.casa->home) : Json(nullptr)},
+                         {"nessuna", !u.casa->home},
+                         {"anche_per", u.casa->also_for},
+                         {"voci_sostituite", u.case_sostituite},
+                         {"giorni", giorni},
+                         {"stessa_casa", con_la_stessa}};
+        } else {
+            j["casa"] = nullptr;
+        }
+        j["luogo"] = u.luogo.empty() ? Json(nullptr)
+                                     : Json{{"codice", u.luogo},
+                                            {"nuovo", u.luogo_nuovo},
+                                            {"campi_scritti", u.campi},
+                                            {"indirizzo", nomi && luogo_scritto ? indirizzo_json(*luogo_scritto) : Json(nullptr)}};
+        j["indirizzo_riservato"] = !u.luogo.empty() && !nomi;
+        j["indirizzo_visto"] = u.azione == Azione::IndirizzoVisto || u.azione == Azione::IndirizzoVistoTolto
+                                   ? Json{{"scheda", u.scheda}, {"versione", u.versione}, {"case", u.case_viste}}
+                                   : Json(nullptr);
+        if (u.punto) {
+            const kzero::PersonPoint& pt = *u.punto;
+            Json senza = Json::array();
+            for (const kzero::PersonCard* s : uso->without_rule) senza.push_back(s->code);
+            j["punto"] = {{"codice", pt.code},
+                          {"persona", pt.person},
+                          {"verso", nome_verso(pt.direction)},
+                          {"giorni", pt.days ? Json(giorni_nomi(pt.days)) : Json(nullptr)},
+                          {"dal", kzero::text_from_day(pt.range.from)},
+                          {"al", kzero::text_from_day(pt.range.to)},
+                          {"luogo", pt.place},
+                          {"viaggi", uso->trips},
+                          {"primo", uso->first ? Json(kzero::text_from_day(*uso->first)) : Json(nullptr)},
+                          {"regola", uso->rule ? Json(nome_regola(*uso->rule)) : Json(nullptr)},
+                          {"schede_senza_regola", senza},
+                          {"documento", v.particolari ? Json{{"scritto", pt.has_document},
+                                                              {"testo", pt.has_document ? Json(pt.document) : Json(nullptr)},
+                                                              {"autorizzata_da", pt.has_document && nomi ? Json(pt.authorized_by) : Json(nullptr)}}
+                                                      : Json(nullptr)}};
+        } else {
+            j["punto"] = nullptr;
+        }
+        j["documento_riservato"] = u.punto.has_value() && !v.particolari;
+        j["accorciato"] = accorciato_visto ? Json{{"al_prima", kzero::text_from_day(*u.al_prima)},
+                                                  {"al", kzero::text_from_day(u.azione == Azione::PuntoAccorciato ? u.punto->range.to : u.consegna->range.to)}}
+                                           : Json(nullptr);
         j["problemi"] = problemi_json(problemi, false);
         j["problemi_riservati"] = problemi.riservati;
         j["avvisi"] = avvisi_json(avvisi);
@@ -1794,12 +2562,24 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         }
         case Azione::Consegna:
         case Azione::ConsegnaTolta:
-            t += std::string(u.azione == Azione::Consegna ? "Eccezione alla consegna scritta" : "Eccezione alla consegna tolta") + " per la persona " + chi1;
+        case Azione::ConsegnaAccorciata:
+            t += std::string(u.azione == Azione::Consegna       ? "Eccezione alla consegna scritta"
+                             : u.azione == Azione::ConsegnaTolta ? "Eccezione alla consegna tolta"
+                                                                 : "Eccezione alla consegna accorciata") +
+                 " per la persona " + chi1;
             if (consegna_vista) {
                 const kzero::DeliveryException& e = *u.consegna;
+                const std::vector<std::string> gg = giorni_nomi(e.days);
                 t += " (" + std::string(nome_verso(e.direction)) + "): scende senza un responsabile " + (e.home ? std::string("a casa") : "in " + e.place) +
-                     ", dal " + kzero::text_from_day(e.range.from) + " al " + kzero::text_from_day(e.range.to) + ", documento \"" + e.document + "\"" +
-                     (nomi ? ", chi l'ha autorizzata: " + e.authorized_by : std::string()) + ". Fuori dal periodo la consegna e' a un responsabile";
+                     (gg.empty() ? std::string() : ", il " + elenco_testo(gg)) + ", dal " + kzero::text_from_day(e.range.from) + " al " +
+                     kzero::text_from_day(e.range.to) + ", documento \"" + e.document + "\"" +
+                     (nomi ? ", chi l'ha autorizzata: " + e.authorized_by : std::string()) +
+                     (e.point.empty() ? std::string() : ", legata al punto " + e.point);
+                if (u.azione == Azione::ConsegnaAccorciata)
+                    t += "; prima valeva fino al " + kzero::text_from_day(*u.al_prima) + ": dal " + kzero::text_from_day(e.range.to + 1) +
+                         " la consegna torna a un responsabile (i giorni prima non cambiano)";
+                else
+                    t += ". Fuori dal periodo" + std::string(gg.empty() ? "" : " e dai suoi giorni") + " la consegna e' a un responsabile";
             } else {
                 t += " (i dettagli sono dati particolari: --includi-dati-particolari)";
             }
@@ -1825,6 +2605,87 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
             }
             t += ".\n";
             break;
+        // K-033
+        case Azione::Casa: {
+            const kzero::PersonHome& e = *u.casa;
+            t += "Casa della persona " + chi1 + " dal " + kzero::text_from_day(e.from) + " (i giorni prima non cambiano): " +
+                 (e.home ? *e.home + (u.luogo_nuovo ? " (nuova: un luogo privato porta a porta in luoghi.json)" : "") : std::string("nessuna casa")) + ".\n";
+            if (!e.also_for.empty()) t += "Vale anche per le persone unite a lei: " + elenco_testo(e.also_for) + ".\n";
+            if (u.case_sostituite) t += "Voci della storia sostituite (cominciavano da quel giorno in poi): " + std::to_string(u.case_sostituite) + ".\n";
+            t += "La casa giorno per giorno:";
+            for (const kzero::HomeSpan& h : case_dal)
+                t += " dal " + kzero::text_from_day(h.from) + " al " + kzero::text_from_day(h.to) + ": " + casa_testo(h.home) + ";";
+            t.back() = '.';
+            t += "\n";
+            if (!con_la_stessa.empty()) t += "La stessa casa, quel giorno, anche per: " + elenco_testo(con_la_stessa) + ".\n";
+            break;
+        }
+        case Azione::Indirizzo:
+            t += "Casa " + u.luogo + ": indirizzo corretto (" + elenco_testo(u.campi) + "). Vale per tutti i giorni: l'indirizzo e' uno solo (per un "
+                                                                                        "trasloco, kzero casa-persona).\n";
+            break;
+        case Azione::IndirizzoVisto:
+            t += "Scheda persona " + u.scheda + ", versione " + std::to_string(u.versione) + ": \"visto\" sull'indirizzo della scheda diverso da quello di " +
+                 elenco_testo(u.case_viste) + ". L'avviso K-CTR-232 non torna per questa versione e queste case; torna con una versione nuova o un'altra casa.\n";
+            break;
+        case Azione::IndirizzoVistoTolto:
+            t += "Scheda persona " + u.scheda + ", versione " + std::to_string(u.versione) + ": tolto il \"visto\" (" + elenco_testo(u.case_viste) +
+                 "): l'avviso K-CTR-232 torna.\n";
+            break;
+        case Azione::Punto:
+        case Azione::PuntoCompletato:
+        case Azione::PuntoTolto:
+        case Azione::PuntoAccorciato: {
+            const kzero::PersonPoint& pt = *u.punto;
+            const bool andata = pt.direction == kzero::Direction::Outbound;
+            const std::vector<std::string> gg = giorni_nomi(pt.days);
+            const std::string chi_p = pt.person + (nome_di(pt.person).empty() ? "" : " (" + nome_di(pt.person) + ")");
+            const std::string descrizione = "per la persona " + chi_p + " (" + nome_verso(pt.direction) + "): " + (andata ? "sale in " : "scende in ") +
+                                            pt.place + (u.luogo_nuovo ? " (nuovo: un luogo privato porta a porta in luoghi.json)" : "") + ", " +
+                                            (gg.empty() ? std::string("tutti i giorni") : elenco_testo(gg)) + ", dal " +
+                                            kzero::text_from_day(pt.range.from) + " al " + kzero::text_from_day(pt.range.to);
+            switch (u.azione) {
+                case Azione::Punto: t += "Punto fuori casa " + pt.code + " " + descrizione + ".\n"; break;
+                case Azione::PuntoCompletato: t += "Punto fuori casa " + pt.code + ": documento scritto (" + descrizione + ").\n"; break;
+                case Azione::PuntoTolto: t += "Punto fuori casa " + pt.code + " tolto (il codice non si da' piu'): era " + descrizione + ".\n"; break;
+                default:
+                    t += "Punto fuori casa " + pt.code + " accorciato: vale fino al " + kzero::text_from_day(pt.range.to) + " (prima fino al " +
+                         kzero::text_from_day(*u.al_prima) + "); i giorni prima non cambiano. Ora: " + descrizione + ".\n";
+                    break;
+            }
+            if (u.azione != Azione::PuntoTolto) {
+                t += "Viaggi che passano dal punto: " + std::to_string(uso->trips) +
+                     (uso->first ? " (il primo il " + kzero::text_from_day(*uso->first) + ")" : std::string()) + ".\n";
+                if (andata) {
+                    if (uso->rule)
+                        t += std::string("Regola del regolamento per salire fuori casa: documento ") + nome_regola(*uso->rule) +
+                             (uso->required_by ? " (contratto della scheda " + uso->required_by->code + ")" : std::string()) + ".\n";
+                    if (!uso->without_rule.empty()) {
+                        std::vector<std::string> s;
+                        for (const kzero::PersonCard* x : uso->without_rule) s.push_back(x->code);
+                        t += "Schede il cui contratto non ha la regola (salita_fuori_casa): " + elenco_testo(s) + ".\n";
+                    }
+                }
+            }
+            if (v.particolari)
+                t += pt.has_document ? "Documento della famiglia: \"" + pt.document + "\"" + (nomi ? ", chi l'ha autorizzato: " + pt.authorized_by : std::string()) + ".\n"
+                                     : std::string("Documento della famiglia: nessuno, per ora.\n");
+            else
+                t += "Il documento della famiglia e' un dato particolare: --includi-dati-particolari.\n";
+            if (u.consegna && (u.azione == Azione::Punto || u.azione == Azione::PuntoAccorciato)) {
+                if (consegna_vista)
+                    t += std::string(u.azione == Azione::Punto ? "Scritta anche l'eccezione alla consegna legata: " : "Accorciata anche l'eccezione alla consegna legata: ") +
+                         "scende senza un responsabile in " + u.consegna->place + ", fino al " + kzero::text_from_day(u.consegna->range.to) + ".\n";
+                else
+                    t += "Cambiata anche l'eccezione alla consegna legata (dato particolare: --includi-dati-particolari).\n";
+            }
+            break;
+        }
+    }
+    if (!u.luogo.empty() && (u.azione == Azione::Casa || u.azione == Azione::Indirizzo || u.azione == Azione::Punto) &&
+        (u.luogo_nuovo || u.azione == Azione::Indirizzo)) {
+        if (nomi && luogo_scritto) t += "Indirizzo di " + u.luogo + ": " + indirizzo_testo(*luogo_scritto) + ".\n";
+        else t += "L'indirizzo e' un dato personale legato: si vede con --includi-dati-personali e --includi-dati-particolari insieme.\n";
     }
     t += problemi_testo(problemi);
     if (!nomi && (!u.persona.empty() || !u.altra.empty()))
@@ -1863,9 +2724,21 @@ const char* aiuto_di(Azione a) {
         case Azione::ChiFa: return "Scrivi i giorni, es. \"lunedi: nostra\", \"martedi: ditta AZ-X\", \"tutti: da decidere\"; una riga vuota per finire.\n";
         case Azione::Sospendi: return "Scrivi \"motivo: chiusura\" (o assenza, altro); una riga vuota per finire.\n";
         case Azione::Consegna:
-            return "Scrivi \"verso: ritorno\", \"luogo: casa\" (o il codice di un luogo), \"documento: ...\", \"autorizzata da: ...\"; una riga "
-                   "vuota per finire.\n";
-        case Azione::ConsegnaTolta: return "Scrivi \"verso: andata\" o \"verso: ritorno\"; una riga vuota per finire.\n";
+            return "Scrivi \"verso: ritorno\", \"luogo: casa\" (o il codice di un luogo), \"documento: ...\", \"autorizzata da: ...\", \"giorni: ...\" "
+                   "(se non tutti); una riga vuota per finire.\n";
+        case Azione::ConsegnaTolta:
+        case Azione::ConsegnaAccorciata:
+            return "Scrivi \"verso: andata\" o \"verso: ritorno\" (e \"luogo: ...\" se dal --dal ce n'e' piu' d'una); una riga vuota per finire.\n";
+        case Azione::Casa:
+            return "Scrivi \"casa: CODICE\" (una casa del pacchetto, o un codice nuovo con le righe dell'indirizzo: via, civico, frazione, comune, cap, "
+                   "coordinate, nome, nota) oppure \"casa: nessuna\"; una riga vuota per finire.\n";
+        case Azione::Indirizzo:
+            return "Scrivi le righe dell'indirizzo da cambiare (via, civico, frazione, comune, cap, coordinate, nome, nota; \"indirizzo:\" e' il vecchio "
+                   "testo solo); una riga con il valore vuoto toglie il campo; una riga vuota per finire.\n";
+        case Azione::Punto:
+            return "Scrivi \"verso: andata\" (o ritorno), \"luogo: CODICE\", \"giorni: lunedi\" (o tutti), \"documento: ...\", \"autorizzata da: ...\", "
+                   "\"consegna: nessuno\" (solo al ritorno); una riga vuota per finire.\n";
+        case Azione::PuntoCompletato: return "Scrivi \"documento: ...\" e \"autorizzata da: ...\"; una riga vuota per finire.\n";
         case Azione::Deroga:
             return "Scrivi \"giorni: lunedi, mercoledi\" (o \"tutti\"), \"dalle: 09:30\", \"alle: 09:45\", \"motivo: ...\", \"autorizzata da: ...\"; una "
                    "riga vuota per finire.\n";
@@ -1913,7 +2786,14 @@ Azione azione_di(const DefinizioneComando& c, const Parametri& p) {
     if (c.nome == "orario-persona") return p.togli ? Azione::OrarioTolto : Azione::Orario;
     if (c.nome == "chi-fa-viaggio") return p.togli ? Azione::ChiFaTolto : Azione::ChiFa;
     if (c.nome == "sospendi-schede-persona") return p.togli ? Azione::SospensioneTolta : Azione::Sospendi;
-    if (c.nome == "consegna-persona") return p.togli ? Azione::ConsegnaTolta : Azione::Consegna;
+    if (c.nome == "consegna-persona") return p.togli ? Azione::ConsegnaTolta : p.fino_al ? Azione::ConsegnaAccorciata : Azione::Consegna;
+    if (c.nome == "casa-persona") return Azione::Casa;
+    if (c.nome == "indirizzo-casa") return Azione::Indirizzo;
+    if (c.nome == "indirizzo-visto") return p.togli ? Azione::IndirizzoVistoTolto : Azione::IndirizzoVisto;
+    if (c.nome == "punto-persona") {
+        if (p.punto.empty()) return Azione::Punto;
+        return p.togli ? Azione::PuntoTolto : p.fino_al ? Azione::PuntoAccorciato : Azione::PuntoCompletato;
+    }
     if (c.nome == "deroga-persona") return p.togli ? Azione::DerogaTolta : Azione::Deroga;
     throw std::logic_error("comando delle schede persona sconosciuto");
 }
@@ -2188,16 +3068,23 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
         kzero::Minutes ora = 0;
         bool della_ditta = false;             // l'orario della ditta (con le deroghe) o quello provvisorio del committente (senza)
         kzero::TimeVerdict giudizio = kzero::TimeVerdict::Uncheckable;
+        std::optional<kzero::PersonStop> lato;   // K-033: sul lato della casa, dove la persona sale (andata) o scende (ritorno)
     };
     const auto viaggio_di = [&](const kzero::PersonCard& c) -> Viaggio {
         Viaggio x;
         if (!giorno) return x;
         x.t = kzero::person_trip(p, idx, c, *giorno);
         if (!x.t) return x;
+        {
+            const kzero::PersonCardVersion& ve = *x.t->version;
+            const bool partenza = ve.content.direction == kzero::Direction::Outbound;
+            const kzero::PersonStop s = kzero::person_stop_on(p, c.person, ve, partenza, *giorno);
+            if (s.home_side) x.lato = s;
+        }
         if (!v.particolari) {
             x.consegna = "riservata";
         } else {
-            x.consegna = kzero::person_delivery_on(p, c.person, x.t->version->content.direction, *giorno) ? "eccezione" : "responsabile";
+            x.consegna = kzero::person_delivery_on(p, c.person, *x.t->version, *giorno) ? "eccezione" : "responsabile";
         }
         if (x.t->runs() && x.t->who.who != kzero::TripWho::Other) {
             x.della_ditta = x.t->state != kzero::PersonTimeState::Provisional && x.t->company_time;
@@ -2232,6 +3119,57 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
         if (!s) return *luogo + ", che non e' una scuola o un centro: nessuna finestra, nessun calendario";
         return std::string(s->kind == kzero::InstituteKind::Center ? "il centro " : "la scuola ") + s->code + " (" + *luogo + "), " +
                (s->calendar ? "calendario " + s->calendar->code : std::string("senza calendario"));
+    };
+
+    // K-033: le persone mostrate (con --persona il suo gruppo; con --scheda o --contratto le persone delle schede mostrate; senza, tutte),
+    // le loro case (codici: dati comuni), i loro punti e gli indirizzi dei luoghi privati (legati: solo con i nomi).
+    std::set<kzero::Code> persone_mostrate;
+    for (const kzero::TransportedPerson& tp : p.transported) {
+        const kzero::Code ora = kzero::person_now(p, tp.code);
+        bool si = par.persona.empty() && par.scheda.empty() && par.contratto.empty();
+        if (!par.persona.empty()) si = ora == kzero::person_now(p, par.persona);
+        else if (!si)
+            for (const kzero::PersonCard* c : schede) si = si || kzero::person_now(p, c->person) == ora;
+        if (si) persone_mostrate.insert(tp.code);
+    }
+    std::vector<const kzero::PersonHome*> case_mostrate;
+    for (const kzero::PersonHome& e : p.person_homes)
+        if (persone_mostrate.count(e.person)) case_mostrate.push_back(&e);
+    std::stable_sort(case_mostrate.begin(), case_mostrate.end(),
+                     [](auto a, auto b) { return std::make_pair(a->person, a->from) < std::make_pair(b->person, b->from); });
+    std::vector<const kzero::PersonPoint*> punti_mostrati;
+    for (const kzero::PersonPoint& x : p.person_points)
+        if (persone_mostrate.count(x.person)) punti_mostrati.push_back(&x);
+    std::stable_sort(punti_mostrati.begin(), punti_mostrati.end(), [](auto a, auto b) { return a->code < b->code; });
+    std::set<kzero::Code> luoghi_privati;   // le case e i luoghi privati dei punti mostrati
+    for (const kzero::PersonHome* e : case_mostrate)
+        if (e->home) luoghi_privati.insert(*e->home);
+    for (const kzero::PersonPoint* x : punti_mostrati)
+        if (const kzero::Place* l = idx.place(x->place); l && l->is_private) luoghi_privati.insert(x->place);
+    std::vector<const kzero::AddressWritten*> correzioni;
+    for (const kzero::AddressWritten& a : p.addresses_written)
+        if (luoghi_privati.count(a.home)) correzioni.push_back(&a);
+    const auto lato_json = [&](const std::optional<kzero::PersonStop>& s) -> Json {
+        if (!s) return nullptr;
+        return {{"stato", nome_stato_casa(s->home.state)},
+                {"casa", s->home.state == kzero::HomeState::Home ? Json(s->home.home) : Json(nullptr)},
+                {"punto", s->point ? Json(s->point->code) : Json(nullptr)},
+                {"punto_da_decidere", s->kind == kzero::PersonStopKind::Undecided},
+                {"dove", s->kind == kzero::PersonStopKind::Point || s->kind == kzero::PersonStopKind::Home ? Json(s->place) : Json(nullptr)}};
+    };
+    const auto lato_testo_casa = [&](const kzero::PersonStop& s, bool andata) -> std::string {
+        const std::string verbo = andata ? "sale " : "scende ";
+        switch (s.kind) {
+            case kzero::PersonStopKind::Point: return verbo + "al punto " + s.point->code + " (" + s.place + ")";
+            case kzero::PersonStopKind::Home: return verbo + "a casa (" + s.place + ")";
+            case kzero::PersonStopKind::NoHome:
+                return s.home.state == kzero::HomeState::None ? std::string("nessuna casa: non si sa dove ") + (andata ? "sale" : "scende")
+                                                              : std::string("casa non scritta: non si sa dove ") + (andata ? "sale" : "scende");
+            case kzero::PersonStopKind::Undecided:
+                return std::string("da decidere: ") + (s.home.state == kzero::HomeState::Undecided ? "persone unite con case diverse" : "piu' punti nello stesso giorno");
+            case kzero::PersonStopKind::Side: break;
+        }
+        return std::string();
     };
 
     int consegne_note = 0;
@@ -2312,7 +3250,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
                        {"orario_ditta", ora_json(vg.t->company_time)}, {"chi", chi_json(vg.t->who)},
                        {"sospesa", vg.t->suspension != nullptr},
                        {"motivo", vg.t->suspension ? Json(nome_motivo(vg.t->suspension->reason)) : Json(nullptr)}, {"consegna", vg.consegna},
-                       {"calendario", nome_calendario(vg.t->calendar)}, {"finestra", fin}};
+                       {"calendario", nome_calendario(vg.t->calendar)}, {"finestra", fin}, {"lato_casa", lato_json(vg.lato)}};
             }
             const std::string n = nome_di(c->person);
             sj.push_back({{"codice", c->code}, {"committente", c->client.code}, {"contratto", c->contract.code},
@@ -2332,10 +3270,15 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
             co = Json::array();
             for (const kzero::DeliveryException& e : p.deliveries) {
                 if (!e.known) continue;
+                Json acc = Json::array();
+                for (const kzero::Shortening& s : e.shortened)
+                    acc.push_back({{"al_prima", kzero::text_from_day(s.previous_to)}, {"data", kzero::text_from_day(s.mark.date)}, {"riferimento", s.mark.reference}});
                 co.push_back({{"persona", e.person}, {"verso", nome_verso(e.direction)}, {"casa", e.home},
                               {"luogo", e.home ? Json(nullptr) : Json(e.place)}, {"documento", e.document},
                               {"autorizzata_da", nomi && !e.authorized_by.empty() ? Json(e.authorized_by) : Json(nullptr)},
-                              {"dal", kzero::text_from_day(e.range.from)}, {"al", kzero::text_from_day(e.range.to)}});
+                              {"dal", kzero::text_from_day(e.range.from)}, {"al", kzero::text_from_day(e.range.to)},
+                              {"giorni", e.days ? Json(giorni_nomi(e.days)) : Json(nullptr)},
+                              {"punto", e.point.empty() ? Json(nullptr) : Json(e.point)}, {"accorciamenti", acc}});
             }
         }
         j["consegne"] = {{"numero", static_cast<int>(p.deliveries.size())}, {"voci", co}};
@@ -2354,6 +3297,40 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
             }
         }
         j["deroghe"] = {{"riservate", !v.particolari}, {"voci", de}};   // senza i particolari "riservato" sempre, anche senza deroghe
+        // K-033
+        Json ca = Json::array();
+        for (const kzero::PersonHome* e : case_mostrate)
+            ca.push_back({{"persona", e->person}, {"dal", kzero::text_from_day(e->from)}, {"casa", e->home ? Json(*e->home) : Json(nullptr)},
+                          {"nessuna", !e->home}, {"anche_per", e->also_for},
+                          {"sostituita", e->replaced ? Json{{"data", kzero::text_from_day(e->replaced->date)}, {"riferimento", e->replaced->reference}} : Json(nullptr)},
+                          {"data", kzero::text_from_day(e->mark.date)}, {"riferimento", e->mark.reference}});
+        j["case"] = ca;
+        Json pu = Json::array();
+        for (const kzero::PersonPoint* x : punti_mostrati) {
+            Json acc = Json::array();
+            for (const kzero::Shortening& s : x->shortened)
+                acc.push_back({{"al_prima", kzero::text_from_day(s.previous_to)}, {"data", kzero::text_from_day(s.mark.date)}, {"riferimento", s.mark.reference}});
+            pu.push_back({{"codice", x->code}, {"persona", x->person}, {"verso", nome_verso(x->direction)},
+                          {"giorni", x->days ? Json(giorni_nomi(x->days)) : Json(nullptr)}, {"dal", kzero::text_from_day(x->range.from)},
+                          {"al", kzero::text_from_day(x->range.to)}, {"luogo", x->place}, {"accorciamenti", acc},
+                          {"documento", v.particolari && x->document_known
+                                            ? Json{{"scritto", x->has_document},
+                                                   {"testo", x->has_document ? Json(x->document) : Json(nullptr)},
+                                                   {"autorizzata_da", x->has_document && nomi ? Json(x->authorized_by) : Json(nullptr)}}
+                                            : Json(nullptr)},
+                          {"data", kzero::text_from_day(x->mark.date)}, {"riferimento", x->mark.reference}});
+        }
+        j["punti"] = {{"voci", pu}, {"documenti_riservati", !v.particolari}};
+        Json in = nullptr;
+        if (nomi) {
+            in = Json::array();
+            for (const kzero::Code& l : luoghi_privati)
+                if (const kzero::Place* x = idx.place(l)) in.push_back({{"luogo", l}, {"indirizzo", indirizzo_json(*x)}});
+        }
+        Json corr = Json::array();
+        for (const kzero::AddressWritten* a : correzioni)
+            corr.push_back({{"casa", a->home}, {"campi", a->fields}, {"data", kzero::text_from_day(a->mark.date)}, {"riferimento", a->mark.reference}});
+        j["indirizzi"] = {{"riservati", !nomi}, {"voci", in}, {"correzioni", corr}};
         return {testo_json(j), 0};
     }
     std::string t = "Schede persona" + (par.contratto.empty() ? std::string() : ", contratto " + par.contratto) +
@@ -2415,6 +3392,7 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
                 if (vg.w)
                     t += "    Finestra: l'orario " + std::string(vg.della_ditta ? "della ditta " : "del committente (provvisorio) ") + ora_testo(vg.ora) +
                          " e' " + giudizio_testo(vg.giudizio, vg.della_ditta, v.particolari) + " [" + finestra_del_giorno(*vg.w) + "].\n";
+                if (vg.lato) t += "    Lato della casa: " + lato_testo_casa(*vg.lato, vg.t->version->content.direction == kzero::Direction::Outbound) + ".\n";
             }
         }
     }
@@ -2427,9 +3405,16 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
         } else {
             for (const kzero::DeliveryException& e : p.deliveries)
                 if (e.known)
+                {
+                    const std::vector<std::string> gg = giorni_nomi(e.days);
                     t += "Eccezione alla consegna: " + e.person + " (" + nome_verso(e.direction) + "), " + (e.home ? std::string("a casa") : "in " + e.place) +
-                         ", dal " + kzero::text_from_day(e.range.from) + " al " + kzero::text_from_day(e.range.to) + ", documento \"" + e.document + "\"" +
-                         (nomi && !e.authorized_by.empty() ? ", chi l'ha autorizzata: " + e.authorized_by : std::string()) + ".\n";
+                         (gg.empty() ? std::string() : ", il " + elenco_testo(gg)) + ", dal " + kzero::text_from_day(e.range.from) + " al " +
+                         kzero::text_from_day(e.range.to) + ", documento \"" + e.document + "\"" +
+                         (nomi && !e.authorized_by.empty() ? ", chi l'ha autorizzata: " + e.authorized_by : std::string()) +
+                         (e.point.empty() ? std::string() : ", legata al punto " + e.point) + ".\n";
+                    for (const kzero::Shortening& s : e.shortened)
+                        t += "  Accorciata il " + kzero::text_from_day(s.mark.date) + " (" + s.mark.reference + "): prima fino al " + kzero::text_from_day(s.previous_to) + ".\n";
+                }
         }
     }
     // Le deroghe: senza i dati particolari "riservato" sempre, anche quando non ce ne sono (il loro numero direbbe chi ne ha).
@@ -2449,6 +3434,32 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
         }
         if (quante == 0) t += "Deroghe alle finestre: nessuna.\n";
     }
+    // K-033: la storia delle case, i punti fuori casa, gli indirizzi (con i nomi) e le correzioni.
+    for (const kzero::PersonHome* e : case_mostrate)
+        t += "Casa di " + e->person + " dal " + kzero::text_from_day(e->from) + ": " + (e->home ? *e->home : std::string("nessuna")) +
+             (e->also_for.empty() ? std::string() : " (anche per " + elenco_testo(e->also_for) + ")") + "; scritta il " +
+             kzero::text_from_day(e->mark.date) + " (" + e->mark.reference + ")" +
+             (e->replaced ? "; sostituita il " + kzero::text_from_day(e->replaced->date) + " (" + e->replaced->reference + "): non conta piu'" : std::string()) +
+             ".\n";
+    for (const kzero::PersonPoint* x : punti_mostrati) {
+        const std::vector<std::string> gg = giorni_nomi(x->days);
+        t += "Punto fuori casa " + x->code + ": " + x->person + " (" + nome_verso(x->direction) + "), " +
+             (x->direction == kzero::Direction::Outbound ? "sale in " : "scende in ") + x->place + ", " +
+             (gg.empty() ? std::string("tutti i giorni") : elenco_testo(gg)) + ", dal " + kzero::text_from_day(x->range.from) + " al " +
+             kzero::text_from_day(x->range.to) + "; documento della famiglia: " +
+             (!v.particolari || !x->document_known ? std::string("riservato (--includi-dati-particolari)")
+              : x->has_document                    ? "\"" + x->document + "\"" + (nomi ? ", chi l'ha autorizzato: " + x->authorized_by : std::string())
+                                                   : std::string("nessuno")) +
+             ".\n";
+        for (const kzero::Shortening& s : x->shortened)
+            t += "  Accorciato il " + kzero::text_from_day(s.mark.date) + " (" + s.mark.reference + "): prima fino al " + kzero::text_from_day(s.previous_to) + ".\n";
+    }
+    if (nomi) {
+        for (const kzero::Code& l : luoghi_privati)
+            if (const kzero::Place* x = idx.place(l)) t += "Indirizzo di " + l + ": " + indirizzo_testo(*x) + ".\n";
+    }
+    for (const kzero::AddressWritten* a : correzioni)
+        t += "Indirizzo di " + a->home + " corretto il " + kzero::text_from_day(a->mark.date) + " (" + a->mark.reference + "): " + elenco_testo(a->fields) + ".\n";
     (void)consegne_note;
     if (!nomi) t += "Nomi e case non mostrati: servono --includi-dati-personali e --includi-dati-particolari insieme.\n";
     return {t, 0};

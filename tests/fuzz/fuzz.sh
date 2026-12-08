@@ -19,7 +19,9 @@
 # giorno prima della voce nuova cambiato); dal K-028 il file giri.json (limiti dei posti e scelte sui giri: seme in tests/fuzz/semi) tra i
 # bersagli del pacchetto, e le righe di kzero limite-posti e scelta-giro scritte sull'ingresso (giri-campi); dal K-029 le righe delle schede
 # della ditta (ditta-campi) e il file schede_ditta.json; dal K-031 il foglio delle schede persona (persone-righe), le righe dei loro comandi a
-# mano (persone-campi), i file profili_schede_persona.json e schede_persona.json, e le caselle unite nel bersaglio elenco-foglio.
+# mano (persone-campi), i file profili_schede_persona.json e schede_persona.json, e le caselle unite nel bersaglio elenco-foglio; dal K-033
+# le righe della casa, della correzione dell'indirizzo e del punto (persone-campi) e i file luoghi.json e schede_persona.json alla versione 3
+# (semi in tests/fuzz/semi).
 # Un guasto (memoria, comportamento non definito, risultato incoerente, attesa oltre 10 secondi) ferma il bersaglio:
 # il file che lo provoca resta in <lavoro>/guasti/<bersaglio>/ e lo script esce con 1. Il file va corretto e messo in
 # tests/fuzz/casi/<bersaglio>/ (diventa una prova normale, fuzz.casi.<bersaglio>).

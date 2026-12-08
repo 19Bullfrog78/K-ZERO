@@ -114,6 +114,12 @@ target_link_libraries(test_finestre PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_finestre PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_finestre PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_finestre PROPERTIES LABELS sicurezza)
+# K-033: la casa e il punto della persona delle schede persona (tests/esempi/k033-casa).
+add_executable(test_casa_punto test_casa_punto.cpp)
+target_link_libraries(test_casa_punto PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_casa_punto PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_casa_punto PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_casa_punto PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -1863,7 +1869,7 @@ kzero_schede24(schede24_controlla_personali USCITA 0 FORMATO testo UTENTE PERSON
                PREPARA leggi-schede ${KZERO_K024}/k024.xlsx @PACCHETTO@ ${K024_LEGGI} --scrivi @PACCHETTO@ --utente TITOLARE
                        --password-da-ingresso
                PREPARA_INGRESSO "${PW_K021}"
-               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222)"
+               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236)"
                NON_CONTIENE "Errore" "Avviso K-CTR-177" "RT-1" "disabile su"
                ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 # --- Rilettura delle schede (K-025): lo stesso pacchetto del K-024, il file delle quattro schede di tests/esempi/k025-schede -------------
@@ -2449,11 +2455,12 @@ kzero_persone(persone_cambia_persona letto USCITA 0 FORMATO testo
               CONTIENE "Persona PT-000003 (Bianchi, Luca): nome cambiato."
                        "Avviso K-CTR-210: Le persone PT-000002 e PT-000003 hanno lo stesso nome"
               ARGOMENTI cambia-persona @PACCHETTO@ --persona PT-000003 ${K031_RIF} ${K031_TUTTI})
+# K-033, punto 0: il ritorno del mercoledi' (15:45 dentro la regola del centro, 15:30-16:00), non piu' un giorno senza l'orario del centro.
 kzero_persone(persone_orario letto USCITA 0 FORMATO testo
-              RIGHE "lunedi: confermato" "venerdi: 08:20"
-              CONTIENE "Scheda persona SP-000001, dal 2026-09-21 (i giorni prima non cambiano):"
-                       "  venerdi: orario del committente 09:00, orario della ditta cambiato 08:20."
-              ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-21 ${K031_RIF} --scrivi @PACCHETTO@)
+              RIGHE "lunedi: confermato" "mercoledi: 15:45"
+              CONTIENE "Scheda persona SP-000002, dal 2026-09-21 (i giorni prima non cambiano):"
+                       "  mercoledi: orario del committente 16:00, orario della ditta cambiato 15:45."
+              ARGOMENTI orario-persona @PACCHETTO@ --scheda SP-000002 --dal 2026-09-21 ${K031_RIF} --scrivi @PACCHETTO@)
 kzero_persone(persone_chi_fa letto USCITA 0 FORMATO json SCHEMA scheda_persona
               RIGHE "tutti: nostra"
               ARGOMENTI chi-fa-viaggio @PACCHETTO@ --scheda SP-000002 --dal 2026-09-21 ${K031_RIF} --formato json)
@@ -2481,7 +2488,7 @@ kzero_persone(persone_controlla letto USCITA 0 FORMATO testo
               NON_CONTIENE "Errore" "K-CTR-214" "K-CTR-218" "Rossi" "Bianchi"
               ARGOMENTI controlla @PACCHETTO@)
 kzero_persone(persone_controlla_solo_personali letto UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
-              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
+              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
               NON_CONTIENE "Errore" "Avviso K-CTR-210" "Rossi"
               ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 
@@ -2618,6 +2625,429 @@ kzero_finestre(finestre_sospensione_doppione letto USCITA 0 FORMATO testo
                RIGHE "motivo: chiusura"
                CONTIENE "Sospensione scritta: luogo L-SOCIO, dal 2026-12-24 al 2027-01-06, motivo chiusura." "Avviso K-CTR-227"
                ARGOMENTI sospendi-schede-persona @PACCHETTO@ --luogo L-SOCIO --dal 2026-12-24 --al 2027-01-06 ${K031_RIF})
+
+# --- Casa e punto della persona (K-033): la copia "letto" del K-032 con le aggiunte di tests/esempi/k033-casa
+# (tests/programma/prepara_k033.cmake): "base" (in piu' il regolamento R-OBB, "obbligatorio", il contratto CT-OBB e la scheda SP-000008 della
+# persona nuova PT-000006), "casa" (le case), "punti" (i tre punti di PT-000001) e "trasloco" (l'eccezione "a casa" del lunedi' e il trasloco
+# dall'11/1). Dati inventati.
+set(KZERO_K033 ${CMAKE_CURRENT_BINARY_DIR}/k033)
+add_test(NAME casa.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK032=${KZERO_K032}
+                 -DFINESTRE=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k032-finestre -DPERSONE=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k031-persone
+                 -DCASA=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k033-casa -DUSCITA=${KZERO_K033}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k033.cmake)
+set_tests_properties(casa.prepara PROPERTIES FIXTURES_SETUP k033 FIXTURES_REQUIRED k032 LABELS programma)
+function(kzero_casa nome base)
+  cmake_parse_arguments(E "" "UTENTE;PW" "ARGOMENTI;RIGHE" ${ARGN})
+  if(NOT E_UTENTE)
+    set(E_UTENTE TITOLARE)
+    set(E_PW "${PW_K031}")
+  endif()
+  kzero_prova(${nome} BASE ${KZERO_K033}/${base} INGRESSO "${E_PW}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k033)
+endfunction()
+set(K033_CASA1 "casa: CASA-0001" "via: Via dei Castagni" "civico: 7" "frazione: Borgo di sopra" "comune: Pradello" "cap: 38099"
+    "coordinate: 46.4102, 11.0598")
+set(K033_NONNI "verso: ritorno" "luogo: PP-05" "nome: casa dei nonni" "via: Via dei Tigli" "civico: 12" "comune: Pradello" "giorni: mercoledi"
+    "documento: modulo firmato dai genitori il 10/9, la nonna lo riceve (inventato)" "autorizzata da: la madre (inventato)")
+set(K033_PERIODO --persona PT-000001 --dal 2026-09-14 --al 2027-06-30)
+# I dati personali e particolari di prova delle case e dei punti: legati (indirizzi) o particolari (documento), mai visibili senza tutti e
+# due i permessi.
+set(K033_NASCOSTI "Castagni" "Borgo di sopra" "46.4102" "Tigli" "casa dei nonni" "la madre" "il padre" "modulo" "Neri, Paolo")
+
+# La casa (P1-P5): nuova con l'indirizzo a campi; senza i parametri l'indirizzo non si vede. Sabotaggio: l'indirizzo visibile senza
+# --includi-dati-particolari.
+kzero_casa(casa_nuova base USCITA 0 FORMATO testo
+           RIGHE ${K033_CASA1}
+           CONTIENE "Casa della persona PT-000001 (Neri, Paolo) dal 2026-09-14 (i giorni prima non cambiano): CASA-0001 (nuova: un luogo privato porta a porta in luoghi.json)."
+                    "La casa giorno per giorno: dal 2026-09-14 al 2027-08-31: CASA-0001."
+                    "Indirizzo di CASA-0001: via: Via dei Castagni; civico: 7; frazione: Borgo di sopra; comune: Pradello; cap: 38099; coordinate: 46.4102, 11.0598."
+           NON_CONTIENE "Errore"
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(casa_nuova_senza_dati base USCITA 0 FORMATO testo
+           RIGHE ${K033_CASA1}
+           CONTIENE "Casa della persona PT-000001 dal 2026-09-14 (i giorni prima non cambiano): CASA-0001 (nuova"
+                    "L'indirizzo e' un dato personale legato: si vede con --includi-dati-personali e --includi-dati-particolari insieme."
+           NON_CONTIENE ${K033_NASCOSTI}
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@ --includi-dati-personali)
+kzero_casa(casa_json casa USCITA 0 FORMATO json SCHEMA scheda_persona
+           RIGHE "casa: CASA-0009" "via: Via dei Pini" "civico: 3" "comune: Pradello"
+           CONTIENE "\"azione\": \"casa\"" "\"scritto\": false"
+           NON_CONTIENE "Via dei Pini"
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --formato json)
+kzero_casa(casa_json_con_dati casa USCITA 0 FORMATO json SCHEMA scheda_persona
+           RIGHE "casa: CASA-0009" "via: Via dei Pini" "civico: 3" "comune: Pradello"
+           CONTIENE "\"azione\": \"casa\"" "Via dei Pini"
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --formato json ${K031_TUTTI})
+# I rifiuti della casa (K-ERR-072): il vecchio testo con via e civico (P4: togliere la riga), un luogo pubblico, "nessuna" con un
+# indirizzo, una casa che c'e' gia' con un indirizzo, un codice con il nome della persona (D2).
+kzero_casa(casa_indirizzo_e_via base USCITA 2 FORMATO testo ERRORE K-ERR-072
+           RIGHE "casa: CASA-0001" "indirizzo: Via dei Castagni 7" "via: Via dei Castagni"
+           CONTIENE "togli la riga \"indirizzo:\" e scrivi l'indirizzo a campi"
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(casa_luogo_pubblico base USCITA 2 FORMATO testo ERRORE K-ERR-072
+           RIGHE "casa: F-PRADELLO"
+           CONTIENE "F-PRADELLO e' un luogo pubblico: la casa e' sempre un luogo privato porta a porta"
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(casa_nessuna_con_indirizzo casa USCITA 2 FORMATO testo ERRORE K-ERR-072
+           RIGHE "casa: nessuna" "via: Via dei Pini"
+           CONTIENE "Con \"casa: nessuna\" non si scrive un indirizzo."
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(casa_che_esiste_con_indirizzo casa USCITA 2 FORMATO testo ERRORE K-ERR-072
+           RIGHE "casa: CASA-0001" "via: Via dei Pini"
+           CONTIENE "La casa CASA-0001 c'e' gia': il suo indirizzo si corregge con kzero indirizzo-casa --casa CASA-0001"
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000002 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(casa_codice_con_il_nome casa USCITA 2 FORMATO testo ERRORE K-ERR-072
+           RIGHE "casa: CASA-NERI"
+           CONTIENE "contiene una parola del nome della persona: il codice e' un dato comune"
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@)
+# La stessa casa di un'altra persona (fratelli): ammessa, detta; la voce che cominciava lo stesso giorno sostituita.
+kzero_casa(casa_sostituita casa USCITA 0 FORMATO testo
+           RIGHE "casa: CASA-0003"
+           CONTIENE "Casa della persona PT-000001 dal 2026-09-14 (i giorni prima non cambiano): CASA-0003."
+                    "Voci della storia sostituite (cominciavano da quel giorno in poi): 1." "La stessa casa, quel giorno, anche per: PT-000002."
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 ${K031_RIF} --scrivi @PACCHETTO@)
+# Il trasloco dall'11/1 (P2): i giorni prima non cambiano; l'indirizzo della scheda ora e' diverso dalla casa (K-CTR-232). Sabotaggio: un
+# trasloco che cambia i giorni prima del suo dal.
+kzero_casa(casa_trasloco casa USCITA 0 FORMATO testo
+           RIGHE "casa: CASA-0004" "via: Via dei Mulini" "civico: 2" "comune: Valfonda" "coordinate: 46.3990, 11.0488"
+           CONTIENE "Casa della persona PT-000001 (Neri, Paolo) dal 2027-01-11 (i giorni prima non cambiano): CASA-0004 (nuova"
+                    "La casa giorno per giorno: dal 2027-01-11 al 2027-08-31: CASA-0004."
+                    "Avviso K-CTR-232: Scheda persona SP-000001, versione 1: l'indirizzo scritto sulla scheda (nel file del committente o a mano) e' diverso da quello della casa CASA-0004."
+           ARGOMENTI casa-persona @PACCHETTO@ --persona PT-000001 --dal 2027-01-11 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(casa_trasloco_giorno_prima trasloco USCITA 0 FORMATO testo
+           CONTIENE "Lato della casa: sale a casa (CASA-0001)." "Casa di PT-000001 dal 2027-01-11: CASA-0004"
+           NON_CONTIENE "sale a casa (CASA-0004)"
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 --data 2027-01-08)
+kzero_casa(casa_trasloco_giorno_dopo trasloco USCITA 0 FORMATO testo
+           CONTIENE "Lato della casa: sale a casa (CASA-0004)."
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 --data 2027-01-11)
+# La correzione dell'indirizzo (P3): a pezzi, per tutti i giorni; resta scritto quali campi, mai i valori. I rifiuti.
+kzero_casa(casa_correzione casa USCITA 0 FORMATO testo
+           RIGHE "civico: 4" "coordinate: 46.3702, 11.0911"
+           CONTIENE "Casa CASA-0002: indirizzo corretto (civico, coordinate). Vale per tutti i giorni: l'indirizzo e' uno solo (per un trasloco, kzero casa-persona)."
+                    "Indirizzo di CASA-0002: via: Via delle Rose; civico: 4; comune: Montebrino; coordinate: 46.3702, 11.0911."
+           ARGOMENTI indirizzo-casa @PACCHETTO@ --casa CASA-0002 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(casa_correzione_nell_elenco casa USCITA 0 FORMATO testo
+           PREPARA indirizzo-casa @PACCHETTO@ --casa CASA-0002 ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}" "civico: 4"
+           CONTIENE "Indirizzo di CASA-0002 corretto il 2026-09-12 (telefonata del 12/9): civico."
+           NON_CONTIENE "civico: 4;"
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000006)
+kzero_casa(casa_correzione_uguale casa USCITA 2 FORMATO testo ERRORE K-ERR-072
+           RIGHE "via: Via dei Castagni"
+           CONTIENE "L'indirizzo della casa CASA-0001 e' gia' cosi': niente cambia."
+           ARGOMENTI indirizzo-casa @PACCHETTO@ --casa CASA-0001 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(casa_correzione_non_casa casa USCITA 2 FORMATO testo ERRORE K-ERR-072
+           RIGHE "civico: 4"
+           CONTIENE "'F-PRADELLO' non e' una casa porta a porta del pacchetto"
+           ARGOMENTI indirizzo-casa @PACCHETTO@ --casa F-PRADELLO ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(casa_correzione_vecchio_testo casa USCITA 2 FORMATO testo ERRORE K-ERR-072
+           RIGHE "indirizzo: Via dei Castagni 7"
+           CONTIENE "togli la riga \"indirizzo:\""
+           ARGOMENTI indirizzo-casa @PACCHETTO@ --casa CASA-0001 ${K031_RIF} --scrivi @PACCHETTO@)
+# La lettura del file con un indirizzo diverso (P6, P7): l'avviso K-CTR-232 per le versioni scritte, la casa non cambia. Sabotaggi: la
+# lettura che cambia la casa; "indirizzo diverso" mai dato.
+kzero_casa(casa_lettura_indirizzo_diverso casa USCITA 0 FORMATO testo
+           CONTIENE "Nuove 0, versioni nuove 2, uguali 5"
+                    "Avviso K-CTR-232: Scheda persona SP-000001, versione 2: l'indirizzo scritto sulla scheda (nel file del committente o a mano) e' diverso da quello della casa CASA-0001."
+                    "Avviso K-CTR-232: Scheda persona SP-000002, versione 2:"
+           NON_CONTIENE "Errore" "SP-000003, versione 1"
+           ARGOMENTI leggi-schede-persona ${KZERO_K033}/k033-indirizzo.xlsx @PACCHETTO@ --profilo PSP-CVA --contratto CT-PERSONE --data 2026-10-30
+                     --validita presa-in-carico --riferimento "mail del committente" --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(casa_lettura_non_cambia_la_casa casa USCITA 0 FORMATO testo
+           PREPARA leggi-schede-persona ${KZERO_K033}/k033-indirizzo.xlsx @PACCHETTO@ --profilo PSP-CVA --contratto CT-PERSONE --data 2026-10-30
+                   --validita presa-in-carico --riferimento "mail del committente" --scrivi @PACCHETTO@ --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}"
+           CONTIENE "andata da casa (Via dei Faggi 3" "Lato della casa: sale a casa (CASA-0001)."
+                    "Indirizzo di CASA-0001: via: Via dei Castagni; civico: 7;"
+           NON_CONTIENE "Indirizzo di CASA-0001: via: Via dei Faggi"
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 --data 2026-11-02 ${K031_TUTTI})
+# Nemmeno la casa di un'altra persona del file cambia. Sabotaggio: la lettura che cambia una casa.
+kzero_casa(casa_lettura_non_cambia_le_altre_case casa USCITA 0 FORMATO testo
+           PREPARA leggi-schede-persona ${KZERO_K033}/k033-indirizzo.xlsx @PACCHETTO@ --profilo PSP-CVA --contratto CT-PERSONE --data 2026-10-30
+                   --validita presa-in-carico --riferimento "mail del committente" --scrivi @PACCHETTO@ --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}"
+           CONTIENE "Casa di PT-000002 dal 2026-09-14: CASA-0003" "Casa di PT-000006 dal 2026-09-14: CASA-0002"
+                    "Casa di PT-000004 dal 2026-09-14: nessuna"
+           ARGOMENTI schede-persona @PACCHETTO@ ${K031_TUTTI})
+# "Visto, va bene" (D7): per una versione e le sue case; niente da segnare = rifiuto.
+kzero_casa(casa_indirizzo_visto casa USCITA 0 FORMATO testo
+           CONTIENE "Scheda persona SP-000003, versione 1: \"visto\" sull'indirizzo della scheda diverso da quello di CASA-0003."
+           ARGOMENTI indirizzo-visto @PACCHETTO@ --scheda SP-000003 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(casa_indirizzo_visto_controlla casa USCITA 0 FORMATO testo
+           PREPARA indirizzo-visto @PACCHETTO@ --scheda SP-000003 ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}"
+           NON_CONTIENE "K-CTR-232"
+           ARGOMENTI controlla @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(casa_indirizzo_visto_json casa USCITA 0 FORMATO json SCHEMA scheda_persona
+           CONTIENE "\"azione\": \"indirizzo_visto\"" "\"indirizzo_visto\": {"
+           ARGOMENTI indirizzo-visto @PACCHETTO@ --scheda SP-000003 ${K031_RIF} --formato json)
+kzero_casa(casa_indirizzo_visto_niente casa USCITA 2 FORMATO testo ERRORE K-ERR-072
+           CONTIENE "La versione 1 della scheda SP-000001 non scrive un indirizzo diverso da quello della casa della persona (K-CTR-232)"
+           ARGOMENTI indirizzo-visto @PACCHETTO@ --scheda SP-000001 ${K031_RIF} --scrivi @PACCHETTO@)
+# kzero controlla (P5, P8): persona senza casa ("nessuna" compresa), casa senza civico ne' coordinate, indirizzo della scheda diverso. Con
+# i soli dati personali gli avvisi sugli indirizzi non sono verificati.
+kzero_casa(casa_controlla casa USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-231 (luoghi.json, /luoghi_privati/6): Il luogo privato CASA-0002 (la casa o il punto di una persona delle schede persona) ha la via ma non il civico ne' le coordinate"
+                    "Avviso K-CTR-230 (schede_persona.json, /schede/3): Scheda persona SP-000004: la persona PT-000003 non ha una casa scritta per nessuno dei suoi 41 viaggi del periodo"
+                    "Avviso K-CTR-230 (schede_persona.json, /schede/5): Scheda persona SP-000006: la persona PT-000004"
+                    "Avviso K-CTR-232 (schede_persona.json, /schede/2/versioni/0): Scheda persona SP-000003, versione 1"
+           NON_CONTIENE "K-CTR-230 (schede_persona.json, /schede/0)" "K-CTR-232 (schede_persona.json, /schede/0" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(casa_controlla_solo_personali casa UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+           CONTIENE "K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236"
+           NON_CONTIENE "Avviso K-CTR-231" "Avviso K-CTR-232" "Castagni" "Via del Lago" "Via delle Rose"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
+
+# Il punto fuori casa (P9-P12): la salita con R-TN "consigliato" (avviso K-CTR-233), poi il documento (l'avviso sparisce).
+kzero_casa(punto_consigliato casa USCITA 0 FORMATO testo
+           RIGHE "verso: andata" "luogo: F-PRADELLO" "giorni: lunedi"
+           CONTIENE "Punto fuori casa PU-000001 per la persona PT-000001 (Neri, Paolo) (andata): sale in F-PRADELLO, lunedi, dal 2026-09-14 al 2027-06-30."
+                    "Viaggi che passano dal punto: 39 (il primo il 2026-09-14)." "Regola del regolamento per salire fuori casa: documento consigliato."
+                    "Avviso K-CTR-233: Il punto PU-000001 (andata): la persona sale fuori casa senza il documento della famiglia."
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(punto_completa punti USCITA 0 FORMATO testo
+           RIGHE "documento: modulo firmato dai genitori il 10/9 (inventato)" "autorizzata da: la madre (inventato)"
+           CONTIENE "Punto fuori casa PU-000001: documento scritto (per la persona PT-000001 (Neri, Paolo) (andata)"
+                    "Documento della famiglia: \"modulo firmato dai genitori il 10/9 (inventato)\", chi l'ha autorizzato: la madre (inventato)."
+           NON_CONTIENE "K-CTR-233"
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000001 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(punto_completa_gia_scritto punti USCITA 2 FORMATO testo ERRORE K-ERR-073
+           RIGHE "documento: un altro modulo (inventato)" "autorizzata da: il padre (inventato)"
+           CONTIENE "Il punto PU-000002 ha gia' il documento: per un documento nuovo, si accorcia il punto (--fino-al)"
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 ${K031_RIF} --scrivi @PACCHETTO@)
+# R-OBB "obbligatorio" (contratto CT-OBB): senza documento rifiutato, con il documento scritto. Sabotaggi: "obbligatorio" accettato senza
+# documento; la regola presa da un altro contratto.
+kzero_casa(punto_obbligatorio casa USCITA 2 FORMATO testo ERRORE K-ERR-073
+           RIGHE "verso: andata" "luogo: F-MONTEBRINO" "giorni: lunedi"
+           CONTIENE "Il regolamento R-OBB (punto art. 9) del contratto CT-OBB (scheda SP-000008) chiede il documento per salire fuori casa (\"obbligatorio\")."
+           ARGOMENTI punto-persona @PACCHETTO@ --persona PT-000006 --dal 2026-09-14 --al 2027-06-30 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_obbligatorio_con_documento casa USCITA 0 FORMATO testo
+           RIGHE "verso: andata" "luogo: F-MONTEBRINO" "giorni: lunedi" "documento: modulo della Comunita' firmato il 11/9 (inventato)"
+                 "autorizzata da: il padre (inventato)"
+           CONTIENE "Punto fuori casa PU-000001 per la persona PT-000006 (Verdi, Anna) (andata): sale in F-MONTEBRINO, lunedi"
+                    "Regola del regolamento per salire fuori casa: documento obbligatorio (contratto della scheda SP-000008)."
+           NON_CONTIENE "K-CTR-233" "K-CTR-234"
+           ARGOMENTI punto-persona @PACCHETTO@ --persona PT-000006 --dal 2026-09-14 --al 2027-06-30 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+# La discesa fuori casa vuole sempre il documento (P10); "consegna: nessuno" solo al ritorno; documento e chi l'ha autorizzato insieme.
+kzero_casa(punto_discesa_senza_documento casa USCITA 2 FORMATO testo ERRORE K-ERR-073
+           RIGHE "verso: ritorno" "luogo: F-PRADELLO" "giorni: martedi"
+           CONTIENE "Per scendere fuori casa serve sempre il documento della famiglia"
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_andata_consegna_nessuno casa USCITA 2 FORMATO testo ERRORE K-ERR-073
+           RIGHE "verso: andata" "luogo: F-PRADELLO" "giorni: lunedi" "consegna: nessuno"
+           CONTIENE "\"consegna: nessuno\" vale solo al ritorno (dove la persona scende)"
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_documento_senza_chi casa USCITA 2 FORMATO testo ERRORE K-ERR-073
+           RIGHE "verso: ritorno" "luogo: F-PRADELLO" "giorni: lunedi" "documento: modulo (inventato)"
+           CONTIENE "\"documento:\" e \"autorizzata da:\" vanno insieme."
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@)
+# Dai nonni il mercoledi' (P14: il codice nuovo crea un luogo privato porta a porta); in autonomia il venerdi' (l'eccezione legata).
+kzero_casa(punto_nonni casa USCITA 0 FORMATO testo
+           RIGHE ${K033_NONNI}
+           CONTIENE "Punto fuori casa PU-000001 per la persona PT-000001 (Neri, Paolo) (ritorno): scende in PP-05 (nuovo: un luogo privato porta a porta in luoghi.json), mercoledi, dal 2026-09-14 al 2027-06-30."
+                    "Indirizzo di PP-05: nome: casa dei nonni; via: Via dei Tigli; civico: 12; comune: Pradello."
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(punto_nonni_senza_dati casa USCITA 0 FORMATO testo
+           RIGHE ${K033_NONNI}
+           CONTIENE "Punto fuori casa PU-000001 per la persona PT-000001 (ritorno): scende in PP-05"
+           NON_CONTIENE ${K033_NASCOSTI}
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_autonomia casa USCITA 0 FORMATO testo
+           RIGHE "verso: ritorno" "luogo: F-PRADELLO" "giorni: venerdi" "documento: modulo di autonomia firmato il 10/9 (inventato)"
+                 "autorizzata da: il padre (inventato)" "consegna: nessuno"
+           CONTIENE "Punto fuori casa PU-000001 per la persona PT-000001 (Neri, Paolo) (ritorno): scende in F-PRADELLO, venerdi"
+                    "Scritta anche l'eccezione alla consegna legata: scende senza un responsabile in F-PRADELLO, fino al 2027-06-30."
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+# Altri rifiuti: un punto che si sovrappone a un altro dello stesso verso; un punto che non servirebbe (nessun viaggio dal lato della casa
+# quei giorni); la casa stessa come punto.
+kzero_casa(punto_sovrapposto punti USCITA 2 FORMATO testo ERRORE K-ERR-073
+           RIGHE "verso: andata" "luogo: F-MONTEBRINO" "giorni: lunedi"
+           CONTIENE "C'e' gia' il punto PU-000001 (andata, dal 2026-09-14 al 2027-06-30) che vale anche il 2026-09-14: si sovrappone"
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_senza_viaggi casa USCITA 2 FORMATO testo ERRORE K-ERR-073
+           RIGHE "verso: andata" "luogo: F-PRADELLO" "giorni: lunedi"
+           CONTIENE "Nessun viaggio di PT-000002 (andata, nei giorni e nel periodo del punto) parte da casa o arriva a casa"
+           ARGOMENTI punto-persona @PACCHETTO@ --persona PT-000002 --dal 2026-09-14 --al 2027-06-30 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_a_casa casa USCITA 2 FORMATO testo ERRORE K-ERR-073
+           RIGHE "verso: andata" "luogo: CASA-0001" "giorni: lunedi"
+           CONTIENE "CASA-0001 e' la casa di PT-000001 in tutti i giorni del punto: il punto e' fuori casa."
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@)
+# Togliere: un punto senza eccezione si toglie; con l'eccezione legata prima si toglie quella.
+kzero_casa(punto_togli punti USCITA 0 FORMATO testo
+           CONTIENE "Punto fuori casa PU-000002 tolto (il codice non si da' piu'): era per la persona PT-000001 (ritorno): scende in PP-05, mercoledi"
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 --togli ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_togli_con_eccezione punti USCITA 2 FORMATO testo ERRORE K-ERR-073
+           CONTIENE "Al punto PU-000003 e' legata l'eccezione alla consegna dal 2026-09-14: prima si toglie quella"
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000003 --togli ${K031_RIF} --scrivi @PACCHETTO@)
+# Accorciare (risposta dell'arbitro): solo prima dell'ultimo giorno e non prima del primo; i giorni prima non cambiano.
+kzero_casa(punto_accorciato punti USCITA 0 FORMATO testo
+           CONTIENE "Punto fuori casa PU-000001 accorciato: vale fino al 2026-12-21 (prima fino al 2027-06-30); i giorni prima non cambiano."
+                    "Viaggi che passano dal punto: 15 (il primo il 2026-09-14)."
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000001 --fino-al 2026-12-21 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(punto_accorciato_nell_elenco punti USCITA 0 FORMATO testo
+           PREPARA punto-persona @PACCHETTO@ --punto PU-000001 --fino-al 2026-12-21 ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE
+                   --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}"
+           CONTIENE "Punto fuori casa PU-000001: PT-000001 (andata), sale in F-PRADELLO, lunedi, dal 2026-09-14 al 2026-12-21; documento della famiglia: nessuno.\n  Accorciato il 2026-09-12 (telefonata del 12/9): prima fino al 2027-06-30."
+                    "Lato della casa: sale a casa (CASA-0001)."
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 --data 2026-12-28 ${K031_TUTTI})
+kzero_casa(punto_accorciato_con_eccezione punti USCITA 0 FORMATO testo
+           CONTIENE "Punto fuori casa PU-000003 accorciato: vale fino al 2026-11-30 (prima fino al 2027-06-30); i giorni prima non cambiano."
+                    "Accorciata anche l'eccezione alla consegna legata: scende senza un responsabile in F-PRADELLO, fino al 2026-11-30."
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000003 --fino-al 2026-11-30 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(punto_accorciato_prima_del_dal punti USCITA 2 FORMATO testo ERRORE K-ERR-073
+           CONTIENE "--fino-al (2026-09-13) e' prima del primo giorno del punto (2026-09-14): per toglierlo tutto, --togli."
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000001 --fino-al 2026-09-13 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_allungato punti USCITA 2 FORMATO testo ERRORE K-ERR-073
+           CONTIENE "Un punto si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (2027-06-30)."
+           ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000001 --fino-al 2027-07-30 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(punto_json punti USCITA 0 FORMATO json SCHEMA scheda_persona
+           RIGHE "verso: andata" "luogo: F-MONTEBRINO" "giorni: martedi"
+           CONTIENE "\"codice\": \"PU-000004\"" "\"regola\": \"consigliato\"" "\"documento_riservato\": true"
+           ARGOMENTI punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --formato json)
+# L'elenco con --data su tre giorni (P13): il lunedi' sale alla fermata, il mercoledi' scende dai nonni, il venerdi' scende alla fermata in
+# autonomia. Sabotaggio: un punto che vale fuori dal suo periodo, dai suoi giorni o dal suo verso.
+kzero_casa(punto_elenco_lunedi punti USCITA 0 FORMATO testo
+           CONTIENE "Lato della casa: sale al punto PU-000001 (F-PRADELLO)." "Lato della casa: scende a casa (CASA-0001)."
+           NON_CONTIENE "consegna con l'eccezione scritta"
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001 --data 2026-09-14 ${K031_TUTTI})
+kzero_casa(punto_elenco_mercoledi punti USCITA 0 FORMATO testo
+           CONTIENE "Lato della casa: sale a casa (CASA-0001)." "Lato della casa: scende al punto PU-000002 (PP-05)."
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001 --data 2026-09-16 ${K031_TUTTI})
+kzero_casa(punto_elenco_venerdi punti USCITA 0 FORMATO testo
+           CONTIENE "consegna con l'eccezione scritta" "Lato della casa: scende al punto PU-000003 (F-PRADELLO)."
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001 --data 2026-09-18 ${K031_TUTTI})
+# Il martedi' nessun punto vale (i punti sono del lunedi', del mercoledi' e del venerdi'): sale e scende a casa. Fuori dal periodo
+# di un punto: punto_accorciato_nell_elenco.
+kzero_casa(punto_elenco_martedi punti USCITA 0 FORMATO testo
+           CONTIENE "Lato della casa: sale a casa (CASA-0001)." "Lato della casa: scende a casa (CASA-0001)."
+           NON_CONTIENE "Lato della casa: sale al punto" "Lato della casa: scende al punto"
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001 --data 2026-09-15 ${K031_TUTTI})
+# Chi vede cosa (P15): senza parametri e con i soli dati personali nessun indirizzo, nessun documento; i codici si'.
+kzero_casa(punto_elenco_senza_dati punti USCITA 0 FORMATO testo
+           CONTIENE "Casa di PT-000001 dal 2026-09-14: CASA-0001" "scende in PP-05, mercoledi"
+                    "documento della famiglia: riservato (--includi-dati-particolari)"
+                    "Nomi e case non mostrati: servono --includi-dati-personali e --includi-dati-particolari insieme."
+           NON_CONTIENE ${K033_NASCOSTI}
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001)
+kzero_casa(punto_elenco_solo_personali punti UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+           CONTIENE "documento della famiglia: riservato (--includi-dati-particolari)"
+           NON_CONTIENE ${K033_NASCOSTI} "Indirizzo di"
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001 --includi-dati-personali)
+kzero_casa(punto_elenco_con_dati punti USCITA 0 FORMATO testo
+           CONTIENE "Punto fuori casa PU-000002: PT-000001 (ritorno), scende in PP-05, mercoledi, dal 2026-09-14 al 2027-06-30; documento della famiglia: \"modulo firmato dai genitori il 10/9, la nonna lo riceve (inventato)\", chi l'ha autorizzato: la madre (inventato)."
+                    "Indirizzo di PP-05: nome: casa dei nonni; via: Via dei Tigli; civico: 12; comune: Pradello."
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001 ${K031_TUTTI})
+kzero_casa(punto_elenco_json punti USCITA 0 FORMATO json SCHEMA elenco_schede_persona
+           CONTIENE "\"PU-000003\"" "Via dei Tigli"
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001 --data 2026-09-18 ${K031_TUTTI} --formato json)
+kzero_casa(punto_elenco_json_senza_dati punti USCITA 0 FORMATO json SCHEMA elenco_schede_persona
+           CONTIENE "\"PU-000003\""
+           NON_CONTIENE ${K033_NASCOSTI}
+           ARGOMENTI schede-persona @PACCHETTO@ --persona PT-000001 --data 2026-09-18 --formato json)
+kzero_casa(punto_controlla punti USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-233 (schede_persona.json, /punti/0): Il punto PU-000001 (andata): la persona sale fuori casa senza il documento della famiglia."
+           NON_CONTIENE "K-CTR-234" "K-CTR-235" "K-CTR-236" "K-CTR-237" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ ${K031_TUTTI})
+
+# La consegna (risposta dell'arbitro): accorciare un'eccezione (la revoca dell'autonomia) e i rifiuti; un'eccezione dove la persona non
+# scende (K-CTR-236).
+kzero_casa(consegna_accorciata punti USCITA 0 FORMATO testo
+           RIGHE "verso: ritorno" "luogo: F-PRADELLO"
+           CONTIENE "Eccezione alla consegna accorciata per la persona PT-000001 (Neri, Paolo) (ritorno): scende senza un responsabile in F-PRADELLO, il venerdi, dal 2026-09-14 al 2026-11-30"
+                    "prima valeva fino al 2027-06-30: dal 2026-12-01 la consegna torna a un responsabile (i giorni prima non cambiano)."
+           ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2026-11-30 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(consegna_accorciata_nell_elenco punti USCITA 0 FORMATO testo
+           PREPARA consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2026-11-30 ${K031_RIF} --scrivi @PACCHETTO@
+                   --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}" "verso: ritorno" "luogo: F-PRADELLO"
+           CONTIENE "consegna a un responsabile" "Lato della casa: scende al punto PU-000003 (F-PRADELLO)."
+                    "  Accorciata il 2026-09-12 (telefonata del 12/9): prima fino al 2027-06-30."
+           NON_CONTIENE "consegna con l'eccezione scritta"
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2026-12-04 ${K031_TUTTI})
+# L'ultimo venerdi' prima della nuova fine l'eccezione vale ancora: i giorni prima non cambiano.
+kzero_casa(consegna_accorciata_ultimo_venerdi punti USCITA 0 FORMATO testo
+           PREPARA consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2026-11-30 ${K031_RIF} --scrivi @PACCHETTO@
+                   --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}" "verso: ritorno" "luogo: F-PRADELLO"
+           CONTIENE "consegna con l'eccezione scritta" "Lato della casa: scende al punto PU-000003 (F-PRADELLO)."
+           NON_CONTIENE "consegna a un responsabile"
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2026-11-27 ${K031_TUTTI})
+kzero_casa(consegna_accorciata_prima_del_dal punti USCITA 2 FORMATO testo ERRORE K-ERR-069
+           RIGHE "verso: ritorno" "luogo: F-PRADELLO"
+           CONTIENE "--fino-al (2026-09-10) e' prima del primo giorno dell'eccezione (2026-09-14): per toglierla tutta, --togli."
+           ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2026-09-10 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(consegna_allungata punti USCITA 2 FORMATO testo ERRORE K-ERR-069
+           RIGHE "verso: ritorno" "luogo: F-PRADELLO"
+           CONTIENE "Un'eccezione si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (2027-06-30)."
+           ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2027-07-30 ${K031_RIF} --scrivi @PACCHETTO@)
+kzero_casa(consegna_dove_non_scende punti USCITA 0 FORMATO testo
+           RIGHE "verso: ritorno" "luogo: F-MONTEBRINO" "giorni: martedi" "documento: modulo firmato il 10/9 (inventato)"
+                 "autorizzata da: la madre (inventato)"
+           CONTIENE "Avviso K-CTR-236: L'eccezione alla consegna della persona PT-000001 (dal 2026-09-14 al 2027-06-30) non vale mai: nei suoi giorni la persona non scende mai in quel luogo"
+           ARGOMENTI consegna-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
+# Un'eccezione alla consegna vale solo nei suoi giorni: il martedi' la persona scende alla stessa fermata (punto nuovo PU-000004), ma
+# l'eccezione del venerdi' non vale. Sabotaggio: l'eccezione fuori dai suoi giorni.
+kzero_casa(consegna_altro_giorno punti USCITA 0 FORMATO testo
+           PREPARA punto-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}" "verso: ritorno" "luogo: F-PRADELLO" "giorni: martedi"
+                            "documento: modulo firmato dai genitori il 10/9 (inventato)" "autorizzata da: la madre (inventato)"
+           CONTIENE "consegna a un responsabile" "Lato della casa: scende al punto PU-000004 (F-PRADELLO)."
+           NON_CONTIENE "consegna con l'eccezione scritta"
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2026-09-15 ${K031_TUTTI})
+# Un'eccezione alla consegna vale solo nel suo luogo: il mercoledi' la persona scende dai nonni (PP-05), l'eccezione e' per F-MONTEBRINO.
+# Sabotaggio: l'eccezione che vale in un altro luogo.
+kzero_casa(consegna_altro_luogo punti USCITA 0 FORMATO testo
+           PREPARA consegna-persona @PACCHETTO@ ${K033_PERIODO} ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}" "verso: ritorno" "luogo: F-MONTEBRINO" "giorni: mercoledi"
+                            "documento: modulo firmato il 10/9 (inventato)" "autorizzata da: la madre (inventato)"
+           CONTIENE "consegna a un responsabile" "Lato della casa: scende al punto PU-000002 (PP-05)."
+           NON_CONTIENE "consegna con l'eccezione scritta"
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2026-09-16 ${K031_TUTTI})
+# L'eccezione "a casa" e il trasloco (risposta dell'arbitro): vale prima, finisce con il cambio di casa (K-CTR-236), non torna con la casa.
+# Sabotaggi: l'eccezione che continua dopo il trasloco; l'eccezione che vale di nuovo quando torna la casa.
+kzero_casa(consegna_a_casa_prima trasloco USCITA 0 FORMATO testo
+           CONTIENE "Il 2026-12-21: orario del committente 16:15, della ditta provvisorio; chi lo fa: la nostra ditta; consegna con l'eccezione scritta"
+                    "Lato della casa: scende a casa (CASA-0001)."
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2026-12-21 ${K031_TUTTI})
+kzero_casa(consegna_a_casa_dopo trasloco USCITA 0 FORMATO testo
+           CONTIENE "Il 2027-01-11: orario del committente 16:15, della ditta provvisorio; chi lo fa: la nostra ditta; consegna a un responsabile"
+                    "Lato della casa: scende a casa (CASA-0004)."
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2027-01-11 ${K031_TUTTI})
+kzero_casa(consegna_a_casa_casa_che_torna trasloco USCITA 0 FORMATO testo
+           PREPARA casa-persona @PACCHETTO@ --persona PT-000001 --dal 2027-03-01 ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE
+                   --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}" "casa: CASA-0001"
+           CONTIENE "Il 2027-03-01: orario del committente 16:15, della ditta provvisorio; chi lo fa: la nostra ditta; consegna a un responsabile"
+                    "Lato della casa: scende a casa (CASA-0001)."
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2027-03-01 ${K031_TUTTI})
+kzero_casa(consegna_a_casa_controlla trasloco USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-236 (schede_persona.json, /consegne/0): L'eccezione alla consegna \"a casa\" della persona PT-000001 e' finita il 2027-01-11 (fino al 2027-06-30) per un cambio di casa"
+           ARGOMENTI controlla @PACCHETTO@ ${K031_TUTTI})
+kzero_casa(consegna_a_casa_controlla_senza_particolari trasloco UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+           CONTIENE "K-CTR-236"
+           NON_CONTIENE "Avviso K-CTR-236" "2027-01-11"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
+
+# Persone unite con case diverse (P16): da decidere, avviso K-CTR-237; casa e punti restano. Un punto scritto per una persona prima
+# dell'unione vale anche per la persona che resta. Sabotaggi: una casa o un punto persi dopo l'unione.
+kzero_casa(punto_persone_unite unite USCITA 0 FORMATO testo
+           PREPARA stessa-persona @PACCHETTO@ --persona PT-000002 --come PT-000001 ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE
+                   --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}"
+           CONTIENE "Lato della casa: sale al punto PU-000004 (F-PRADELLO)."
+           NON_CONTIENE "Lato della casa: sale a casa"
+           ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000001 --data 2026-09-16 ${K031_TUTTI})
+kzero_casa(casa_persone_unite punti USCITA 0 FORMATO testo
+           PREPARA stessa-persona @PACCHETTO@ --persona PT-000002 --come PT-000001 ${K031_RIF} --scrivi @PACCHETTO@ --utente TITOLARE
+                   --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K031}"
+           CONTIENE "Avviso K-CTR-237 (schede_persona.json" "La persona PT-000001 e le persone unite a lei hanno case diverse (dal 2026-09-14)"
+                    "Avviso K-CTR-233 (schede_persona.json, /punti/0): Il punto PU-000001"
+           ARGOMENTI controlla @PACCHETTO@ ${K031_TUTTI})
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"

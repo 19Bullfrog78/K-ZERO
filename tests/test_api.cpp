@@ -296,7 +296,8 @@ TEST(Api, pacchetto_demo_letto) {
     // K-012: il tipo di servizio ncc e i servizi occasionali tipo per tipo.
     for (const char* f : {"servizi.json", "mezzi.json"}) EXPECT_EQ(l.versioni.at(f), 3) << f;
     // K-032: la regola delle finestre dei centri in R-TN (regolamenti 5); aziende.json resta alla 3 (il bordo della ditta e' facoltativo).
-    EXPECT_EQ(l.versioni.at("regolamenti.json"), 5);
+    // K-033: la regola della salita fuori casa in R-TN (regolamenti 6); luoghi.json resta alla 2 (nessuna casa scritta a campi).
+    EXPECT_EQ(l.versioni.at("regolamenti.json"), 6);
     EXPECT_EQ(l.versioni.at("aziende.json"), 3);
     // K-018: le parole sulla salute del paese (norme 4) e i falsi allarmi (manifesto 3).
     EXPECT_EQ(l.versioni.at("norme.json"), 4);
@@ -899,9 +900,10 @@ TEST(Api, classi_marcate_negli_schemi) {
         for (const std::string& p : personali)
             if (p.rfind("schede_persona/", 0) == 0) sp.insert(p);
         const std::string v = "schede_persona/schede/*/versioni/*/scheda/";
-        // K-032: anche chi ha autorizzato una deroga (personale dentro un dato particolare: tra i legati).
+        // K-032: anche chi ha autorizzato una deroga (personale dentro un dato particolare: tra i legati). K-033: e chi ha autorizzato il
+        // documento di un punto (personale dentro il documento, particolare: tra i legati); case e punti hanno solo codici (comuni).
         std::set<std::string> attese = {"schede_persona/persone/*/nome", "schede_persona/consegne/*/autorizzata_da",
-                                        "schede_persona/deroghe/*/autorizzata_da"};
+                                        "schede_persona/deroghe/*/autorizzata_da", "schede_persona/punti/*/documento/autorizzata_da"};
         for (const char* lato : {"partenza/", "arrivo/"}) {
             attese.insert(v + lato + "testo");
             for (const char* x : {"via", "via2", "citta", "valle"}) attese.insert(v + lato + "indirizzo/" + x);
@@ -1016,6 +1018,16 @@ TEST(Api, classi_marcate_negli_schemi) {
         "schede_persona/consegne/*/data",
         "schede_persona/consegne/*/riferimento",
         "schede_persona/consegne/*/utente",
+        // K-033: i giorni dell'eccezione, il punto a cui e' legata e i suoi accorciamenti (la revoca dell'autonomia); il documento di un punto
+        // (anche "nessuno": la sua assenza direbbe che c'e'), tranne chi l'ha autorizzato (personale, tra i legati).
+        "schede_persona/consegne/*/giorni/*",
+        "schede_persona/consegne/*/punto",
+        "schede_persona/consegne/*/accorciamenti/*/al_prima",
+        "schede_persona/consegne/*/accorciamenti/*/data",
+        "schede_persona/consegne/*/accorciamenti/*/riferimento",
+        "schede_persona/consegne/*/accorciamenti/*/utente",
+        "schede_persona/punti/*/documento/nessuno",
+        "schede_persona/punti/*/documento/testo",
         // K-032: tutta la deroga alla finestra del centro (dice un bisogno di salute), tranne chi l'ha autorizzata (personale, tra i legati).
         "schede_persona/deroghe/*/scheda",
         "schede_persona/deroghe/*/giorni/*",

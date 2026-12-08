@@ -108,6 +108,8 @@ const std::vector<DefinizioneErrore>& catalogo_errori() {
             {Errore::ConsegnaNonAmmessa, "K-ERR-069", CodiceUscita::ErroreParametri, "Eccezione alla consegna non ammessa"},
             {Errore::DerogaNonAmmessa, "K-ERR-070", CodiceUscita::ErroreParametri, "Deroga non ammessa"},
             {Errore::OrarioFuoriFinestra, "K-ERR-071", CodiceUscita::ErroreParametri, "Orario fuori dalla finestra"},
+            {Errore::CasaNonAmmessa, "K-ERR-072", CodiceUscita::ErroreParametri, "Casa non ammessa"},
+            {Errore::PuntoPersonaNonAmmesso, "K-ERR-073", CodiceUscita::ErroreParametri, "Punto fuori casa non ammesso"},
         };
         std::sort(c.begin(), c.end(), [](const DefinizioneErrore& a, const DefinizioneErrore& b) {
             return a.codice < b.codice;

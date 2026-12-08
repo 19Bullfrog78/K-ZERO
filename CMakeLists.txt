@@ -265,6 +265,7 @@ add_custom_command(
 add_library(kzero_nucleo STATIC
   src/nucleo/controlli.cpp
   src/nucleo/controlli_orari.cpp
+  src/nucleo/case_persona.cpp
   src/nucleo/controlli_turni.cpp
   src/nucleo/dimostrazione.cpp
   src/nucleo/elenco.cpp

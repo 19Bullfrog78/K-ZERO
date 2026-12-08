@@ -1557,7 +1557,8 @@ void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
     const Lettura& l = lettura_persone();
     const kzero::Index idx(l.pacchetto);
     using Modo = kzero::PersonLinesMode;
-    for (const Modo modo : {Modo::Card, Modo::Name, Modo::Times, Modo::Who, Modo::Suspension, Modo::Delivery, Modo::Derogation}) {
+    for (const Modo modo : {Modo::Card, Modo::Name, Modo::Times, Modo::Who, Modo::Suspension, Modo::Delivery, Modo::Derogation, Modo::Home,
+                            Modo::Address, Modo::Point}) {
         const kzero::PersonLines a = kzero::parse_person_lines(r.righe, modo);
         const kzero::PersonLines b = kzero::parse_person_lines(r.righe, modo);
         if (a.fault != b.fault || a.line != b.line || a.field != b.field || a.days.size() != b.days.size() || a.name != b.name)
@@ -1568,14 +1569,38 @@ void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
             guasto("valori della scheda in un altro comando");
         if (modo != Modo::Card && modo != Modo::Times && modo != Modo::Who && !a.days.empty()) guasto("giorni in un comando senza giorni");
         if (modo == Modo::Delivery && a.place && a.home) guasto("casa e luogo insieme nella consegna");
-        // K-032: le righe della deroga solo nel suo comando; i giorni senza doppioni, in ordine, e "tutti" da solo; le ore nei limiti.
-        if (modo != Modo::Derogation && (a.all_days || a.weekdays || a.from_time || a.to_time || a.motive))
-            guasto("valori della deroga in un altro comando");
-        if (modo == Modo::Derogation) {
-            if (a.all_days && (!a.weekdays || !a.weekdays->empty())) guasto("\"tutti\" insieme a un giorno nella deroga");
+        // K-032: le righe della deroga solo nel suo comando; i giorni senza doppioni, in ordine, e "tutti" da solo; le ore nei limiti. K-033: i
+        // giorni anche nella consegna e nel punto.
+        if (modo != Modo::Derogation && (a.from_time || a.to_time || a.motive)) guasto("valori della deroga in un altro comando");
+        const bool con_giorni = modo == Modo::Derogation || modo == Modo::Delivery || modo == Modo::Point;
+        if (!con_giorni && (a.all_days || a.weekdays)) guasto("giorni della settimana in un comando senza giorni");
+        if (con_giorni) {
+            if (a.all_days && (!a.weekdays || !a.weekdays->empty())) guasto("\"tutti\" insieme a un giorno");
+            if (a.weekdays && !a.all_days && a.weekdays->empty()) guasto("giorni vuoti accettati");
             if (a.weekdays)
                 for (std::size_t i = 1; i < a.weekdays->size(); ++i)
-                    if (!((*a.weekdays)[i - 1] < (*a.weekdays)[i])) guasto("giorni della deroga ripetuti o fuori ordine");
+                    if (!((*a.weekdays)[i - 1] < (*a.weekdays)[i])) guasto("giorni ripetuti o fuori ordine");
+        }
+        // K-033: la casa solo nel suo comando ("nessuna" o un codice, mai tutti e due); l'indirizzo solo nella casa, nella correzione e nel
+        // punto, un valore vuoto (togliere il campo) solo nella correzione; le coordinate nei limiti; "consegna:" solo nel punto, dove il luogo
+        // e' sempre un codice (mai "casa").
+        if (modo != Modo::Home && (a.home_code || a.home_none)) guasto("la casa in un altro comando");
+        if (a.home_code && a.home_none) guasto("\"casa: nessuna\" insieme a un codice");
+        const kzero::PersonLines::AddressLines& ind = a.address_lines;
+        if (modo != Modo::Home && modo != Modo::Address && modo != Modo::Point && ind.any()) guasto("l'indirizzo in un altro comando");
+        for (const std::optional<std::string>* x : {&ind.name, &ind.legacy, &ind.street, &ind.number, &ind.hamlet, &ind.municipality,
+                                                    &ind.postcode, &ind.note})
+            if (*x) {
+                if ((*x)->empty() && modo != Modo::Address) guasto("campo dell'indirizzo vuoto fuori dalla correzione");
+                if ((*x)->size() > 300) guasto("testo troppo lungo accettato");
+            }
+        if (ind.coord_set && !ind.coord && modo != Modo::Address) guasto("coordinate tolte fuori dalla correzione");
+        if (ind.coord && !(ind.coord->lat >= -90.0 && ind.coord->lat <= 90.0 && ind.coord->lon >= -180.0 && ind.coord->lon <= 180.0))
+            guasto("coordinate fuori dai limiti accettate");
+        if (ind.coord && !ind.coord_set) guasto("coordinate senza la loro riga");
+        if (modo != Modo::Point && a.delivery_none) guasto("\"consegna:\" in un altro comando");
+        if (modo == Modo::Point && a.home) guasto("la casa come punto fuori casa");
+        if (modo == Modo::Derogation) {
             for (const std::optional<kzero::Minutes>& o : {a.from_time, a.to_time})
                 if (o && (*o < 0 || *o >= 48 * 60)) guasto("ora della deroga fuori dai limiti accettata");
             if (a.motive && a.motive->size() > 300) guasto("testo troppo lungo accettato");
@@ -1625,6 +1650,17 @@ void scrivi_semi_persone(const std::string& cartella) {
     scrivi("persone-campi", "seme-deroga", "giorni: lunedi, mercoledi\ndalle: 09:30\nalle: 09:45\nmotivo: terapia del mattino (inventato)\n"
                                            "autorizzata da: responsabile del centro (inventato)\n");
     scrivi("persone-campi", "seme-deroga-tutti", "giorni: tutti\ndalle: 15:40\nalle: 16:00\nmotivo: uscita anticipata\nautorizzata da: famiglia\n");
+    // K-033: la casa, la correzione dell'indirizzo, i punti, la consegna con i giorni (dati inventati).
+    scrivi("persone-campi", "seme-casa", "casa: CASA-0001\nvia: Via dei Castagni\ncivico: 7\nfrazione: Borgo di sopra\ncomune: Pradello\ncap: 38099\n"
+                                         "coordinate: 46.4102, 11.0598\n");
+    scrivi("persone-campi", "seme-casa-nessuna", "casa: nessuna\n");
+    scrivi("persone-campi", "seme-indirizzo", "civico: 4\ncoordinate: 46.3702, 11.0911\nfrazione: \nnota: \n");
+    scrivi("persone-campi", "seme-punto", "verso: andata\nluogo: F-PRADELLO\ngiorni: lunedi\n");
+    scrivi("persone-campi", "seme-punto-nuovo", "verso: ritorno\nluogo: PP-05\nnome: casa dei nonni\nvia: Via dei Tigli\ncivico: 12\ncomune: Pradello\n"
+                                                "giorni: mercoledi, venerdi\ndocumento: modulo di prova\nautorizzata da: genitore di prova\n"
+                                                "consegna: nessuno\n");
+    scrivi("persone-campi", "seme-consegna-giorni", "verso: ritorno\nluogo: F-PRADELLO\ngiorni: tutti\ndocumento: modulo di prova\n"
+                                                    "autorizzata da: genitore di prova\n");
 }
 
 int prova_semi_persone() {

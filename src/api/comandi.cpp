@@ -1065,7 +1065,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_persone() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, livello completo, per scrivere)."}};
-    const Schema uscita{"scheda_persona", 2};
+    const Schema uscita{"scheda_persona", 3};
     const auto testo = [](const char* nome, bool obbligatorio, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
         DefinizioneParametro x;
         x.nome = nome;
@@ -1271,14 +1271,28 @@ std::vector<DefinizioneComando> comandi_persone() {
         auto p = base_scrittura("dell'eccezione");
         p.push_back(persona(true, "La persona (PT-000001)."));
         p.push_back(dal(true, "Il primo giorno dell'eccezione (con --togli: l'eccezione da togliere)."));
-        p.push_back(al(false, "L'ultimo giorno dell'eccezione (incluso): fuori dal periodo la consegna torna a un responsabile."));
-        p.push_back(interruttore("--togli", "Toglie l'eccezione che comincia da --dal (sull'ingresso solo il verso).",
-                                 [](Parametri& par, const std::string&) { par.togli = true; }));
+        DefinizioneParametro a = al(false, "L'ultimo giorno dell'eccezione (incluso): fuori dal periodo la consegna torna a un responsabile.");
+        a.incompatibili = {"--fino-al", "--togli"};
+        p.push_back(a);
+        DefinizioneParametro to = interruttore("--togli", "Toglie l'eccezione che comincia da --dal (sull'ingresso il verso e, se dal --dal ce n'e' "
+                                                          "piu' d'una, il luogo).",
+                                               [](Parametri& par, const std::string&) { par.togli = true; });
+        to.incompatibili = {"--al", "--fino-al"};
+        p.push_back(to);
+        DefinizioneParametro fa = parametro_data_valore("--fino-al", false,
+                                                        "Accorcia l'eccezione che comincia da --dal (K-033, la revoca dell'autonomia): l'ultimo giorno in "
+                                                        "cui vale, prima della sua fine; i giorni prima non cambiano. Si accorcia soltanto: mai prima del "
+                                                        "--dal (per quello, --togli), mai oltre la fine.",
+                                                        [](Parametri& par, const std::string& v) { par.fino_al = kzero::day_from_text(v); });
+        fa.incompatibili = {"--al", "--togli"};
+        p.push_back(fa);
         c.push_back({"consegna-persona",
                      "Scrive un'eccezione alla consegna di base (a un responsabile): la persona puo' scendere senza un responsabile, a casa o in un "
                      "luogo, dal --dal all'--al. Sull'ingresso standard, tutte obbligatorie: \"verso: ritorno\", \"luogo: casa\" (o il codice di un "
-                     "luogo), \"documento: ...\" (il riferimento del documento), \"autorizzata da: ...\". Dato particolare. Senza --scrivi mostra "
-                     "soltanto cosa cambierebbe.",
+                     "luogo), \"documento: ...\" (il riferimento del documento), \"autorizzata da: ...\"; dal K-033 anche \"giorni: lunedi, venerdi\" "
+                     "(senza: tutti). Vale solo dove la persona scende quel giorno: al ritorno nel punto fuori casa del giorno o, senza punto, a casa (una "
+                     "eccezione \"a casa\" finisce con un cambio di casa). Due eccezioni della stessa persona e verso si sovrappongono solo nello "
+                     "stesso luogo e in un giorno in comune. --fino-al la accorcia. Dato particolare. Senza --scrivi mostra soltanto cosa cambierebbe.",
                      cartella, p, uscita, esegui_scheda_persona});
     }
     {
@@ -1294,6 +1308,82 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "deroga, mai fuori dall'orario del centro. Sull'ingresso standard, tutte obbligatorie: \"giorni: lunedi, mercoledi\" (o "
                      "\"tutti\"), \"dalle: 09:30\", \"alle: 09:45\", \"motivo: ...\", \"autorizzata da: ...\". Dato particolare. Una deroga che non "
                      "serve in nessun giorno non si scrive. Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    // K-033: la casa e il punto della persona.
+    {
+        auto p = base_scrittura("della casa");
+        p.push_back(persona(true, "La persona (PT-000001)."));
+        p.push_back(dal(true, "Da quando vale la casa (i giorni prima non cambiano mai; le voci con un dal uguale o dopo sono sostituite)."));
+        c.push_back({"casa-persona",
+                     "Scrive la casa di una persona da --dal: \"casa: CODICE\" (una casa porta a porta del pacchetto, o un codice nuovo con le righe "
+                     "dell'indirizzo: via, civico, frazione, comune, cap, coordinate, nome, nota) oppure \"casa: nessuna\", sull'ingresso standard. "
+                     "Un trasloco e' una casa nuova da un giorno: i giorni prima non cambiano. Il codice nuovo e' un dato comune: mai una parola del "
+                     "nome della persona o dell'indirizzo. Con le persone unite vale anche per loro (\"anche per\"). L'indirizzo e' un dato personale "
+                     "legato. Senza --scrivi mostra soltanto cosa cambierebbe (e la casa giorno per giorno).",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("della correzione");
+        p.push_back(parametro_codice("--casa", "La casa (luogo privato porta a porta di luoghi.json).", true,
+                                     [](Parametri& par, const std::string& v) { par.casa = v; }));
+        c.push_back({"indirizzo-casa",
+                     "Corregge l'indirizzo di una casa porta a porta, a pezzi: le righe sull'ingresso standard (via, civico, frazione, comune, cap, "
+                     "coordinate, nome, nota; \"indirizzo:\" e' il vecchio testo solo, che non va con via o civico); una riga con il valore vuoto toglie "
+                     "il campo. Vale per tutti i giorni (per un trasloco, kzero casa-persona). Resta scritto quali campi sono cambiati, mai i valori. "
+                     "Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("del visto");
+        p.push_back(scheda(true, "La scheda persona (SP-000001)."));
+        p.push_back(parametro_codice("--versione", "La versione della scheda (senza: l'ultima).", false, [](Parametri& par, const std::string& v) {
+            const bool cifre = !v.empty() && v.size() <= 5 && std::all_of(v.begin(), v.end(), [](char x) { return x >= '0' && x <= '9'; });
+            par.versione = cifre ? std::stoi(v) : -1;
+            if (par.versione == 0) par.versione = -1;
+        }));
+        p.push_back(interruttore("--togli", "Toglie il \"visto\" della versione: l'avviso torna.", [](Parametri& par, const std::string&) { par.togli = true; }));
+        c.push_back({"indirizzo-visto",
+                     "Segna \"visto, va bene\" sull'indirizzo che il file del committente scrive per una versione di una scheda, diverso da quello "
+                     "della casa della persona (K-CTR-232): l'avviso non torna per quella versione e quella casa (torna con una versione nuova o "
+                     "un'altra casa). Il programma non cambia mai la casa da solo. Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("del punto");
+        DefinizioneParametro pe = persona(false, "La persona (PT-000001), per un punto nuovo.");
+        pe.incompatibili = {"--punto"};
+        p.push_back(pe);
+        DefinizioneParametro d = dal(false, "Il primo giorno del punto nuovo.");
+        d.incompatibili = {"--punto"};
+        p.push_back(d);
+        DefinizioneParametro a = al(false, "L'ultimo giorno del punto nuovo (incluso): fuori dal periodo la persona sale o scende a casa.");
+        a.incompatibili = {"--punto"};
+        p.push_back(a);
+        DefinizioneParametro pu = parametro_codice("--punto", "Un punto che c'e' (PU-000001): da solo completa il documento (\"documento:\" e "
+                                                              "\"autorizzata da:\" sull'ingresso), con --togli lo toglie, con --fino-al lo accorcia.",
+                                                   false, [](Parametri& par, const std::string& v) { par.punto = v; });
+        pu.incompatibili = {"--al", "--dal", "--persona"};
+        p.push_back(pu);
+        DefinizioneParametro to = interruttore("--togli", "Toglie il punto --punto (non con un'eccezione alla consegna legata: prima quella).",
+                                               [](Parametri& par, const std::string&) { par.togli = true; });
+        to.incompatibili = {"--fino-al"};
+        p.push_back(to);
+        DefinizioneParametro fa = parametro_data_valore("--fino-al", false,
+                                                        "Accorcia il punto --punto e l'eccezione alla consegna legata: l'ultimo giorno in cui valgono, "
+                                                        "prima della fine; i giorni prima non cambiano. Si accorcia soltanto: mai prima del suo primo "
+                                                        "giorno (per quello, --togli).",
+                                                        [](Parametri& par, const std::string& v) { par.fino_al = kzero::day_from_text(v); });
+        fa.incompatibili = {"--togli"};
+        p.push_back(fa);
+        c.push_back({"punto-persona",
+                     "Scrive un punto fuori casa: dove la persona sale (andata) o scende (ritorno) invece che a casa, dal --dal all'--al, in alcuni "
+                     "giorni della settimana. Sull'ingresso standard: \"verso: andata\" (o ritorno), \"luogo: CODICE\" (una fermata, un altro luogo o "
+                     "un codice nuovo con le righe dell'indirizzo: un luogo privato porta a porta), \"giorni: lunedi\" (senza: tutti), \"documento: "
+                     "...\" e \"autorizzata da: ...\" (il documento della famiglia: per scendere serve sempre; per salire come dice il regolamento del "
+                     "contratto, salita_fuori_casa: \"obbligatorio\" lo vuole prima, \"consigliato\" da' un avviso), \"consegna: nessuno\" (solo al "
+                     "ritorno: scrive anche l'eccezione alla consegna legata). Con --punto completa il documento, toglie (--togli) o accorcia "
+                     "(--fino-al). Il codice (PU-000001) lo da' il programma. Senza --scrivi mostra soltanto cosa cambierebbe.",
                      cartella, p, uscita, esegui_scheda_persona});
     }
     {
@@ -1314,7 +1404,7 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "regola e da dove viene, accordi, orari autorizzati, bordo della ditta, o perche' non si controlla) e le deroghe (dato "
                      "particolare). Con --data il viaggio di quel giorno, con il calendario e il giudizio dell'orario. Nomi e case solo con i dati "
                      "personali e particolari insieme. Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_schede_persona", 2}, esegui_schede_persona});
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_schede_persona", 3}, esegui_schede_persona});
     }
     return c;
 }
@@ -1427,7 +1517,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"giornata", 1},      {"giornata", 2},      {"giornata", 3},  {"giornata", 4},  {"giornata", 5},
         {"ore", 1},           {"ore", 2},
         {"posti_liberi", 1},  {"confronto_schede", 1},   // K-029: l'origine della scheda e il Nr vuoto per le schede della ditta
-        {"scheda_persona", 1}, {"elenco_schede_persona", 1}};   // K-032: finestre, calendario e deroghe
+        {"scheda_persona", 1}, {"elenco_schede_persona", 1},    // K-032: finestre, calendario e deroghe
+        {"scheda_persona", 2}, {"elenco_schede_persona", 2}};   // K-033: casa e punti della persona
     return s;
 }
 

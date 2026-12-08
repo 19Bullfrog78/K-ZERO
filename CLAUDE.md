@@ -140,6 +140,16 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   mostra il luogo che conta, le finestre e, con i dati particolari, le deroghe. Prove con dati inventati: tests/esempi/k032-finestre
   (aggiunte.json e schede.tsv sopra il pacchetto del K-031), tests/test_finestre.cpp e le prove `finestre_*` sul programma
   (tests/programma/prepara_k032.cmake).
+- Casa e punto della persona (K-033, docs/formato-dati.md "Casa e punto della persona"): `./build/kzero casa-persona <pacchetto chiuso>
+  --persona PT-000001 --dal AAAA-MM-GG` (righe `casa: CODICE` con `via: ...`, `civico: ...`, `frazione: ...`, `comune: ...`, `cap: ...`,
+  `coordinate: lat, lon` per un codice nuovo, oppure `casa: nessuna`), `./build/kzero indirizzo-casa ... --casa CODICE` (le righe
+  dell'indirizzo, a pezzi), `./build/kzero indirizzo-visto ... --scheda SP-000001 [--versione N] [--togli]`, `./build/kzero punto-persona
+  ... --persona PT-000001 --dal AAAA-MM-GG --al AAAA-MM-GG` (righe `verso: andata|ritorno`, `luogo: CODICE`, `giorni: lunedi`, `documento:
+  ...`, `autorizzata da: ...`, `consegna: nessuno`) oppure `--punto PU-000001 [--togli | --fino-al AAAA-MM-GG]`, e `kzero consegna-persona
+  ... --dal ... --fino-al ...` (accorcia), sempre con `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <pacchetto chiuso>]`
+  e le righe sull'ingresso standard dopo la password. Prove con dati inventati: tests/esempi/k033-casa (il regolamento R-OBB "obbligatorio" e
+  il contratto CT-OBB sopra il pacchetto del K-032), tests/test_casa_punto.cpp e le prove `casa_*`, `punto_*`, `consegna_*` sul programma
+  (tests/programma/prepara_k033.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -170,7 +180,8 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   `elenco-archivio`, `elenco-foglio`, `elenco-righe`; dal K-020 `elenco-campi`; dal K-021 `schede-righe` e i file `profili_schede.json` e `schede_servizi.json`;
   dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; dal K-029
   `ditta-campi` e il file `schede_ditta.json`; dal K-031 `persone-righe`, `persone-campi` e i file `profili_schede_persona.json` e
-  `schede_persona.json`, e le caselle unite in `elenco-foglio`; dal K-032 le righe di `kzero deroga-persona` in `persone-campi`; nel
+  `schede_persona.json`, e le caselle unite in `elenco-foglio`; dal K-032 le righe di `kzero deroga-persona` in `persone-campi`; dal K-033 le
+  righe della casa, dell'indirizzo e del punto in `persone-campi` e i file `luoghi.json` e `schede_persona.json` alla versione 3; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).
@@ -346,6 +357,11 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   ditta stringe soltanto, vale solo per gli orari della ditta e mai sulle scuole; una deroga vale solo nei suoi giorni e nel suo periodo (una
   deroga finita non basta) ed e' sempre particolare; la lettura del file non rifiuta mai, `kzero orario-persona` si'; un orario provvisorio
   fuori dalla regola senza deroga e' un "orario da confermare" che il calcolo non usa; un giorno chiuso dal calendario del centro non ha viaggio.
+- Casa e punto della persona (K-033): la lettura del file non scrive mai la casa (indirizzo diverso: avviso K-CTR-232); una voce nuova non
+  cambia mai i giorni prima del suo dal; l'indirizzo delle case e dei punti privati e' sempre legato, i codici comuni, il documento e le
+  eccezioni particolari; per scendere fuori casa il documento serve sempre, per salire lo dice il regolamento del contratto (vince il piu'
+  severo, mai un altro contratto); un'eccezione vale solo dove la persona scende quel giorno e "a casa" finisce al primo cambio di casa, anche
+  se la casa torna; punti ed eccezioni si accorciano soltanto; persone unite con case o punti diversi: "da decidere", mai una scelta.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

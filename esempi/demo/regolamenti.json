@@ -1,6 +1,6 @@
 {
   "schema": "regolamenti",
-  "schema_versione": 5,
+  "schema_versione": 6,
   "regolamenti": [
     {
       "codice": "R-TN",
@@ -59,6 +59,11 @@
           ],
           "fonte": { "documento": "Carta della mobilita' 2013, servizi speciali (D.G.P. n. 2649/2012)", "punto": "5" },
           "nota": "Centri: arrivo entro 30 minuti dall'apertura, partenza da 30 minuti prima della chiusura. Terapie: l'orario e' l'appuntamento (andata: arrivo non dopo; ritorno: partenza non prima della fine della seduta)."
+        },
+        "salita_fuori_casa": {
+          "documento": "consigliato",
+          "fonte": { "punto": "2.A.6" },
+          "nota": "Il responsabile dell'utente con disabilita' puo' autorizzare la salita/discesa in autonomia con il modulo della Provincia: se la persona va al punto da sola, il documento e' quel modulo."
         }
       }
     },

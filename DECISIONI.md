@@ -838,3 +838,39 @@ Formato: data - decisione - perche'.
   si leggono ancora). R-TN (demo) alla versione 5 con la regola dei centri (Carta della mobilita' 2013, punto 5); k007 resta alla 1, k010,
   k011 e k012 non cambiano. K-CTR-223 variante 1 e' "forma diversa dalla regola" (la variante 1 proposta prima, un bordo su un centro con
   l'orario fisso, non si fa: li' si scrive l'anticipo).
+- 2026-12-07 - K-033 - **La casa della persona** (P1-P5, D1, D2): la casa e' un luogo privato porta a porta di luoghi.json, con
+  l'indirizzo a campi (versione 3: via, civico, frazione, cap; il vecchio `indirizzo` in un testo si legge ancora, mai insieme a via o
+  civico, e il programma non lo divide mai). La storia delle case (`schede_persona.json` versione 3, `case[]`) segue la regola dei punti del
+  K-027: una voce dal giorno D sostituisce quelle da D in poi e non cambia mai i giorni prima; un trasloco e' una casa nuova da un giorno;
+  "nessuna" = casa non nota. La correzione dell'indirizzo vale per tutti i giorni e tiene solo i nomi dei campi cambiati, mai il valore di
+  prima (D1 = A, minimo dei dati). Il codice di una casa o di un punto nuovo lo sceglie chi scrive, con il controllo che non contenga una
+  parola del nome o dell'indirizzo (D2 = A); un codice nuovo crea solo un luogo privato porta a porta (P14).
+- 2026-12-07 - K-033 - **Il file del committente resta una fonte** (P6-P8, D7): la lettura non scrive mai la casa; un indirizzo del file
+  diverso da quello della casa e' l'avviso K-CTR-232 (alla lettura, per le versioni scritte, e in `kzero controlla`). Uguale: la stessa via,
+  senza civico o con il civico della casa (con uno qualunque se la casa non lo ha: l'indirizzo e' solo piu' preciso), e la citta' uguale al
+  comune o alla frazione, dopo la normalizzazione dei nomi. Il falso allarme si silenzia con `kzero indirizzo-visto` per una versione e le
+  sue case (D7 = B): con una versione nuova o un'altra casa l'avviso torna.
+- 2026-12-07 - K-033 - **Il punto fuori casa** (P9-P12, D3, D4): per persona e verso (D3 = A), nei suoi giorni della settimana e nel suo
+  periodo (`--al` obbligatorio); niente "chi riceve" (D4 = A: e' scritto nel documento, se serve). Per **scendere** fuori casa il documento
+  della famiglia serve sempre (regola di base); per **salire** lo dice il regolamento del contratto (`salita_fuori_casa`, regolamenti.json
+  versione 6): `obbligatorio` = rifiuto senza (K-ERR-073; dopo un cambio del regolamento avviso K-CTR-234, scelta dell'arbitro),
+  `consigliato` = avviso K-CTR-233, nessuna regola = come consigliato con K-CTR-235. Con piu' schede vince la regola piu' severa, mai quella
+  di un altro contratto. R-TN (demo) alla versione 6: `consigliato` (punto 2.A.6). All'andata "consegna: nessuno" e' un errore (K-ERR-073).
+- 2026-12-07 - K-033 - **La consegna e la casa** (punto 0, cambio 1 dell'arbitro): un'eccezione alla consegna vale solo dove la persona
+  scende quel giorno (al ritorno il punto del giorno o la casa); un'eccezione "a casa" vale per la casa del suo primo giorno che ne ha una e,
+  dal primo giorno con una casa diversa ("nessuna" e "da decidere" comprese), e' finita per il resto del suo periodo, anche se la casa torna
+  (nel dubbio vale la protezione: K-CTR-236 variante 1); prima della prima casa vale come prima. Il programma non cambia nessun dato da solo
+  e non blocca nessun comando per questo.
+- 2026-12-07 - K-033 - **Accorciare** (aggiunta 4 dell'arbitro): un punto (`kzero punto-persona --punto PU --fino-al`) e un'eccezione alla
+  consegna (`kzero consegna-persona --fino-al`) si accorciano soltanto, in un passo, con l'accorciamento scritto (`accorciamenti[]`: la fine
+  di prima, la data, il riferimento, l'utente); mai allungare, mai prima del primo giorno (per togliere tutto `--togli`); accorciare un punto
+  accorcia anche l'eccezione legata. Togliere e riscrivere resta per gli errori di scrittura.
+- 2026-12-07 - K-033 - **Persone unite** (D5 = A): ogni persona tiene la sua storia di case e i suoi punti; case diverse nello stesso giorno, o
+  due punti nello stesso giorno e verso, sono "da decidere" (K-CTR-237), mai una scelta del programma. Una voce sulla persona che resta vale
+  anche per le persone unite (`anche_per`) finche' sono unite.
+- 2026-12-07 - K-033 - **Chi vede cosa** (P15): gli indirizzi delle case e dei punti privati delle persone delle schede persona sono sempre
+  legati (anche senza luoghi sensibili: `LegameSensibile`); i codici (casa, luogo del punto, giorni, periodo) comuni; il documento, chi l'ha
+  autorizzato e le eccezioni particolari (chi ha autorizzato tra i legati).
+- 2026-12-07 - K-033 - **Codici e schemi**: K-CTR-230 ... 237, K-CTR-214 varianti 11-14; K-ERR-072 (casa e indirizzo) e 073 (punto); K-ERR-069
+  anche per `--fino-al`. Dati `luoghi` 3, `regolamenti` 6, `schede_persona` 3; uscite `scheda_persona` 3, `elenco_schede_persona` 3 (le
+  versioni di prima si leggono ancora). Limite noto rinviato (P13): l'adulto alla discesa.

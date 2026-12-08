@@ -69,6 +69,9 @@ struct Parametri {
     std::string come;                     // --come: la persona che resta (kzero stessa-persona)
     std::string luogo;                    // --luogo: il luogo da sospendere (kzero sospendi-schede-persona)
     bool no = false;                      // --no: persone diverse (kzero stessa-persona)
+    // Casa e punto della persona (K-033)
+    std::string casa;                     // --casa: la casa (luogo privato porta a porta) da correggere (kzero indirizzo-casa)
+    std::string punto;                    // --punto: il punto fuori casa (PU-000001) da completare, togliere o accorciare
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };
 

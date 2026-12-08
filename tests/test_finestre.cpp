@@ -1,11 +1,12 @@
-// K-Zero - prove delle finestre dei centri e del calendario delle schede persona (K-032). Dati inventati: il pacchetto di prova di
-// tests/finestre_prove.hpp (il centro socio-educativo SC-SOCIO 09:00-16:30 con la regola 30/30 del regolamento R-TN e il bordo della ditta
-// 20/20; il centro di terapie SC-TERAPIE con l'orario fisso, senza orari, e l'anticipo 5 della ditta; il calendario CAL-SOCIO, chiuso a
-// Natale e aperto a Carnevale; la scuola media con il calendario della scuola). I comandi girano sul pacchetto in memoria (senza
-// cassaforte). Ogni prova dice il sabotaggio che la fa fallire.
+// K-Zero - prove delle finestre dei centri e del calendario delle schede persona (K-032; in fondo le prove che mancavano, K-033 punto 0).
+// Dati inventati: il pacchetto di prova di tests/finestre_prove.hpp (il centro socio-educativo SC-SOCIO 09:00-16:30 con la regola 30/30
+// del regolamento R-TN e il bordo della ditta 20/20; il centro di terapie SC-TERAPIE con l'orario fisso, senza orari, e l'anticipo 5 della
+// ditta; il calendario CAL-SOCIO, chiuso a Natale e aperto a Carnevale; la scuola media con il calendario della scuola). I comandi girano
+// sul pacchetto in memoria (senza cassaforte). Ogni prova dice il sabotaggio che la fa fallire.
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <functional>
 #include <initializer_list>
 #include <optional>
 #include <stdexcept>
@@ -581,4 +582,228 @@ TEST(Finestre, LaSospensionePerLuogoValeAncheConIlCalendario) {
     const PacchettoInMemoria d = pe::passo(fi::letto(), "sospendi-schede-persona", n, {"motivo: chiusura"}).m;
     EXPECT_TRUE(uno_con(problemi(d, {Check::WindowSuspensionDouble}), "K-CTR-227 v0")) << tutti(problemi(d, {Check::WindowSuspensionDouble}));
     EXPECT_NE(viaggio(pacchetto(d), "SP-000001", "2026-12-28")->suspension, nullptr);   // la sospensione resta
+}
+
+// --- K-033, punto 0: le prove che mancavano al K-032 -----------------------------------------------------------------------------------
+
+namespace {
+
+// Il pacchetto con l'orario del SC-SOCIO cambiato (il primo, quello di tutti i giorni).
+PacchettoInMemoria con_orario_socio(const std::function<void(JsonDati&)>& f) {
+    return fi::cambia(fi::letto(), "scuole.json", [&](JsonDati& d) {
+        for (JsonDati& s : d.at("scuole"))
+            if (s.at("codice") == "SC-SOCIO") f(s.at("orari").at(0));
+    });
+}
+
+}  // namespace
+
+// (1) La deroga vale per la sua scheda: quella della SP-000001 (mercoledi', 09:30-09:45) non ammette l'orario della SP-000003, che va allo
+// stesso centro, lo stesso giorno, nello stesso verso. Sabotaggio: la deroga presa senza guardare la scheda.
+TEST(Finestre, LaDerogaDiUnaSchedaNonValePerUnAltra) {
+    const PacchettoInMemoria m =
+        pe::passo(fi::letto(), "deroga-persona", deroga_su("SP-000001", "2026-09-14", "2026-12-21"),
+                  {"giorni: mercoledi", "dalle: 09:30", "alle: 09:45", "motivo: terapia del mattino (inventato)", "autorizzata da: responsabile del centro (inventato)"})
+            .m;
+    const Package p = pacchetto(m);
+    const TripWindow w = finestra(p, "SP-000003", "2026-09-16");
+    ASSERT_NE(w.institute, nullptr);
+    EXPECT_EQ(w.institute->code, "SC-SOCIO");
+    EXPECT_EQ(w.direction, Direction::Outbound);
+    EXPECT_EQ(ditta(p, "SP-000001", "2026-09-16", "09:40"), TimeVerdict::Derogated);
+    EXPECT_EQ(ditta(p, "SP-000003", "2026-09-16", "09:40"), TimeVerdict::OutsideRule);
+    EXPECT_EQ(derogation_covering(p, scheda(p, "SP-000003"), w, g("2026-09-16"), ore("09:40")), nullptr);
+    const std::string e = orario_errore(m, "SP-000003", "2026-09-14", {"mercoledi: 09:40"});
+    EXPECT_TRUE(contiene(e, "K-ERR-071")) << e;
+    EXPECT_TRUE(contiene(e, "mercoledi, 09:40: fuori dalla regola")) << e;
+    EXPECT_TRUE(contiene(e, "senza una deroga")) << e;
+}
+
+// (2) Gli accordi del centro stringono la regola: con arrivo_entro dentro la regola (09:15), un arrivo tra le 09:15 e la fine della regola
+// (09:30) e' fuori dalla regola; con l'attesa concordata piu' stretta della regola (10 minuti all'andata, 15 al ritorno), un orario tra
+// l'accordo e la regola e' fuori dalla regola, all'andata e al ritorno, anche dentro il bordo della ditta. Sabotaggi: arrivo_entro ignorato;
+// l'attesa concordata ignorata all'andata; l'attesa concordata ignorata al ritorno.
+TEST(Finestre, GliAccordiDelCentroStringonoLaRegola) {
+    const PacchettoInMemoria a = con_orario_socio([](JsonDati& o) { o["arrivo_entro"] = "09:15"; });
+    const Package p = pacchetto(a);
+    const TripWindow w = finestra(p, "SP-000001", "2026-09-14");
+    ASSERT_TRUE(w.rule);
+    ASSERT_TRUE(w.agreed);
+    EXPECT_EQ(w.rule->to, ore("09:30"));
+    EXPECT_EQ(w.agreed->to, ore("09:15"));
+    EXPECT_EQ(judge_client_time(w, ore("09:15")).verdict, TimeVerdict::Inside);
+    EXPECT_EQ(judge_client_time(w, ore("09:20")).verdict, TimeVerdict::OutsideRule);
+    EXPECT_EQ(ditta(p, "SP-000001", "2026-09-14", "09:18"), TimeVerdict::OutsideRule);   // dentro il bordo della ditta (09:20), fuori dall'accordo
+    const std::string e = orario_errore(a, "SP-000001", "2026-09-14", {"lunedi: 09:18"});
+    EXPECT_TRUE(contiene(e, "lunedi, 09:18: fuori dalla regola (dal 2026-09-14")) << e;
+    EXPECT_EQ(judge_client_time(finestra(p, "SP-000002", "2026-09-14"), ore("16:05")).verdict, TimeVerdict::Inside);   // il ritorno non cambia
+
+    const PacchettoInMemoria b =
+        con_orario_socio([](JsonDati& o) { o["attesa_concordata"] = JsonDati::parse(R"({"prima_minuti": 10, "dopo_minuti": 15, "accordo": "prova"})"); });
+    const Package q = pacchetto(b);
+    const TripWindow x = finestra(q, "SP-000001", "2026-09-14");
+    ASSERT_TRUE(x.agreed);
+    EXPECT_EQ(x.agreed->to, ore("09:10"));
+    EXPECT_EQ(judge_client_time(x, ore("09:10")).verdict, TimeVerdict::Inside);
+    EXPECT_EQ(judge_client_time(x, ore("09:12")).verdict, TimeVerdict::OutsideRule);
+    EXPECT_EQ(ditta(q, "SP-000001", "2026-09-14", "09:12"), TimeVerdict::OutsideRule);
+    const TripWindow y = finestra(q, "SP-000002", "2026-09-14");
+    ASSERT_TRUE(y.rule);
+    ASSERT_TRUE(y.agreed);
+    EXPECT_EQ(y.rule->from, ore("16:00"));
+    EXPECT_EQ(y.agreed->from, ore("16:15"));
+    EXPECT_EQ(judge_client_time(y, ore("16:15")).verdict, TimeVerdict::Inside);
+    EXPECT_EQ(judge_client_time(y, ore("16:10")).verdict, TimeVerdict::OutsideRule);
+    EXPECT_EQ(ditta(q, "SP-000002", "2026-09-14", "16:12"), TimeVerdict::OutsideRule);   // dentro il bordo della ditta (16:10), fuori dall'accordo
+    const std::string r = orario_errore(b, "SP-000002", "2026-09-14", {"lunedi: 16:12"});
+    EXPECT_TRUE(contiene(r, "lunedi, 16:12: fuori dalla regola (dal 2026-09-14")) << r;
+    const std::string s = orario_errore(b, "SP-000001", "2026-09-14", {"lunedi: 09:12"});
+    EXPECT_TRUE(contiene(s, "lunedi, 09:12: fuori dalla regola (dal 2026-09-14")) << s;
+    EXPECT_TRUE(problemi(b, {Check::WaitOutsideRegulation}).empty()) << tutti(problemi(b, {Check::WaitOutsideRegulation}));   // piu' stretta: va bene
+}
+
+// (3) Un orario autorizzato vale solo nel suo verso: quello di ripresa al ritorno, quello di arrivo all'andata. Sabotaggio: gli orari
+// autorizzati presi per tutti e due i versi.
+TEST(Finestre, GliOrariAutorizzatiSoloNelLoroVerso) {
+    const auto con_autorizzati = [](const char* json) {
+        return con_orario_socio([&](JsonDati& o) { o["orari_autorizzati"] = JsonDati::parse(json); });
+    };
+    const Package p = pacchetto(con_autorizzati(
+        R"([{"tipo": "arrivo", "orario": "09:45", "accordo": "prova"}, {"tipo": "ripresa", "orario": "15:50", "accordo": "prova"}])"));
+    const TripWindow a = finestra(p, "SP-000001", "2026-09-14"), r = finestra(p, "SP-000002", "2026-09-14");
+    EXPECT_EQ(a.authorized, std::vector<Minutes>{ore("09:45")});
+    EXPECT_EQ(r.authorized, std::vector<Minutes>{ore("15:50")});
+    EXPECT_EQ(judge_client_time(a, ore("09:45")).verdict, TimeVerdict::Inside);
+    EXPECT_EQ(judge_client_time(r, ore("15:50")).verdict, TimeVerdict::Inside);
+
+    const Package q = pacchetto(con_autorizzati(
+        R"([{"tipo": "ripresa", "orario": "09:45", "accordo": "prova"}, {"tipo": "arrivo", "orario": "15:50", "accordo": "prova"}])"));
+    const TripWindow b = finestra(q, "SP-000001", "2026-09-14"), s = finestra(q, "SP-000002", "2026-09-14");
+    EXPECT_EQ(b.authorized, std::vector<Minutes>{ore("15:50")});   // all'andata l'arrivo, al ritorno la ripresa
+    EXPECT_EQ(s.authorized, std::vector<Minutes>{ore("09:45")});
+    EXPECT_EQ(judge_client_time(b, ore("09:45")).verdict, TimeVerdict::OutsideRule);   // la ripresa non vale all'andata
+    EXPECT_EQ(judge_client_time(s, ore("15:50")).verdict, TimeVerdict::OutsideRule);   // l'arrivo non vale al ritorno
+}
+
+// (4) Una scuola, al ritorno: la regola comincia alla fine delle lezioni (attesa concordata, o se manca quella del regolamento); un ritorno
+// prima della fine e' fuori dalla regola. Il pacchetto non ha un ritorno da scuola: la prova gira la versione della SP-000007 (andata alla
+// scuola media, 07:55-12:00, attesa concordata dopo 15 minuti). Sabotaggio: la regola del ritorno aperta anche prima della fine delle lezioni.
+TEST(Finestre, ScuolaIlRitornoPrimaDellaFineDelleLezioni) {
+    const auto ritorno = [](const Package& p, const char* giorno) {
+        const PersonCard& c = scheda(p, "SP-000007");
+        const PersonCardVersion* v = person_version_on(c, g(giorno));
+        if (!v) throw std::logic_error("nessuna versione quel giorno");
+        PersonCardVersion r = *v;
+        std::swap(r.content.departure, r.content.arrival);
+        r.content.direction = Direction::Return;
+        return trip_window(Index(p), c, r, g(giorno));
+    };
+    const Package p = pacchetto(fi::letto());
+    const TripWindow w = ritorno(p, "2026-09-14");
+    ASSERT_NE(w.institute, nullptr);
+    EXPECT_EQ(w.institute->code, "SC-MEDIE");
+    EXPECT_FALSE(w.center);
+    EXPECT_EQ(w.rule_kind, WindowRuleKind::Waits);
+    EXPECT_EQ(w.wait_source, WaitSource::Agreed);
+    ASSERT_TRUE(w.rule);
+    EXPECT_EQ(w.rule->from, ore("12:00"));
+    EXPECT_EQ(w.rule->to, ore("12:15"));
+    EXPECT_EQ(judge_client_time(w, ore("11:59")).verdict, TimeVerdict::OutsideRule);
+    EXPECT_EQ(judge_client_time(w, ore("11:45")).verdict, TimeVerdict::OutsideRule);
+    EXPECT_EQ(judge_client_time(w, ore("12:00")).verdict, TimeVerdict::Inside);
+    EXPECT_EQ(judge_client_time(w, ore("12:15")).verdict, TimeVerdict::Inside);
+    EXPECT_EQ(judge_client_time(w, ore("12:16")).verdict, TimeVerdict::OutsideRule);
+    // Senza l'attesa concordata: quella del regolamento (R-TN, 20 minuti dopo), sempre dalla fine delle lezioni.
+    const PacchettoInMemoria senza = fi::cambia(fi::letto(), "scuole.json", [](JsonDati& d) {
+        for (JsonDati& s : d.at("scuole"))
+            if (s.at("codice") == "SC-MEDIE") s.at("orari").at(0).erase("attesa_concordata");
+    });
+    const Package q = pacchetto(senza);
+    const TripWindow x = ritorno(q, "2026-09-14");
+    EXPECT_EQ(x.wait_source, WaitSource::Regulation);
+    ASSERT_TRUE(x.rule);
+    EXPECT_EQ(x.rule->from, ore("12:00"));
+    EXPECT_EQ(x.rule->to, ore("12:20"));
+    EXPECT_EQ(judge_client_time(x, ore("11:55")).verdict, TimeVerdict::OutsideRule);
+    EXPECT_EQ(judge_client_time(x, ore("12:20")).verdict, TimeVerdict::Inside);
+}
+
+// (5) Il bordo della ditta piu' largo della regola solo al ritorno (andata 20, ritorno 45 contro 30 e 30) e' K-CTR-223 variante 0, e non
+// allarga la regola. Sabotaggio: il confronto fatto solo sull'andata.
+TEST(Finestre, IlBordoDellaDittaPiuLargoSoloAlRitorno) {
+    const PacchettoInMemoria largo = fi::cambia(fi::letto(), "aziende.json", [](JsonDati& d) {
+        for (JsonDati& a : d.at("aziende"))
+            if (a.at("azienda") == "ALFA")
+                a["finestre_centri"] = JsonDati::parse(R"([{"scuola": "SC-SOCIO", "andata_minuti": 20, "ritorno_minuti": 45}])");
+    });
+    const std::vector<std::string> v = problemi(largo, {Check::WindowCompanyInvalid});
+    ASSERT_EQ(v.size(), 1u) << tutti(v);
+    EXPECT_TRUE(contiene(v[0], "K-CTR-223 v0")) << v[0];
+    const Package p = pacchetto(largo);
+    EXPECT_EQ(ditta(p, "SP-000002", "2026-09-14", "15:50"), TimeVerdict::OutsideRule);   // mai oltre la regola (dalle 16:00)
+    EXPECT_EQ(ditta(p, "SP-000002", "2026-09-14", "16:00"), TimeVerdict::Inside);
+}
+
+// (6) Una sospensione per luogo che comincia in un giorno in cui il centro e' chiuso (il 2027-01-06, l'ultimo della chiusura di Natale) e
+// continua in giorni aperti toglie dei giorni in piu' del calendario: nessun K-CTR-227. Sabotaggio: l'avviso dato guardando solo il primo
+// giorno della sospensione.
+TEST(Finestre, LaSospensionePerLuogoDaUnGiornoChiusoAGiorniAperti) {
+    Parametri s = deroga_su("SP-000001", "2027-01-06", "2027-01-08");
+    s.scheda.clear();
+    s.luogo = "L-SOCIO";
+    const PacchettoInMemoria m = pe::passo(fi::letto(), "sospendi-schede-persona", s, {"motivo: chiusura"}).m;
+    EXPECT_TRUE(problemi(m, {Check::WindowSuspensionDouble}).empty()) << tutti(problemi(m, {Check::WindowSuspensionDouble}));
+    const Package p = pacchetto(m);
+    const std::optional<PersonTripDay> chiuso = viaggio(p, "SP-000001", "2027-01-06");
+    ASSERT_TRUE(chiuso);
+    EXPECT_EQ(chiuso->calendar, CalendarCover::Closed);
+    const std::optional<PersonTripDay> aperto = viaggio(p, "SP-000001", "2027-01-07");
+    ASSERT_TRUE(aperto);
+    EXPECT_EQ(aperto->calendar, CalendarCover::Open);
+    EXPECT_NE(aperto->suspension, nullptr);
+    EXPECT_FALSE(aperto->runs());
+}
+
+// (7) Senza i dati particolari, l'elenco con --data non dice mai "senza una deroga" (ne' "coperto da una deroga"): lo stesso testo in un
+// giorno fuori dalla regola senza deroga (2027-01-11, dopo la fine della deroga) e in uno coperto da una deroga (2026-09-21); in JSON
+// "coperto_da_deroga" e' null e "deroga_riservata" e' vero. Sabotaggio: il giudizio della deroga scritto senza guardare i permessi.
+TEST(Finestre, SenzaIParticolariMaiSenzaUnaDeroga) {
+    const PacchettoInMemoria d = orario(con_deroga(fi::letto()), "SP-000001", "2027-01-11", {"lunedi: confermato"}).m;
+    const PacchettoInMemoria x = orario(d, "SP-000001", "2026-09-14", {"lunedi: 09:40"}).m;
+    Parametri togli = su("SP-000001", "2027-01-11");
+    togli.togli = true;
+    const PacchettoInMemoria m = pe::passo(x, "orario-persona", togli).m;   // le 09:40 valgono anche dopo la fine della deroga
+    for (const char* giorno : {"2027-01-11", "2026-09-21"})
+        for (const Visibilita v : {Visibilita{true, false}, Visibilita{false, false}}) {
+            const std::string t = elenco(m, v, "SP-000001", giorno);
+            EXPECT_TRUE(contiene(t, "fuori dalla regola (se una deroga lo ammette: dati particolari, --includi-dati-particolari)")) << t;
+            EXPECT_FALSE(contiene(t, "senza una deroga")) << t;
+            EXPECT_FALSE(contiene(t, "coperto")) << t;
+            const std::string j = elenco(m, v, "SP-000001", giorno, true);
+            EXPECT_TRUE(contiene(j, "\"coperto_da_deroga\": null")) << j;
+            EXPECT_TRUE(contiene(j, "\"deroga_riservata\": true")) << j;
+        }
+    EXPECT_TRUE(contiene(elenco(m, Visibilita{true, true}, "SP-000001", "2027-01-11"), "fuori dalla regola, senza una deroga"));
+    EXPECT_TRUE(contiene(elenco(m, Visibilita{true, true}, "SP-000001", "2026-09-21"), "fuori dalla regola, coperto da una deroga"));
+}
+
+// (8) Una deroga che finisce dopo la chiusura del centro ("alle" 16:45, chiusura 16:30) si rifiuta (K-ERR-070); fino alla chiusura si
+// scrive. Scritta nei dati a mano, non ammette un orario dopo la chiusura (K-CTR-222 variante 1). Sabotaggio: il bordo duro guardato solo
+// sull'inizio della deroga.
+TEST(Finestre, LaDerogaNonVaOltreLaChiusura) {
+    const PacchettoInMemoria m = fi::letto();
+    const Parametri p = deroga_su("SP-000002", "2026-09-14", "2026-12-21");
+    const std::vector<std::string> oltre = {"giorni: lunedi", "dalle: 15:40", "alle: 16:45", "motivo: uscita anticipata (inventato)",
+                                            "autorizzata da: responsabile del centro (inventato)"};
+    const std::string e = deroga_errore(m, p, oltre);
+    EXPECT_TRUE(contiene(e, "K-ERR-070")) << e;
+    EXPECT_TRUE(contiene(e, "esce dall'orario del centro")) << e;
+    std::vector<std::string> fino = oltre;
+    fino[2] = "alle: 16:30";
+    const PacchettoInMemoria scritta = pe::passo(m, "deroga-persona", p, fino).m;
+    const PacchettoInMemoria a_mano = fi::cambia(scritta, "schede_persona.json", [](JsonDati& d) { d.at("deroghe").at(0)["alle"] = "16:45"; });
+    const Package q = pacchetto(a_mano);
+    EXPECT_EQ(ditta(q, "SP-000002", "2026-09-21", "16:40"), TimeVerdict::OutsideHard);
+    EXPECT_EQ(ditta(q, "SP-000002", "2026-09-21", "15:45"), TimeVerdict::Derogated);
+    EXPECT_TRUE(uno_con(problemi(a_mano, {Check::WindowDerogationUseless}), "K-CTR-222 v1")) << tutti(problemi(a_mano, {Check::WindowDerogationUseless}));
 }

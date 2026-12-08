@@ -6,6 +6,7 @@
 #include <set>
 #include <tuple>
 
+#include "case_persona.hpp"
 #include "elenco.hpp"
 #include "finestre.hpp"
 #include "schede.hpp"
@@ -1403,6 +1404,7 @@ std::vector<Problem> check_package(const Package& p, const HoursRequest* request
     check_seats(p, idx, out);   // K-028: limiti e scelte (giri.json) e posti liberi per giro
     check_person_cards(p, idx, out);   // K-031: schede persona
     check_center_windows(p, idx, out);   // K-032: finestre dei centri e calendario delle schede persona
+    check_person_homes(p, idx, out);     // K-033: la casa e il punto della persona
     PlanCollector collector(p);
     check_shifts(p, out, &collector);
     // Orari di lavoro (K-011): i dati, poi il piano di tutto il periodo (le giornate raccolte dai controlli sui turni).

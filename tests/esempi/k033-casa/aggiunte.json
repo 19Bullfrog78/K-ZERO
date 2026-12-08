@@ -1,0 +1,23 @@
+{
+  "descrizione": "K-033, prove: da aggiungere al pacchetto di prova del K-032 (tests/esempi/k032-finestre, copia \"letto\"). Un regolamento inventato che vuole il documento della famiglia per salire fuori casa (\"obbligatorio\") e il contratto della ditta ALFA che lo usa; la scheda di quel contratto la scrive kzero nuova-scheda-persona (tests/programma/prepara_k033.cmake). Il regolamento R-TN del demo ha gia' la regola \"consigliato\". Dati inventati.",
+  "regolamenti": [
+    {
+      "codice": "R-OBB",
+      "ente": "Comunita' di Montebrino (inventato)",
+      "titolo": "Regolamento di prova del trasporto delle persone (inventato)",
+      "documento": "Regolamento di prova n. 2/2026 (inventato)",
+      "valido_dal": "2026-09-01",
+      "parametri": {
+        "salita_fuori_casa": {
+          "documento": "obbligatorio",
+          "fonte": { "punto": "art. 9" },
+          "nota": "Per salire a un punto diverso da casa serve sempre il modulo firmato dalla famiglia (inventato)."
+        }
+      }
+    }
+  ],
+  "contratti": [
+    {"codice": "CT-OBB", "nome": "Trasporto delle persone, Comunita' di Montebrino (inventato)", "committente": "CVA", "azienda": "ALFA",
+     "regolamento": "R-OBB", "valido_dal": "2026-09-01", "valido_al": "2027-08-31", "assistente_fornito_da": "committente"}
+  ]
+}

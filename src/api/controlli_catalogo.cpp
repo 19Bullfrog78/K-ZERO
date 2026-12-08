@@ -623,8 +623,18 @@ void aggiungi_schede_persona(std::vector<DefinizioneControllo>& c) {
                   "La scheda persona {codice}: un'altra scheda ha lo stesso committente, lo stesso Numero e lo stesso anno." + comandi,
                   "La persona {codice} e' unita a una persona che non c'e', a se stessa o in un giro." + comandi,
                   "La deroga della scheda persona {codice}: la scheda non c'e', il periodo e' rovesciato, non ha giorni o \"dalle\" e' dopo "
-                  "\"alle\"." + comandi},
-                 {{10, PA}}});
+                  "\"alle\"." + comandi,
+                  // K-033
+                  "La casa della persona {codice} dal {dal}: la persona non c'e', la casa non e' un luogo privato porta a porta di luoghi.json, "
+                  "una persona di \"anche per\" non c'e', o un'altra voce non sostituita ha lo stesso giorno." + comandi,
+                  "Il punto {codice}: il codice e' ripetuto, non ha la forma PU-000001 o e' oltre l'ultimo numero dato; oppure la persona o il "
+                  "luogo non ci sono, il luogo e' un ricovero, il periodo e' rovesciato, o un altro punto della persona vale negli stessi giorni "
+                  "e nello stesso verso." + comandi,
+                  "Il punto {codice}: per scendere fuori casa manca il documento della famiglia, o un'eccezione alla consegna rimanda al punto "
+                  "ma il punto non c'e' o ha un altro luogo." + comandi,
+                  "La correzione dell'indirizzo o il \"visto\" per {codice}: la casa non e' un luogo privato porta a porta, o la scheda non "
+                  "c'e'." + comandi},
+                 {{10, PA}, {13, PA}}});
     c.push_back({Check::PersonNameDiffers, "K-CTR-215", A, PE, "Nome diverso da quello della persona",
                  {"Scheda {scheda}: il nome scritto nel file e' diverso da quello della persona {persona}. La persona non cambia da sola: "
                   "se va corretto, kzero cambia-persona."}});
@@ -712,6 +722,54 @@ void aggiungi_finestre(std::vector<DefinizioneControllo>& c) {
     c.push_back({Check::WindowRuleRepeated, "K-CTR-229", E, N, "Tipo di centro ripetuto nella finestra dei centri",
                  {"Il regolamento {regolamento}: il tipo di centro \"{tipo}\" e' scritto in due valori della finestra dei centri: non si "
                   "sa quale vale."}});
+}
+
+// K-033: la casa e il punto della persona delle schede persona. Messaggi solo con i codici (persone, schede, case, punti, contratti): mai un
+// indirizzo. Senza i due permessi le case e i punti privati non si leggono (legati): i controlli sull'indirizzo non sono verificati. Il
+// documento della famiglia e l'eccezione alla consegna sono dati particolari: senza i dati particolari si contano soltanto.
+void aggiungi_case(std::vector<DefinizioneControllo>& c) {
+    const Livello A = Livello::Avviso;
+    const Classe N = Classe::Comune, PE = Classe::Personale, PA = Classe::Particolare;
+    c.push_back({Check::PersonWithoutHome, "K-CTR-230", A, N, "Persona senza casa",
+                 {"Scheda persona {scheda}: la persona {persona} non ha una casa scritta per nessuno dei suoi {viaggi:# viaggio|# viaggi} del "
+                  "periodo (giorni: {giorni}): il viaggio non sa dove partire o arrivare. Scriverla con kzero casa-persona.",
+                  "Scheda persona {scheda}: la persona {persona} non ha una casa scritta per {viaggi:# viaggio|# viaggi} del periodo (il primo "
+                  "il {primo}; giorni: {giorni}): in quei giorni il viaggio non sa dove partire o arrivare. Scriverla con kzero casa-persona."}});
+    c.push_back({Check::HomeToComplete, "K-CTR-231", A, N, "Casa da completare",
+                 {"Il luogo privato {luogo} (la casa o il punto di una persona delle schede persona) ha la via ma non il civico ne' le "
+                  "coordinate: completarlo con kzero indirizzo-casa.",
+                  "Il luogo privato {luogo} (la casa o il punto di una persona delle schede persona) ha solo il vecchio indirizzo in un testo: "
+                  "scriverlo a campi (via, civico, frazione, comune, cap, coordinate) con kzero indirizzo-casa. Il programma non lo divide mai "
+                  "da solo.",
+                  "Il luogo privato {luogo} (la casa o il punto di una persona delle schede persona) non ha nessun indirizzo e nessuna "
+                  "coordinata: completarlo con kzero indirizzo-casa."}});
+    c.push_back({Check::HomeAddressDiffers, "K-CTR-232", A, PE, "Indirizzo della scheda diverso da quello della casa",
+                 {"Scheda persona {scheda}, versione {versione}: l'indirizzo scritto sulla scheda (nel file del committente o a mano) e' "
+                  "diverso da quello della casa {casa}. La casa non cambia da sola: se la persona ha traslocato, kzero casa-persona; se e' sbagliata la casa, kzero "
+                  "indirizzo-casa; se va bene cosi' (es. una via scritta in un altro modo), kzero indirizzo-visto."}});
+    c.push_back({Check::BoardingDocumentMissing, "K-CTR-233", A, PA, "Salita fuori casa senza l'ok della famiglia",
+                 {"Il punto {punto} (andata): la persona sale fuori casa senza il documento della famiglia. Il regolamento lo consiglia (o non "
+                  "dice niente): scriverlo con kzero punto-persona --punto {punto}."}});
+    c.push_back({Check::BoardingDocumentRequired, "K-CTR-234", A, PA, "Salita fuori casa senza il documento obbligatorio",
+                 {"Il punto {punto} (andata): il regolamento {regolamento} del contratto {contratto} (scheda {scheda}) chiede il documento della "
+                  "famiglia per salire fuori casa, e il punto non lo ha (il regolamento o il contratto sono cambiati dopo). Scrivere il "
+                  "documento (kzero punto-persona --punto {punto}) o togliere il punto."}});
+    c.push_back({Check::BoardingRuleMissing, "K-CTR-235", A, N, "Regola della salita fuori casa mancante",
+                 {"Il punto {punto} (andata): il contratto {contratto} della scheda {scheda} non ha un regolamento con la regola per salire "
+                  "fuori casa (salita_fuori_casa, regolamenti.json versione 6): non si sa se il documento della famiglia e' obbligatorio. "
+                  "Finche' manca, il programma non rifiuta il punto."}});
+    c.push_back({Check::DeliveryNeverValid, "K-CTR-236", A, PA, "Eccezione alla consegna che non vale",
+                 {"L'eccezione alla consegna della persona {persona} (dal {dal} al {al}) non vale mai: nei suoi giorni la persona non scende "
+                  "mai in quel luogo (all'andata scende al centro, al ritorno nel punto del giorno o a casa). Vale la consegna a un "
+                  "responsabile. Si puo' togliere (kzero consegna-persona --togli).",
+                  "L'eccezione alla consegna \"a casa\" della persona {persona} e' finita il {dal} (fino al {al}) per un cambio di casa: vale "
+                  "per la casa del suo primo giorno, mai per una casa nuova. Dal {dal} vale la consegna a un responsabile: riscriverla con il "
+                  "documento della famiglia (kzero consegna-persona)."}});
+    c.push_back({Check::PersonUnionConflict, "K-CTR-237", A, N, "Persone unite con case o punti diversi",
+                 {"La persona {persona} e le persone unite a lei hanno case diverse (dal {primo}): la casa e' da decidere, il programma non "
+                  "sceglie. Scrivere la casa sulla persona {persona} (kzero casa-persona).",
+                  "La persona {persona} e le persone unite a lei hanno punti diversi nello stesso giorno e verso (dal {primo}): il punto e' da "
+                  "decidere, il programma non sceglie. Toglierne uno (kzero punto-persona --punto CODICE --togli)."}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
@@ -1857,6 +1915,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_schede_ditta(c);
         aggiungi_schede_persona(c);
         aggiungi_finestre(c);
+        aggiungi_case(c);
         // Controlli che usano dati personali o particolari per giudicare altro (K-010, "non verificato" per chi non li puo'
         // aprire). P = personali, Q = particolari.
         struct Richiede {
@@ -1890,6 +1949,13 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::PersonNameDiffers, PQ},
             {Check::PersonDeliveryEnding, Q},
             {Check::PlaceWithoutCoordinates, PQ},     // le coordinate dei luoghi privati (le case legate: tutti e due i permessi)
+            // K-033: l'indirizzo delle case e dei punti privati delle persone (legati: tutti e due i permessi); il documento dei punti e le
+            // eccezioni alla consegna (particolari).
+            {Check::HomeToComplete, PQ},
+            {Check::HomeAddressDiffers, PQ},
+            {Check::BoardingDocumentMissing, Q},
+            {Check::BoardingDocumentRequired, Q},
+            {Check::DeliveryNeverValid, Q},
             {Check::DwellTimesUndefined, Q},          // chi viaggia (tipi dei gruppi)
             {Check::MaxRideUndefined, Q},             // regole dei regolamenti per tipo di servizio e di gruppo
             {Check::AssistantNotRequested, Q},        // esigenze dei passeggeri
