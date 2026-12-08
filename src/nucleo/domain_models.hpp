@@ -2470,6 +2470,53 @@ struct RemovedPersonCardVersions {
     Source src;
 };
 
+// --- Il legame persona -> scheda servizio (K-034, schede_persona.json versione 4) -------------------------------------------------
+// Per ogni scheda persona (SP), la storia dei legami con la scheda su cui la persona viaggia: la scheda del committente (il suo ID, mai il
+// Nr) o una scheda della ditta (il suo codice SD), il passaggio dove sale e quello dove scende (luogo e volta) e la versione su cui una
+// persona ha confermato. Come i punti del K-027: una voce dal giorno D chiude quella di prima al giorno D-1, le voci da D in poi restano
+// scritte, sostituite, i giorni prima di D non cambiano mai; in un'altra versione e' lo stesso passaggio solo se il luogo c'e' lo stesso
+// numero di volte, mai riagganciato. Tutto comune (solo codici, giorni, date, riferimenti). K-Zero propone, una persona conferma.
+struct LinkPassage {
+    Code place;
+    int occurrence = 1;      // la volta (da 1; 0 solo in un file scritto a mano: K-CTR-214 variante 15)
+};
+struct PersonLinkRule {
+    std::optional<Weekdays> days;   // i giorni della settimana (nessuno = tutti i giorni della scheda persona)
+    std::string card_id;            // l'ID della scheda del committente o il codice della scheda della ditta (schede[].id)
+    int version = 1;                // la versione della scheda su cui si e' confermato
+    LinkPassage board, alight;      // sale, scende
+    Source src;
+};
+enum class LinkOrigin { Proposal, Manual };   // proposta confermata, scritta a mano
+// Il segno di una voce sostituita, tolta o accorciata: data e riferimento (in un file scritto a mano possono mancare: K-CTR-214 variante 15).
+struct LinkMark {
+    std::optional<Day> date;
+    std::string reference;
+    Code user;   // tolta e accorciata (vuoto per la sostituita)
+};
+struct LinkShortening {
+    std::optional<Day> previous_to;   // la fine di prima (nessuna: la voce non aveva fine)
+    LinkMark mark;
+};
+struct PersonLinkEntry {
+    Day from = 0;
+    std::optional<Day> to;                  // --fino-al: l'ultimo giorno (nessuno: fino alla voce dopo)
+    LinkOrigin origin = LinkOrigin::Manual;
+    ManualMark mark;                        // riferimento e data scritta dall'utente di K-Zero
+    Code user;
+    std::vector<PersonLinkRule> rules;      // vuoto = da quel giorno nessun legame
+    std::optional<LinkMark> replaced;       // sostituita da una voce nuova con un dal uguale o prima: non conta piu'
+    std::optional<LinkMark> removed;        // tolta (scritta per errore, --togli): non conta piu'; non si ripristina
+    std::vector<LinkShortening> shortened;  // gli accorciamenti (--fino-al), in ordine
+    Source src;
+    bool counts() const { return !replaced && !removed; }
+};
+struct PersonLinks {
+    Code card;                              // la scheda persona (SP-000001)
+    std::vector<PersonLinkEntry> history;   // nell'ordine dei dal (le sostituite e le tolte comprese)
+    Source src;
+};
+
 // --- Stradario di un'azienda (K-027) -------------------------------------------------------------------------------------------
 // Per ogni via (comune, frazione, numeri civici) il punto di raccolta degli utenti che abitano li': per tutti, per un grado di scuola o
 // per una scuola. Una delle fonti della proposta dei punti. Dati comuni.
@@ -2595,6 +2642,8 @@ struct Package {
     std::vector<AddressWritten> addresses_written;
     std::vector<AddressSeen> addresses_seen;
     std::vector<RemovedPersonCardVersions> removed_person_cards;
+    // K-034 (schede_persona.json versione 4): i legami delle schede persona con le schede servizio.
+    std::vector<PersonLinks> person_links;
 };
 
 // --- Regole del mestiere sulle corse --------------------------------------------------------

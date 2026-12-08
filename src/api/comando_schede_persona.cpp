@@ -161,6 +161,7 @@ struct Stato {
     std::vector<kzero::PersonPoint> punti;
     std::vector<kzero::AddressWritten> scritti;
     std::vector<kzero::AddressSeen> visti;
+    std::vector<kzero::PersonLinks> legami;   // K-034
     std::optional<JsonDati> luoghi;   // luoghi.json cambiato (una casa o un luogo nuovo, un indirizzo corretto)
 };
 
@@ -180,6 +181,7 @@ Stato stato_di(const kzero::Package& p) {
     s.punti = p.person_points;
     s.scritti = p.addresses_written;
     s.visti = p.addresses_seen;
+    s.legami = p.person_links;
     return s;
 }
 
@@ -199,6 +201,50 @@ JsonDati accorciamenti_json(const std::vector<kzero::Shortening>& v) {
     for (const kzero::Shortening& s : v) {
         JsonDati y = {{"al_prima", kzero::text_from_day(s.previous_to)}};
         y.update(segno_json(s.mark, s.user));
+        a.push_back(y);
+    }
+    return a;
+}
+
+// K-034: la storia dei legami di una scheda persona.
+JsonDati segno_legame_json(const kzero::LinkMark& m) {
+    JsonDati j = JsonDati::object();
+    if (m.date) j["data"] = kzero::text_from_day(*m.date);
+    if (!m.reference.empty()) j["riferimento"] = m.reference;
+    if (!m.user.empty()) j["utente"] = m.user;
+    return j;
+}
+JsonDati passaggio_json(const kzero::LinkPassage& x) { return {{"luogo", x.place}, {"volta", x.occurrence}}; }
+JsonDati legami_json(const std::vector<kzero::PersonLinkEntry>& storia) {
+    JsonDati a = JsonDati::array();
+    for (const kzero::PersonLinkEntry& e : storia) {
+        JsonDati y = {{"dal", kzero::text_from_day(e.from)}};
+        if (e.to) y["al"] = kzero::text_from_day(*e.to);
+        y["origine"] = e.origin == kzero::LinkOrigin::Proposal ? "proposta" : "a_mano";
+        JsonDati r = JsonDati::array();
+        for (const kzero::PersonLinkRule& x : e.rules) {
+            JsonDati z = JsonDati::object();
+            if (x.days) z["giorni"] = giorni_json(*x.days);
+            z["scheda_servizio"] = x.card_id;
+            z["versione"] = x.version;
+            z["sale"] = passaggio_json(x.board);
+            z["scende"] = passaggio_json(x.alight);
+            r.push_back(z);
+        }
+        y["regole"] = r;
+        if (e.replaced) y["sostituita"] = segno_legame_json(*e.replaced);
+        if (e.removed) y["tolta"] = segno_legame_json(*e.removed);
+        if (!e.shortened.empty()) {
+            JsonDati s = JsonDati::array();
+            for (const kzero::LinkShortening& x : e.shortened) {
+                JsonDati z = JsonDati::object();
+                if (x.previous_to) z["al_prima"] = kzero::text_from_day(*x.previous_to);
+                z.update(segno_legame_json(x.mark));
+                s.push_back(z);
+            }
+            y["accorciamenti"] = s;
+        }
+        y.update(segno_json(e.mark, e.user));
         a.push_back(y);
     }
     return a;
@@ -265,7 +311,7 @@ JsonDati contenuto_json(const kzero::PersonCardContent& k) {
 }
 
 JsonDati documento_persone(const Stato& st) {
-    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 3}, {"persone_ultimo_numero", st.persone_ultimo},
+    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 4}, {"persone_ultimo_numero", st.persone_ultimo},
                   {"schede_ultimo_numero", st.schede_ultimo}};
     if (st.punti_ultimo > 0) d["punti_ultimo_numero"] = st.punti_ultimo;
     std::vector<const kzero::TransportedPerson*> persone;
@@ -445,6 +491,16 @@ JsonDati documento_persone(const Stato& st) {
             a.push_back(y);
         }
         d["indirizzi_visti"] = a;
+    }
+    // K-034 (versione 4): i legami, in ordine di scheda persona; la storia nell'ordine dei dal (le sostituite e le tolte comprese).
+    if (!st.legami.empty()) {
+        std::vector<const kzero::PersonLinks*> v;
+        for (const kzero::PersonLinks& x : st.legami)
+            if (!x.history.empty()) v.push_back(&x);
+        std::stable_sort(v.begin(), v.end(), [](auto a, auto b) { return a->card < b->card; });
+        JsonDati a = JsonDati::array();
+        for (const kzero::PersonLinks* x : v) a.push_back({{"scheda", x->card}, {"storia", legami_json(x->history)}});
+        if (!a.empty()) d["legami"] = a;
     }
     return d;
 }
