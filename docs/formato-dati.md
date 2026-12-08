@@ -2363,6 +2363,18 @@ gruppo nello stesso giorno e verso (persone unite) sono "da decidere" (K-CTR-237
 sua fine e non prima del suo primo giorno: per toglierlo tutto `--togli`), resta scritto l'accorciamento, i giorni prima non cambiano; per un
 documento nuovo si accorcia e se ne scrive uno nuovo dal giorno dopo.
 
+**Il luogo privato del punto tolto** (K-034, punto 0, difetto E1). Un luogo privato porta a porta e' legato solo finche' e' la casa o il
+punto di una persona: dopo `--togli` il suo indirizzo si vedrebbe con i soli dati personali. Per questo `--togli` guarda il luogo privato del
+punto, cercando il suo codice in **tutti** i file del pacchetto (ogni valore uguale al codice, voci sostituite o accorciate comprese: case,
+punti, consegne, sospensioni, punti degli utenti, passeggeri e fermate dei servizi, schede, codici esterni, legami):
+- **nessuno lo usa piu'**: il luogo se ne va con il punto, da `luoghi.json` e con il suo indirizzo dalla cassaforte; l'uscita lo dice
+  (`luogo.tolto`, [scheda_persona versione 4](schema/scheda_persona.v4.schema.json));
+- **qualcuno lo usa** e il luogo resta legato grazie a un altro dato (la casa o il punto di un'altra persona, o il porta a porta sensibile):
+  il luogo resta;
+- **qualcuno lo usa** e il luogo resterebbe senza legame (es. una consegna o la riga di un servizio): il comando rifiuta (K-ERR-073) e dice
+  chi lo usa ancora; niente cambia. Prima si cambia o si toglie chi lo usa, poi si toglie il punto.
+Un luogo pubblico non si tocca mai.
+
 **Il documento della famiglia** (dato particolare; chi l'ha autorizzato: personale, legato):
 - per **scendere** fuori casa serve **sempre** (K-ERR-073 senza): e' chi lascia la persona fuori casa che deve poterlo mostrare;
 - per **salire** fuori casa lo dice il regolamento del contratto della scheda, `salita_fuori_casa` (regolamenti.json versione 6): `obbligatorio`

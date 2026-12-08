@@ -559,6 +559,94 @@ std::vector<std::string> luogo_nuovo(Stato& st, const Lettura& vecchia, const kz
     return campi;
 }
 
+// K-034, punto 0 (difetto E1 trovato dall'arbitro): chi usa ancora un luogo. Ogni valore di testo uguale al codice, in ogni file del pacchetto
+// (con i valori della cassaforte gia' uniti: chi scrive le schede persona ha tutti e due i permessi), voci sostituite, accorciate e storie
+// comprese; non conta solo il luogo stesso in luoghi.json. Si cercano i valori, non i campi: un riferimento in un file o in un campo nuovo
+// conta da solo, senza un elenco da tenere aggiornato.
+struct UsoDelLuogo {
+    std::string file;
+    std::string percorso;   // il puntatore JSON del valore
+    std::string elemento;   // il codice (o l'ID, la scheda, la persona) dell'elemento piu' vicino che lo contiene, se c'e'
+};
+
+std::vector<UsoDelLuogo> usi_del_luogo(const Lettura& l, const kzero::Code& luogo) {
+    std::vector<UsoDelLuogo> usi;
+    for (const auto& [file, doc] : l.documenti) {
+        const std::function<void(const JsonDati&, const std::string&, const std::string&)> cerca = [&](const JsonDati& x, const std::string& p,
+                                                                                                        const std::string& elemento) {
+            if (x.is_string()) {
+                if (x.get<std::string>() == luogo) usi.push_back({file, p.empty() ? "/" : p, elemento});
+                return;
+            }
+            if (x.is_object()) {
+                std::string e = elemento;
+                for (const char* chiave : {"codice", "id", "scheda", "persona"})
+                    if (x.contains(chiave) && x.at(chiave).is_string()) {
+                        e = x.at(chiave).get<std::string>();
+                        break;
+                    }
+                for (const auto& [k, v] : x.items()) cerca(v, p + "/" + k, e);
+            } else if (x.is_array()) {
+                for (std::size_t i = 0; i < x.size(); ++i) cerca(x[i], p + "/" + std::to_string(i), elemento);
+            }
+        };
+        if (file == "luoghi.json" && doc.is_object()) {   // il luogo stesso non lo usa
+            for (const auto& [k, v] : doc.items()) {
+                if (!v.is_array()) {
+                    cerca(v, "/" + k, "");
+                    continue;
+                }
+                for (std::size_t i = 0; i < v.size(); ++i) {
+                    const JsonDati& y = v[i];
+                    if (y.is_object() && y.contains("codice") && y.at("codice").is_string() && y.at("codice").get<std::string>() == luogo) continue;
+                    cerca(y, "/" + k + "/" + std::to_string(i), "");
+                }
+            }
+            continue;
+        }
+        cerca(doc, "", "");
+    }
+    return usi;
+}
+
+// Dopo il togli di un punto: il luogo privato porta a porta del punto se ne va se nessuno lo usa piu' (il suo indirizzo con lui). Se lo usa
+// ancora qualcuno resta, ma solo se resta legato per un altro dato (la casa o il punto di un'altra persona, il porta a porta sensibile...):
+// se no il suo indirizzo si vedrebbe con i soli dati personali, e il togli si rifiuta dicendo chi lo usa. Restituisce vero se il luogo e'
+// tolto, falso se resta (legato); un luogo pubblico non si guarda (restituisce nullopt).
+std::optional<bool> luogo_del_punto_tolto(Stato& st, const Lettura& vecchia, const kzero::Code& luogo, const kzero::Code& punto) {
+    const kzero::Index idx_vecchio(vecchia.pacchetto);
+    const kzero::Place* x = idx_vecchio.place(luogo);
+    if (!x || x->type != kzero::PlaceType::DoorToDoor) return std::nullopt;
+    const auto in_documento = vecchia.documenti.find("luoghi.json");
+    if (in_documento == vecchia.documenti.end() || !in_documento->second.contains("luoghi_privati")) return std::nullopt;
+    bool privato = false;
+    for (const JsonDati& y : in_documento->second.at("luoghi_privati"))
+        privato = privato || (y.contains("codice") && y.at("codice") == luogo);
+    if (!privato) return std::nullopt;
+    const Lettura prova = pacchetto_nuovo(vecchia, st);
+    const std::vector<UsoDelLuogo> usi = usi_del_luogo(prova, luogo);
+    if (usi.empty()) {
+        JsonDati& privati = luoghi_di(st, vecchia)["luoghi_privati"];
+        for (std::size_t i = 0; i < privati.size(); ++i)
+            if (privati[i].contains("codice") && privati[i].at("codice") == luogo) {
+                privati.erase(i);
+                break;
+            }
+        return true;
+    }
+    const kzero::Index idx(prova.pacchetto);
+    if (LegameSensibile(&idx).casa(luogo)) return false;
+    std::string chi;
+    const std::size_t mostrati = std::min<std::size_t>(usi.size(), 5);
+    for (std::size_t i = 0; i < mostrati; ++i)
+        chi += (i ? "; " : "") + usi[i].file + " " + usi[i].percorso + (usi[i].elemento.empty() ? "" : " (in " + usi[i].elemento + ")");
+    if (usi.size() > mostrati) chi += "; e altri " + std::to_string(usi.size() - mostrati);
+    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso,
+                      "Il luogo privato " + luogo + " del punto " + punto + " e' usato ancora da: " + chi + ". Senza il punto non sarebbe piu' legato, e il "
+                      "suo indirizzo si vedrebbe con i soli dati personali: prima si cambia o si toglie chi lo usa (o si scrive un punto o una casa "
+                      "di una persona in quel luogo), poi si toglie il punto. Niente e' cambiato.");
+}
+
 // --- Il pacchetto, il profilo, il contratto -----------------------------------------------------------------------------------
 
 void pacchetto_pronto(const Lettura& l, const std::string& cartella, const std::string& utente) {
@@ -1111,7 +1199,8 @@ struct Uscita {
     int case_sostituite = 0;                   // le voci con un dal uguale o dopo, sostituite
     kzero::Code luogo;                         // la casa corretta, la casa nuova o il luogo nuovo di un punto (vuoto: nessuno)
     bool luogo_nuovo = false;                  // un luogo privato porta a porta nuovo in luoghi.json
-    std::vector<std::string> campi;            // i campi dell'indirizzo scritti (solo i nomi)
+    bool luogo_tolto = false;                  // K-034 (E1): il luogo privato del punto tolto tolto anche da luoghi.json (falso: resta, legato)
+    std::vector<std::string> campi;           // i campi dell'indirizzo scritti (solo i nomi)
     std::vector<kzero::Code> case_viste;       // kzero indirizzo-visto: le case segnate (o tolte)
     std::optional<kzero::PersonPoint> punto;   // il punto scritto, completato, tolto o accorciato
     std::optional<kzero::Day> al_prima;        // accorciamento: la fine di prima
@@ -2197,7 +2286,14 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                                                                    kzero::text_from_day(legate.front()->range.from) + " --togli, con \"verso: ritorno\"). "
                                                                    "Niente e' cambiato.");
                 u.punto = pt;
+                const kzero::Code luogo = pt.place;
                 st.punti.erase(it);
+                // K-034, punto 0 (E1): il luogo privato del punto se ne va se nessuno lo usa piu', resta se e' ancora legato, se no rifiuto.
+                if (const std::optional<bool> tolto = luogo_del_punto_tolto(st, vecchia, luogo, par.punto)) {
+                    u.luogo = luogo;
+                    u.luogo_tolto = *tolto;
+                    u.toccati.insert(luogo);
+                }
                 c.nota = "punto tolto: " + par.punto;
                 break;
             }
@@ -2364,7 +2460,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         case_dal = kzero::person_home_spans(p, u.persona, {u.casa->from, fine_delle_case(p, u.persona, u.casa->from)});
         if (u.casa->home) con_la_stessa = stessa_casa(p, u.persona, *u.casa->home, u.casa->from);
     }
-    const kzero::Place* luogo_scritto = u.luogo.empty() ? nullptr : idx.place(u.luogo);
+    const kzero::Place* luogo_scritto = u.luogo.empty() || u.azione == Azione::PuntoTolto ? nullptr : idx.place(u.luogo);
     std::optional<kzero::PointUse> uso;
     if (u.punto) uso = kzero::person_point_use(p, idx, *u.punto);
     const bool accorciato_visto = u.al_prima && (u.azione == Azione::PuntoAccorciato || v.particolari);
@@ -2462,9 +2558,10 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         j["luogo"] = u.luogo.empty() ? Json(nullptr)
                                      : Json{{"codice", u.luogo},
                                             {"nuovo", u.luogo_nuovo},
+                                            {"tolto", u.luogo_tolto},
                                             {"campi_scritti", u.campi},
                                             {"indirizzo", nomi && luogo_scritto ? indirizzo_json(*luogo_scritto) : Json(nullptr)}};
-        j["indirizzo_riservato"] = !u.luogo.empty() && !nomi;
+        j["indirizzo_riservato"] = !u.luogo.empty() && u.azione != Azione::PuntoTolto && !nomi;
         j["indirizzo_visto"] = u.azione == Azione::IndirizzoVisto || u.azione == Azione::IndirizzoVistoTolto
                                    ? Json{{"scheda", u.scheda}, {"versione", u.versione}, {"case", u.case_viste}}
                                    : Json(nullptr);
@@ -2647,7 +2744,13 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
             switch (u.azione) {
                 case Azione::Punto: t += "Punto fuori casa " + pt.code + " " + descrizione + ".\n"; break;
                 case Azione::PuntoCompletato: t += "Punto fuori casa " + pt.code + ": documento scritto (" + descrizione + ").\n"; break;
-                case Azione::PuntoTolto: t += "Punto fuori casa " + pt.code + " tolto (il codice non si da' piu'): era " + descrizione + ".\n"; break;
+                case Azione::PuntoTolto:
+                    t += "Punto fuori casa " + pt.code + " tolto (il codice non si da' piu'): era " + descrizione + ".\n";
+                    if (!u.luogo.empty())
+                        t += u.luogo_tolto ? "Tolto anche il luogo privato " + u.luogo + " da luoghi.json, con il suo indirizzo: nessun altro dato lo usava.\n"
+                                           : "Il luogo privato " + u.luogo + " resta in luoghi.json: lo usano altri dati, e resta legato (l'indirizzo si vede "
+                                             "solo con i dati personali e particolari insieme).\n";
+                    break;
                 default:
                     t += "Punto fuori casa " + pt.code + " accorciato: vale fino al " + kzero::text_from_day(pt.range.to) + " (prima fino al " +
                          kzero::text_from_day(*u.al_prima) + "); i giorni prima non cambiano. Ora: " + descrizione + ".\n";

@@ -1065,7 +1065,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_persone() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, livello completo, per scrivere)."}};
-    const Schema uscita{"scheda_persona", 3};
+    const Schema uscita{"scheda_persona", 4};
     const auto testo = [](const char* nome, bool obbligatorio, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
         DefinizioneParametro x;
         x.nome = nome;
@@ -1518,7 +1518,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"ore", 1},           {"ore", 2},
         {"posti_liberi", 1},  {"confronto_schede", 1},   // K-029: l'origine della scheda e il Nr vuoto per le schede della ditta
         {"scheda_persona", 1}, {"elenco_schede_persona", 1},    // K-032: finestre, calendario e deroghe
-        {"scheda_persona", 2}, {"elenco_schede_persona", 2}};   // K-033: casa e punti della persona
+        {"scheda_persona", 2}, {"elenco_schede_persona", 2},    // K-033: casa e punti della persona
+        {"scheda_persona", 3}};                                 // K-034, punto 0: il luogo privato del punto tolto
     return s;
 }
 

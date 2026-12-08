@@ -874,3 +874,9 @@ Formato: data - decisione - perche'.
 - 2026-12-07 - K-033 - **Codici e schemi**: K-CTR-230 ... 237, K-CTR-214 varianti 11-14; K-ERR-072 (casa e indirizzo) e 073 (punto); K-ERR-069
   anche per `--fino-al`. Dati `luoghi` 3, `regolamenti` 6, `schede_persona` 3; uscite `scheda_persona` 3, `elenco_schede_persona` 3 (le
   versioni di prima si leggono ancora). Limite noto rinviato (P13): l'adulto alla discesa.
+- 2026-12-08 - K-034 - **Il luogo privato del punto tolto** (punto 0, difetto E1 trovato dall'arbitro): `kzero punto-persona --punto PU
+  --togli` toglie anche il luogo privato porta a porta del punto se nel pacchetto nessun dato usa piu' il suo codice (cercato in tutti i file,
+  ogni valore uguale al codice, voci sostituite o accorciate comprese: cosi' contano da soli anche i dati dei mandati dopo); se qualcuno lo
+  usa il luogo resta solo se resta legato grazie a un altro dato (`LegameSensibile` sul pacchetto dopo il togli); se resterebbe senza legame
+  il comando rifiuta (K-ERR-073) e dice chi lo usa (al massimo cinque, poi quanti altri): niente cambia. Un luogo pubblico non si tocca mai.
+  Uscita `scheda_persona` 4 (`luogo.tolto`). Perche': il luogo senza legame mostrerebbe l'indirizzo a chi ha i soli dati personali.
