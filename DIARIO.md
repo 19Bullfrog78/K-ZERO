@@ -1321,7 +1321,53 @@
   un legame strutturato, che in C++17 non si puo' (gcc lo lasciava passare): corretto con nomi veri, niente cambia nel risultato.
   Sanitizer e fuzzing: nel controllo GitHub della proposta. Le domande e le proposte per i punti 1-3 sono nel file
   K-034-domande-per-l-arbitro.md (consegnato al supervisore): nessun codice dei punti 1-3 prima delle risposte.
+- 2026-12-09 - K-034 punti 1 e 2 (programma, stessa proposta "K-034: legame persona e scheda servizio"). Dopo le risposte dell'arbitro (D1: il
+  punto 3 va al K-035; D2; D3 = A; D4; D5 a-d; cambi 1-11; P16). **D2**: K-CTR-214 variante 13 anche per l'eccezione del ritorno legata a un
+  punto dell'andata o a un punto di un'altra persona (src/nucleo/case_persona.cpp). **Dati**: `schede_persona` 4 (`legami`: per ogni scheda
+  persona la storia delle voci, ognuna con `dal`, `al`, l'origine, le regole o `nessuno`, e `sostituita`, `tolta`, gli accorciamenti; ogni
+  regola dice la scheda servizio, la versione confermata, dove sale e dove scende con luogo e volta, i giorni della settimana). **Nucleo**
+  (src/nucleo/legami_persona.*): il legame del giorno (nell'ordine: la scheda nel registro; dello stesso committente e della stessa azienda,
+  ogni giorno; la versione; sostituita o fuori dai conti prima di "non gira", come i punti del K-027; i passaggi; la casa, il punto e il luogo
+  della persona; il trasbordo autorizzato, anche a voce), la proposta (sulla versione in vigore il `--dal` e sui suoi giorni della settimana,
+  nessun candidato escluso, la riga pronta solo con un candidato solo) e gli avvisi nuovi K-CTR-238 ... 244 (legame che non vale, passaggi
+  cambiati, legame mancante solo nei giorni senza nessuna regola, da completare al trasbordo, accompagnatore mancante, forse la stessa casa con
+  due codici, due legami della stessa persona), con K-CTR-214 variante 15 (cause a-l, ognuna con la sua prova). Nei giorni da decidere il
+  legame valido conta (lato prudente) e tacciono K-CTR-240 e le varianti di giorno di K-CTR-238; nei giorni con K-CTR-230, 237 o 213 non c'e'
+  K-CTR-240 (ne' K-CTR-238 varianti 4 e 5). **Comandi**: `kzero proponi-legami` (legge soltanto), `kzero conferma-legami`, `kzero lega-persona`
+  (`--togli` segna la voce "tolta", che resta scritta e non si ripristina; `--fino-al` accorcia soltanto e lo scrive), `kzero legami-persona`
+  (legge soltanto: la storia, anche le voci tolte e sostituite, e i giorni); errore nuovo K-ERR-074. `kzero togli-scheda-persona --tutte` porta
+  via anche i legami della scheda persona e lo dice. **Confronto e posti** (D5): una persona legata con un legame valido conta come chi ha il
+  punto, una volta per persona, in un elenco suo (`persone_legate`), mai tra gli utenti dell'elenco; con l'elenco e nessun suo utente sulla
+  scheda il conto e' completo ("nessun utente dell'elenco", `nessun_utente_elenco`); senza l'elenco quel giorno "almeno N (manca l'elenco del
+  committente)", nel JSON `null` con `elenco_mancante`, e niente confronto; il numero piu' prudente resta il massimo. Uscite nuove
+  `proposte_legami` 1 e `legami_persona` 1, `posti_liberi` 3 e `confronto_schede` 3 (le 2 tra quelle non piu' prodotte); `scheda_persona` resta
+  alla 4 del punto 0. **Chi vede cosa**: il legame e' un dato comune (confronto e posti uguali per ogni utente); i luoghi privati porta a porta
+  usati da un legame sono legati per sempre (`LegameSensibile`, cambio 10), anche nelle voci tolte o sostituite, e `kzero punto-persona
+  --togli` di un punto usato da un legame e' accettato (il luogo resta, legato); K-CTR-242 e' particolare (si conta soltanto). Il rischio che
+  resta (D4) e' in docs/sicurezza.md. **Rinviato al K-035** (D1): orari del legame, "visto" e finestre sull'ora della scheda servizio; per
+  questo niente K-CTR-214 variante 16 e niente K-ERR-075. **Prove**: pacchetto con dati inventati tests/esempi/k034-legami (le schede del
+  committente sopra il pacchetto del K-029, una scheda di un'altra ditta, le modifiche per i passaggi cambiati), tests/legami_prove.hpp, 30
+  prove in tests/test_legami.cpp, `Unione.LegamiNellaCassaforte` in tests/test_unione.cpp, le due cause di D2 in tests/test_casa_punto.cpp, 26
+  prove sul programma `legami_*` (tests/programma/prepara_k034.cmake: "base", senza legami, e "legato"), le righe dei legami nel bersaglio di
+  fuzzing `persone-campi` e il seme di `schede_persona` 4. **Prove di prima cambiate** (P16), tutte per cambi voluti:
+  `schede24_controlla_personali` e `persone_controlla_solo_personali` (K-CTR-242 tra i controlli non verificati con i soli dati personali),
+  `punti_confronta` ("con il punto o legate" nella riga dei conti), `Controlli.catalogo_coperto` (244 controlli). **Sabotaggi**, ognuno
+  ricompilato e provato da solo: 65, tutti presi, ognuno da almeno una prova (l'elenco con le prove e' nel resoconto per l'arbitro): le cause
+  a-l di K-CTR-214 variante 15, D2, D3, D5 a-d, i cambi 1-11 e quelli minimi del mandato per i punti 1 e 2. Al primo giro tre non erano presi
+  (due legami uguali della stessa persona tenuti tutti e due nel nucleo; la persona contata due volte sullo stesso tratto; i punti degli utenti
+  dell'elenco non guardati da K-CTR-243) e uno non si compilava: prove nuove `UnaCorsaSolaConDueSchedePersonaUguali`,
+  `DueLegamiDiversiSullaStessaScheda`, `ForseLaStessaCasaNoColPuntoDiUnUtenteDellElenco`, e in `DaCompletareAlTrasbordo` l'asilo con il blocco
+  trasbordo. **Verifiche**: compilato senza avvisi (gcc, avvisi come errori); fuzzing in locale, `persone-campi`,
+  `pacchetto-schede_persona.json` e `pacchetto-luoghi.json` 300 secondi ciascuno: nessun guasto; i quattro controlli GitHub verdi su 1747ebf
+  (gli stessi sorgenti del programma).
 ## Bug e limiti noti
+- (K-034) Un alunno dell'elenco del committente che e' anche la persona di una scheda persona legata si conta due volte nei posti e nel
+  confronto (come utente dell'elenco e come persona legata), finche' un mandato non dira' come riconoscere la stessa persona tra l'elenco e
+  le schede persona: il programma non la indovina mai.
+- (K-034) Coincidenze: sulla scheda B (dopo il trasbordo) la persona legata alla scheda A non conta nei posti "secondo i punti" finche' non
+  c'e' il legame A -> B (resta il conto della scheda), e sulla scheda B l'avviso K-CTR-182 resta al punto di trasbordo.
+- (K-034) Il numero dei disabili scritto sulla scheda del committente (K-024) non si confronta con le persone legate: il confronto e i posti
+  usano le salite e le discese della scheda (St. Car. e St. Scar.), finche' un mandato non chiedera' quel confronto.
 - (K-033 punto 0) Le eccezioni alla consegna gia' scritte per un luogo dove la persona non scende (all'andata "a casa", al ritorno il centro)
   dopo la correzione non valgono piu' (la consegna e' a un responsabile): dal K-033 lo dice l'avviso K-CTR-236 (variante 0), e
   `kzero consegna-persona` le accetta ancora (la regola del luogo e' nell'avviso, non nel comando).
@@ -1333,7 +1379,8 @@
   solo la persona e la fine: due eccezioni della stessa persona che finiscono lo stesso giorno danno due righe uguali.
 - (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo
   periodo (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una
-  sospensione (es. la chiusura del centro) non le toglie; dal K-032 c'e' il calendario (riga sotto); dal K-034 il legame con le schede servizio, gli orari del legame con un mandato dopo.
+  sospensione (es. la chiusura del centro) non le toglie; dal K-032 c'e' il calendario (riga sotto); dal K-034 il legame con le schede
+  servizio, gli orari del legame con il K-035.
   K-CTR-208 resta su ogni viaggio della nostra ditta finche' l'orario non e' confermato o cambiato (e' voluto: l'orario del committente e'
   provvisorio). K-CTR-206 dice "finisce prima del periodo" anche per una scheda che finisce a giugno in un pacchetto che arriva ad agosto.
   Le colonne senza titolo del file vero (accanto a "Via") non si leggono: se tengono il numero civico, l'indirizzo letto resta senza (da
