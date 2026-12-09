@@ -1357,9 +1357,9 @@
   (due legami uguali della stessa persona tenuti tutti e due nel nucleo; la persona contata due volte sullo stesso tratto; i punti degli utenti
   dell'elenco non guardati da K-CTR-243) e uno non si compilava: prove nuove `UnaCorsaSolaConDueSchedePersonaUguali`,
   `DueLegamiDiversiSullaStessaScheda`, `ForseLaStessaCasaNoColPuntoDiUnUtenteDellElenco`, e in `DaCompletareAlTrasbordo` l'asilo con il blocco
-  trasbordo. **Verifiche**: compilato senza avvisi (gcc, avvisi come errori); fuzzing in locale, `persone-campi`,
-  `pacchetto-schede_persona.json` e `pacchetto-luoghi.json` 300 secondi ciascuno: nessun guasto; i quattro controlli GitHub verdi su 1747ebf
-  (gli stessi sorgenti del programma).
+  trasbordo. **Verifiche**: compilato senza avvisi (gcc, avvisi come errori); 1698 prove su 1698 verdi, anche le 260 sugli schemi; fuzzing in
+  locale, `persone-campi`, `pacchetto-schede_persona.json` e `pacchetto-luoghi.json` 300 secondi ciascuno: nessun guasto; i quattro controlli
+  GitHub verdi su 1747ebf (gli stessi sorgenti del programma).
 ## Bug e limiti noti
 - (K-034) Un alunno dell'elenco del committente che e' anche la persona di una scheda persona legata si conta due volte nei posti e nel
   confronto (come utente dell'elenco e come persona legata), finche' un mandato non dira' come riconoscere la stessa persona tra l'elenco e
