@@ -4173,7 +4173,10 @@ accesso::LetturaPerComando lettura_dei_legami(const DefinizioneComando& comando,
 }  // namespace
 
 Risultato esegui_proponi_legami(const DefinizioneComando& comando, const Parametri& par) {
-    accesso::LetturaPerComando lc = lettura_dei_legami(comando, par, "proposta dei legami delle schede persona");
+    return proponi_legami_su(comando, par, lettura_dei_legami(comando, par, "proposta dei legami delle schede persona"));
+}
+
+Risultato proponi_legami_su(const DefinizioneComando& comando, const Parametri& par, accesso::LetturaPerComando lc) {
     const kzero::Package& p = lc.lettura.pacchetto;
     const kzero::Index idx(p);
     scheda_persona_cercata(p, par);
@@ -4265,7 +4268,9 @@ Risultato esegui_proponi_legami(const DefinizioneComando& comando, const Paramet
                 t += blocco_testo(g.block) + ".\n";
                 continue;
             }
-            t += "sale a " + (g.home_is_home ? "casa " : std::string()) + g.home_place + ", al centro " + g.center_place +
+            const std::string lato_casa = (g.home_is_home ? "casa " : std::string()) + g.home_place;
+            t += (x.version->content.direction == kzero::Direction::Return ? "sale a " + g.center_place + ", scende a " + lato_casa
+                                                                           : "sale a " + lato_casa + ", scende a " + g.center_place) +
                  (g.person_time ? ", orario della persona " + kzero::text_from_minutes(*g.person_time) : std::string(", senza orario della persona")) +
                  ".\n";
             if (g.candidates.empty()) {
@@ -4379,7 +4384,10 @@ std::string segno_legame_testo(const kzero::LinkMark& m) {
 }  // namespace
 
 Risultato esegui_legami_persona(const DefinizioneComando& comando, const Parametri& par) {
-    accesso::LetturaPerComando lc = lettura_dei_legami(comando, par, "legami delle schede persona");
+    return legami_persona_su(comando, par, lettura_dei_legami(comando, par, "legami delle schede persona"));
+}
+
+Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& par, accesso::LetturaPerComando lc) {
     const kzero::Package& p = lc.lettura.pacchetto;
     const kzero::Index idx(p);
     scheda_persona_cercata(p, par);

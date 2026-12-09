@@ -733,7 +733,10 @@ Risultato esegui_non_frequenta(const DefinizioneComando& c, const Parametri& p) 
 }
 
 Risultato esegui_confronta_schede(const DefinizioneComando& comando, const Parametri& par) {
-    accesso::LetturaPerComando lc = leggi_senza_errori(par, comando.nome, "confronto dei punti con le schede");
+    return confronta_schede_su(comando, par, leggi_senza_errori(par, comando.nome, "confronto dei punti con le schede"));
+}
+
+Risultato confronta_schede_su(const DefinizioneComando& comando, const Parametri& par, accesso::LetturaPerComando lc) {
     const kzero::Package& p = lc.lettura.pacchetto;
     const kzero::Index idx(p);
     if (!par.scheda.empty() && !std::any_of(p.service_cards.begin(), p.service_cards.end(),

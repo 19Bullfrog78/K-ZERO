@@ -78,6 +78,11 @@ Risultato esegui_scheda_persona(const DefinizioneComando& c, const Parametri& p)
 Risultato esegui_schede_persona(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_proponi_legami(const DefinizioneComando& c, const Parametri& p);   // K-034
 Risultato esegui_legami_persona(const DefinizioneComando& c, const Parametri& p);    // K-034
+// K-034: i comandi che leggono soltanto, su una lettura gia' fatta (anche in memoria, per le prove).
+Risultato proponi_legami_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
+Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
+Risultato posti_liberi_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
+Risultato confronta_schede_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 // K-031: gli stessi calcoli su un pacchetto gia' letto (le prove interne: un pacchetto in memoria, senza cassaforte). file_xlsx: i byte del
 // file del committente; righe: i valori dell'ingresso standard.
 struct SchedePersonaLette {

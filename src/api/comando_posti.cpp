@@ -434,7 +434,10 @@ std::vector<kzero::Problem> problemi_del_resoconto(const kzero::Package& p, cons
 }  // namespace
 
 Risultato esegui_posti_liberi(const DefinizioneComando& comando, const Parametri& par) {
-    accesso::LetturaPerComando lc = leggi_senza_errori(par, comando.nome, "posti liberi per giro");
+    return posti_liberi_su(comando, par, leggi_senza_errori(par, comando.nome, "posti liberi per giro"));
+}
+
+Risultato posti_liberi_su(const DefinizioneComando& comando, const Parametri& par, accesso::LetturaPerComando lc) {
     const kzero::Package& p = lc.lettura.pacchetto;
     const kzero::Index idx(p);
     if (!par.scheda.empty() && !std::any_of(p.service_cards.begin(), p.service_cards.end(),
