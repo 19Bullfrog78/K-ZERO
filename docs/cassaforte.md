@@ -67,7 +67,9 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
   vedono solo con i dati particolari (senza, "riservato"). Dal K-033 anche `kzero casa-persona`, `indirizzo-casa`, `indirizzo-visto` e
   `punto-persona`, con la stessa scrittura e gli stessi permessi: scrivono `schede_persona.json` e, per un luogo nuovo o corretto,
   `luoghi.json` (l'indirizzo nella sezione dei legati); nell'elenco gli indirizzi si vedono solo con tutti e due i permessi, il documento
-  della famiglia solo con i dati particolari.
+  della famiglia solo con i dati particolari. Dal K-034 anche `kzero conferma-legami` e `kzero lega-persona` (i legami con le schede
+  servizio, dati comuni), con la stessa scrittura e gli stessi permessi; `kzero proponi-legami` e `kzero legami-persona` leggono soltanto,
+  uguali per ogni utente.
 - **Utenti**: `kzero aggiungi-utente`, `kzero togli-utente`, `kzero password` (la propria, o una nuova per un altro con
   `--per-utente`); **conservazione**: `kzero conservazione`; **cancellazione**: `kzero cancella`; **vedere**:
   `kzero cassaforte` (utenti, permessi, conteggi) e `kzero registro`.
@@ -142,7 +144,10 @@ Una regola sola, ricavata dalle marcature degli schemi (`x-kzero-classe`, src/ap
   sostituite) sta sempre tra i **legati**, anche senza luoghi sensibili e senza `porta_a_porta_sensibile` (`LegameSensibile`); il
   **documento** di un punto e' particolare e chi l'ha autorizzato, personale dentro un dato particolare, sta tra i legati; la storia delle
   case, i punti (codici, giorni, periodo), le correzioni (i nomi dei campi, mai i valori) e i "visto" sono comuni (una prova,
-  `CaseEPuntiNellaCassaforte`, controlla che nei file normali non resti nessun indirizzo ne' documento);
+  `CaseEPuntiNellaCassaforte`, controlla che nei file normali non resti nessun indirizzo ne' documento); dal K-034 i **legami** con le
+  schede servizio sono comuni e restano nel file normale, ma l'**indirizzo dei luoghi privati porta a porta usati da un legame** (anche
+  nelle voci tolte e sostituite) sta sempre tra i **legati** (`LegameSensibile`, cambio 10 dell'arbitro), anche dopo che il punto e' stato
+  tolto (una prova, `LegamiNellaCassaforte`, con `porta_a_porta_sensibile` acceso e spento);
 - per la stessa ragione **un campo personale dentro un dato particolare** va tra i legati (regola ricavata dagli schemi, K-011
   aggiunta 2): oggi motivo e chi della dichiarazione del modo delle corse (dato particolare). Chi ha solo i particolari
   riceve la dichiarazione senza motivo e chi; chi ha solo i personali non la riceve. Un elemento marcato intero non puo'

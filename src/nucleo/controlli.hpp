@@ -154,6 +154,14 @@ enum class Check {
     BoardingRuleMissing,       // regola della salita fuori casa mancante (K-CTR-235)
     DeliveryNeverValid,        // eccezione alla consegna che non vale mai o finita per un cambio di casa (K-CTR-236, particolare)
     PersonUnionConflict,       // persone unite con case o punti diversi (K-CTR-237)
+    // Il legame persona -> scheda servizio (K-034, legami_persona.hpp).
+    LinkNotValid,              // il legame non vale quel giorno, in un giorno in cui la persona viaggia con noi (K-CTR-238)
+    LinkPassageChanged,        // il passaggio del legame non si riconosce nella versione in vigore: mai riagganciato (K-CTR-239)
+    LinkMissing,               // viaggio della nostra ditta senza legame ("grave": la persona ha diritto; K-CTR-240)
+    LinkToComplete,            // legame fino a un punto di trasbordo: da completare (K-CTR-241)
+    LinkEscortMissing,         // la scheda persona vuole l'accompagnatore, la scheda servizio non l'ha sui suoi tratti (K-CTR-242, particolare)
+    LinkMaybeSameHome,         // forse la stessa casa con due codici (K-CTR-243)
+    LinkTwoLinks,              // due legami validi diversi della stessa persona nello stesso giorno e verso: da decidere (K-CTR-244)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

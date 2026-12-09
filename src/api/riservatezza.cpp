@@ -161,6 +161,17 @@ LegameSensibile::LegameSensibile(const kzero::Index* indice) {
         if (e.home && porta_a_porta.count(*e.home)) case_.insert(*e.home);
     for (const kzero::PersonPoint& pt : p.person_points)
         if (porta_a_porta.count(pt.place)) case_.insert(pt.place);
+    // K-034 (cambio 10 dell'arbitro): un luogo privato porta a porta usato da un legame (tutta la storia: le voci sostituite e tolte comprese,
+    // che non spariscono mai) e' legato come le case e i punti delle persone, per sempre. Cosi' il punto di una persona usato da un legame si
+    // puo' togliere (punto-persona --togli) e il suo luogo resta legato. Solo i luoghi privati: una fermata pubblica resta comune.
+    std::set<kzero::Code> porta_a_porta_privati;
+    for (const kzero::Place& l : p.places)
+        if (l.is_private && l.type == kzero::PlaceType::DoorToDoor) porta_a_porta_privati.insert(l.code);
+    for (const kzero::PersonLinks& l : p.person_links)
+        for (const kzero::PersonLinkEntry& e : l.history)
+            for (const kzero::PersonLinkRule& r : e.rules)
+                for (const kzero::Code& c : {r.board.place, r.alight.place})
+                    if (porta_a_porta_privati.count(c)) case_.insert(c);
 
     if (sensibili.empty() && !(tutto_il_porta_a_porta && !porta_a_porta.empty()) && case_.empty()) return;
     const auto sensibile = [&](const kzero::Code& c) { return sensibili.count(c) > 0; };

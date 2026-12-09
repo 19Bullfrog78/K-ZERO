@@ -1,0 +1,450 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - legami_persona, versione 1",
+  "description": "Uscita di 'kzero legami-persona --formato json' (K-034): per ogni scheda persona (o quella di --scheda, o quelle della --persona) la storia dei legami com'e' scritta (le voci con il dal, l'al di --fino-al, l'origine, le regole, chi le ha sostituite, tolte o accorciate e quando) e, nel periodo chiesto, i periodi per giorno della settimana con lo stesso stato: vale, da completare (trasbordo, K-CTR-241), non vale (il controllo e la variante che lo dicono, e perche') o nessun legame, con la voce che conta, la scheda del servizio, la versione, dove sale e dove scende (con la riga e l'orario della scheda), se il trasbordo e' autorizzato solo a voce, se chi fa il viaggio e' da decidere e se il luogo della persona non si puo' verificare. Legge soltanto. Tutto comune: solo codici, uguale per ogni utente.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "dal",
+    "al",
+    "schede"
+  ],
+  "properties": {
+    "schema": {
+      "const": "legami_persona"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "const": "legami-persona"
+    },
+    "dal": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "al": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "schede": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda_persona",
+          "persona",
+          "storia",
+          "periodi"
+        ],
+        "properties": {
+          "scheda_persona": {
+            "type": "string",
+            "pattern": "^SP-[0-9]{6}$"
+          },
+          "persona": {
+            "type": "string",
+            "pattern": "^PT-[0-9]{6}$"
+          },
+          "storia": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dal",
+                "origine",
+                "regole",
+                "data",
+                "riferimento",
+                "utente"
+              ],
+              "properties": {
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "al": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "origine": {
+                  "enum": [
+                    "a_mano",
+                    "proposta"
+                  ]
+                },
+                "regole": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "scheda_servizio",
+                      "versione",
+                      "sale",
+                      "scende"
+                    ],
+                    "properties": {
+                      "giorni": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "lunedi",
+                            "martedi",
+                            "mercoledi",
+                            "giovedi",
+                            "venerdi",
+                            "sabato",
+                            "domenica"
+                          ]
+                        }
+                      },
+                      "scheda_servizio": {
+                        "type": "string"
+                      },
+                      "versione": {
+                        "type": "integer"
+                      },
+                      "sale": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "luogo",
+                          "volta"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "type": "string"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      "scende": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "luogo",
+                          "volta"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "type": "string"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "sostituita": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [],
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "riferimento": {
+                      "type": "string"
+                    },
+                    "utente": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "tolta": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [],
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "riferimento": {
+                      "type": "string"
+                    },
+                    "utente": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "accorciamenti": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [],
+                    "properties": {
+                      "al_prima": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "data": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "riferimento": {
+                        "type": "string"
+                      },
+                      "utente": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "data": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "riferimento": {
+                  "type": "string"
+                },
+                "utente": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "periodi": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorno",
+                "dal",
+                "al",
+                "giorni",
+                "stato",
+                "voce_dal",
+                "scheda_servizio",
+                "versione",
+                "sale",
+                "scende",
+                "a_voce",
+                "motivo",
+                "chi_da_decidere",
+                "luogo_non_verificabile"
+              ],
+              "properties": {
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                },
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "al": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "giorni": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  }
+                },
+                "stato": {
+                  "enum": [
+                    "vale",
+                    "da_completare",
+                    "non_vale",
+                    "nessun_legame"
+                  ]
+                },
+                "voce_dal": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  ]
+                },
+                "scheda_servizio": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "versione": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  ]
+                },
+                "sale": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "luogo",
+                        "volta",
+                        "riga",
+                        "orario"
+                      ],
+                      "properties": {
+                        "luogo": {
+                          "type": "string"
+                        },
+                        "volta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "riga": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          ]
+                        },
+                        "orario": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{2}:[0-9]{2}$"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "scende": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "luogo",
+                        "volta",
+                        "riga",
+                        "orario"
+                      ],
+                      "properties": {
+                        "luogo": {
+                          "type": "string"
+                        },
+                        "volta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "riga": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          ]
+                        },
+                        "orario": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{2}:[0-9]{2}$"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "a_voce": {
+                  "type": "boolean"
+                },
+                "motivo": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "controllo",
+                        "variante",
+                        "testo"
+                      ],
+                      "properties": {
+                        "controllo": {
+                          "type": "string",
+                          "pattern": "^K-CTR-[0-9]{3}$"
+                        },
+                        "variante": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "testo": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "chi_da_decidere": {
+                  "type": "boolean"
+                },
+                "luogo_non_verificabile": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

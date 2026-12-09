@@ -752,7 +752,7 @@ std::vector<DefinizioneComando> comandi_punti() {
                      "chi sale e chi scende a ogni passaggio (attivi e sospesi sbloccati quel giorno, meno chi non frequenta) contro St. Car. e "
                      "St. Scar. (l'accompagnatore tolto), anche alla scuola di scarico; i \"doppi\"; chi non frequenta e chi non e' contato; gli "
                      "avvisi (in testa gli utenti con diritto senza punto). Non corregge niente.",
-                     cartella, p, Schema{"confronto_schede", 2}, esegui_confronta_schede});
+                     cartella, p, Schema{"confronto_schede", 3}, esegui_confronta_schede});
     }
     return c;
 }
@@ -836,7 +836,7 @@ std::vector<DefinizioneComando> comandi_posti() {
                      "secondo i punti degli utenti (attivi, sbloccati, doppie, accompagnatore, da altre schede), i posti liberi (tutti e due, "
                      "e il numero piu' prudente) e lo stato (dentro, da decidere, deciso, grave, non calcolabili), con gli avvisi. Legge "
                      "soltanto; i nomi solo con --includi-dati-personali.",
-                     cartella, p, Schema{"posti_liberi", 2}, esegui_posti_liberi});
+                     cartella, p, Schema{"posti_liberi", 3}, esegui_posti_liberi});
     }
     {
         auto p = base_scrittura("del limite");
@@ -1065,7 +1065,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_persone() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, livello completo, per scrivere)."}};
-    const Schema uscita{"scheda_persona", 3};
+    const Schema uscita{"scheda_persona", 4};
     const auto testo = [](const char* nome, bool obbligatorio, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
         DefinizioneParametro x;
         x.nome = nome;
@@ -1386,6 +1386,82 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "(--fino-al). Il codice (PU-000001) lo da' il programma. Senza --scrivi mostra soltanto cosa cambierebbe.",
                      cartella, p, uscita, esegui_scheda_persona});
     }
+    // K-034: il legame persona -> scheda servizio (comune: solo codici). K-Zero propone, una persona conferma.
+    {
+        auto p = base_scrittura("del legame");
+        p.push_back(scheda(true, "La scheda persona (SP-000001)."));
+        DefinizioneParametro d = dal(false, "Il primo giorno della voce nuova (con --togli: il primo giorno della voce da togliere). I giorni prima non "
+                                            "cambiano mai.");
+        d.incompatibili = {"--fino-al"};
+        p.push_back(d);
+        DefinizioneParametro to = interruttore("--togli", "Toglie la voce che comincia il --dal (scritta per errore): resta scritta, segnata \"tolta\", "
+                                                          "e non conta piu'; non si ripristina (si scrive una voce nuova).",
+                                               [](Parametri& par, const std::string&) { par.togli = true; });
+        to.incompatibili = {"--fino-al"};
+        p.push_back(to);
+        DefinizioneParametro fa = parametro_data_valore("--fino-al", false,
+                                                        "Accorcia la voce in vigore quel giorno: l'ultimo giorno in cui vale, prima della sua fine; dal "
+                                                        "giorno dopo nessun legame (fino alla voce dopo, se c'e'). Si accorcia soltanto.",
+                                                        [](Parametri& par, const std::string& v) { par.fino_al = kzero::day_from_text(v); });
+        fa.incompatibili = {"--togli", "--dal"};
+        p.push_back(fa);
+        c.push_back({"lega-persona",
+                     "Scrive a mano il legame di una scheda persona: su quale scheda servizio (del committente, con il codice o l'ID, o della ditta) "
+                     "viaggia la persona, dove sale e dove scende (luogo e volta), dal --dal. Sull'ingresso standard una riga per regola, \"regola: "
+                     "<scheda> / <luogo dove sale> [/ volta] -> <luogo dove scende> [/ volta] [/ lunedi, martedi]\" (la volta serve se il luogo c'e' piu' "
+                     "volte; senza giorni: tutti), oppure \"nessuno\" (da quel giorno nessun legame). Una voce dal giorno D chiude quella di prima a D-1, "
+                     "le voci da D in poi restano scritte, sostituite. Rifiuta una regola senza nessun giorno valido (altro committente o azienda, "
+                     "passaggi che non ci sono o al contrario, un luogo che non e' quello della persona ne' un punto di trasbordo autorizzato...). Con "
+                     "--togli toglie la voce del --dal, con --fino-al la accorcia. Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        auto p = base_scrittura("della conferma");
+        p.push_back(dal(true, "Il --dal della proposta: il primo giorno dei legami confermati."));
+        c.push_back({"conferma-legami",
+                     "Conferma le righe pronte di kzero proponi-legami (sull'ingresso standard, una per riga: \"SP-000001: <scheda> / <luogo> / <volta> "
+                     "-> <luogo> / <volta> [/ giorni]\"): ogni riga dev'essere ancora un candidato il --dal, se no niente e' scritto. Una voce per "
+                     "scheda persona dal --dal (le voci da quel giorno in poi restano scritte, sostituite). Nessuna conferma \"di tutto\". Senza "
+                     "--scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        p.push_back(dal(true, "Il giorno della proposta: la versione della scheda persona in vigore quel giorno e i suoi giorni della settimana."));
+        DefinizioneParametro sc = scheda(false, "Solo questa scheda persona (SP-000001).");
+        sc.incompatibili = {"--persona"};
+        p.push_back(sc);
+        DefinizioneParametro pe = persona(false, "Solo le schede di questa persona (anche unita a un'altra).");
+        pe.incompatibili = {"--scheda"};
+        p.push_back(pe);
+        p.push_back(interruttore("--tutti", "Propone anche per le schede che hanno gia' un legame quel giorno.",
+                                 [](Parametri& par, const std::string&) { par.tutti = true; }));
+        c.push_back({"proponi-legami",
+                     "La proposta dei legami: per ogni scheda persona con viaggi della nostra ditta e senza legame il --dal, giorno per giorno della "
+                     "settimana, le schede servizio dello stesso committente e della stessa azienda che passano dal luogo dove la persona sale e poi da "
+                     "quello dove scende (o fino a un punto di trasbordo autorizzato: da completare), ordinate per vicinanza all'orario della persona "
+                     "(nessuna esclusa), e le righe pronte per kzero conferma-legami (solo i giorni con un candidato solo). Senza candidati, forse la "
+                     "stessa casa con due codici (K-CTR-243). Solo codici, uguale per ogni utente. Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"proposte_legami", 1}, esegui_proponi_legami});
+    }
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        DefinizioneParametro sc = scheda(false, "Solo questa scheda persona (SP-000001).");
+        sc.incompatibili = {"--persona"};
+        p.push_back(sc);
+        DefinizioneParametro pe = persona(false, "Solo le schede di questa persona (anche unita a un'altra).");
+        pe.incompatibili = {"--scheda"};
+        p.push_back(pe);
+        p.push_back(dal(false, "Il primo giorno (con --al; senza, il periodo del pacchetto)."));
+        p.push_back(al(false, "L'ultimo giorno (con --dal)."));
+        c.push_back({"legami-persona",
+                     "I legami delle schede persona: la storia (anche le voci sostituite e tolte) e, per giorno della settimana e periodo, nei giorni in "
+                     "cui la persona viaggia con la nostra ditta, la scheda servizio e i due passaggi con le loro ore, o perche' il legame non vale, o "
+                     "che manca. Solo codici, uguale per ogni utente. Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 1}, esegui_legami_persona});
+    }
     {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
                                             parametro_dati_personali(), parametro_dati_particolari()};
@@ -1518,7 +1594,9 @@ const std::vector<Schema>& schemi_ritirati() {
         {"ore", 1},           {"ore", 2},
         {"posti_liberi", 1},  {"confronto_schede", 1},   // K-029: l'origine della scheda e il Nr vuoto per le schede della ditta
         {"scheda_persona", 1}, {"elenco_schede_persona", 1},    // K-032: finestre, calendario e deroghe
-        {"scheda_persona", 2}, {"elenco_schede_persona", 2}};   // K-033: casa e punti della persona
+        {"scheda_persona", 2}, {"elenco_schede_persona", 2},    // K-033: casa e punti della persona
+        {"scheda_persona", 3},                                  // K-034, punto 0: il luogo privato del punto tolto
+        {"posti_liberi", 2},  {"confronto_schede", 2}};         // K-034: le persone legate
     return s;
 }
 

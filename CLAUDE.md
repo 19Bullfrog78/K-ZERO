@@ -150,6 +150,14 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   e le righe sull'ingresso standard dopo la password. Prove con dati inventati: tests/esempi/k033-casa (il regolamento R-OBB "obbligatorio" e
   il contratto CT-OBB sopra il pacchetto del K-032), tests/test_casa_punto.cpp e le prove `casa_*`, `punto_*`, `consegna_*` sul programma
   (tests/programma/prepara_k033.cmake).
+- Legami persona -> scheda servizio (K-034, docs/formato-dati.md "Legami persona -> scheda servizio"): `./build/kzero proponi-legami <cartella>
+  --dal AAAA-MM-GG [--scheda SP | --persona PT] [--tutti]` (legge soltanto: candidati e righe pronte); `./build/kzero conferma-legami <pacchetto
+  chiuso> --dal AAAA-MM-GG` (le righe pronte sull'ingresso standard, dopo la password) e `./build/kzero lega-persona <pacchetto chiuso> --scheda
+  SP-000001 --dal AAAA-MM-GG` (righe `regola: <scheda> / <luogo> [/ volta] -> <luogo> [/ volta] [/ lunedi, martedi]` o `nessuno`; `--togli`,
+  `--fino-al AAAA-MM-GG`), sempre con `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <pacchetto chiuso>]`; legge soltanto:
+  `./build/kzero legami-persona <cartella> [--scheda SP | --persona PT] [--dal ... --al ...]`. Prove con dati inventati: tests/esempi/k034-legami
+  (le schede del committente sopra il pacchetto del K-029), tests/legami_prove.hpp, tests/test_legami.cpp e le prove `legami_*` sul programma
+  (tests/programma/prepara_k034.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -181,7 +189,8 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; dal K-029
   `ditta-campi` e il file `schede_ditta.json`; dal K-031 `persone-righe`, `persone-campi` e i file `profili_schede_persona.json` e
   `schede_persona.json`, e le caselle unite in `elenco-foglio`; dal K-032 le righe di `kzero deroga-persona` in `persone-campi`; dal K-033 le
-  righe della casa, dell'indirizzo e del punto in `persone-campi` e i file `luoghi.json` e `schede_persona.json` alla versione 3; nel
+  righe della casa, dell'indirizzo e del punto in `persone-campi` e i file `luoghi.json` e `schede_persona.json` alla versione 3; dal K-034 le
+  righe dei legami in `persone-campi` e il file `schede_persona.json` alla versione 4; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).
@@ -362,6 +371,12 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   eccezioni particolari; per scendere fuori casa il documento serve sempre, per salire lo dice il regolamento del contratto (vince il piu'
   severo, mai un altro contratto); un'eccezione vale solo dove la persona scende quel giorno e "a casa" finisce al primo cambio di casa, anche
   se la casa torna; punti ed eccezioni si accorciano soltanto; persone unite con case o punti diversi: "da decidere", mai una scelta.
+- Legame persona -> scheda servizio (K-034): punta al passaggio (scheda, luogo e volta), mai al solo luogo; K-Zero propone, una persona
+  conferma sempre a mano, con i codici (i nomi dei disabili scritti sulle schede del committente non si leggono mai); mai legato, spostato o
+  riagganciato da solo; una voce nuova non cambia mai i giorni prima del suo dal, una voce tolta resta scritta e non si ripristina; un avviso
+  solo per giorno (K-CTR-240 solo senza nessuna regola); una persona legata si conta una volta, mai tra gli utenti dell'elenco; senza l'elenco
+  del committente il conto e' "almeno", mai un numero completo; i luoghi privati usati da un legame sono legati per sempre. Orari del legame e
+  finestre sull'ora della scheda: K-035.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

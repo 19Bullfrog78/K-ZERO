@@ -10,6 +10,7 @@
 # - "trasloco": su "casa" l'eccezione "a casa" del lunedi' (ritorno) di PT-000001 e il trasloco a CASA-0004 dal 2027-01-11;
 # - "unite": su "punti" il punto PU-000004 di PT-000002 (andata, mercoledi', fermata F-PRADELLO), scritto prima che una prova la unisca a
 #   PT-000001;
+# - "e1" (K-034, punto 0): "punti" con porta_a_porta_sensibile falso;
 # - k033-indirizzo.xlsx: il file delle schede del K-032 con l'indirizzo di "Neri, Paolo" cambiato (Via dei Faggi 3): la lettura scrive le
 #   versioni nuove e da' l'avviso K-CTR-232, la casa non cambia.
 # Le prove lavorano sempre su una copia (BASE). Dati inventati.
@@ -88,6 +89,13 @@ passo(trasloco "CASA-0004" "casa: CASA-0004;via: Via dei Mulini;civico: 2;comune
 file(COPY "${USCITA}/punti/" DESTINATION "${USCITA}/unite")
 passo(unite "PU-000004" "verso: andata;luogo: F-PRADELLO;giorni: mercoledi"
       punto-persona "${USCITA}/unite" --persona PT-000002 --dal 2026-09-14 --al 2027-06-30 ${RIF})
+
+# K-034, punto 0 (E1): "e1" = "punti" con porta_a_porta_sensibile falso (le case porta a porta legate solo da un dato: la casa o il punto di
+# una persona). Un dato comune del manifesto, in chiaro anche nel pacchetto chiuso.
+file(COPY "${USCITA}/punti/" DESTINATION "${USCITA}/e1")
+file(READ "${USCITA}/e1/pacchetto.json" manifesto)
+string(JSON manifesto SET "${manifesto}" impostazioni porta_a_porta_sensibile false)
+file(WRITE "${USCITA}/e1/pacchetto.json" "${manifesto}\n")
 
 # Il file del committente con l'indirizzo cambiato (nessun .xlsx nel deposito: lo costruisce crea_xlsx dal testo).
 file(READ "${FINESTRE}/schede.tsv" righe)

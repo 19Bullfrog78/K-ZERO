@@ -2180,11 +2180,13 @@ ditta scritta, ed e' un'altra azienda del pacchetto o un nome che la tabella non
 (K-031) Le **schede persona**: la domanda di trasporto di una persona, **una scheda per verso** (l'andata e il ritorno hanno Numeri diversi), con
 le sue **versioni**; le **persone**; le **scelte della ditta** (l'orario e chi fa il viaggio), fuori dalle versioni; le **sospensioni**; le
 **eccezioni alla consegna**. Lo scrivono solo i comandi (`kzero leggi-schede-persona` e i comandi a mano, sotto); facoltativo; solo nel livello
-"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v3.schema.json](schema/schede_persona.v3.schema.json) (versione
-attuale, K-033: le `case`, i `punti` fuori casa, gli `indirizzi_scritti` e gli `indirizzi_visti`; nelle `consegne` i `giorni`, il `punto` e gli
-`accorciamenti`), [docs/schema/schede_persona.v2.schema.json](schema/schede_persona.v2.schema.json) (versione 2, ancora letta, K-032: le
+"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v4.schema.json](schema/schede_persona.v4.schema.json) (versione
+attuale, K-034: i `legami` delle schede persona con le schede servizio),
+[docs/schema/schede_persona.v3.schema.json](schema/schede_persona.v3.schema.json) (versione 3, ancora letta, K-033: le `case`, i `punti` fuori
+casa, gli `indirizzi_scritti` e gli `indirizzi_visti`; nelle `consegne` i `giorni`, il `punto` e gli `accorciamenti`),
+[docs/schema/schede_persona.v2.schema.json](schema/schede_persona.v2.schema.json) (versione 2, ancora letta, K-032: le
 `deroghe` alla finestra oraria del centro) e [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json) (versione 1,
-ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 3.
+ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 4.
 
 **Riservatezza (D3 dell'arbitro).** Una scheda persona dice che quella persona ha bisogno di un trasporto speciale, quindi **ogni persona e
 ogni scheda sono legate** (come chi va in un luogo sensibile): il nome, i testi e gli indirizzi dei lati stanno nella sezione dei legati della
@@ -2217,6 +2219,7 @@ codici.
 | `punti[]`, `punti_ultimo_numero` | no (v3) | comune (`documento`: particolare; `documento.autorizzata_da`: personale, legato) | K-033: i **punti fuori casa**: `codice` (`PU-000001`, dato dal programma, mai riusato), `persona`, `verso`, `giorni[]` (mancano = tutti), `dal`, `al`, `luogo` (il codice), `documento` (`testo` e `autorizzata_da`, oppure `nessuno: true`, solo per salire dove il regolamento lo ammette), `accorciamenti[]`, la data, il riferimento, l'utente |
 | `indirizzi_scritti[]` | no (v3) | comune | K-033: le correzioni dell'indirizzo di una casa (`kzero indirizzo-casa`): `casa`, `campi[]` (i nomi dei campi cambiati, **mai i valori**), la data, il riferimento, l'utente |
 | `indirizzi_visti[]` | no (v3) | comune | K-033: il "visto, va bene" sull'indirizzo che una versione di una scheda scrive diverso da quello della casa (`kzero indirizzo-visto`): `scheda`, `versione`, `casa`, la data, il riferimento, l'utente. L'avviso K-CTR-232 non torna per quella versione e quella casa |
+| `legami[]` | no (v4) | comune | K-034: per ogni scheda persona (`scheda`) la **storia dei legami** (`storia[]`) con la scheda servizio su cui la persona viaggia: `dal`, `al` (l'accorciamento di `--fino-al`), `origine` (`proposta` confermata da una persona o `a_mano`), `regole[]` (`scheda_servizio`: l'ID della scheda del committente, mai il Nr, o il codice di una scheda della ditta; `versione` su cui e' confermato; `sale` e `scende`, ognuno `luogo` e `volta`; `giorni[]`, mancano = tutti) o `nessuno: true`, la data, il riferimento, l'utente; `sostituita` (la data e il riferimento della voce nuova), `tolta` (data, riferimento, utente), `accorciamenti[]` (`al_prima`, data, riferimento, utente). Sotto, "Legami persona -> scheda servizio" |
 
 **Per il calcolo di dopo** (K-032 e seguenti, scritto qui come regola): una discesa si pianifica **sempre con la consegna a un responsabile**
 (alla porta di casa o al centro), tranne nei giorni di un'eccezione alla consegna valida (dal-al compresi), solo per la persona, il verso e il
@@ -2263,7 +2266,9 @@ con `--riferimento ... --data ... --utente U [--scrivi <pacchetto>]`:
 - (K-033) `kzero casa-persona --persona PT --dal ...` (`casa: CODICE` con le righe dell'indirizzo per un codice nuovo, o `casa: nessuna`),
   `kzero indirizzo-casa --casa CODICE` (le righe dell'indirizzo, a pezzi), `kzero indirizzo-visto --scheda SP [--versione N]` e `kzero
   punto-persona --persona PT --dal ... --al ...` (`verso`, `luogo`, `giorni`, `documento`, `autorizzata da`, `consegna: nessuno`) oppure
-  `--punto PU [--togli | --fino-al ...]`. Sotto, "Casa e punto della persona".
+  `--punto PU [--togli | --fino-al ...]`. Sotto, "Casa e punto della persona";
+- (K-034) `kzero conferma-legami --dal ...` (le righe pronte di `kzero proponi-legami`) e `kzero lega-persona --scheda SP --dal ...` (`regola:
+  ...` o `nessuno`; `--togli`, `--fino-al ...`). Sotto, "Legami persona -> scheda servizio".
 Legge soltanto: `kzero schede-persona <cartella> [--contratto CT] [--persona PT] [--scheda SP] [--data AAAA-MM-GG]` (con `--data` il viaggio di
 quel giorno: l'orario, chi lo fa, la sospensione, la consegna; dal K-032 anche il calendario del luogo e il giudizio dell'orario sulla
 finestra). Dal K-032 per ogni versione il luogo che conta e la finestra di ogni giorno (a tratti, quando cambia nel periodo), e le deroghe:
@@ -2363,6 +2368,18 @@ gruppo nello stesso giorno e verso (persone unite) sono "da decidere" (K-CTR-237
 sua fine e non prima del suo primo giorno: per toglierlo tutto `--togli`), resta scritto l'accorciamento, i giorni prima non cambiano; per un
 documento nuovo si accorcia e se ne scrive uno nuovo dal giorno dopo.
 
+**Il luogo privato del punto tolto** (K-034, punto 0, difetto E1). Un luogo privato porta a porta e' legato solo finche' e' la casa o il
+punto di una persona: dopo `--togli` il suo indirizzo si vedrebbe con i soli dati personali. Per questo `--togli` guarda il luogo privato del
+punto, cercando il suo codice in **tutti** i file del pacchetto (ogni valore uguale al codice, voci sostituite o accorciate comprese: case,
+punti, consegne, sospensioni, punti degli utenti, passeggeri e fermate dei servizi, schede, codici esterni, legami):
+- **nessuno lo usa piu'**: il luogo se ne va con il punto, da `luoghi.json` e con il suo indirizzo dalla cassaforte; l'uscita lo dice
+  (`luogo.tolto`, [scheda_persona versione 4](schema/scheda_persona.v4.schema.json));
+- **qualcuno lo usa** e il luogo resta legato grazie a un altro dato (la casa o il punto di un'altra persona, o il porta a porta sensibile):
+  il luogo resta;
+- **qualcuno lo usa** e il luogo resterebbe senza legame (es. una consegna o la riga di un servizio): il comando rifiuta (K-ERR-073) e dice
+  chi lo usa ancora; niente cambia. Prima si cambia o si toglie chi lo usa, poi si toglie il punto.
+Un luogo pubblico non si tocca mai.
+
 **Il documento della famiglia** (dato particolare; chi l'ha autorizzato: personale, legato):
 - per **scendere** fuori casa serve **sempre** (K-ERR-073 senza): e' chi lascia la persona fuori casa che deve poterlo mostrare;
 - per **salire** fuori casa lo dice il regolamento del contratto della scheda, `salita_fuori_casa` (regolamenti.json versione 6): `obbligatorio`
@@ -2388,6 +2405,75 @@ alla discesa" non e' un dato del formato (DIARIO.md, limiti noti del K-033).
 due i permessi); il documento, chi l'ha autorizzato e le eccezioni sono particolari. Nei messaggi dei controlli solo codici; i controlli che
 leggono gli indirizzi (K-CTR-231, 232) senza tutti e due i permessi non sono verificati, quelli sul documento e sulle eccezioni (K-CTR-233,
 234, 236) senza i dati particolari si contano soltanto.
+
+### Legami persona -> scheda servizio (K-034)
+
+**Il legame** dice su quale scheda servizio viaggia la persona di una scheda persona: la scheda (del committente, con l'ID, o della ditta), dove
+sale e dove scende (il **passaggio**: luogo e volta, perche' una scheda puo' passare piu' volte dallo stesso luogo), in quali giorni della
+settimana, da quando. E' un dato **comune** (solo codici, giorni, date, riferimenti), uguale per ogni utente, in `schede_persona.json`
+(`legami`, versione 4). Come i punti degli utenti dell'elenco (K-027): **K-Zero propone, una persona conferma**; il programma non lega, non
+sposta e non riaggancia mai da solo.
+
+**La storia.** Una voce dal giorno D vale da D fino alla voce dopo (o fino al suo `al`); una voce nuova dal giorno D **sostituisce** le voci che
+cominciavano da D in poi (restano scritte, `sostituita`) e **non cambia mai i giorni prima di D**. `nessuno` dice che da quel giorno la persona
+non e' legata. `--fino-al` **accorcia soltanto** la voce in vigore quel giorno (resta scritto l'accorciamento: l'`al` di prima, la data, il
+riferimento, l'utente). `--togli` toglie la voce scritta per errore: **resta scritta, segnata "tolta"** (data, riferimento, utente), non conta
+piu' e **non si ripristina** (si scrive una voce nuova; D3 dell'arbitro). `kzero legami-persona` mostra anche le voci tolte e sostituite. Una
+scheda persona tolta del tutto (`kzero togli-scheda-persona --tutte`) porta via anche i suoi legami, e l'uscita lo dice: mai legami di una
+scheda persona che non c'e'.
+
+**Quando un legame vale** (un giorno in cui la persona viaggia con la nostra ditta): la regola del giorno c'e'; la scheda servizio e' nel
+registro, dello **stesso committente e della stessa azienda** del contratto della scheda persona (controllato ogni giorno); non e' sostituita da
+una scheda della ditta accettata ne' fuori dai conti (`CardCounting`, K-029); ha una versione in vigore e quel giorno **gira** (calendario e
+interruzioni, come i punti del K-027, nello stesso ordine: prima sostituita o fuori dai conti, poi "non gira"); la versione passa dai due
+luoghi lo stesso numero di volte della versione confermata e la salita viene prima della discesa; il luogo dove sale (andata) o scende
+(ritorno) e' ancora la **casa o il punto del giorno** della persona (K-033), l'altro e' ancora il luogo della scheda persona, oppure un **punto
+di trasbordo autorizzato** (il legame e' "da completare", K-CTR-241: il legame A -> B delle coincidenze verra' con un mandato dopo). Se no, il
+legame quel giorno **non conta** (K-CTR-238, 239) e resta com'e'. Senza nessuna regola quel giorno: K-CTR-240, solo li'.
+
+**La proposta** (`kzero proponi-legami <cartella> --dal AAAA-MM-GG [--scheda SP | --persona PT] [--tutti]`, legge soltanto): per ogni scheda
+persona con viaggi della nostra ditta e senza legame il `--dal` (con `--tutti` anche con il legame), sulla **versione in vigore il --dal e sui
+suoi giorni della settimana** (mai un solo giorno di calendario: un `--dal` in vacanza non da' una proposta vuota falsa), le schede servizio
+dello stesso committente e della stessa azienda che passano dal luogo dove la persona sale e poi da quello dove scende, ordinate per vicinanza
+all'orario della persona, **nessuna esclusa**. Le righe pronte solo per i giorni con un candidato solo. Senza candidati, se una scheda passa da
+un luogo privato che non e' la casa ne' il punto di nessuno (persone delle schede persona, punti fuori casa compresi, e utenti dell'elenco) e
+poi dal luogo della persona: forse la stessa casa con due codici (K-CTR-243), mai unita da sola.
+
+**La conferma** (`kzero conferma-legami <pacchetto chiuso> --dal AAAA-MM-GG`, le righe pronte sull'ingresso standard, una per riga: `SP-000001:
+<scheda> / <luogo> / <volta> -> <luogo> / <volta> [/ giorni]`): ogni riga dev'essere ancora un candidato il `--dal`, se no niente e' scritto;
+nessuna conferma "di tutto". **A mano** (`kzero lega-persona <pacchetto chiuso> --scheda SP --dal AAAA-MM-GG`, righe `regola: <scheda> / <luogo
+dove sale> [/ volta] -> <luogo dove scende> [/ volta] [/ lunedi, martedi]` oppure `nessuno`; `--togli`, `--fino-al AAAA-MM-GG`): rifiuta una
+regola senza nessun giorno valido (altro committente o azienda, passaggi che non ci sono o al contrario, un luogo che non e' quello della
+persona ne' un trasbordo autorizzato). Tutti con `--riferimento ... --data ... --utente U [--scrivi <pacchetto>]`; scritti male: K-ERR-050.
+
+**Nel confronto e nei posti** (`kzero confronta-schede`, `kzero posti-liberi`, `kzero controlla`): una persona legata con un legame valido
+**ha diritto al servizio** e si conta come chi ha il punto: sale e scende ai passaggi del legame (fino al trasbordo all'andata, dal trasbordo al
+ritorno), **una volta per persona** (il codice della persona che resta dopo un'unione), sui tratti di tutti i suoi legami validi, in un elenco
+suo (`persone_legate`), mai tra gli utenti dell'elenco, mai tra sbloccati o doppie. Due legami validi diversi della stessa persona nello
+stesso giorno e verso: K-CTR-244, "da decidere". Nei giorni in cui chi fa il viaggio e' da decidere il legame valido conta (il lato prudente).
+**Senza utenti dell'elenco** sulla scheda quel giorno, ma con l'elenco del committente: il conto "secondo i punti" e' completo con le sole
+persone legate (`nessun_utente_elenco`). **Senza l'elenco del committente** quel giorno (anche fuori dal suo anno scolastico): il conto non e'
+completo, "almeno N" (le sole persone legate), e nel JSON i liberi secondo i punti sono `null` con `elenco_mancante: true` (un numero vuol dire
+sempre un conto completo); il confronto in quei giorni non si fa, come prima. Il numero piu' prudente resta il massimo tra la scheda e i punti.
+
+**Chi vede cosa.** Il legame e' comune, ma i **luoghi privati porta a porta usati da un legame** (anche nelle voci tolte e sostituite) sono
+**legati** come le case e i punti delle persone (`LegameSensibile`, cambio 10 dell'arbitro): il loro indirizzo si vede solo con i dati
+personali e particolari insieme, per sempre (docs/sicurezza.md). Per questo `kzero punto-persona --punto PU --togli` di un punto usato da un
+legame e' accettato: il luogo resta, legato. K-CTR-242 (l'accompagnatore della scheda persona) e' un dato particolare: senza i dati
+particolari si conta soltanto.
+
+Legge soltanto: `kzero legami-persona <cartella> [--scheda SP | --persona PT] [--dal ... --al ...]`: la storia com'e' scritta e, nel periodo
+(senza `--dal`, quello del pacchetto), per giorno della settimana e periodo, la scheda servizio e i due passaggi con le loro ore, o perche' il
+legame non vale, o che manca.
+
+**Un limite noto** (DIARIO.md): un alunno dell'elenco che e' anche una persona legata si conta due volte, finche' un mandato non dira' come
+riconoscere la stessa persona tra l'elenco e le schede persona; sulla scheda B di una coincidenza l'avviso K-CTR-182 resta al punto di
+trasbordo.
+
+Uscite: [proposte_legami versione 1](schema/proposte_legami.v1.schema.json) (`kzero proponi-legami`), [legami_persona versione
+1](schema/legami_persona.v1.schema.json) (`kzero legami-persona`), [scheda_persona versione 4](schema/scheda_persona.v4.schema.json) (i comandi
+che scrivono, anche `kzero conferma-legami` e `kzero lega-persona`); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
+[confronto_schede versione 3](schema/confronto_schede.v3.schema.json) (le persone legate; le versioni 2 tra quelle non piu' prodotte).
 
 ## Ricerca dei luoghi per nome o codice esterno
 

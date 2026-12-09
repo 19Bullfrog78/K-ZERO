@@ -189,6 +189,7 @@ comunque la regola qui sopra):
 | K-CTR-233 | particolare | tutti i casi | che una persona salga fuori casa senza il documento della famiglia (la sua assenza direbbe che c'e'; K-033) |
 | K-CTR-234 | particolare | tutti i casi | che una persona salga fuori casa senza il documento che il regolamento chiede (K-033) |
 | K-CTR-236 | particolare | tutti i casi | che una persona abbia un'eccezione alla consegna, con il suo periodo (K-033) |
+| K-CTR-242 | particolare | tutti i casi | che una scheda persona voglia l'accompagnatore (K-034) |
 
 Nei problemi degli orari (K-CTR-107 ... K-CTR-125) quale legge vale per la persona e' un dato personale quando la legge
 dipende dal suo rapporto o dal suo contratto collettivo (es. la L. 138 vale per i dipendenti): allora la regola, la fonte
@@ -410,7 +411,7 @@ campi controllati, ultima versione di ogni file (una prova li confronta con il p
 | `stradari.json` | `stradari[].righe[].comune`, `stradari[].righe[].frazione`, `stradari[].righe[].nota`, `stradari[].righe[].via` |
 | `schede_ditta.json` | `schede[].codice`, `schede[].legami[].riferimento`, `schede[].legami[].scheda`, `schede[].nome`, `schede[].origine.id`, `schede[].origine.riferimento`, `schede[].scelte[].riferimento`, `schede[].scelte[].scheda`, `schede[].versioni[].modifiche[].riferimento`, `schede[].versioni[].scheda.momento`, `schede[].versioni[].stati[].come`, `schede[].versioni[].stati[].riferimento`, `tolte[].riferimento` |
 | `profili_schede_persona.json` | `profili[].codice`, `profili[].codici_esterni.sistema`, `profili[].codici_esterni.tipo_luogo`, `profili[].codici_esterni.tipo_scuola`, `profili[].nome` |
-| `schede_persona.json` | `case[].riferimento`, `case[].sostituita.riferimento`, `decisioni[].riferimento`, `indirizzi_scritti[].riferimento`, `indirizzi_visti[].riferimento`, `persone[].codice`, `persone[].nata.riferimento`, `punti[].accorciamenti[].riferimento`, `punti[].codice`, `punti[].riferimento`, `schede[].chi_fa[].ditte_committente[]`, `schede[].chi_fa[].nome`, `schede[].chi_fa[].riferimento`, `schede[].codice`, `schede[].numero`, `schede[].orari[].riferimento`, `schede[].versioni[].riferimento`, `schede[].versioni[].scheda.chi.nome`, `schede[].versioni[].scheda.ditte[].testo`, `sospensioni[].codice`, `sospensioni[].riferimento`, `tolte[].riferimento` |
+| `schede_persona.json` | `case[].riferimento`, `case[].sostituita.riferimento`, `decisioni[].riferimento`, `indirizzi_scritti[].riferimento`, `indirizzi_visti[].riferimento`, `legami[].storia[].accorciamenti[].riferimento`, `legami[].storia[].regole[].scheda_servizio`, `legami[].storia[].riferimento`, `legami[].storia[].sostituita.riferimento`, `legami[].storia[].tolta.riferimento`, `persone[].codice`, `persone[].nata.riferimento`, `punti[].accorciamenti[].riferimento`, `punti[].codice`, `punti[].riferimento`, `schede[].chi_fa[].ditte_committente[]`, `schede[].chi_fa[].nome`, `schede[].chi_fa[].riferimento`, `schede[].codice`, `schede[].numero`, `schede[].orari[].riferimento`, `schede[].versioni[].riferimento`, `schede[].versioni[].scheda.chi.nome`, `schede[].versioni[].scheda.ditte[].testo`, `sospensioni[].codice`, `sospensioni[].riferimento`, `tolte[].riferimento` |
 | `giri.json` | `limiti[].giro.scheda`, `limiti[].nota`, `limiti[].riferimento`, `limiti[].servizio.numero`, `scelte[].giro.scheda`, `scelte[].riferimento` |
 <!-- campi dei testi comuni: fine -->
 
@@ -711,8 +712,15 @@ disabilita' (D3), quindi si legge solo con tutti e due i permessi (personali e p
   che non c'e' o due voci non sostituite della stessa persona con lo stesso giorno; 12 un punto con il codice ripetuto, fuori forma o oltre
   l'ultimo numero, la persona o il luogo che non ci sono, un ricovero, il periodo rovesciato o un altro punto della stessa persona e verso
   negli stessi giorni; 13 (rivela un dato particolare) un punto per scendere fuori casa senza il documento, o un'eccezione alla consegna
-  legata a un punto che non c'e' o che ha un altro luogo; 14 una correzione dell'indirizzo o un "visto" su una casa che non e' un luogo
-  privato porta a porta, o su una scheda che non c'e';
+  legata a un punto che non c'e', che ha un altro luogo, che e' dell'altro verso o che ha un altro codice persona (K-034: le eccezioni dei
+  comandi hanno sempre il loro punto e la stessa persona, anche dopo un'unione, che sposta solo le schede persona); 14 una correzione dell'indirizzo o un "visto" su una casa che non e' un luogo
+  privato porta a porta, o su una scheda che non c'e'; dal K-034: 15 un elenco dei legami di una scheda persona (`legami`) che non torna,
+  per una di queste cause (ognuna con la sua prova e il suo sabotaggio, tests/test_legami.cpp): (a) la scheda persona non c'e'; (b) due
+  elenchi per la stessa scheda persona; (c) due voci che contano (non sostituite ne' tolte) con lo stesso "dal"; (d) l'"al" prima del
+  "dal"; (e) una voce sostituita e tolta insieme; (f) una voce sostituita senza la data o il riferimento; (g) una voce tolta senza la data,
+  il riferimento o l'utente; (h) un accorciamento senza la data, il riferimento, l'utente o il nuovo "al", o con l'"al" di prima che non
+  viene dopo quello nuovo; (i) una regola con l'elenco dei giorni vuoto; (j) una salita o una discesa con la volta 0; (k) un luogo della
+  regola che non c'e'; (l) due regole della stessa voce con un giorno della settimana in comune;
 - **K-CTR-215** (avviso, nella lettura, rivela un dato personale: il codice): il nome nel file e' diverso da quello della persona della
   scheda; la persona non cambia da sola (`kzero cambia-persona`);
 - **K-CTR-216** (avviso, nella lettura): una modifica a mano e il file del committente. 0: il file e' uguale a quello di prima della modifica
@@ -785,6 +793,40 @@ consegna sono dati particolari: senza i dati particolari K-CTR-233, 234 e 236 si
   responsabile;
 - **K-CTR-237** (avviso): persone unite con case diverse nello stesso giorno (0) o punti diversi nello stesso giorno e verso (1): la casa o
   il punto e' "da decidere", il programma non sceglie.
+
+## Legami persona -> scheda servizio (K-034)
+
+Le regole stanno in docs/formato-dati.md ("Legami persona -> scheda servizio"). Il legame dice su quale scheda servizio viaggia la persona di
+una scheda persona, da quale passaggio a quale (luogo e volta), in quali giorni della settimana. E' un dato comune: i messaggi dicono solo i
+codici (schede persona, persone, schede servizio, luoghi, case). I controlli guardano i giorni del periodo del pacchetto in cui la persona
+viaggia con la nostra ditta, uno per uno (i giorni uguali si uniscono nel messaggio). Un legame che non vale un giorno non conta quel giorno
+(ne' nel confronto ne' nei posti) e il programma non lo sposta mai su un'altra scheda o un altro passaggio: lo conferma di nuovo una persona.
+Nei giorni in cui chi fa il viaggio e' "da decidere" (K-CTR-207) un legame valido conta nei posti e nel confronto (il lato prudente) e
+tacciono K-CTR-240 e le varianti di giorno di K-CTR-238 (0, 1, 3, 4, 5, 6); K-CTR-238 variante 2 e 7 e K-CTR-239 escono come sempre, e in
+quei casi il legame non conta. Nei giorni bloccati (K-CTR-230, 237, 213: la casa o il luogo della persona non si sanno) tacciono K-CTR-240 e
+K-CTR-238 varianti 4 e 5.
+- **K-CTR-238** (avviso): il legame non vale. L'ordine con cui si cerca il motivo e' fisso: prima la scheda che non c'e' o che e' fuori dai
+  conti, poi se gira. Varianti: 0 la scheda non gira quel giorno (calendario o interruzioni della versione; anche con il centro aperto,
+  es. una scheda dell'infanzia sospesa); 1 la scheda non ha una versione in vigore; 2 l'ID non e' nel registro delle schede (forse tolta);
+  3 la scheda del committente e' sostituita da una scheda della ditta accettata (il legame non si sposta); 4 la salita all'andata o la
+  discesa al ritorno non e' piu' la casa o il punto della persona (trasloco o punto nuovo); 5 il legame passa da un luogo che non e' piu'
+  quello della scheda persona (una versione nuova della scheda persona); 6 la scheda della ditta e' fuori dai conti (vale quella del
+  committente); 7 la scheda e' di un altro committente o di un contratto di un'altra azienda (ogni giorno);
+- **K-CTR-239** (avviso): il passaggio del legame forse e' cambiato tra le versioni della scheda servizio: 0 la versione di oggi passa dal
+  luogo un numero di volte diverso da quella confermata (forse e' un altro passaggio); 1 la versione confermata non c'e' piu'; 2 nella
+  versione di oggi la salita non viene prima della discesa. Il programma non riaggancia mai;
+- **K-CTR-240** (avviso): la persona viaggia con la nostra ditta e quel giorno nessuna regola la lega a una scheda servizio: non e' contata
+  ne' nel confronto ne' nei posti. Solo nei giorni senza nessuna regola: mai nei giorni da decidere, mai con K-CTR-230, 237 o 213 (con
+  quei problemi non si sa da dove parte), e li' K-CTR-238 varianti 4 e 5 tacciono;
+- **K-CTR-241** (avviso): il legame finisce (andata, 0) o comincia (ritorno, 1) a un punto di trasbordo, non al centro: da completare con
+  il legame A -> B delle coincidenze, che verra' con un mandato dopo. +2 se il trasbordo e' autorizzato solo a voce (manca il documento),
+  con la stessa frase della coincidenza delle schede (K-CTR-176). La persona e' contata fino al trasbordo (andata) o dal trasbordo (ritorno);
+- **K-CTR-242** (avviso, rivela un dato particolare): la scheda persona vuole l'accompagnatore e la scheda servizio del legame non l'ha a
+  bordo su tutti i tratti della persona. Senza i dati particolari si conta soltanto;
+- **K-CTR-243** (avviso): un giorno senza legame e senza candidati, ma una scheda dello stesso committente passa da un luogo privato che non
+  e' la casa ne' il punto di nessuno e poi dal luogo della persona: forse la stessa casa con due codici. Il programma non unisce mai;
+- **K-CTR-244** (avviso): la stessa persona (anche persone unite) con due legami validi diversi nello stesso giorno e verso: da decidere.
+  Nei posti la persona e' contata una volta, sui tratti di tutti e due (il numero piu' prudente).
 
 ## Elenco completo
 
@@ -1007,7 +1049,7 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-211 | avviso | Eccezione alla consegna che finisce prima del periodo | (K-031) Un'eccezione alla consegna finisce dentro il periodo: dopo torna la consegna a un responsabile. Rivela un dato particolare. | Rinnovarla con il documento (`kzero consegna-persona`), se vale ancora. |
 | K-CTR-212 | avviso | Scheda persona senza viaggi nostri | (K-031) Nel periodo nessun viaggio della scheda e' della nostra ditta: non entra nei nostri conti. | Niente, se e' giusto; altrimenti `kzero chi-fa-viaggio`. |
 | K-CTR-213 | avviso | Partenza o arrivo non riconosciuti | (K-031) La partenza, l'arrivo o tutti e due non sono un luogo del pacchetto: resta il testo del file (dato personale). | Aggiungere il luogo al pacchetto (con il codice esterno del committente) e rileggere, se serve. |
-| K-CTR-214 | errore | Schede persona incoerenti | (K-031) `schede_persona.json` cambiato a mano (varianti 0 ... 9 nella sezione "Schede persona"; dal K-032 la 10, le deroghe, che rivela un dato particolare; dal K-033 le 11 ... 14, case, punti e indirizzi, la 13 rivela un dato particolare). | Il file lo scrivono i comandi: rimetterlo com'era. |
+| K-CTR-214 | errore | Schede persona incoerenti | (K-031) `schede_persona.json` cambiato a mano (varianti 0 ... 9 nella sezione "Schede persona"; dal K-032 la 10, le deroghe, che rivela un dato particolare; dal K-033 le 11 ... 14, case, punti e indirizzi, la 13 rivela un dato particolare; dal K-034 la 15, i legami con le schede servizio, cause a ... l). | Il file lo scrivono i comandi: rimetterlo com'era. |
 | K-CTR-215 | avviso | Nome diverso da quello della persona | (K-031) Il nome scritto nel file e' diverso da quello della persona della scheda. Rivela un dato personale (il codice). | Se va corretto: `kzero cambia-persona`. |
 | K-CTR-216 | avviso | Modifica a mano e file del committente | (K-031) Il file e' uguale a quello di prima di una modifica a mano, che resta (0), oppure il committente ha cambiato la scheda dopo la modifica a mano e vale il file (1). | Controllare la scheda. |
 | K-CTR-217 | avviso | Scelta su un viaggio che la scheda non ha piu' | (K-031) Una scelta sull'orario (0) o su chi fa (1) riguarda un giorno che la versione in vigore non ha piu'. | Togliere la scelta (`--togli`) o scegliere di nuovo. |
@@ -1031,3 +1073,10 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-235 | avviso | Regola della salita fuori casa mancante | (K-033) Il contratto di una scheda che usa un punto all'andata non ha un regolamento con `salita_fuori_casa`. | Completare il regolamento, se la regola c'e'. |
 | K-CTR-236 | avviso | Eccezione alla consegna che non vale | (K-033) Un'eccezione alla consegna non vale mai (la persona non scende li' nei suoi giorni) o e' "a casa" e finita per un cambio di casa. Dato particolare. | Toglierla o riscriverla con il documento (`kzero consegna-persona`). |
 | K-CTR-237 | avviso | Persone unite con case o punti diversi | (K-033) Persone unite con case diverse nello stesso giorno, o punti diversi nello stesso giorno e verso: da decidere. | Scrivere la casa sulla persona che resta, o togliere un punto. |
+| K-CTR-238 | avviso | Legame che non vale | (K-034) Il legame di una scheda persona non vale un giorno in cui la persona viaggia con la nostra ditta: la scheda non gira, non ha una versione, non c'e', e' sostituita o fuori dai conti, e' di un altro committente o azienda, o la casa, il punto o il luogo della persona sono cambiati (varianti 0 ... 7). | Confermare di nuovo il legame (`kzero proponi-legami`, poi `kzero conferma-legami` o `kzero lega-persona`). |
+| K-CTR-239 | avviso | Passaggio del legame forse cambiato tra le versioni della scheda | (K-034) La versione di oggi della scheda servizio passa dal luogo del legame un numero di volte diverso, la versione confermata non c'e' piu', o la salita non viene prima della discesa. | Confermare di nuovo il legame. |
+| K-CTR-240 | avviso | Persona che viaggia con la nostra ditta senza legame | (K-034) Nessuna regola lega la persona a una scheda servizio in un giorno in cui viaggia con la nostra ditta (mai nei giorni da decidere o bloccati). | `kzero proponi-legami`, poi `kzero conferma-legami` o `kzero lega-persona`. |
+| K-CTR-241 | avviso | Legame da completare (coincidenza) | (K-034) Il legame finisce o comincia a un punto di trasbordo, non al centro (+2 autorizzato solo a voce). | Il legame A -> B verra' con un mandato dopo; per la voce, il documento. |
+| K-CTR-242 | avviso | Accompagnatore mancante sulla scheda del legame | (K-034) La scheda persona vuole l'accompagnatore e la scheda servizio non l'ha su tutti i tratti della persona. Dato particolare. | Chiedere al committente l'accompagnatore, o legare la persona a un'altra scheda. |
+| K-CTR-243 | avviso | Forse la stessa casa con due codici | (K-034) Nessun candidato, ma una scheda passa da un luogo privato di nessuno e poi dal luogo della persona. | Se e' la stessa casa, `kzero casa-persona` con il codice della scheda, poi `kzero proponi-legami`. |
+| K-CTR-244 | avviso | Due legami diversi per la stessa persona | (K-034) La stessa persona (anche unita) ha due legami validi diversi nello stesso giorno e verso. | Togliere il legame sbagliato (`kzero lega-persona --togli`). |

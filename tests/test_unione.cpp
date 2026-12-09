@@ -38,6 +38,7 @@
 #include "ditta_prove.hpp"
 #include "persone_prove.hpp"
 #include "finestre_prove.hpp"
+#include "legami_prove.hpp"
 
 using namespace kzero::api;
 using kzero::Check;
@@ -1016,6 +1017,129 @@ TEST(Unione, CaseEPuntiNellaCassaforte) {
                 visti += !pt.document_known ? std::string(" (non noto)") : " " + pt.document + " / " + pt.authorized_by;
             EXPECT_EQ(visti, atteso);
         }
+    }
+}
+
+// K-034, punto 0 (difetto E1 trovato dall'arbitro): dopo "kzero punto-persona --punto PU --togli" il luogo privato del punto non resta senza
+// legame. Porta a porta non sensibile. 1) Nessuno lo usa: se ne va, e nella cassaforte e nei file normali non c'e' piu' niente di lui. 2) E'
+// anche il punto di un'altra persona: resta, e i suoi campi restano legati (tutti e due i permessi). Sabotaggi: il luogo non tolto (i suoi
+// valori restano nella cassaforte, personali); il luogo tolto anche se usato.
+TEST(Unione, LuogoDelPuntoToltoNellaCassaforte) {
+    namespace pe = kzero::prove::persone;
+    InMemoria k033 = pacchetto_k033();   // PP-05: il luogo privato nuovo del punto PU-000001 di PT-000001
+    JsonDati mf = JsonDati::parse(k033.file.at("pacchetto.json"));
+    mf["impostazioni"]["porta_a_porta_sensibile"] = false;
+    k033.file["pacchetto.json"] = mf.dump(2);
+    PacchettoInMemoria m;
+    m.file = k033.file;
+    Parametri t = pe::par("telefonata del 12/9 (prova)", "2026-09-12");
+    t.punto = "PU-000001";
+    t.togli = true;
+    const auto voci_di = [](const Chiuso& z, const std::string& codice) {
+        std::set<std::string> out;
+        for (const Voce& v : z.voci)
+            if (v.file == "luoghi.json" && v.percorso.size() >= 2 && v.percorso[1].at("codice") == codice)
+                out.insert((v.campo.empty() ? std::string("(elemento)") : v.campo) + (v.legato ? " legato" : v.classe == Classe::Particolare ? " particolare" : " personale"));
+        return out;
+    };
+    // 1) Nessuno lo usa.
+    {
+        InMemoria dopo;
+        dopo.file = pe::passo(m, "punto-persona", t).m.file;
+        const Chiuso z = chiudi(dopo);
+        EXPECT_TRUE(voci_di(z, "PP-05").empty());
+        const std::string normale = z.normali.file.at("luoghi.json");
+        EXPECT_EQ(normale.find("PP-05"), std::string::npos);
+        EXPECT_EQ(normale.find("Tigli"), std::string::npos);
+    }
+    // 2) Anche il punto di PT-000002 (andata, il mercoledi'): resta legato.
+    {
+        Parametri p2 = pe::par("telefonata del 12/9 (prova)", "2026-09-12");
+        p2.persona = "PT-000002";
+        p2.dal = kzero::day_from_text("2026-09-14");
+        p2.al = kzero::day_from_text("2027-06-30");
+        const PacchettoInMemoria due = pe::passo(m, "punto-persona", p2, {"verso: andata", "luogo: PP-05", "giorni: mercoledi"}).m;
+        InMemoria dopo;
+        dopo.file = pe::passo(due, "punto-persona", t).m.file;
+        const Chiuso z = chiudi(dopo);
+        const std::set<std::string> attese = {"civico legato", "comune legato", "nome legato", "via legato"};
+        EXPECT_EQ(voci_di(z, "PP-05"), attese);
+        EXPECT_EQ(z.normali.file.at("luoghi.json").find("Tigli"), std::string::npos);
+    }
+}
+
+// K-034 (cambio 10 dell'arbitro e D3): i legami delle schede persona sono dati comuni (codici, date, riferimenti): restano nel file normale, uguali,
+// e niente di loro va nella cassaforte. Un luogo privato porta a porta usato da un legame e' legato, anche con "porta_a_porta_sensibile" falso e
+// dopo che il punto della persona li' e' stato tolto: il suo indirizzo sta tra i legati, chi apre solo i dati personali non lo riceve. Il caso
+// di controllo (lo stesso luogo con l'indirizzo, senza legame ne' punto, porta a porta non sensibile) lo mette tra i personali: la prova
+// distingue. Nessun luogo sensibile (il centro diurno della prova lo e': legherebbe gia' le case di chi ci va). Sabotaggi: i luoghi dei legami
+// non legati; i legami nella cassaforte.
+TEST(Unione, LegamiNellaCassaforte) {
+    namespace le = kzero::prove::legami;
+    const auto con = [](le::PacchettoInMemoria m, bool porta_a_porta_sensibile) {
+        JsonDati pk = JsonDati::parse(m.file.at("pacchetto.json"));
+        pk["impostazioni"]["porta_a_porta_sensibile"] = porta_a_porta_sensibile;
+        m.file["pacchetto.json"] = pk.dump(2);
+        JsonDati l = JsonDati::parse(m.file.at("luoghi.json"));
+        for (JsonDati& x : l.at("luoghi")) x.erase("sensibile");
+        for (JsonDati& x : l.at("luoghi_privati"))
+            if (x.at("codice") == "PAP-343") {
+                x["via"] = "Via dei Larici (inventata)";
+                x["comune"] = "Pradello";
+            }
+        m.file["luoghi.json"] = l.dump(2);
+        return m;
+    };
+    const auto par = [](const char* data) { return le::par(data, "telefonata (prova)"); };
+    for (const bool porta_a_porta_sensibile : {true, false}) {
+        SCOPED_TRACE(porta_a_porta_sensibile ? "porta_a_porta_sensibile vero" : "porta_a_porta_sensibile falso");
+        const le::PacchettoInMemoria inizio = con(le::base(), porta_a_porta_sensibile);
+        // Il punto del giovedi' di PT-000001 a PAP-343, il legame che lo usa, poi il punto tolto.
+        Parametri pp = par("2026-09-12");
+        pp.persona = "PT-000001";
+        pp.dal = kzero::day_from_text("2026-09-14");
+        pp.al = kzero::day_from_text("2027-06-12");
+        le::PacchettoInMemoria m = le::passo(inizio, "punto-persona", pp, {"verso: andata", "luogo: PAP-343", "giorni: giovedi"}).m;
+        m = le::lega(m, "SP-000001", "2026-09-14",
+                     {"regola: SCH-4000931-1 / PAP-341 -> L-CENTRO / lunedi, mercoledi", "regola: SCH-4000933-1 / PAP-343 -> L-CENTRO / giovedi"});
+        Parametri t = par("2026-10-06");
+        t.punto = "PU-000002";
+        t.togli = true;
+        m = le::passo(m, "punto-persona", t).m;
+        const auto voci_di = [](const Chiuso& z, const std::string& codice) {
+            std::set<std::string> out;
+            for (const Voce& v : z.voci)
+                if (v.file == "luoghi.json" && v.percorso.size() >= 2 && v.percorso[1].at("codice") == codice)
+                    out.insert((v.campo.empty() ? std::string("(elemento)") : v.campo) +
+                               (v.legato ? " legato" : v.classe == Classe::Particolare ? " particolare" : " personale"));
+            return out;
+        };
+        InMemoria chiaro;
+        chiaro.file = m.file;
+        const Chiuso z = chiudi(chiaro);
+        EXPECT_EQ(voci_di(z, "PAP-343"), (std::set<std::string>{"comune legato", "via legato"}));
+        EXPECT_EQ(z.normali.file.at("luoghi.json").find("Larici"), std::string::npos);
+        // I legami: niente nella cassaforte, il file normale li ha tutti, uguali.
+        for (const Voce& v : z.voci) EXPECT_FALSE(v.file == "schede_persona.json" && !v.percorso.empty() && v.percorso[0] == "legami");
+        EXPECT_EQ(JsonDati::parse(z.normali.file.at("schede_persona.json")).at("legami"), JsonDati::parse(m.file.at("schede_persona.json")).at("legami"));
+        // Riaperta: l'indirizzo solo con tutti e due i permessi; i legami uguali per tutti.
+        for (const auto& [v, atteso] : std::vector<std::pair<Visibilita, std::string>>{
+                 {Visibilita{true, true}, "Via dei Larici (inventata)"}, {Visibilita{true, false}, ""}, {Visibilita{false, true}, ""}}) {
+            const ValoriCassaforte x = valori(z, v);
+            const Lettura lv = leggi_pacchetto(z.normali, &x);
+            ASSERT_TRUE(lv.forma_valida()) << elenco_problemi(lv.problemi);
+            std::string via;
+            for (const kzero::Place& l : lv.pacchetto.places)
+                if (l.code == "PAP-343") via = l.street;
+            EXPECT_EQ(via, atteso);
+            ASSERT_EQ(lv.pacchetto.person_links.size(), 1u);
+            EXPECT_EQ(lv.pacchetto.person_links[0].history.size(), 1u);
+        }
+        // Il caso di controllo: lo stesso luogo con l'indirizzo, senza punto ne' legame.
+        InMemoria controllo;
+        controllo.file = inizio.file;
+        EXPECT_EQ(voci_di(chiudi(controllo), "PAP-343"), porta_a_porta_sensibile ? (std::set<std::string>{"comune legato", "via legato"})
+                                                                                 : (std::set<std::string>{"comune personale", "via personale"}));
     }
 }
 

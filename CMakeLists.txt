@@ -270,6 +270,7 @@ add_library(kzero_nucleo STATIC
   src/nucleo/dimostrazione.cpp
   src/nucleo/elenco.cpp
   src/nucleo/finestre.cpp
+  src/nucleo/legami_persona.cpp
   src/nucleo/orari.cpp
   src/nucleo/orari_regole.cpp
   src/nucleo/pacchetto.cpp

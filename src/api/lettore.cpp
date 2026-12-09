@@ -3100,6 +3100,53 @@ void schede_persona(const JsonDati& d, Package& pk) {
         x.src = c.src(indice("/indirizzi_visti", i));
         pk.addresses_seen.push_back(std::move(x));
     }
+    // K-034 (versione 4): i legami delle schede persona con le schede servizio. Data e riferimento dei segni (sostituita, tolta,
+    // accorciamenti) possono mancare in un file scritto a mano: li guarda K-CTR-214 variante 15.
+    const auto segno_legame = [&](const JsonDati& o) {
+        LinkMark m;
+        m.date = c.data_opz(o, "data");
+        m.reference = c.testo(o, "riferimento");
+        m.user = c.testo(o, "utente");
+        return m;
+    };
+    const auto passaggio = [](const JsonDati& o) { return LinkPassage{o.at("luogo").get<std::string>(), o.at("volta").get<int>()}; };
+    const auto& legami = c.elenco(d, "legami");
+    for (std::size_t i = 0; i < legami.size(); ++i) {
+        const auto& o = legami[i];
+        const std::string pl = indice("/legami", i);
+        PersonLinks x;
+        x.card = o.at("scheda").get<std::string>();
+        const auto& storia = o.at("storia");
+        for (std::size_t j = 0; j < storia.size(); ++j) {
+            const auto& e = storia[j];
+            const std::string pe = indice(pl + "/storia", j);
+            PersonLinkEntry y;
+            y.from = c.data(e.at("dal"));
+            y.to = c.data_opz(e, "al");
+            y.origin = e.at("origine").get<std::string>() == "proposta" ? LinkOrigin::Proposal : LinkOrigin::Manual;
+            y.mark = segno_di(c, e);
+            y.user = e.at("utente").get<std::string>();
+            const auto& regole = e.at("regole");
+            for (std::size_t k = 0; k < regole.size(); ++k) {
+                const auto& r = regole[k];
+                PersonLinkRule z;
+                if (r.contains("giorni")) z.days = c.giorni(r.at("giorni"));
+                z.card_id = r.at("scheda_servizio").get<std::string>();
+                z.version = r.at("versione").get<int>();
+                z.board = passaggio(r.at("sale"));
+                z.alight = passaggio(r.at("scende"));
+                z.src = c.src(indice(pe + "/regole", k));
+                y.rules.push_back(std::move(z));
+            }
+            if (e.contains("sostituita")) y.replaced = segno_legame(e.at("sostituita"));
+            if (e.contains("tolta")) y.removed = segno_legame(e.at("tolta"));
+            for (const auto& a : c.elenco(e, "accorciamenti")) y.shortened.push_back(LinkShortening{c.data_opz(a, "al_prima"), segno_legame(a)});
+            y.src = c.src(pe);
+            x.history.push_back(std::move(y));
+        }
+        x.src = c.src(pl);
+        pk.person_links.push_back(std::move(x));
+    }
     const auto& tolte = c.elenco(d, "tolte");
     for (std::size_t i = 0; i < tolte.size(); ++i) {
         const auto& o = tolte[i];

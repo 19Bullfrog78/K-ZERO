@@ -178,7 +178,8 @@ nuova-scheda-persona`, `cambia-scheda-persona`, `cambia-persona`, `orario-person
 `consegna-persona`: bersaglio `persone-campi`); dal K-032 i valori di `kzero deroga-persona` (giorni, dalle, alle, motivo, chi l'ha
 autorizzata: stesso bersaglio `persone-campi`); dal K-033 i valori di `kzero casa-persona`, `indirizzo-casa` e `punto-persona` (la casa,
 le righe dell'indirizzo, il verso, il luogo, i giorni, il documento, chi l'ha autorizzato, la consegna: stesso bersaglio `persone-campi`,
-mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando). Resta
+mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando); dal K-034 le righe di `kzero lega-persona` e le righe pronte di
+`kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`). Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -511,6 +512,19 @@ non ha una password; non protegge da tutto. Detto onestamente:
   perche', lo stesso rischio accettato dei giorni e delle ore delle schede persona (K-031); (3) il riferimento e' un testo comune: "telefonata
   della madre" va bene, il nome no (K-CTR-136 lo vede); (4) quando la persona scende in autonomia K-Zero non sa se c'e' un adulto alla discesa
   (limite noto del K-033): la responsabilita' resta di chi firma il documento e di chi lo registra.
+- **Il legame persona -> scheda servizio** (K-034). Il legame e' un dato **comune** (codici, giorni, date, riferimenti): serve perche' il
+  confronto e i posti siano uguali per ogni utente. **I luoghi privati porta a porta usati da un legame sono legati** (cambio 10 dell'arbitro),
+  come le case e i punti delle persone, **per sempre**: anche le voci tolte e sostituite restano scritte e "usano" il luogo, quindi il luogo
+  resta legato anche dopo che il legame e il punto sono stati tolti, e con lui chi ci abita o ci ha il punto (il suo indirizzo si vede solo con
+  i dati personali e particolari insieme). E' una protezione in piu': un luogo che una volta e' stato il punto di salita di una persona delle
+  schede persona non torna mai visibile con i soli dati personali. Per questo `kzero punto-persona --togli` di un punto usato da un legame e'
+  accettato: il luogo resta, legato (la regola e' una sola, `LegameSensibile`). **Rischi che restano** (D4 dell'arbitro, decisione tenuta): (1)
+  quando la persona sale a un **luogo pubblico** (un punto fuori casa a una fermata), prima del legame niente di comune la collegava alla scheda
+  servizio; con il legame chi ha i soli dati comuni sa che "su quella scheda viaggia la persona di una scheda persona", e questo fa intuire che
+  la scheda e' mista o per disabili (il tipo della scheda e' un dato particolare, K-024). Non e' certo (una scheda persona e' di solito, non
+  sempre, per una disabilita') ed e' la stessa intuizione gia' accettata per la casa (la riga della scheda con il codice della casa); (2) il
+  riferimento del legame e' un testo comune: "mail del committente" va bene, il nome di una persona no (K-CTR-136 lo vede); (3)
+  l'accompagnatore che la scheda persona vuole e' un dato particolare: K-CTR-242 senza i dati particolari si conta soltanto.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 
