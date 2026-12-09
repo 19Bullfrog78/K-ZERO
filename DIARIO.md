@@ -1333,7 +1333,7 @@
   solo la persona e la fine: due eccezioni della stessa persona che finiscono lo stesso giorno danno due righe uguali.
 - (K-031) Le schede persona non hanno un calendario: i viaggi si contano in tutti i giorni della settimana della scheda dentro il suo
   periodo (meno le sospensioni scritte a mano). Gli avvisi K-CTR-207 e 208 contano quindi anche le feste e le vacanze, finche' una
-  sospensione (es. la chiusura del centro) non le toglie; dal K-032 c'e' il calendario (riga sotto), il legame con i giri e' del K-034.
+  sospensione (es. la chiusura del centro) non le toglie; dal K-032 c'e' il calendario (riga sotto); dal K-034 il legame con le schede servizio, gli orari del legame con un mandato dopo.
   K-CTR-208 resta su ogni viaggio della nostra ditta finche' l'orario non e' confermato o cambiato (e' voluto: l'orario del committente e'
   provvisorio). K-CTR-206 dice "finisce prima del periodo" anche per una scheda che finisce a giugno in un pacchetto che arriva ad agosto.
   Le colonne senza titolo del file vero (accanto a "Via") non si leggono: se tengono il numero civico, l'indirizzo letto resta senza (da
@@ -1344,7 +1344,7 @@
   silenzio uno dei due valori. Per la finestra dei centri lo stesso caso e' un errore (K-CTR-229). Limite noto, deciso dall'arbitro: non
   ora.
 - (K-032) Al ritorno delle terapie l'anticipo della ditta e "mezzo sul posto non dopo la fine della seduta" si scrivono soltanto: il
-  controllo arriva con il legame ai giri (K-034). Le scuole non hanno un bordo duro (K-034).
+  controllo arriva con un mandato dopo. Le scuole non hanno un bordo duro (un mandato dopo).
 - (K-032) `kzero orario-persona` e' rigido: un orario fuori dalla regola vuole una deroga valida in ogni giorno dal `--dal` alla fine della
   versione in vigore. Per tenere un orario solo per un periodo si scrive prima la scelta che vale dopo (es. "confermato" dal giorno dopo la
   fine della deroga), poi l'orario. Le versioni dopo quella in vigore le giudica `kzero controlla` (K-CTR-220).

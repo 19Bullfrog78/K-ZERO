@@ -1027,5 +1027,13 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::BoardingRuleMissing).codice, "K-CTR-235");
     EXPECT_EQ(api::definizione_controllo(Check::DeliveryNeverValid).codice, "K-CTR-236");
     EXPECT_EQ(api::definizione_controllo(Check::PersonUnionConflict).codice, "K-CTR-237");
-    EXPECT_EQ(api::catalogo_controlli().size(), 237u);
+    // K-034: il legame persona -> scheda servizio.
+    EXPECT_EQ(api::definizione_controllo(Check::LinkNotValid).codice, "K-CTR-238");
+    EXPECT_EQ(api::definizione_controllo(Check::LinkPassageChanged).codice, "K-CTR-239");
+    EXPECT_EQ(api::definizione_controllo(Check::LinkMissing).codice, "K-CTR-240");
+    EXPECT_EQ(api::definizione_controllo(Check::LinkToComplete).codice, "K-CTR-241");
+    EXPECT_EQ(api::definizione_controllo(Check::LinkEscortMissing).codice, "K-CTR-242");
+    EXPECT_EQ(api::definizione_controllo(Check::LinkMaybeSameHome).codice, "K-CTR-243");
+    EXPECT_EQ(api::definizione_controllo(Check::LinkTwoLinks).codice, "K-CTR-244");
+    EXPECT_EQ(api::catalogo_controlli().size(), 244u);
 }

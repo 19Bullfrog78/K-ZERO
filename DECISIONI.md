@@ -806,12 +806,12 @@ Formato: data - decisione - perche'.
   l'orario fisso; `arrivo_entro` e l'attesa concordata del centro la stringono, gli orari autorizzati la allargano dentro il bordo duro) e il
   **bordo della ditta** (`aziende.json`, per azienda e centro: puo' solo stringere la regola; vale per gli orari della ditta, non per quelli
   del committente). Le scuole: la regola sono le attese di oggi (concordata, se no del regolamento), con deroghe e orari autorizzati, senza
-  bordo duro (K-034) e senza bordo della ditta (K-CTR-223 v2). Senza regola vale solo il bordo duro (K-CTR-224). I numeri sono dati:
+  bordo duro (un mandato dopo) e senza bordo della ditta (K-CTR-223 v2). Senza regola vale solo il bordo duro (K-CTR-224). I numeri sono dati:
   nel programma solo i tipi di regola.
 - 2026-12-06 - K-032 - **Terapie, orario fisso** (D1 precisata): l'orario della scheda e' l'appuntamento all'andata e la fine della seduta al
   ritorno. Andata: arrivo non dopo l'appuntamento; ritorno: partenza non prima della fine; nessun margine. L'anticipo della ditta (N minuti)
-  all'andata si controlla (arrivo almeno N minuti prima), al ritorno si scrive soltanto ("mezzo sul posto almeno N minuti prima", con il
-  K-034); "mezzo sul posto non dopo la fine della seduta" e' nella regola per il calcolo, non controllato. Senza l'orario del centro il bordo
+  all'andata si controlla (arrivo almeno N minuti prima), al ritorno si scrive soltanto ("mezzo sul posto almeno N minuti prima", con un
+  mandato dopo); "mezzo sul posto non dopo la fine della seduta" e' nella regola per il calcolo, non controllato. Senza l'orario del centro il bordo
   duro e' "non controllabile" (K-CTR-225 v3), ma la regola dell'appuntamento vale.
 - 2026-12-06 - K-032 - **Deroghe** (P6, D5, D9, P9): per scheda, giorni della settimana, dal-al, con la sua finestra (dalle-alle) dentro il
   bordo duro, il motivo e chi l'ha autorizzata; tutte **particolari** (chi autorizza tra i legati). `kzero deroga-persona` rifiuta una deroga
@@ -880,3 +880,35 @@ Formato: data - decisione - perche'.
   usa il luogo resta solo se resta legato grazie a un altro dato (`LegameSensibile` sul pacchetto dopo il togli); se resterebbe senza legame
   il comando rifiuta (K-ERR-073) e dice chi lo usa (al massimo cinque, poi quanti altri): niente cambia. Un luogo pubblico non si tocca mai.
   Uscita `scheda_persona` 4 (`luogo.tolto`). Perche': il luogo senza legame mostrerebbe l'indirizzo a chi ha i soli dati personali.
+- 2026-12-09 - K-034 - **Il legame persona -> scheda servizio** (punti 1 e 2 del mandato): per ogni scheda persona una storia di voci
+  (`schede_persona.json` versione 4, `legami`), come i punti degli utenti dell'elenco del K-027: una voce dal giorno D vale fino alla voce dopo
+  o al suo `al`, sostituisce le voci da D in poi (restano scritte) e non cambia mai i giorni prima; ogni regola dice la scheda servizio (l'ID
+  del committente, mai il Nr, o la scheda della ditta), la versione su cui una persona l'ha confermata, il passaggio dove la persona sale e
+  quello dove scende (luogo e volta) e i giorni della settimana. **K-Zero propone, una persona conferma** (`kzero proponi-legami`, `kzero
+  conferma-legami`, a mano `kzero lega-persona`); il programma non lega, non sposta e non riaggancia mai da solo. Il legame e' un dato
+  **comune** (solo codici): confronto e posti sono uguali per ogni utente. Perche': come per i punti, il passaggio e' l'unica cosa che lega
+  una persona a una riga della scheda; un legame indovinato direbbe un conto sbagliato senza che nessuno lo veda.
+- 2026-12-09 - K-034 - **Quando il legame vale, giorno per giorno** (P4 e cambi 1-4 dell'arbitro): la regola del giorno; la scheda nel
+  registro, dello stesso committente e della stessa azienda (ogni giorno: K-CTR-238 variante 7); non sostituita ne' fuori dai conti
+  (`CardCounting`), poi "gira" (calendario e interruzioni, lo stesso del K-027, nello stesso ordine); lo stesso numero di passaggi della
+  versione confermata e la salita prima della discesa (K-CTR-239); la casa o il punto del giorno e il luogo della scheda persona ancora
+  quelli (K-CTR-238 varianti 4 e 5), oppure un trasbordo autorizzato (da completare, K-CTR-241; a voce lo stesso avviso delle schede). Un
+  avviso solo per giorno: K-CTR-240 solo senza nessuna regola, mai nei giorni con K-CTR-230, 237 o 213 (e li' nemmeno 238 varianti 4 e 5);
+  nei giorni in cui chi fa il viaggio e' da decidere il legame valido conta (lato prudente) e tacciono 240 e le varianti di giorno di 238.
+- 2026-12-09 - K-034 - **Togliere e accorciare** (D3 = A, cambio 6): `--togli` segna la voce "tolta" (data, riferimento, utente), che resta
+  scritta e non si ripristina; `--fino-al` accorcia soltanto, con l'accorciamento scritto come nel K-033. Una scheda persona tolta del tutto
+  porta via i suoi legami (cambio 11): mai legami di una scheda persona che non c'e'.
+- 2026-12-09 - K-034 - **Confronto e posti** (D5): una persona legata con un legame valido ha diritto al servizio e conta come chi ha il punto,
+  una volta per persona (dopo le unioni), sui tratti di tutti i suoi legami validi, in un elenco suo (`persone_legate`), mai tra gli utenti
+  dell'elenco, gli sbloccati o le doppie; due legami validi diversi della stessa persona nello stesso giorno e verso: K-CTR-244, da decidere.
+  Con l'elenco e nessun suo utente sulla scheda il conto e' completo (`nessun_utente_elenco`); senza l'elenco quel giorno il conto e'
+  "almeno N" e nel JSON i liberi secondo i punti sono null con `elenco_mancante` (un numero vuol dire sempre un conto completo); il confronto
+  senza elenco non si fa, come prima. Il numero piu' prudente resta il massimo. Uscite `posti_liberi` 3 e `confronto_schede` 3.
+- 2026-12-09 - K-034 - **Luoghi privati usati da un legame** (cambio 10): sono legati per sempre (anche nelle voci tolte e sostituite), come le
+  case e i punti delle persone, con la regola in `LegameSensibile` (l'unico cambio di quella regola); `kzero punto-persona --togli` di un
+  punto usato da un legame e' accettato e il luogo resta, legato. Rischio che resta, decisione tenuta (D4): con il legame a un luogo pubblico
+  chi ha i soli dati comuni sa che su quella scheda viaggia la persona di una scheda persona (docs/sicurezza.md).
+- 2026-12-09 - K-034 - **Codici e schemi**: K-CTR-238 ... 244, K-CTR-214 variante 15 (cause a-l in docs/controlli.md); K-ERR-074. Dati
+  `schede_persona` 4; uscite `proposte_legami` 1, `legami_persona` 1, `posti_liberi` 3, `confronto_schede` 3 (`scheda_persona` resta alla 4
+  del punto 0). **Rinviato al K-035** (D1 dell'arbitro): orari del legame, "visto" e finestre sull'ora della scheda servizio (il punto 3 del
+  mandato); per questo niente K-CTR-214 variante 16 e niente K-ERR-075.

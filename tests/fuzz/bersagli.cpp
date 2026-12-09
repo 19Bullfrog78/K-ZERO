@@ -41,6 +41,7 @@
 #include "posti.hpp"
 #include "schede_ditta.hpp"
 #include "schede_persona.hpp"
+#include "legami_persona.hpp"
 #include "punti.hpp"
 #include "../xlsx_prove.hpp"
 
@@ -1628,6 +1629,33 @@ void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
         for (const kzero::PersonSide* s : {&k.departure, &k.arrival})
             if (s->kind == kzero::PersonSideKind::Place && !idx.place(s->place)) guasto("scheda a mano con un luogo che non c'e'");
     }
+    // K-034: le righe del legame (kzero lega-persona e conferma-legami). Le stesse righe lette due volte danno lo stesso risultato; la riga del
+    // problema e' dentro le righe; letta senza problemi: delle regole oppure "nessuno" (mai insieme, mai niente), solo in lega-persona; ogni
+    // regola con la scheda e i due luoghi, la riga giusta, la volta da 1 a 99 (1 se non scritta), i giorni mai vuoti; nella conferma la scheda
+    // persona e le due volte sempre scritte.
+    using LModo = kzero::LinkLinesMode;
+    for (const LModo modo : {LModo::Link, LModo::Confirm}) {
+        const kzero::LinkLines a = kzero::parse_link_lines(r.righe, modo);
+        const kzero::LinkLines b = kzero::parse_link_lines(r.righe, modo);
+        if (a.fault != b.fault || a.line != b.line || a.rules.size() != b.rules.size() || a.nobody != b.nobody)
+            guasto("le stesse righe del legame lette in due modi diversi");
+        if (a.line < 0 || a.line > righe) guasto("riga del problema del legame fuori dalle righe");
+        if (a.fault != kzero::LinkLinesFault::None) {
+            if (!a.rules.empty()) guasto("regole del legame con un problema");
+            continue;
+        }
+        if (a.nobody == !a.rules.empty()) guasto("legame con regole e \"nessuno\" insieme, o senza niente");
+        if (modo == LModo::Confirm && a.nobody) guasto("\"nessuno\" nella conferma");
+        for (const kzero::LinkLine& x : a.rules) {
+            if (x.line < 1 || x.line > righe) guasto("regola del legame con la riga fuori dalle righe");
+            if (x.card.empty() || x.card.size() > 300 || x.board.place.empty() || x.alight.place.empty()) guasto("regola del legame senza scheda o luoghi");
+            for (const auto& [scritta, volta] : {std::pair<bool, int>{x.board_occurrence, x.board.occurrence}, {x.alight_occurrence, x.alight.occurrence}})
+                if (scritta ? (volta < 1 || volta > 99) : volta != 1) guasto("volta del legame fuori dai limiti");
+            if (x.days && x.days->empty()) guasto("regola del legame con i giorni vuoti");
+            if ((modo == LModo::Confirm) == x.person_card.empty()) guasto("scheda persona nella riga sbagliata");
+            if (modo == LModo::Confirm && (!x.board_occurrence || !x.alight_occurrence)) guasto("riga pronta senza le volte");
+        }
+    }
 }
 
 void scrivi_semi_persone(const std::string& cartella) {
@@ -1659,6 +1687,12 @@ void scrivi_semi_persone(const std::string& cartella) {
     scrivi("persone-campi", "seme-punto-nuovo", "verso: ritorno\nluogo: PP-05\nnome: casa dei nonni\nvia: Via dei Tigli\ncivico: 12\ncomune: Pradello\n"
                                                 "giorni: mercoledi, venerdi\ndocumento: modulo di prova\nautorizzata da: genitore di prova\n"
                                                 "consegna: nessuno\n");
+    // K-034: le righe del legame (dati inventati).
+    scrivi("persone-campi", "seme-legame", "regola: SCH-4000931-1 / PAP-341 -> L-CENTRO / lunedi, mercoledi\n"
+                                           "regola: 8e3b1d20-28bb-4c5f-9d00-000000000933 / PAP-343 / 1 -> L-CENTRO / 2 / giovedi\n");
+    scrivi("persone-campi", "seme-legame-nessuno", "nessuno\n");
+    scrivi("persone-campi", "seme-conferma-legami", "SP-000001: SCH-4000931-1 / PAP-341 / 1 -> L-CENTRO / 1 / lunedi, mercoledi, giovedi\n"
+                                                    "SP-000002: SCH-4000932-1 / L-CENTRO / 1 -> PAP-341 / 1\n");
     scrivi("persone-campi", "seme-consegna-giorni", "verso: ritorno\nluogo: F-PRADELLO\ngiorni: tutti\ndocumento: modulo di prova\n"
                                                     "autorizzata da: genitore di prova\n");
 }

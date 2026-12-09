@@ -3076,6 +3076,152 @@ kzero_casa(casa_persone_unite punti USCITA 0 FORMATO testo
                     "Avviso K-CTR-233 (schede_persona.json, /punti/0): Il punto PU-000001"
            ARGOMENTI controlla @PACCHETTO@ ${K031_TUTTI})
 
+# --- Il legame persona -> scheda servizio (K-034): la copia "posti" del K-029 con le schede di tests/esempi/k034-legami lette con il programma
+# (tests/programma/prepara_k034.cmake): "base" (le nove schede persona, le case e il punto di PT-000006; nessun legame) e "legato" (i legami di
+# SP-000001, SP-000002, SP-000005 fino al trasbordo autorizzato a voce e SP-000009 sulla scheda dell'infanzia). Dati inventati.
+set(KZERO_K034 ${CMAKE_CURRENT_BINARY_DIR}/k034)
+add_test(NAME legami.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK029=${KZERO_K029}
+                 -DLEGAMI=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k034-legami -DUSCITA=${KZERO_K034}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k034.cmake)
+set_tests_properties(legami.prepara PROPERTIES FIXTURES_SETUP k034 FIXTURES_REQUIRED k029 LABELS programma)
+function(kzero_legami nome base)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${KZERO_K034}/${base} INGRESSO "${PW_K028}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k034)
+endfunction()
+set(K034_RIF --riferimento "telefonata del 12/9" --data 2026-09-12)
+set(K034_SP1 "SP-000001: SCH-4000931-1 / PAP-341 / 1 -> L-CENTRO / 1 / lunedi, mercoledi, giovedi")
+set(K034_NOMI "Bruno" "Conti, Elio" "Ferri" "Lenti" "Via dei Pini")
+# La proposta: candidati per giorno della settimana, le righe pronte, il trasbordo a voce, forse la stessa casa; solo codici, niente scritto.
+# Sabotaggi: la scheda di un'altra azienda (4000935, ditta BETA) tra i candidati; i nomi nell'uscita.
+kzero_legami(legami_proponi base USCITA 0 FORMATO testo
+             CONTIENE "Proposta dei legami dal 2026-09-14 (K-Zero propone, una persona conferma: niente e' scritto"
+                      "Righe pronte per kzero conferma-legami" "  ${K034_SP1}"
+                      "    1. SCH-4000934-1 (versione 1): PAP-346 / 1 -> L-TRASB-CROCE / 1, senza ora confrontabile (trasbordo), fino al trasbordo: da completare (trasbordo autorizzato a voce)."
+                      "Forse la stessa casa con due codici (avviso K-CTR-243)"
+             NON_CONTIENE "SCH-4000935-1" "Errore" "Anteprima" ${K034_NOMI}
+             ARGOMENTI proponi-legami @PACCHETTO@ --dal 2026-09-14)
+kzero_legami(legami_proponi_json base USCITA 0 FORMATO json SCHEMA proposte_legami
+             CONTIENE "\"comando\": \"proponi-legami\"" "\"righe_pronte\"" "\"motivo\""
+             NON_CONTIENE ${K034_NOMI}
+             ARGOMENTI proponi-legami @PACCHETTO@ --dal 2026-09-14 --formato json)
+# La conferma delle righe pronte, scritta; una riga che non e' piu' un candidato: niente scritto.
+kzero_legami(legami_conferma base USCITA 0 FORMATO testo
+             RIGHE "${K034_SP1}"
+             CONTIENE "Legame della scheda persona SP-000001 dal 2026-09-14 (proposta confermata):"
+                      "  lunedi, mercoledi, giovedi: scheda SCH-4000931-1 (versione 1), sale a PAP-341 (1a volta), scende a L-CENTRO (1a volta). Vale 105 giorni (il primo il 2026-09-14)."
+                      "  I giorni prima del 2026-09-14 non cambiano."
+             NON_CONTIENE "Anteprima" "Errore" ${K034_NOMI}
+             ARGOMENTI conferma-legami @PACCHETTO@ --dal 2026-09-14 ${K034_RIF} --scrivi @PACCHETTO@)
+kzero_legami(legami_conferma_json base USCITA 0 FORMATO json SCHEMA scheda_persona
+             RIGHE "${K034_SP1}"
+             CONTIENE "\"azione\": \"legami_confermati\"" "\"giorni_validi\": 105" "\"voci_sostituite\": []"
+             ARGOMENTI conferma-legami @PACCHETTO@ --dal 2026-09-14 ${K034_RIF} --formato json)
+kzero_legami(legami_conferma_non_candidato base USCITA 2 FORMATO testo ERRORE K-ERR-074
+             RIGHE "SP-000001: SCH-4000933-1 / PAP-342 / 1 -> L-CENTRO / 1"
+             CONTIENE "non e' piu' un candidato: i dati sono cambiati dopo la proposta (kzero proponi-legami di nuovo). Niente e' cambiato."
+             ARGOMENTI conferma-legami @PACCHETTO@ --dal 2026-09-14 ${K034_RIF} --scrivi @PACCHETTO@)
+# Il legame a mano (anteprima), i rifiuti, le righe scritte male.
+kzero_legami(legami_lega_a_mano base USCITA 0 FORMATO testo
+             RIGHE "regola: SCH-4000931-1 / PAP-341 -> L-CENTRO / lunedi"
+             CONTIENE "Anteprima (niente e' stato scritto: per scrivere, --scrivi)." "Legame della scheda persona SP-000001 dal 2026-09-14 (a mano):"
+                      "  lunedi: scheda SCH-4000931-1 (versione 1), sale a PAP-341 (1a volta), scende a L-CENTRO (1a volta). Vale 35 giorni"
+                      "Avviso K-CTR-240: Scheda persona SP-000001 (persona PT-000001): la persona viaggia con la nostra ditta in 78 giorni"
+             NON_CONTIENE ${K034_NOMI}
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 ${K034_RIF})
+kzero_legami(legami_lega_json base USCITA 0 FORMATO json SCHEMA scheda_persona
+             RIGHE "regola: SCH-4000931-1 / PAP-341 -> L-CENTRO"
+             CONTIENE "\"azione\": \"legame\"" "\"id\": \"8e3b1d20-28bb-4c5f-9d00-000000000931\"" "\"giorni_non_validi\": 12" "\"tolta\": null"
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 ${K034_RIF} --formato json)
+kzero_legami(legami_lega_altra_azienda base USCITA 2 FORMATO testo ERRORE K-ERR-074
+             RIGHE "regola: SCH-4000935-1 / PAP-341 -> L-CENTRO"
+             CONTIENE "la scheda SCH-4000935-1 e' di un altro committente o di un'altra azienda"
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 ${K034_RIF} --scrivi @PACCHETTO@)
+kzero_legami(legami_lega_scritta_male base USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-050
+             RIGHE "regola: SCH-4000931-1 PAP-341 L-CENTRO"
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 ${K034_RIF} --formato json)
+# D3 = A: la voce tolta resta scritta; --fino-al accorcia (cambio 6); la scheda persona tolta toglie anche i suoi legami (cambio 11).
+kzero_legami(legami_togli legato USCITA 0 FORMATO testo
+             CONTIENE "Legame della scheda persona SP-000001: tolta la voce del 2026-09-14 (resta scritta, segnata \"tolta\", e non conta piu'"
+                      "Dal 2026-09-14 nessun legame."
+             NON_CONTIENE "Anteprima" "Errore"
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 --togli ${K034_RIF} --scrivi @PACCHETTO@)
+kzero_legami(legami_togli_json legato USCITA 0 FORMATO json SCHEMA scheda_persona
+             CONTIENE "\"azione\": \"legame_tolto\"" "\"vale_nessuno\""
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 --togli ${K034_RIF} --formato json)
+kzero_legami(legami_togli_due_volte legato USCITA 2 FORMATO testo ERRORE K-ERR-074
+             PREPARA lega-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 --togli ${K034_RIF} --scrivi @PACCHETTO@ --utente TITOLARE
+                     --password-da-ingresso
+             PREPARA_INGRESSO "${PW_K028}"
+             CONTIENE "non ha una voce del legame che comincia il 2026-09-14 e che conta (le voci che contano cominciano: nessuna)"
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --dal 2026-09-14 --togli ${K034_RIF} --scrivi @PACCHETTO@)
+kzero_legami(legami_fino_al legato USCITA 0 FORMATO testo
+             CONTIENE "Legame della scheda persona SP-000001: la voce del 2026-09-14 vale fino al 2027-01-29 (prima senza fine). Dal giorno dopo nessun legame. I giorni prima non cambiano."
+             NON_CONTIENE "Anteprima" "Errore"
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --fino-al 2027-01-29 ${K034_RIF} --scrivi @PACCHETTO@)
+kzero_legami(legami_fino_al_json legato USCITA 0 FORMATO json SCHEMA scheda_persona
+             CONTIENE "\"azione\": \"legame_accorciato\"" "\"al\": \"2027-01-29\""
+             ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000001 --fino-al 2027-01-29 ${K034_RIF} --formato json)
+kzero_legami(legami_scheda_tolta legato USCITA 0 FORMATO testo
+             CONTIENE "Scheda persona SP-000001: tolta la versione 1 (la scheda non c'e' piu'" "Tolti anche i suoi legami: 1 voce."
+             NON_CONTIENE "Anteprima" "Errore"
+             ARGOMENTI togli-scheda-persona @PACCHETTO@ --scheda SP-000001 --tutte ${K034_RIF} --scrivi @PACCHETTO@)
+kzero_legami(legami_scheda_tolta_json legato USCITA 0 FORMATO json SCHEMA scheda_persona
+             CONTIENE "\"legami_tolti\": 1"
+             ARGOMENTI togli-scheda-persona @PACCHETTO@ --scheda SP-000001 --tutte ${K034_RIF} --formato json)
+# kzero legami-persona: la storia e i periodi; solo codici.
+kzero_legami(legami_persona legato USCITA 0 FORMATO testo
+             CONTIENE "Legami delle schede persona dal 2026-12-21 al 2026-12-31 (solo codici: uguale per ogni utente"
+                      "    lunedi 2026-12-21: da completare (trasbordo, avviso K-CTR-241), SCH-4000934-1 versione 1, sale 07:00 PAP-346 (1a volta), scende 07:12 L-TRASB-CROCE (1a volta), trasbordo autorizzato a voce."
+                      "    mercoledi dal 2026-12-23 al 2026-12-30 (2 giorni): il legame non vale: la scheda servizio non gira (il calendario della versione o un'interruzione) (K-CTR-238)."
+                      "Scheda persona SP-000006 (persona PT-000004):\n  Nessuna voce del legame."
+             NON_CONTIENE ${K034_NOMI} "Errore"
+             ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000004 --dal 2026-12-21 --al 2026-12-31)
+kzero_legami(legami_persona_json legato USCITA 0 FORMATO json SCHEMA legami_persona
+             CONTIENE "\"stato\": \"da_completare\"" "\"stato\": \"non_vale\"" "\"stato\": \"nessun_legame\"" "\"a_voce\": true"
+             NON_CONTIENE ${K034_NOMI}
+             ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-12-21 --al 2026-12-31 --formato json)
+kzero_legami(legami_persona_due_filtri legato USCITA 2 FORMATO testo ERRORE K-ERR-015
+             ARGOMENTI legami-persona @PACCHETTO@ --scheda SP-000001 --persona PT-000001)
+# kzero controlla: gli avvisi del legame nel posto giusto; K-CTR-242 (particolare) solo con i dati particolari, se no contato soltanto.
+kzero_legami(legami_controlla legato USCITA 0 FORMATO testo
+             CONTIENE "Avviso K-CTR-238 (schede_persona.json, /legami/0/storia/0/regole/0): Scheda persona SP-000001 (persona PT-000001): la scheda SCH-4000931-1 del legame (versione 1) non gira in 12 giorni"
+                      "Avviso K-CTR-241 (schede_persona.json, /legami/2/storia/0/regole/0): Scheda persona SP-000005 (persona PT-000004): all'andata il legame sulla scheda SCH-4000934-1 finisce al punto di trasbordo L-TRASB-CROCE"
+                      "Avviso K-CTR-238 (schede_persona.json, /legami/3/storia/0/regole/0): Scheda persona SP-000009 (persona PT-000006): la scheda SCH-4000914-1 del legame non ha una versione in vigore in 3 giorni"
+                      "Avviso K-CTR-240 (schede_persona.json, /schede/2): Scheda persona SP-000003 (persona PT-000002)"
+                      "Avviso K-CTR-243 (schede_persona.json, /schede/3): Scheda persona SP-000004 (persona PT-000003)"
+             NON_CONTIENE "K-CTR-242" "K-CTR-214" "K-CTR-244" "Errore" ${K034_NOMI}
+             ARGOMENTI controlla @PACCHETTO@)
+kzero_legami(legami_controlla_particolari legato USCITA 0 FORMATO testo
+             CONTIENE "Avviso K-CTR-242 (schede_persona.json, /legami/3/storia/0/regole/0): Scheda persona SP-000009 (persona PT-000006): la scheda persona vuole l'accompagnatore, e la scheda SCH-4000914-1 del legame non ha l'accompagnatore a bordo"
+             ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+kzero_legami(legami_controlla_json legato USCITA 0 FORMATO json SCHEMA controlla
+             CONTIENE "\"K-CTR-241\"" "\"K-CTR-243\""
+             NON_CONTIENE "\"K-CTR-242\"" ${K034_NOMI}
+             ARGOMENTI controlla @PACCHETTO@ --formato json)
+# Posti e confronto con le persone legate (D5): nessun utente dell'elenco sulla scheda, la persona legata contata e mostrata con il codice.
+kzero_legami(legami_posti legato USCITA 0 FORMATO testo
+             CONTIENE "lunedi, mercoledi, giovedi dal 2026-09-14 al 2026-09-17 (3 giorni): a bordo 3 secondo la scheda, 3 secondo i punti (1 persona legata, 2 da altre schede"
+                      "nessun utente dell'elenco su questa scheda)." "      Persone legate: PT-000001."
+             NON_CONTIENE ${K034_NOMI} "Errore"
+             ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4000931-1 --dal 2026-09-14 --al 2026-09-18)
+kzero_legami(legami_posti_json legato USCITA 0 FORMATO json SCHEMA posti_liberi
+             CONTIENE "\"persone_legate\": 1" "\"nessun_utente_elenco\": true" "\"elenco_mancante\": false"
+             NON_CONTIENE ${K034_NOMI}
+             ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4000931-1 --dal 2026-09-14 --al 2026-09-18 --formato json)
+kzero_legami(legami_confronto legato USCITA 0 FORMATO testo
+             CONTIENE "    07:30 PAP-341 (1a volta): salgono 1 sulla scheda, 1 con il punto o legate"
+                      "Persone legate che salgono: PT-000001 (SP-000001)."
+             NON_CONTIENE ${K034_NOMI} "Errore"
+             ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000931-1 --dal 2026-09-14 --al 2026-09-14)
+kzero_legami(legami_confronto_json legato USCITA 0 FORMATO json SCHEMA confronto_schede
+             CONTIENE "\"SP-000001\""
+             NON_CONTIENE ${K034_NOMI}
+             ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000931-1 --dal 2026-09-14 --al 2026-09-14 --formato json)
+
+
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"
              ARGOMENTI controlla @PACCHETTO@)

@@ -4,7 +4,7 @@
 // giorni in cui il legame vale; le persone legate a bordo, per il confronto e i posti; i controlli. Nessun testo: i problemi hanno il loro
 // codice (catalogo dell'API).
 //
-// Regole (docs/formato-dati.md, "Il legame persona -> scheda servizio"; DECISIONI.md, K-034):
+// Regole (docs/formato-dati.md, "Legami persona -> scheda servizio"; DECISIONI.md, K-034):
 // - il legame sta sulla scheda persona (una persona puo' avere due schede nello stesso verso) e punta ai passaggi (luogo e volta), mai al
 //   solo luogo; in un'altra versione della scheda servizio e' lo stesso passaggio solo se il luogo c'e' lo stesso numero di volte: mai
 //   riagganciato (K-CTR-239);
