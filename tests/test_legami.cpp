@@ -509,6 +509,18 @@ TEST(Legami, DaCompletareAlTrasbordo) {
     const std::string meta = le::errore(con_blocco, "lega-persona", le::par_legame("SP-000009", "2026-09-21"),
                                         {"regola: SCH-4000914-1 / F-CASTELROVO-ALTO -> F-PRADELLO"});
     EXPECT_TRUE(contiene(meta, "K-ERR-074")) << meta;
+    // P8: conta solo il blocco "trasbordo" su un luogo pubblico, mai il tipo del luogo: la scuola dell'infanzia (un asilo) senza il blocco non
+    // e' un punto di trasbordo, con il blocco si'. Sabotaggio: una scuola con il blocco non vale come trasbordo.
+    const Package senza = pacchetto(base());
+    EXPECT_FALSE(link_transfer_place(Index(senza), "L-INFANZIA").has_value());
+    const Package asilo = pacchetto(cambia(base(), "luoghi.json", [](JsonDati& d) {
+        for (JsonDati& l : d.at("luoghi"))
+            if (l.at("codice") == "L-INFANZIA")
+                l["trasbordo"] = {{"autorizzato_da", "Consorzio Valle Alta"}, {"data", "2026-09-02"}, {"documento", "Prot. 2026/0998 (inventato)"}};
+    }));
+    const std::optional<LinkTransferPlace> t = link_transfer_place(Index(asilo), "L-INFANZIA");
+    ASSERT_TRUE(t.has_value());
+    EXPECT_FALSE(t->verbal);
 }
 
 // K-CTR-243: nessun candidato, e una scheda passa da un luogo porta a porta che non e' la casa ne' il punto di nessuno (PAP-343) e poi dal luogo
