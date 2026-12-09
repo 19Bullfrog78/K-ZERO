@@ -656,6 +656,41 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
     check_person_link_days(p, idx, cal, p.manifest.period, std::string(), out);
 }
 
+bool link_same_client_and_company(const ServiceCard& s, const PersonCard& c, const Index& idx) { return stessi_committente_e_azienda(s, c, idx); }
+
+std::vector<LinkRuleDays> link_entry_days(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Day from) {
+    std::vector<LinkRuleDays> out;
+    const PersonLinks* l = person_links_of(p, c.code);
+    if (!l) return out;
+    const PersonLinkEntry* e = nullptr;
+    for (const PersonLinkEntry& x : l->history)
+        if (x.counts() && x.from == from) e = &x;
+    if (!e) return out;
+    out.resize(e->rules.size());
+    Day fine = from;
+    for (const PersonCardVersion& v : c.versions) fine = std::max(fine, v.valid.to);
+    if (const std::optional<Day> fe = link_entry_end(*l, *e)) fine = std::min(fine, *fe);
+    for (Day d = from; d <= fine; ++d) {
+        const LinkDay ld = person_link_day(p, idx, cal, c, d);
+        if (!ld.ours || !ld.rule || ld.entry != e) continue;
+        const auto i = static_cast<std::size_t>(ld.rule - e->rules.data());
+        if (i >= out.size()) continue;
+        LinkRuleDays& r = out[i];
+        if (ld.valid) {
+            ++r.valid;
+            if (ld.transfer) ++r.transfer;
+            if (!r.first_valid) r.first_valid = d;
+        } else {
+            ++r.not_valid;
+            if (!r.first_fault_day) {
+                r.first_fault_day = d;
+                r.first_fault = ld;
+            }
+        }
+    }
+    return out;
+}
+
 void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, const std::string& only_card,
                             std::vector<Problem>& out) {
     if (!p.has_person_cards) return;

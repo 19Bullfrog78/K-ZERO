@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "kzero - scheda_persona, versione 4",
-  "description": "Uscita dei comandi a mano delle schede persona (K-031: kzero nuova-scheda-persona, cambia-scheda-persona, togli-scheda-persona, stessa-persona, cambia-persona, orario-persona, chi-fa-viaggio, sospendi-schede-persona, consegna-persona; dal K-032 deroga-persona; dal K-033 casa-persona, indirizzo-casa, indirizzo-visto, punto-persona e consegna-persona con i giorni e --fino-al) con --formato json: cosa e' stato scritto (anteprima senza --scrivi): la scheda e la versione, da quando vale, la persona, cosa cambia, le versioni tolte, le scelte per giorno (con l'orario del committente di quel momento), la sospensione, l'eccezione alla consegna (dato particolare: si vede solo con i dati particolari), gli avvisi delle schede e delle persone toccate, la cassaforte. I nomi solo con i dati personali e particolari insieme (nomi_mostrati). Versione 2 (K-032): per ogni giorno di kzero orario-persona la finestra dei suoi viaggi (dentro la regola; fuori dalla regola, un fatto comune; coperti da una deroga e dopo la fine di una deroga solo con i dati particolari; non controllabili e perche'), la deroga di kzero deroga-persona (dato particolare: si vede solo con i dati particolari; chi l'ha autorizzata solo con i nomi) e le deroghe tolte con la scheda; gli avvisi comprendono quelli delle finestre (K-CTR-219 ... 227). Versione 3 (K-033): la casa scritta (con la casa giorno per giorno e le altre persone con la stessa casa), il luogo nuovo o corretto (l'indirizzo, legato, solo con i dati personali e particolari insieme), il \"visto\" sull'indirizzo del file, il punto fuori casa (viaggi, regola; il documento solo con i dati particolari), l'accorciamento; nella consegna i giorni e il punto legato. Versione 4 (K-034, punto 0): nel luogo \"tolto\": dopo kzero punto-persona --punto PU --togli il luogo privato porta a porta del punto (vero: tolto da luoghi.json con il suo indirizzo, nessun altro dato lo usava; falso: resta, perche' lo usano altri dati e resta legato).",
+  "description": "Uscita dei comandi a mano delle schede persona (K-031: kzero nuova-scheda-persona, cambia-scheda-persona, togli-scheda-persona, stessa-persona, cambia-persona, orario-persona, chi-fa-viaggio, sospendi-schede-persona, consegna-persona; dal K-032 deroga-persona; dal K-033 casa-persona, indirizzo-casa, indirizzo-visto, punto-persona e consegna-persona con i giorni e --fino-al) con --formato json: cosa e' stato scritto (anteprima senza --scrivi): la scheda e la versione, da quando vale, la persona, cosa cambia, le versioni tolte, le scelte per giorno (con l'orario del committente di quel momento), la sospensione, l'eccezione alla consegna (dato particolare: si vede solo con i dati particolari), gli avvisi delle schede e delle persone toccate, la cassaforte. I nomi solo con i dati personali e particolari insieme (nomi_mostrati). Versione 2 (K-032): per ogni giorno di kzero orario-persona la finestra dei suoi viaggi (dentro la regola; fuori dalla regola, un fatto comune; coperti da una deroga e dopo la fine di una deroga solo con i dati particolari; non controllabili e perche'), la deroga di kzero deroga-persona (dato particolare: si vede solo con i dati particolari; chi l'ha autorizzata solo con i nomi) e le deroghe tolte con la scheda; gli avvisi comprendono quelli delle finestre (K-CTR-219 ... 227). Versione 3 (K-033): la casa scritta (con la casa giorno per giorno e le altre persone con la stessa casa), il luogo nuovo o corretto (l'indirizzo, legato, solo con i dati personali e particolari insieme), il \"visto\" sull'indirizzo del file, il punto fuori casa (viaggi, regola; il documento solo con i dati particolari), l'accorciamento; nella consegna i giorni e il punto legato. Versione 4 (K-034, punto 0): nel luogo \"tolto\": dopo kzero punto-persona --punto PU --togli il luogo privato porta a porta del punto (vero: tolto da luoghi.json con il suo indirizzo, nessun altro dato lo usava; falso: resta, perche' lo usano altri dati e resta legato). Nella stessa versione 4 (K-034, punti 1 e 2): kzero lega-persona e kzero conferma-legami: il legame scritto (\"legame\": per ogni voce la scheda persona, il dal, \"nessuno\", le regole con i giorni della settimana, la scheda del servizio, la versione, dove sale e dove scende, quanti giorni la regola vale, da completare e non vale, il primo di ciascuno e perche' non vale; le voci sostituite), la voce tolta (\"tolta\": resta scritta, segnata) e quella accorciata (--fino-al); \"legami_tolti\": le voci di legame tolte con la scheda (kzero togli-scheda-persona). Tutto comune: codici, giorni e date.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -42,6 +42,8 @@
     "punto",
     "documento_riservato",
     "accorciato",
+    "legame",
+    "legami_tolti",
     "problemi",
     "problemi_riservati",
     "avvisi",
@@ -60,10 +62,12 @@
         "cambia-scheda-persona",
         "casa-persona",
         "chi-fa-viaggio",
+        "conferma-legami",
         "consegna-persona",
         "deroga-persona",
         "indirizzo-casa",
         "indirizzo-visto",
+        "lega-persona",
         "nuova-scheda-persona",
         "orario-persona",
         "punto-persona",
@@ -101,7 +105,11 @@
         "punto_completato",
         "punto_tolto",
         "punto_accorciato",
-        "consegna_accorciata"
+        "consegna_accorciata",
+        "legame",
+        "legame_tolto",
+        "legame_accorciato",
+        "legami_confermati"
       ]
     },
     "scritto": {
@@ -1182,6 +1190,300 @@
         }
       ],
       "description": "K-033: l'accorciamento (--fino-al) del punto o dell'eccezione alla consegna: la fine di prima e quella nuova (per un'eccezione, dato particolare: null senza i dati particolari)."
+    },
+    "legame": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "voci",
+            "tolta",
+            "accorciata"
+          ],
+          "properties": {
+            "voci": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "scheda_persona",
+                  "dal",
+                  "nessuno",
+                  "regole",
+                  "voci_sostituite"
+                ],
+                "properties": {
+                  "scheda_persona": {
+                    "type": "string",
+                    "pattern": "^SP-[0-9]{6}$"
+                  },
+                  "dal": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  "nessuno": {
+                    "type": "boolean"
+                  },
+                  "regole": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "giorni",
+                        "scheda_servizio",
+                        "id",
+                        "versione",
+                        "sale",
+                        "scende",
+                        "giorni_validi",
+                        "da_completare",
+                        "primo_giorno",
+                        "giorni_non_validi",
+                        "primo_giorno_non_valido",
+                        "perche"
+                      ],
+                      "properties": {
+                        "giorni": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "enum": [
+                                  "lunedi",
+                                  "martedi",
+                                  "mercoledi",
+                                  "giovedi",
+                                  "venerdi",
+                                  "sabato",
+                                  "domenica"
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        "scheda_servizio": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "versione": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "sale": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "luogo",
+                            "volta"
+                          ],
+                          "properties": {
+                            "luogo": {
+                              "type": "string"
+                            },
+                            "volta": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          }
+                        },
+                        "scende": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "luogo",
+                            "volta"
+                          ],
+                          "properties": {
+                            "luogo": {
+                              "type": "string"
+                            },
+                            "volta": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          }
+                        },
+                        "giorni_validi": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "da_completare": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "primo_giorno": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                            }
+                          ]
+                        },
+                        "giorni_non_validi": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "primo_giorno_non_valido": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                            }
+                          ]
+                        },
+                        "perche": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "voci_sostituite": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  }
+                }
+              }
+            },
+            "tolta": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "dal",
+                    "vale_dal",
+                    "vale_nessuno"
+                  ],
+                  "properties": {
+                    "dal": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      ]
+                    },
+                    "vale_dal": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      ]
+                    },
+                    "vale_nessuno": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              ]
+            },
+            "accorciata": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "dal",
+                    "al",
+                    "al_prima",
+                    "voce_dopo"
+                  ],
+                  "properties": {
+                    "dal": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      ]
+                    },
+                    "al": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      ]
+                    },
+                    "al_prima": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      ]
+                    },
+                    "voce_dopo": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "legami_tolti": {
+      "type": "integer",
+      "minimum": 0
     },
     "problemi": {
       "type": "array",

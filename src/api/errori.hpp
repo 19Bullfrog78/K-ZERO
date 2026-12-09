@@ -105,6 +105,7 @@ enum class Errore {
     OrarioFuoriFinestra,           // K-032: orario della ditta fuori dalla finestra (kzero orario-persona)
     CasaNonAmmessa,                // K-033: casa o indirizzo non ammessi (kzero casa-persona, indirizzo-casa, indirizzo-visto)
     PuntoPersonaNonAmmesso,        // K-033: punto fuori casa non ammesso (kzero punto-persona)
+    LegamePersonaNonAmmesso,       // K-034: legame persona -> scheda servizio non ammesso (kzero lega-persona, conferma-legami)
 };
 
 struct DefinizioneErrore {

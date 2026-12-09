@@ -50,6 +50,10 @@ std::vector<const PersonLinkRule*> link_rules_on(const PersonLinks& l, Day d);
 // voce nuova; la voce che valeva il giorno prima resta com'e' (finisce da sola il giorno prima della nuova). Restituisce i dal sostituiti.
 std::vector<Day> add_link_entry(PersonLinks& l, const PersonLinkEntry& e);
 
+// La scheda servizio ha un contratto dello stesso committente e della stessa azienda del contratto della scheda persona (come il legame del
+// K-029); si guarda ogni giorno (K-CTR-238 variante 7) e prima di scrivere (kzero lega-persona).
+bool link_same_client_and_company(const ServiceCard& s, const PersonCard& c, const Index& idx);
+
 // --- Il punto di trasbordo (la sola parte del tipo di luogo di card_end_without_school, K-023) ---------------------------------------
 
 // Un luogo pubblico con il blocco "trasbordo" (anche quello di una scuola, es. un asilo): nessun valore se non e' autorizzato.
@@ -104,6 +108,21 @@ struct LinkDay {
     int occurrence = 0;                          // PassageCount: la volta della regola
 };
 LinkDay person_link_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Day d);
+
+// --- I giorni delle regole di una voce (kzero lega-persona e conferma-legami) ------------------------------------------------------
+
+// Per ogni regola della voce che conta con il dal "from" nella scheda persona c (p ha gia' la voce): i giorni dal "from" alla fine della voce e
+// delle versioni della scheda persona in cui la persona viaggia con noi (o da decidere) e la regola e' quella del giorno. Il comando rifiuta
+// una regola senza nessun giorno valido (mandato, 1b: "solo se non ha NESSUN giorno valido"); gli altri giorni hanno i loro avvisi.
+struct LinkRuleDays {
+    int valid = 0;                    // i giorni in cui il legame conta
+    int transfer = 0;                 // di cui fino a (o da) un punto di trasbordo: da completare
+    std::optional<Day> first_valid;
+    int not_valid = 0;                // i giorni in cui la persona viaggia con noi e il legame non conta
+    std::optional<Day> first_fault_day;
+    LinkDay first_fault;              // il primo di quei giorni (i puntatori valgono finche' vale p)
+};
+std::vector<LinkRuleDays> link_entry_days(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Day from);
 
 // --- Le persone legate a bordo (confronto e posti) ----------------------------------------------------------------------------------
 
