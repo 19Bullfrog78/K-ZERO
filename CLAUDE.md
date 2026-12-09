@@ -372,10 +372,11 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   severo, mai un altro contratto); un'eccezione vale solo dove la persona scende quel giorno e "a casa" finisce al primo cambio di casa, anche
   se la casa torna; punti ed eccezioni si accorciano soltanto; persone unite con case o punti diversi: "da decidere", mai una scelta.
 - Legame persona -> scheda servizio (K-034): punta al passaggio (scheda, luogo e volta), mai al solo luogo; K-Zero propone, una persona
-  conferma; mai legato, spostato o riagganciato da solo; una voce nuova non cambia mai i giorni prima del suo dal, una voce tolta resta scritta e
-  non si ripristina; un avviso solo per giorno (K-CTR-240 solo senza nessuna regola); una persona legata si conta una volta, mai tra gli utenti
-  dell'elenco; senza l'elenco del committente il conto e' "almeno", mai un numero completo; i luoghi privati usati da un legame sono legati per
-  sempre. Orari del legame e finestre sull'ora della scheda: K-035.
+  conferma sempre a mano, con i codici (i nomi dei disabili scritti sulle schede del committente non si leggono mai); mai legato, spostato o
+  riagganciato da solo; una voce nuova non cambia mai i giorni prima del suo dal, una voce tolta resta scritta e non si ripristina; un avviso
+  solo per giorno (K-CTR-240 solo senza nessuna regola); una persona legata si conta una volta, mai tra gli utenti dell'elenco; senza l'elenco
+  del committente il conto e' "almeno", mai un numero completo; i luoghi privati usati da un legame sono legati per sempre. Orari del legame e
+  finestre sull'ora della scheda: K-035.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

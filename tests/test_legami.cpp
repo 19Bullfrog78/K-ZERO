@@ -152,6 +152,13 @@ TEST(Legami, ConfermaDelleRighePronte) {
     e = le::errore(base(), "conferma-legami", p, {"SP-000001: SCH-4000931-1 / PAP-341 / 1 -> L-CENTRO / 1 / martedi"});
     EXPECT_TRUE(contiene(e, "K-ERR-074")) << e;
     EXPECT_TRUE(contiene(e, "il martedi la persona non viaggia con la nostra ditta")) << e;
+    // Si scrive solo quello che una persona conferma, mai la proposta: confermato il solo lunedi', il mercoledi' e il giovedi' restano senza
+    // legame (sabotaggio: le righe pronte della proposta scritte al posto della riga confermata).
+    const PacchettoInMemoria solo_lunedi =
+        le::passo(base(), "conferma-legami", p, {"SP-000001: SCH-4000931-1 / PAP-341 / 1 -> L-CENTRO / 1 / lunedi"}).m;
+    EXPECT_TRUE(giorno(pacchetto(solo_lunedi), "SP-000001", "2026-09-14").valid);
+    for (const char* d : {"2026-09-16", "2026-09-17"}) EXPECT_TRUE(giorno(pacchetto(solo_lunedi), "SP-000001", d).rule == nullptr) << d;
+    EXPECT_TRUE(uno_con(problemi(solo_lunedi, {Check::LinkMissing}), "SP-000001 "));
 }
 
 // --- kzero lega-persona -------------------------------------------------------------------------------------------------------------
@@ -492,6 +499,16 @@ TEST(Legami, DaCompletareAlTrasbordo) {
     // Un luogo che non e' un trasbordo: rifiutato (nessun giorno valido).
     const std::string e = le::errore(base(), "lega-persona", le::par_legame("SP-000005", "2026-09-14"), {"regola: SCH-4000933-1 / PAP-343 -> L-CENTRO"});
     EXPECT_TRUE(contiene(e, "K-ERR-074")) << e;
+    // Il trasbordo vale solo all'ultimo passaggio (al ritorno al primo): una fermata con il blocco "trasbordo" a meta' scheda non lo e', perche'
+    // la scheda prosegue verso la scuola di scarico e la persona si conta al passaggio, mai oltre. Sabotaggio: il trasbordo a meta' scheda.
+    const PacchettoInMemoria con_blocco = cambia(base(), "luoghi.json", [](JsonDati& d) {
+        for (JsonDati& l : d.at("luoghi"))
+            if (l.at("codice") == "F-PRADELLO")
+                l["trasbordo"] = {{"autorizzato_da", "Consorzio Valle Alta"}, {"data", "2026-09-02"}, {"documento", "Prot. 2026/0999 (inventato)"}};
+    });
+    const std::string meta = le::errore(con_blocco, "lega-persona", le::par_legame("SP-000009", "2026-09-21"),
+                                        {"regola: SCH-4000914-1 / F-CASTELROVO-ALTO -> F-PRADELLO"});
+    EXPECT_TRUE(contiene(meta, "K-ERR-074")) << meta;
 }
 
 // K-CTR-243: nessun candidato, e una scheda passa da un luogo porta a porta che non e' la casa ne' il punto di nessuno (PAP-343) e poi dal luogo
@@ -515,6 +532,17 @@ TEST(Legami, ForseLaStessaCasa) {
     const PacchettoInMemoria stessa = le::passo(base(), "casa-persona", pc, {"casa: PAP-343"}).m;
     EXPECT_EQ(codici(stessa, "SP-000004"), (std::vector<std::string>{"K-CTR-240 v0"}));
     EXPECT_TRUE(contiene(proposta(stessa, "2026-09-14", false, "SP-000004"), "SP-000004: SCH-4000933-1 / PAP-343 / 1 -> L-CENTRO / 1"));
+}
+
+// P10 (cambio 8), l'altra meta': PAP-343 diventa il punto di un utente dell'elenco del committente (dati inventati: AMBRA LUCA, sulla 4000933):
+// non e' piu' "di nessuno", niente K-CTR-243. Sabotaggio: i punti degli utenti dell'elenco non guardati.
+TEST(Legami, ForseLaStessaCasaNoColPuntoDiUnUtenteDellElenco) {
+    namespace pu = kzero::prove::punti;
+    const PacchettoInMemoria m = pu::con_elenco(base(), [](ClientList& l, const Package& p) {
+        pu::punto(pu::utente(l, "AMBRA LUCA"), "AM", "2026-09-14",
+                  {pu::regola(p, "SCH-4000911-1", "F-PRADELLO", 2), pu::regola(p, "SCH-4000933-1", "PAP-343", 1)});
+    });
+    EXPECT_EQ(codici(m, "SP-000004"), (std::vector<std::string>{"K-CTR-240 v0"}));
 }
 
 // K-CTR-244: la stessa persona con due legami validi diversi lo stesso giorno e nello stesso verso (due schede persona di PT-000001 per
@@ -760,6 +788,17 @@ TEST(Legami, LuogoPortaAPortaDelLegameLegato) {
     // La voce che usava PAP-343 sostituita da una che non lo usa: il luogo resta legato (la storia non sparisce mai).
     const PacchettoInMemoria sostituita = lega(legata, "SP-000001", "2026-09-14", kCasaCentro);
     EXPECT_TRUE(contiene(le::passo(sostituita, "punto-persona", togli_il_punto()).uscita, "resta legato"));
+    // Il giro del cambio 10: il legame confermato su quel punto e poi tolto (la voce resta scritta, segnata "tolta"), poi --togli del punto:
+    // accettato, e il luogo resta legato (anche una voce tolta lo usa).
+    Parametri pt = le::par_legame("SP-000001", "2026-09-14", "2026-09-15");
+    pt.riferimento = "scritta per errore (prova)";
+    pt.togli = true;
+    const auto legame_tolto = le::passo(legata, "lega-persona", pt);
+    EXPECT_TRUE(contiene(legame_tolto.uscita, "tolta la voce del 2026-09-14")) << legame_tolto.uscita;
+    EXPECT_TRUE(legato(legame_tolto.m, "PAP-343"));
+    const auto punto_dopo = le::passo(legame_tolto.m, "punto-persona", togli_il_punto());
+    EXPECT_TRUE(contiene(punto_dopo.uscita, "Il luogo privato PAP-343 resta in luoghi.json: lo usano altri dati, e resta legato")) << punto_dopo.uscita;
+    EXPECT_TRUE(legato(punto_dopo.m, "PAP-343"));
     // Con porta_a_porta_sensibile vero tutte le case porta a porta sono legate: il punto si toglie anche senza legame.
     const PacchettoInMemoria acceso = con_il_punto_del_giovedi(porta_a_porta(base(), true));
     EXPECT_TRUE(contiene(le::passo(acceso, "punto-persona", togli_il_punto()).uscita, "resta legato"));
@@ -802,6 +841,12 @@ TEST(Legami, PostiEConfrontoConLePersoneLegate) {
     EXPECT_EQ(a.at("persone_legate"), 1);
     EXPECT_EQ(a.at("nessun_utente_elenco"), true);
     EXPECT_EQ(a.at("elenco_mancante"), false);
+    // Con diritto al servizio (il giro "grave"), mai tra gli attivi dell'elenco ne' tra gli sbloccati (sabotaggio: contata come sbloccata).
+    EXPECT_EQ(a.at("con_diritto"), 3);
+    EXPECT_EQ(a.at("attivi"), 0);
+    EXPECT_EQ(a.at("sbloccati"), 0);
+    EXPECT_TRUE(primo_periodo(m, "SCH-4000931-1").at("utenti").at("sbloccati").empty());
+    EXPECT_TRUE(primo_periodo(m, "SCH-4000931-1").at("utenti").at("attivi").empty());
     EXPECT_EQ(primo_periodo(m, "SCH-4000931-1").at("persone_legate").size(), 1u);
     const std::string c = resoconto(m, "confronta-schede", "SCH-4000931-1");
     EXPECT_TRUE(contiene(c, "  lunedi 2026-09-14: numeri uguali.\n    07:30 PAP-341 (1a volta): salgono 1 sulla scheda, 1 con il punto o legate; scendono "
@@ -822,6 +867,57 @@ TEST(Legami, PostiEConfrontoConLePersoneLegate) {
     EXPECT_EQ(pp.at("a_bordo").at("prudente"), 4);
     EXPECT_EQ(pp.at("a_bordo").at("prudente_da"), "punti");
     EXPECT_EQ(pp.at("liberi").at("prudente"), 0);
+}
+
+// D5 d), nel nucleo: due schede persona della stessa persona legate agli stessi passaggi danno una corsa sola (con la prima scheda persona in
+// ordine di codice), giorno per giorno. Il posti e il confronto ricontano per persona, quindi questa regola si vede solo qui. Sabotaggio: le due
+// corse tenute tutte e due.
+TEST(Legami, UnaCorsaSolaConDueSchedePersonaUguali) {
+    PacchettoInMemoria m = lega(base(), "SP-000001", "2026-09-14", kCasaCentro);
+    m = le::scheda_nuova(m, "PT-000001", "", "andata", "casa", "L-CENTRO", "08:00");   // SP-000010
+    m = lega(m, "SP-000010", "2026-09-14", kCasaCentro);
+    const Package p = pacchetto(m);
+    const Index idx(p);
+    const PointsCalendar cal(p, idx);
+    const LinkedRides r = linked_rides(p, idx, cal, DateRange{g("2026-09-14"), g("2026-09-18")});
+    std::vector<Day> giorni;
+    for (const auto& [k, v] : r) {
+        giorni.push_back(k.second);
+        ASSERT_EQ(v.size(), 1u) << text_from_day(k.second);
+        EXPECT_EQ(v[0].person, "PT-000001");
+        EXPECT_EQ(v[0].card, "SP-000001");
+    }
+    EXPECT_EQ(giorni, (std::vector<Day>{g("2026-09-14"), g("2026-09-16"), g("2026-09-17")}));
+}
+
+// D5 d), la stessa persona con due legami diversi sulla stessa versione lo stesso giorno (due schede persona di PT-000006 per l'andata: una fino
+// al centro, una fino all'infanzia): K-CTR-244, e la persona si conta una volta sui tratti in comune. I tratti del secondo legame stanno dentro
+// quelli del primo: i posti sono gli stessi che con il primo legame solo. Sabotaggio: la persona contata due volte sullo stesso tratto.
+TEST(Legami, DueLegamiDiversiSullaStessaScheda) {
+    const PacchettoInMemoria uno = lega(base(), "SP-000009", "2026-09-21", {"regola: SCH-4000914-1 / F-CASTELROVO-ALTO -> L-CENTRO"});
+    PacchettoInMemoria due = le::scheda_nuova(uno, "PT-000006", "", "andata", "casa", "L-INFANZIA", "08:00");   // SP-000010
+    due = lega(due, "SP-000010", "2026-09-21", {"regola: SCH-4000914-1 / F-CASTELROVO-ALTO -> L-INFANZIA / 2"});
+    EXPECT_TRUE(giorno(pacchetto(due), "SP-000010", "2026-09-21").valid);
+    EXPECT_TRUE(uno_con(problemi(due, {Check::LinkTwoLinks}), "SP-000009, SP-000010")) << tutti(problemi(due, {Check::LinkTwoLinks}));
+    const JsonDati a = JsonDati::parse(resoconto(uno, "posti-liberi", "SCH-4000914-1", true, "2026-09-27")).at("versioni");
+    const JsonDati b = JsonDati::parse(resoconto(due, "posti-liberi", "SCH-4000914-1", true, "2026-09-27")).at("versioni");
+    ASSERT_EQ(a.size(), b.size());
+    int con_legate = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        ASSERT_EQ(a[i].at("giri").size(), b[i].at("giri").size());
+        for (std::size_t j = 0; j < a[i].at("giri").size(); ++j) {
+            const JsonDati& pa = a[i].at("giri")[j].at("periodi");
+            const JsonDati& pb = b[i].at("giri")[j].at("periodi");
+            ASSERT_EQ(pa.size(), pb.size());
+            for (std::size_t k = 0; k < pa.size(); ++k) {
+                EXPECT_EQ(pa[k].at("a_bordo"), pb[k].at("a_bordo")) << pb[k].dump();
+                EXPECT_EQ(pa[k].at("liberi"), pb[k].at("liberi")) << pb[k].dump();
+                EXPECT_EQ(pa[k].at("persone_legate"), pb[k].at("persone_legate")) << pb[k].dump();
+                if (pb[k].at("a_bordo").at("persone_legate") == 1) ++con_legate;
+            }
+        }
+    }
+    EXPECT_GT(con_legate, 0);
 }
 
 // D5 b): manca l'elenco del committente: "almeno N" (solo le persone legate), in JSON i punti null e "elenco_mancante"; nessun confronto in
@@ -854,6 +950,79 @@ TEST(Legami, PostiNeiGiorniDaDecidere) {
     const JsonDati pp = primo_periodo(m, "SCH-4000936-1");
     EXPECT_EQ(pp.at("a_bordo").at("persone_legate"), 1) << pp.dump();
     EXPECT_TRUE(contiene(resoconto(m, "posti-liberi", "SCH-4000936-1"), "Persone legate: PT-000005.")) << resoconto(m, "posti-liberi", "SCH-4000936-1");
+}
+// Un giorno fatto da un'altra ditta (kzero chi-fa-viaggio): la persona quel giorno non viaggia con noi, il legame non conta e non dice niente.
+// Sabotaggio: il legame valido anche nei giorni di un'altra ditta.
+TEST(Legami, GiornoDiUnAltraDitta) {
+    PacchettoInMemoria m = lega(base(), "SP-000001", "2026-09-14", kCasaCentro);
+    Parametri pd = le::par();
+    pd.scheda = "SP-000001";
+    pd.dal = g("2026-09-14");
+    m = le::passo(m, "chi-fa-viaggio", pd, {"mercoledi: ditta BETA"}).m;
+    const Package p = pacchetto(m);
+    EXPECT_TRUE(giorno(p, "SP-000001", "2026-09-14").valid);   // lunedi: la nostra ditta
+    const LinkDay me = giorno(p, "SP-000001", "2026-09-16");   // mercoledi: la ditta BETA
+    EXPECT_FALSE(me.ours);
+    EXPECT_FALSE(me.valid);
+    EXPECT_TRUE(primo_periodo(m, "SCH-4000931-1").at("persone_legate").size() == 1u);
+    const JsonDati j = JsonDati::parse(resoconto(m, "posti-liberi", "SCH-4000931-1", true));
+    bool mercoledi = false;
+    for (const JsonDati& pe : j.at("versioni").at(0).at("giri").at(0).at("periodi"))
+        for (const JsonDati& d : pe.at("giorni"))
+            if (d == "2026-09-16") {
+                mercoledi = true;
+                EXPECT_EQ(pe.at("a_bordo").at("persone_legate"), 0) << pe.dump();
+            }
+    EXPECT_TRUE(mercoledi) << j.dump();
+}
+
+// Il legame e' un dato comune: posti e confronto uguali per ogni utente (tutti i dati, i soli personali, nessuno), anche per la persona che vuole
+// l'accompagnatore (SP-000009, dato particolare), contata una volta sola: l'accompagnatore e' quello della scheda, mai un posto in piu' della
+// persona. Sabotaggi: le persone legate contate solo da chi vede i dati particolari; l'accompagnatore della scheda persona contato due volte.
+TEST(Legami, PostiEConfrontoUgualiPerOgniUtente) {
+    const PacchettoInMemoria m = lega(lega(base(), "SP-000009", "2026-09-21", {"regola: SCH-4000914-1 / F-CASTELROVO-ALTO -> L-CENTRO"}),
+                                      "SP-000001", "2026-09-14", kCasaCentro);
+    const auto conti = [&](const std::string& comando, const char* scheda, kzero::api::Visibilita v) {
+        const JsonDati j = JsonDati::parse(le::leggi(
+            m, comando,
+            [&](Parametri& q) {
+                q.scheda = scheda;
+                q.dal = day_from_text("2026-09-14");
+                q.al = day_from_text("2026-09-27");
+            },
+            v, true));
+        JsonDati out = JsonDati::array();
+        for (const JsonDati& ver : j.at("versioni")) {
+            if (comando == "posti-liberi") {
+                for (const JsonDati& gi : ver.at("giri"))
+                    for (const JsonDati& pe : gi.at("periodi"))
+                        out.push_back(JsonDati::array({pe.at("giorni"), pe.at("a_bordo"), pe.at("liberi"), pe.at("persone_legate"), pe.at("stato")}));
+            } else {
+                for (const JsonDati& pe : ver.at("periodi"))
+                    for (const JsonDati& pa : pe.at("passaggi"))
+                        out.push_back(JsonDati::array({pe.at("giorni"), pe.at("diverso"), pa.at("riga"), pa.at("salgono"), pa.at("scendono"),
+                                                       pa.at("legate_salgono"), pa.at("legate_scendono")}));
+            }
+        }
+        return out;
+    };
+    for (const char* comando : {"posti-liberi", "confronta-schede"})
+        for (const char* scheda : {"SCH-4000914-1", "SCH-4000931-1"}) {
+            const JsonDati tutti_i_dati = conti(comando, scheda, {true, true});
+            EXPECT_FALSE(tutti_i_dati.empty()) << comando << " " << scheda;
+            EXPECT_EQ(conti(comando, scheda, {true, false}), tutti_i_dati) << comando << " " << scheda;
+            EXPECT_EQ(conti(comando, scheda, {false, false}), tutti_i_dati) << comando << " " << scheda;
+        }
+    // SP-000009 (con l'accompagnatore) una persona sola nei posti della scheda dell'infanzia, nei giorni in cui viaggia.
+    int con_la_persona = 0;
+    for (const JsonDati& x : conti("posti-liberi", "SCH-4000914-1", {true, true})) {
+        EXPECT_LE(x.at(1).at("persone_legate").get<int>(), 1) << x.dump();
+        if (x.at(1).at("persone_legate") == 1) {
+            ++con_la_persona;
+            EXPECT_EQ(x.at(3).size(), 1u) << x.dump();
+        }
+    }
+    EXPECT_GT(con_la_persona, 0);
 }
 // --- kzero legami-persona ----------------------------------------------------------------------------------------------------------------
 
