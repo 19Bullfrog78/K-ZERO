@@ -65,3 +65,7 @@ TEST(Tempo, giorni_della_settimana_scelti) {
     EXPECT_TRUE(w.has(Weekday::Thursday));
     EXPECT_FALSE(w.has(Weekday::Sunday));
 }
+
+// K-036, prova dei controlli: questa prova fallisce apposta (compila-e-prova e "sanitizer" devono diventare rossi); il commit
+// dopo la toglie.
+TEST(ProvaK036, RossaApposta) { FAIL() << "prova rossa apposta del K-036"; }
