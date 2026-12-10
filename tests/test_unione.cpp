@@ -373,29 +373,60 @@ void confronta_problemi(const ProblemiPerGiorno& pieno, const ProblemiPerGiorno&
         if (!ridotto.non_verificati.count(p)) diversi[p.substr(0, p.find(' ')) + " (non verificato, manca)"] = p;
 }
 
-// Per un tipo di utente: su ogni pacchetto del corpo (il demo, le modifiche delle prove sul programma e quelle mirate ai
-// dati riservati) i problemi che l'utente puo' verificare sono esattamente quelli che trova chi ha tutti i permessi. Se un
-// controllo usasse una classe che l'utente non legge senza dichiararlo nel catalogo, qui un problema mancherebbe o sarebbe
-// in piu'. Restituisce le differenze (vuoto = tutto bene).
-std::map<std::string, std::string> differenze_per(const Visibilita& v, int& usati) {
-    const InMemoria demo = demo_in_chiaro();
-    std::vector<std::optional<InMemoria>> corpo{demo};
-    for (const Modifica& m : modifiche_delle_prove()) corpo.push_back(modificato(demo, m));
-    for (const Modifica& m : modifiche_dei_dati_riservati(demo)) corpo.push_back(modificato(demo, m));
+// Il corpo della prova del "non verificato": il demo, le modifiche delle prove sul programma e quelle mirate ai dati
+// riservati. Il pacchetto i si costruisce solo quando serve (pacchetto(i)): un pezzo costruisce soltanto i suoi.
+struct CorpoNonVerificati {
+    InMemoria demo;
+    std::vector<Modifica> modifiche;
+    std::size_t quanti() const { return modifiche.size() + 1; }
+    std::optional<InMemoria> pacchetto(std::size_t i) const { return i == 0 ? std::optional<InMemoria>(demo) : modificato(demo, modifiche[i - 1]); }
+};
+
+CorpoNonVerificati corpo_non_verificati() {
+    CorpoNonVerificati c{demo_in_chiaro(), modifiche_delle_prove()};
+    for (Modifica& m : modifiche_dei_dati_riservati(c.demo)) c.modifiche.push_back(std::move(m));
+    return c;
+}
+
+// K-036: con i sanitizer la prova su tutto il corpo durava piu' di 45 minuti per tipo di utente; ora il corpo si divide in
+// kPezziNonVerificati pezzi, ognuno una prova. La divisione e' QUESTA funzione sola, usata dai pezzi e dalla prova sul corpo
+// (Unione.NonVerificatiCorpoDiviso), che controlla che ogni pacchetto stia in un pezzo solo.
+constexpr std::size_t kPezziNonVerificati = 8;
+constexpr int kUsatiMinimiPerPezzo = 30;   // un pezzo che non prende (quasi) nessun pacchetto non passa mai in silenzio
+bool nel_pezzo(std::size_t pacchetto, std::size_t pezzo) { return pacchetto % kPezziNonVerificati == pezzo; }
+
+// Il pacchetto si puo' usare nella prova se ha la forma valida e si chiude con gli stessi dati (non si potrebbe chiudere, es.,
+// con codici ripetuti). Se si', dice il pacchetto chiuso e la lettura con tutti i permessi.
+struct Usabile {
+    Chiuso c;
+    std::optional<Lettura> piena;
+};
+std::optional<Usabile> usabile(const std::optional<InMemoria>& x) {
+    if (!x) return std::nullopt;
+    const Lettura chiaro = leggi_pacchetto(*x);
+    if (!chiaro.forma_valida()) return std::nullopt;
+    Usabile u{chiudi(*x), std::nullopt};
+    const ValoriCassaforte tutti = valori(u.c, {true, true});
+    u.piena.emplace(leggi_pacchetto(u.c.normali, &tutti));
+    std::string differenza;
+    if (!chiusura::stessi_dati(chiaro, *u.piena, differenza)) return std::nullopt;
+    return u;
+}
+
+// Per un tipo di utente e un pezzo del corpo: su ogni pacchetto del pezzo i problemi che l'utente puo' verificare sono
+// esattamente quelli che trova chi ha tutti i permessi. Se un controllo usasse una classe che l'utente non legge senza
+// dichiararlo nel catalogo, qui un problema mancherebbe o sarebbe in piu'. Restituisce le differenze (vuoto = tutto bene).
+std::map<std::string, std::string> differenze_per(const Visibilita& v, std::size_t pezzo, int& usati) {
+    const CorpoNonVerificati corpo = corpo_non_verificati();
     std::map<std::string, std::string> diversi;   // controllo -> un esempio
     usati = 0;
-    for (const auto& x : corpo) {
-        if (!x) continue;
-        const Lettura chiaro = leggi_pacchetto(*x);
-        if (!chiaro.forma_valida()) continue;
-        const Chiuso c = chiudi(*x);
-        const ValoriCassaforte tutti = valori(c, {true, true});
-        const Lettura piena = leggi_pacchetto(c.normali, &tutti);
-        std::string differenza;
-        if (!chiusura::stessi_dati(chiaro, piena, differenza)) continue;   // non si potrebbe chiudere (es. codici ripetuti)
+    for (std::size_t i = 0; i < corpo.quanti(); ++i) {
+        if (!nel_pezzo(i, pezzo)) continue;
+        const std::optional<Usabile> u = usabile(corpo.pacchetto(i));
+        if (!u) continue;
         ++usati;
-        const ValoriCassaforte vv = valori(c, v);
-        confronta_problemi(problemi_per_giorno(piena, v), problemi_per_giorno(leggi_pacchetto(c.normali, &vv), v), diversi);
+        const ValoriCassaforte vv = valori(u->c, v);
+        confronta_problemi(problemi_per_giorno(*u->piena, v), problemi_per_giorno(leggi_pacchetto(u->c.normali, &vv), v), diversi);
     }
     return diversi;
 }
@@ -408,26 +439,52 @@ std::string testo(const std::map<std::string, std::string>& d) {
 
 }  // namespace
 
-TEST(Unione, NonVerificatiDichiaratiSenzaParticolari) {
+// La divisione del corpo e il numero dei pacchetti usati (prima del K-036 la verifica "piu' di 300" stava in ognuna delle tre
+// prove; non dipende dai permessi, quindi si fa una volta qui): ogni pacchetto sta in un pezzo solo, in tutto se ne usano piu'
+// di 300 e ogni pezzo ne usa almeno kUsatiMinimiPerPezzo.
+TEST(Unione, NonVerificatiCorpoDiviso) {
+    const CorpoNonVerificati corpo = corpo_non_verificati();
+    std::vector<int> usati_per_pezzo(kPezziNonVerificati, 0);
     int usati = 0;
-    const auto d = differenze_per({true, false}, usati);
+    for (std::size_t i = 0; i < corpo.quanti(); ++i) {
+        std::vector<std::size_t> pezzi;
+        for (std::size_t p = 0; p < kPezziNonVerificati; ++p)
+            if (nel_pezzo(i, p)) pezzi.push_back(p);
+        ASSERT_EQ(pezzi.size(), 1u) << "il pacchetto " << i << " del corpo sta in " << pezzi.size() << " pezzi";
+        if (!usabile(corpo.pacchetto(i))) continue;
+        ++usati;
+        ++usati_per_pezzo[pezzi.front()];
+    }
     EXPECT_GT(usati, 300);
+    for (std::size_t p = 0; p < kPezziNonVerificati; ++p)
+        EXPECT_GE(usati_per_pezzo[p], kUsatiMinimiPerPezzo) << "pezzo " << p;
+}
+
+// Un pezzo del corpo per ogni tipo di utente con meno permessi (il parametro e' il pezzo, da 0 a kPezziNonVerificati - 1).
+class NonVerificatiDichiarati : public ::testing::TestWithParam<std::size_t> {};
+
+TEST_P(NonVerificatiDichiarati, SenzaParticolari) {
+    int usati = 0;
+    const auto d = differenze_per({true, false}, GetParam(), usati);
+    EXPECT_GE(usati, kUsatiMinimiPerPezzo);
     EXPECT_TRUE(d.empty()) << testo(d);
 }
 
-TEST(Unione, NonVerificatiDichiaratiSenzaPersonali) {
+TEST_P(NonVerificatiDichiarati, SenzaPersonali) {
     int usati = 0;
-    const auto d = differenze_per({false, true}, usati);
-    EXPECT_GT(usati, 300);
+    const auto d = differenze_per({false, true}, GetParam(), usati);
+    EXPECT_GE(usati, kUsatiMinimiPerPezzo);
     EXPECT_TRUE(d.empty()) << testo(d);
 }
 
-TEST(Unione, NonVerificatiDichiaratiSenzaPermessi) {
+TEST_P(NonVerificatiDichiarati, SenzaPermessi) {
     int usati = 0;
-    const auto d = differenze_per({false, false}, usati);
-    EXPECT_GT(usati, 300);
+    const auto d = differenze_per({false, false}, GetParam(), usati);
+    EXPECT_GE(usati, kUsatiMinimiPerPezzo);
     EXPECT_TRUE(d.empty()) << testo(d);
 }
+
+INSTANTIATE_TEST_SUITE_P(Unione, NonVerificatiDichiarati, ::testing::Range<std::size_t>(0, kPezziNonVerificati));
 
 // --- Unione per codice, mai per posizione -------------------------------------------------------------------------------
 
