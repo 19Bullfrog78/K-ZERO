@@ -2437,7 +2437,8 @@ suoi giorni della settimana** (mai un solo giorno di calendario: un `--dal` in v
 dello stesso committente e della stessa azienda che passano dal luogo dove la persona sale e poi da quello dove scende, ordinate per vicinanza
 all'orario della persona, **nessuna esclusa**. Le righe pronte solo per i giorni con un candidato solo. Senza candidati, se una scheda passa da
 un luogo privato che non e' la casa ne' il punto di nessuno (persone delle schede persona, punti fuori casa compresi, e utenti dell'elenco) e
-poi dal luogo della persona: forse la stessa casa con due codici (K-CTR-243), mai unita da sola.
+poi dal luogo della persona (all'andata), o dal luogo della persona e poi da quel luogo privato (al ritorno, dove la casa viene dopo): forse la
+stessa casa con due codici (K-CTR-243, una variante per verso), mai unita da sola.
 
 **La conferma** (`kzero conferma-legami <pacchetto chiuso> --dal AAAA-MM-GG`, le righe pronte sull'ingresso standard, una per riga: `SP-000001:
 <scheda> / <luogo> / <volta> -> <luogo> / <volta> [/ giorni]`): ogni riga dev'essere ancora un candidato il `--dal`, se no niente e' scritto;

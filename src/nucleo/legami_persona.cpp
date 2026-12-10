@@ -742,8 +742,10 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
                     it = proposte.emplace(chiave, link_day_proposal(p, idx, cal, c, *ld.version, weekday_of(d), d)).first;
                 const LinkDayProposal& g = it->second;
                 if (!g.candidates.empty()) continue;
+                // Variante 0 all'andata (la casa, poi il luogo della persona), 1 al ritorno (il luogo della persona, poi la casa): K-035, punto 0.
+                const int verso = ld.version->content.direction == Direction::Return ? 1 : 0;
                 for (const LinkSameHome& h : g.same_home)
-                    add(Check::LinkMaybeSameHome, 0, c.src,
+                    add(Check::LinkMaybeSameHome, verso, c.src,
                         {sp, pp, ref_param("scheda_servizio", Element::ServiceCard, h.card->code), text_param("luogo", h.place),
                          number_param("volta", h.occurrence), text_param("casa", ld.home_stop.place), days_param("giorni", d)});
                 continue;

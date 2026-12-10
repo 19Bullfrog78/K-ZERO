@@ -828,11 +828,16 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
     c.push_back({Check::LinkEscortMissing, "K-CTR-242", A, PA, "Accompagnatore mancante sulla scheda del legame",
                  {chi + "la scheda persona vuole l'accompagnatore, e la scheda {scheda_servizio} del legame non ha l'accompagnatore a bordo su "
                         "tutti i tratti della persona {giorni}. Il posto non cambia: l'accompagnatore lo conta la scheda servizio."}});
+    // K-035, punto 0: un testo per verso (all'andata la casa viene prima del luogo della persona, al ritorno dopo); la ricerca era gia' giusta.
+    const std::string stessa_casa = ": forse e' la stessa casa con due codici. Se e' cosi', scrivere la casa della persona con il codice della scheda "
+                                    "(kzero casa-persona), poi kzero proponi-legami. Il programma non unisce mai da solo.";
     c.push_back({Check::LinkMaybeSameHome, "K-CTR-243", A, N, "Forse la stessa casa con due codici",
-                 {chi + "nessuna scheda passa dalla casa {casa} e poi dal luogo della persona, ma la scheda {scheda_servizio} passa dal luogo "
-                        "privato {luogo} ({volta}a volta), che non e' la casa ne' il punto di nessuno, e poi dal luogo della persona {giorni}: "
-                        "forse e' la stessa casa con due codici. Se e' cosi', scrivere la casa della persona con il codice della scheda (kzero "
-                        "casa-persona), poi kzero proponi-legami. Il programma non unisce mai da solo."}});
+                 {chi + "all'andata nessuna scheda passa dalla casa {casa} e poi dal luogo della persona, ma la scheda {scheda_servizio} passa "
+                        "dal luogo privato {luogo} ({volta}a volta), che non e' la casa ne' il punto di nessuno, e poi dal luogo della persona "
+                        "{giorni}" + stessa_casa,
+                  chi + "al ritorno nessuna scheda passa dal luogo della persona e poi dalla casa {casa}, ma la scheda {scheda_servizio} passa "
+                        "dal luogo della persona e poi dal luogo privato {luogo} ({volta}a volta) {giorni}, e quel luogo non e' la casa ne' il "
+                        "punto di nessuno" + stessa_casa}});
     c.push_back({Check::LinkTwoLinks, "K-CTR-244", A, N, "Due legami diversi per la stessa persona",
                  {"La persona {persona} ha due legami validi diversi ({verso}, schede persona {schede}) {giorni}: da decidere, il programma "
                   "non sceglie (nei posti la persona e' contata una volta, sui tratti di tutti e due). Togliere il legame sbagliato (kzero "

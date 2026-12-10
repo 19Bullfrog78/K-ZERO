@@ -824,7 +824,8 @@ K-CTR-238 varianti 4 e 5.
 - **K-CTR-242** (avviso, rivela un dato particolare): la scheda persona vuole l'accompagnatore e la scheda servizio del legame non l'ha a
   bordo su tutti i tratti della persona. Senza i dati particolari si conta soltanto;
 - **K-CTR-243** (avviso): un giorno senza legame e senza candidati, ma una scheda dello stesso committente passa da un luogo privato che non
-  e' la casa ne' il punto di nessuno e poi dal luogo della persona: forse la stessa casa con due codici. Il programma non unisce mai;
+  e' la casa ne' il punto di nessuno e poi dal luogo della persona (andata, 0), o dal luogo della persona e poi da quel luogo privato
+  (ritorno, 1): forse la stessa casa con due codici. Il programma non unisce mai;
 - **K-CTR-244** (avviso): la stessa persona (anche persone unite) con due legami validi diversi nello stesso giorno e verso: da decidere.
   Nei posti la persona e' contata una volta, sui tratti di tutti e due (il numero piu' prudente).
 
@@ -1078,5 +1079,5 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-240 | avviso | Persona che viaggia con la nostra ditta senza legame | (K-034) Nessuna regola lega la persona a una scheda servizio in un giorno in cui viaggia con la nostra ditta (mai nei giorni da decidere o bloccati). | `kzero proponi-legami`, poi `kzero conferma-legami` o `kzero lega-persona`. |
 | K-CTR-241 | avviso | Legame da completare (coincidenza) | (K-034) Il legame finisce o comincia a un punto di trasbordo, non al centro (+2 autorizzato solo a voce). | Il legame A -> B verra' con un mandato dopo; per la voce, il documento. |
 | K-CTR-242 | avviso | Accompagnatore mancante sulla scheda del legame | (K-034) La scheda persona vuole l'accompagnatore e la scheda servizio non l'ha su tutti i tratti della persona. Dato particolare. | Chiedere al committente l'accompagnatore, o legare la persona a un'altra scheda. |
-| K-CTR-243 | avviso | Forse la stessa casa con due codici | (K-034) Nessun candidato, ma una scheda passa da un luogo privato di nessuno e poi dal luogo della persona. | Se e' la stessa casa, `kzero casa-persona` con il codice della scheda, poi `kzero proponi-legami`. |
+| K-CTR-243 | avviso | Forse la stessa casa con due codici | (K-034) Nessun candidato, ma una scheda passa da un luogo privato di nessuno e poi dal luogo della persona (andata), o dal luogo della persona e poi da quel luogo privato (ritorno). | Se e' la stessa casa, `kzero casa-persona` con il codice della scheda, poi `kzero proponi-legami`. |
 | K-CTR-244 | avviso | Due legami diversi per la stessa persona | (K-034) La stessa persona (anche unita) ha due legami validi diversi nello stesso giorno e verso. | Togliere il legame sbagliato (`kzero lega-persona --togli`). |
