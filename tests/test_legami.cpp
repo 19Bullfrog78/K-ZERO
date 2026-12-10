@@ -1108,3 +1108,151 @@ TEST(Legami, LegamiPersonaStoriaEPeriodi) {
     const JsonDati jn = JsonDati::parse(le::leggi(senza_casa, "legami-persona", periodo(nullptr, "SP-000003"), {true, true}, true));
     EXPECT_EQ(jn.at("schede").at(0).at("periodi").at(0).at("luogo_non_verificabile"), true);
 }
+
+// --- K-035, punto 0: le prove che mancavano al K-034 ------------------------------------------------------------------------------------
+
+namespace {
+// Il pacchetto con una scheda servizio in piu' (contratto CT-SCU, presa in carico 2026-09-10): le righe dei fogli "schede" e "fermate" (con le
+// colonne del K-034, separate da tabulazioni) sotto i titoli di tests/esempi/k034-legami.
+PacchettoInMemoria con_una_scheda(const PacchettoInMemoria& m, const std::string& schede, const std::string& fermate) {
+    namespace sk = kzero::prove::schede;
+    sk::Fogli f = le::fogli_k034("");
+    f.schede.resize(1);
+    f.fermate.resize(1);
+    for (const auto& r : sk::righe_tsv(schede)) f.schede.push_back(r);
+    for (const auto& r : sk::righe_tsv(fermate)) f.fermate.push_back(r);
+    return kzero::prove::posti::con_tutte_le_schede(m, f, "2026-09-10");
+}
+// Ritorno 4000939/1 sul mezzo ALFA-06 (AA 106 AA: nessun'altra scheda lo usa, quindi nessuno a bordo da altre schede): dal centro alle 16:00
+// (sale PT-000001), PAP-341 alle 16:20 (scende PT-000001, a meta' scheda), Pradello, Piazza alle 16:30 (sale PT-000002), PAP-342 alle 16:45.
+PacchettoInMemoria con_il_ritorno_a_meta(const PacchettoInMemoria& m) {
+    return con_una_scheda(m,
+                          "4000939 / 1\t8e3b1d20-28bb-4c5f-9d00-000000000939\tRitorno Pomeriggio\tCentro diurno Il Faro\t14/09/2026\t12/06/2027\tX\tX\t"
+                          "X\tX\tX\t\t\t#2\tX\t\t#170\t9,0\t5,0\tSCOLASTICO\tSempre\tScheda nuova\t\tAA 106 AA\n",
+                          "4000939 / 1\t16:00\tCentro diurno Il Faro\t\t#1\t\t\t5,0\t\n"
+                          "4000939 / 1\t16:20\t\tPAP-341\t\t#1\t4,0\t\t\n"
+                          "4000939 / 1\t16:30\tPradello, Piazza\t\t#1\t\t2,0\t\t\n"
+                          "4000939 / 1\t16:45\t\tPAP-342\t\t#1\t3,0\t\t\n");
+}
+}  // namespace
+
+// Punto 0 a): una persona legata al ritorno che scende a meta' scheda non e' contata sui tratti dopo la sua discesa. PT-000001 sale al centro e
+// scende a PAP-341; PT-000002 sale dopo, a Pradello, Piazza (la sua scheda persona di ritorno parte da li'). Mai tutte e due a bordo insieme:
+// a bordo al massimo 1 persona legata. Sabotaggio: la persona legata contata dalla salita alla fine della scheda (a bordo 2).
+TEST(Legami, RitornoConLaDiscesaAMetaScheda) {
+    PacchettoInMemoria m = con_il_ritorno_a_meta(base());
+    m = le::scheda_nuova(m, "PT-000002", "", "ritorno", "F-PRADELLO", "casa", "16:30");   // SP-000010
+    m = lega(m, "SP-000002", "2026-09-14", {"regola: SCH-4000939-1 / L-CENTRO -> PAP-341"});
+    m = lega(m, "SP-000010", "2026-09-14", {"regola: SCH-4000939-1 / F-PRADELLO -> PAP-342"});
+    EXPECT_TRUE(giorno(pacchetto(m), "SP-000002", "2026-09-14").valid);
+    EXPECT_TRUE(giorno(pacchetto(m), "SP-000010", "2026-09-14").valid);
+    const JsonDati pp = primo_periodo(m, "SCH-4000939-1");
+    EXPECT_EQ(pp.at("persone_legate").size(), 2u) << pp.dump();
+    EXPECT_EQ(pp.at("a_bordo").at("persone_legate"), 1) << pp.dump();
+    EXPECT_EQ(pp.at("a_bordo").at("altre_schede"), 0) << pp.dump();
+    EXPECT_EQ(pp.at("a_bordo").at("punti"), 1) << pp.dump();
+    EXPECT_EQ(pp.at("a_bordo").at("scheda"), 1) << pp.dump();   // anche la scheda: scende 1 a PAP-341 prima che ne salga 1 a Pradello
+    const std::string t = resoconto(m, "posti-liberi", "SCH-4000939-1");
+    EXPECT_TRUE(contiene(t, "1 secondo i punti (1 persona legata; nessun utente dell'elenco su questa scheda)")) << t;
+    EXPECT_TRUE(contiene(t, "      Persone legate: PT-000001, PT-000002.\n")) << t;
+}
+
+// Punto 0 a): un giro oltre i posti del mezzo solo per le persone legate e' "grave" (D5 d del K-034). Sulla 4000931/1 (ALFA-04, 4 posti) la
+// scheda scrive 3 a bordo (ci stanno); con 2 persone legate a bordo 4 (dentro, liberi 0), con 3 a bordo 5: grave, oltre i posti del mezzo, e
+// K-CTR-195. Sabotaggio: le persone legate non contate tra chi ha diritto (con_diritto): il giro solo "da decidere".
+TEST(Legami, GiroGraveSoloPerLePersoneLegate) {
+    PacchettoInMemoria m = lega(base(), "SP-000001", "2026-09-14", kCasaCentro);
+    m = le::scheda_nuova(m, "", "Moro, Lia (inventato)", "andata", "casa", "L-CENTRO", "08:00");   // SP-000010, PT-000007
+    m = le::casa(m, "PT-000007", "PAP-341");
+    m = lega(m, "SP-000010", "2026-09-14", kCasaCentro);
+    const JsonDati due = primo_periodo(m, "SCH-4000931-1");
+    EXPECT_EQ(due.at("a_bordo").at("scheda"), 3) << due.dump();
+    EXPECT_EQ(due.at("a_bordo").at("con_diritto"), 4) << due.dump();
+    EXPECT_EQ(due.at("stato"), "dentro") << due.dump();
+    m = le::scheda_nuova(m, "", "Neri, Tea (inventato)", "andata", "casa", "L-CENTRO", "08:00");   // SP-000011, PT-000008
+    m = le::casa(m, "PT-000008", "PAP-341");
+    m = lega(m, "SP-000011", "2026-09-14", kCasaCentro);
+    const JsonDati tre = primo_periodo(m, "SCH-4000931-1");
+    EXPECT_EQ(tre.at("a_bordo").at("scheda"), 3) << tre.dump();
+    EXPECT_EQ(tre.at("a_bordo").at("persone_legate"), 3) << tre.dump();
+    EXPECT_EQ(tre.at("a_bordo").at("con_diritto"), 5) << tre.dump();
+    EXPECT_EQ(tre.at("stato"), "grave") << tre.dump();
+    EXPECT_EQ(tre.at("motivo"), "oltre_i_posti_del_mezzo") << tre.dump();
+    const std::string t = resoconto(m, "posti-liberi", "SCH-4000931-1");
+    EXPECT_TRUE(contiene(t, "Avviso K-CTR-195: Scheda SCH-4000931-1 (versione 1), 1o giro (07:30-08:00): grave: a bordo 5 con diritto")) << t;
+    EXPECT_TRUE(uno_con(problemi(m, {Check::SeatsSerious}), "K-CTR-195 v0: Scheda SCH-4000931-1 (versione 1), 1o giro (07:30-08:00): grave"));
+}
+
+// Punto 0 a): K-CTR-199 variante 1: una persona legata con la scheda persona attrezzata (carrozzina) vale un posto e la carrozzina non e' contata.
+// La variante 0 resta quella della scheda servizio attrezzata (la 4000913/1). Sabotaggi: la scheda persona attrezzata non guardata; la
+// variante 1 data come 0.
+TEST(Legami, PersonaLegataConLaSchedaAttrezzata) {
+    PacchettoInMemoria m = lega(base(), "SP-000001", "2026-09-14", kCasaCentro);
+    EXPECT_FALSE(uno_con(problemi(m, {Check::SeatsWheelchairs}), "K-CTR-199 v1"));
+    m = le::scheda_nuova(m, "", "Moro, Lia (inventato)", "andata", "casa", "L-CENTRO", "08:00", {"attrezzato: si"});   // SP-000010, PT-000007
+    m = le::casa(m, "PT-000007", "PAP-341");
+    m = lega(m, "SP-000010", "2026-09-14", kCasaCentro);
+    const std::vector<std::string> v = problemi(m, {Check::SeatsWheelchairs});
+    EXPECT_TRUE(uno_con(v, "K-CTR-199 v1: Scheda SCH-4000931-1 (versione 1): la persona legata PT-000007 (scheda persona SP-000010) ha la scheda "
+                           "attrezzata (carrozzina): e' contata come un posto"))
+        << tutti(v);
+    EXPECT_FALSE(uno_con(v, "PT-000001")) << tutti(v);
+    EXPECT_TRUE(uno_con(v, "K-CTR-199 v0: Scheda SCH-4000913-1 (versione 1): e' attrezzata")) << tutti(v);
+    // Contata come un posto (non due).
+    EXPECT_EQ(primo_periodo(m, "SCH-4000931-1").at("a_bordo").at("persone_legate"), 2);
+    EXPECT_EQ(primo_periodo(m, "SCH-4000931-1").at("a_bordo").at("punti"), 4);
+}
+
+// Punto 0 b): kzero conferma-legami con la discesa che non e' quella del candidato: un luogo diverso (PAP-343, la casa di nessuno, che sulla
+// 4000933/1 viene dopo la salita) o una volta diversa (la scuola dell'infanzia della 4000914/1 c'e' tre volte: i candidati di SP-000010 sono la
+// 2a e la 3a volta, dopo la salita a Castelrovo, Alto; la 1a no): rifiutata con K-ERR-074, niente scritto. Le righe giuste passano. Sabotaggi:
+// la discesa non confrontata; la volta della discesa non confrontata.
+TEST(Legami, ConfermaConLaDiscesaSbagliata) {
+    Parametri p = le::par();
+    p.dal = g("2026-09-14");
+    std::string e = le::errore(base(), "conferma-legami", p, {"SP-000003: SCH-4000933-1 / PAP-342 / 1 -> PAP-343 / 1 / lunedi"});
+    EXPECT_TRUE(contiene(e, "K-ERR-074")) << e;
+    EXPECT_TRUE(contiene(e, "SCH-4000933-1 PAP-342 / 1 -> PAP-343 / 1 non e' piu' un candidato")) << e;
+    EXPECT_TRUE(contiene(e, "Niente e' cambiato.")) << e;
+    EXPECT_FALSE(le::passo(base(), "conferma-legami", p, {"SP-000003: SCH-4000933-1 / PAP-342 / 1 -> L-CENTRO / 1 / lunedi"}).m.file.empty());
+    // La volta.
+    const PacchettoInMemoria m = le::scheda_nuova(base(), "PT-000006", "", "andata", "casa", "L-INFANZIA", "08:00");   // SP-000010
+    p.dal = g("2026-09-21");
+    e = le::errore(m, "conferma-legami", p, {"SP-000010: SCH-4000914-1 / F-CASTELROVO-ALTO / 1 -> L-INFANZIA / 1 / lunedi"});
+    EXPECT_TRUE(contiene(e, "K-ERR-074")) << e;
+    EXPECT_TRUE(contiene(e, "SCH-4000914-1 F-CASTELROVO-ALTO / 1 -> L-INFANZIA / 1 non e' piu' un candidato")) << e;
+    const PacchettoInMemoria ok =
+        le::passo(m, "conferma-legami", p, {"SP-000010: SCH-4000914-1 / F-CASTELROVO-ALTO / 1 -> L-INFANZIA / 2 / lunedi"}).m;
+    const JsonDati r = JsonDati::parse(ok.file.at("schede_persona.json")).at("legami")[0].at("storia")[0].at("regole")[0];
+    EXPECT_EQ(r.at("scende").at("volta"), 2) << r.dump();
+}
+
+// Punto 0 b): K-CTR-243 al ritorno (variante 1): PT-000003 (casa PAP-345, da nessuna scheda) con una scheda persona di ritorno; la 4000940/1
+// passa dal centro e poi da PAP-343 (la casa di nessuno). Il testo dice "al ritorno" e l'ordine giusto (il luogo della persona, poi il luogo
+// privato); all'andata (SP-000004) la variante 0 con "all'andata". Sabotaggio: sempre la variante 0 (il testo dell'andata al ritorno).
+TEST(Legami, ForseLaStessaCasaAlRitorno) {
+    PacchettoInMemoria m = con_una_scheda(base(),
+                                          "4000940 / 1\t8e3b1d20-28bb-4c5f-9d00-000000000940\tRitorno Pomeriggio\tCentro diurno Il Faro\t14/09/2026\t"
+                                          "12/06/2027\tX\tX\tX\tX\tX\t\t\t#1\tX\t\t#170\t6,0\t5,0\tSCOLASTICO\tSempre\tScheda nuova\t\tAA 106 AA\n",
+                                          "4000940 / 1\t16:00\tCentro diurno Il Faro\t\t#1\t\t\t5,0\t\n"
+                                          "4000940 / 1\t16:25\t\tPAP-343\t\t#1\t6,0\t\t\n");
+    m = le::scheda_nuova(m, "PT-000003", "", "ritorno", "L-CENTRO", "casa", "16:00");   // SP-000010
+    EXPECT_EQ(codici(m, "SP-000010"), (std::vector<std::string>{"K-CTR-240 v0", "K-CTR-243 v1"}));
+    EXPECT_EQ(codici(m, "SP-000004"), (std::vector<std::string>{"K-CTR-240 v0", "K-CTR-243 v0"}));
+    const std::vector<std::string> v = problemi(m, {Check::LinkMaybeSameHome});
+    ASSERT_EQ(v.size(), 2u) << tutti(v);
+    EXPECT_TRUE(uno_con(v, "K-CTR-243 v1: Scheda persona SP-000010 (persona PT-000003): al ritorno nessuna scheda passa dal luogo della persona e "
+                           "poi dalla casa PAP-345, ma la scheda SCH-4000940-1 passa dal luogo della persona e poi dal luogo privato PAP-343 (1a "
+                           "volta) in 117 giorni"))
+        << tutti(v);
+    EXPECT_TRUE(uno_con(v, "K-CTR-243 v0: Scheda persona SP-000004 (persona PT-000003): all'andata nessuna scheda passa dalla casa PAP-345 e poi "
+                           "dal luogo della persona, ma la scheda SCH-4000933-1 passa dal luogo privato PAP-343 (1a volta)"))
+        << tutti(v);
+    // La casa con il codice della scheda: tutti e due i versi hanno il candidato, niente K-CTR-243.
+    Parametri pc = le::par();
+    pc.persona = "PT-000003";
+    pc.dal = g("2026-09-14");
+    const PacchettoInMemoria stessa = le::passo(m, "casa-persona", pc, {"casa: PAP-343"}).m;
+    EXPECT_TRUE(problemi(stessa, {Check::LinkMaybeSameHome}).empty()) << tutti(problemi(stessa, {Check::LinkMaybeSameHome}));
+    EXPECT_TRUE(contiene(proposta(stessa, "2026-09-14", false, "SP-000010"), "SP-000010: SCH-4000940-1 / L-CENTRO / 1 -> PAP-343 / 1"));
+}
