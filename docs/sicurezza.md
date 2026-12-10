@@ -227,7 +227,7 @@ A ogni proposta, oltre alle prove normali:
   controllano anche la coerenza dei risultati (posizioni mostrate solo su dati comuni, JSON sempre valido, stessa regola
   delle date nel programma e negli schemi). **20 secondi per bersaglio**, piu' bersagli insieme: circa 5 minuti in tutto,
   come le prove normali, per non rallentare ogni proposta; bastano a provare migliaia di file deformati per ogni tipo e a
-  fermare un errore nuovo vicino ai dati di ogni giorno. Le ricerche profonde si fanno in locale, per ore (CLAUDE.md);
+  fermare un errore nuovo vicino ai dati di ogni giorno. Le ricerche profonde si fanno in locale, per ore (docs/comandi.md);
   ogni guasto trovato si corregge e il file che lo provoca diventa una prova normale (`tests/fuzz/casi`).
 
 Il DIARIO riporta quanto ha girato il fuzzing in locale e i guasti trovati.

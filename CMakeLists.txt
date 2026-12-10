@@ -27,7 +27,7 @@ endif()
 # --- Prove di sicurezza (K-009): sanitizer e fuzzing ---------------------------------
 # KZERO_SANITIZER=ON: AddressSanitizer (memoria) e UndefinedBehaviorSanitizer (comportamenti non definiti) su tutto,
 # librerie comprese; il programma si ferma al primo problema. Lo usa il secondo lavoro del controllo GitHub.
-# KZERO_FUZZ=ON (solo clang): in piu' i bersagli del fuzzing con libFuzzer (tests/fuzz, CLAUDE.md).
+# KZERO_FUZZ=ON (solo clang): in piu' i bersagli del fuzzing con libFuzzer (tests/fuzz, docs/comandi.md).
 option(KZERO_SANITIZER "Compila con AddressSanitizer e UndefinedBehaviorSanitizer" OFF)
 option(KZERO_FUZZ "Compila anche i bersagli del fuzzing (libFuzzer, solo con clang)" OFF)
 if(KZERO_SANITIZER OR KZERO_FUZZ)
