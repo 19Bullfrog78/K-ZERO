@@ -24,29 +24,19 @@ const CompanyCenterWindow* bordo_ditta(const Index& idx, const Code& company, co
     return nullptr;
 }
 
-// Viaggi contati: quanti, il primo giorno, i giorni della settimana (come K-CTR-207 e 208).
-struct Conto {
-    int viaggi = 0;
-    std::optional<Day> primo;
-    std::set<Weekday> giorni;
-    void add(Day d) {
-        ++viaggi;
-        if (!primo) primo = d;
-        giorni.insert(weekday_of(d));
-    }
-};
-
-std::string giorni_testo(const std::set<Weekday>& g) {
-    std::string t;
-    for (Weekday w : g) t += (t.empty() ? "" : ", ") + std::string(person_weekday_name(w));
-    return t;
-}
-
-std::vector<Param> conto_param(const Conto& c) {
-    return {number_param("viaggi", c.viaggi), date_param("primo", c.primo.value_or(0)), text_param("giorni", giorni_testo(c.giorni))};
-}
-
 }  // namespace
+
+void TripCount::add(Day d) {
+    ++trips;
+    if (!first) first = d;
+    weekdays.insert(weekday_of(d));
+}
+
+std::vector<Param> TripCount::params() const {
+    std::string g;
+    for (Weekday w : weekdays) g += (g.empty() ? "" : ", ") + std::string(person_weekday_name(w));
+    return {number_param("viaggi", trips), date_param("primo", first.value_or(0)), text_param("giorni", g)};
+}
 
 const char* center_type_code(CenterType t) {
     switch (t) {
@@ -253,6 +243,14 @@ TimeJudgment judge_client_time(const TripWindow& w, Minutes t) {
     return {TimeVerdict::OutsideRule, nullptr};
 }
 
+TimeJudgment judge_card_time(const Package& p, const PersonCard& c, const TripWindow& w, Day d, Minutes t) {
+    if (!w.checkable()) return {TimeVerdict::Uncheckable, nullptr};
+    if (!w.in_hard(t)) return {TimeVerdict::OutsideHard, nullptr};
+    if (w.in_rule(t)) return {TimeVerdict::Inside, nullptr};   // in_rule, non allowed: senza il bordo della ditta
+    if (const PersonDerogation* g = derogation_covering(p, c, w, d, t)) return {TimeVerdict::Derogated, g};
+    return {TimeVerdict::OutsideRule, derogation_expired(p, c, w, d, t)};
+}
+
 DerogationDay derogation_on(const PersonDerogation& g, const TripWindow& w) {
     DerogationDay r;
     if (!w.checkable()) {
@@ -349,13 +347,13 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
 
     // I viaggi dei giorni del periodo: solo i nostri e quelli da decidere (D13).
     const DateRange periodo = p.manifest.period;
-    std::map<std::tuple<Code, Code, int>, Conto> mancanti;   // K-CTR-224: (scuola, contratto, variante)
-    std::map<Code, Conto> senza_calendario, fuori_calendario;   // K-CTR-226: per scuola
-    std::map<Code, Conto> senza_orario, terapie_senza_orario;   // K-CTR-225 v2 e v3: per scuola
-    std::map<Code, Conto> piu_scuole;                            // K-CTR-225 v1: per luogo
+    std::map<std::tuple<Code, Code, int>, TripCount> mancanti;   // K-CTR-224: (scuola, contratto, variante)
+    std::map<Code, TripCount> senza_calendario, fuori_calendario;   // K-CTR-226: per scuola
+    std::map<Code, TripCount> senza_orario, terapie_senza_orario;   // K-CTR-225 v2 e v3: per scuola
+    std::map<Code, TripCount> piu_scuole;                            // K-CTR-225 v1: per luogo
     for (const PersonCard& c : p.person_cards) {
         const Param sp = text_param("scheda", c.code);
-        Conto duro_ditta, duro_committente, fuori_ditta, fuori_dopo_deroga, fuori_committente, non_istituto;
+        TripCount duro_ditta, duro_committente, fuori_ditta, fuori_dopo_deroga, fuori_committente, non_istituto;
         Day fine_deroga = 0;   // K-CTR-220 v1: la fine della deroga finita piu' recente
         for (Day d = periodo.from; d <= periodo.to; ++d) {
             const std::optional<PersonTripDay> t = person_trip(p, idx, c, d);
@@ -387,34 +385,34 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
                 if (j.verdict == TimeVerdict::OutsideRule && j.derogation) fine_deroga = std::max(fine_deroga, j.derogation->range.to);
             }
         }
-        const auto conto = [&](const Conto& k) {
+        const auto conto = [&](const TripCount& k) {
             std::vector<Param> v{sp};
-            for (Param& x : conto_param(k)) v.push_back(std::move(x));
+            for (Param& x : k.params()) v.push_back(std::move(x));
             return v;
         };
-        if (duro_ditta.viaggi) add(Check::WindowOutsideHard, 0, c.src, conto(duro_ditta));
-        if (duro_committente.viaggi) add(Check::WindowOutsideHard, 1, c.src, conto(duro_committente));
-        if (fuori_ditta.viaggi) add(Check::WindowCompanyOutsideRule, 0, c.src, conto(fuori_ditta));
-        if (fuori_dopo_deroga.viaggi) {
+        if (duro_ditta.trips) add(Check::WindowOutsideHard, 0, c.src, conto(duro_ditta));
+        if (duro_committente.trips) add(Check::WindowOutsideHard, 1, c.src, conto(duro_committente));
+        if (fuori_ditta.trips) add(Check::WindowCompanyOutsideRule, 0, c.src, conto(fuori_ditta));
+        if (fuori_dopo_deroga.trips) {
             std::vector<Param> v = conto(fuori_dopo_deroga);
             v.push_back(date_param("fine", fine_deroga));
             add(Check::WindowCompanyOutsideRule, 1, c.src, std::move(v));
         }
-        if (fuori_committente.viaggi) add(Check::WindowClientOutsideRule, 0, c.src, conto(fuori_committente));
-        if (non_istituto.viaggi) add(Check::WindowUncheckable, 0, c.src, conto(non_istituto));
+        if (fuori_committente.trips) add(Check::WindowClientOutsideRule, 0, c.src, conto(fuori_committente));
+        if (non_istituto.trips) add(Check::WindowUncheckable, 0, c.src, conto(non_istituto));
     }
     const Source scuole{"scuole.json", "", 0, 0};
-    const auto per_scuola = [&](Check k, int variant, const std::map<Code, Conto>& m) {
+    const auto per_scuola = [&](Check k, int variant, const std::map<Code, TripCount>& m) {
         for (const auto& [codice, n] : m) {
             const School* s = idx.school(codice);
             std::vector<Param> v{ref_param("scuola", Element::School, codice)};
-            for (Param& x : conto_param(n)) v.push_back(std::move(x));
+            for (Param& x : n.params()) v.push_back(std::move(x));
             add(k, variant, s ? s->src : scuole, std::move(v));
         }
     };
     for (const auto& [luogo, n] : piu_scuole) {
         std::vector<Param> v{ref_param("luogo", Element::Place, luogo)};
-        for (Param& x : conto_param(n)) v.push_back(std::move(x));
+        for (Param& x : n.params()) v.push_back(std::move(x));
         const Place* l = idx.place(luogo);
         add(Check::WindowUncheckable, 1, l ? l->src : Source{"luoghi.json", "", 0, 0}, std::move(v));
     }
@@ -427,7 +425,7 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
         const School* s = idx.school(scuola);
         std::vector<Param> v{ref_param("scuola", Element::School, scuola), ref_param("contratto", Element::Contract, contratto)};
         if (variante == 0 && s && s->center_type) v.push_back(text_param("tipo", center_type_code(*s->center_type)));
-        for (Param& x : conto_param(n)) v.push_back(std::move(x));
+        for (Param& x : n.params()) v.push_back(std::move(x));
         add(Check::WindowRuleMissing, variante == 0 && s && s->center_type ? 0 : 1, s ? s->src : scuole, std::move(v));
     }
     // K-CTR-222: le deroghe che non servono, o che escono dal bordo duro, nei viaggi del periodo.
@@ -439,7 +437,7 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
         const Day a = std::max(g.range.from, periodo.from), b = std::min(g.range.to, periodo.to);
         if (a > b) continue;
         bool serve = false;
-        Conto oltre;
+        TripCount oltre;
         for (Day d = a; d <= b; ++d) {
             if (!g.days.has(weekday_of(d))) continue;
             const std::optional<PersonTripDay> t = person_trip(p, idx, c, d);
@@ -450,9 +448,9 @@ void check_center_windows(const Package& p, const Index& idx, std::vector<Proble
         }
         const std::vector<Param> base{text_param("scheda", g.card), date_param("dal", g.range.from), date_param("al", g.range.to)};
         if (!serve) add(Check::WindowDerogationUseless, 0, g.src, base);
-        if (oltre.viaggi) {
+        if (oltre.trips) {
             std::vector<Param> v = base;
-            for (Param& x : conto_param(oltre)) v.push_back(std::move(x));
+            for (Param& x : oltre.params()) v.push_back(std::move(x));
             add(Check::WindowDerogationUseless, 1, g.src, std::move(v));
         }
     }
