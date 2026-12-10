@@ -1360,6 +1360,23 @@
   trasbordo. **Verifiche**: compilato senza avvisi (gcc, avvisi come errori); 1698 prove su 1698 verdi, anche le 260 sugli schemi; fuzzing in
   locale, `persone-campi`, `pacchetto-schede_persona.json` e `pacchetto-luoghi.json` 300 secondi ciascuno: nessun guasto; i quattro controlli
   GitHub verdi su 1747ebf (gli stessi sorgenti del programma).
+- 2026-12-10 - K-035 punto 0 (programma, proposta "K-035: finestre sull'ora della scheda"). **Prove che mancavano al K-034** (il programma
+  era giusto), in tests/test_legami.cpp: una persona legata al ritorno che scende a meta' scheda non e' contata sui tratti dopo la sua discesa
+  (`RitornoConLaDiscesaAMetaScheda`, una scheda di ritorno in piu' nella prova, su un mezzo che nessun'altra scheda usa, con una seconda persona
+  legata che sale dopo); un giro oltre i posti del mezzo solo per le persone legate e' "grave" (`GiroGraveSoloPerLePersoneLegate`: con due
+  persone legate dentro, con tre grave e K-CTR-195); K-CTR-199 variante 1 con la scheda persona attrezzata (`PersonaLegataConLaSchedaAttrezzata`);
+  `kzero conferma-legami` con la discesa che non e' quella del candidato, un altro luogo o un'altra volta: rifiutata con K-ERR-074, niente
+  scritto (`ConfermaConLaDiscesaSbagliata`). **K-CTR-243 al ritorno**: il testo diceva sempre "la casa, poi il luogo della persona", giusto
+  solo all'andata (la ricerca era gia' giusta); ora due varianti, 0 all'andata e 1 al ritorno ("il luogo della persona, poi il luogo
+  privato"), nel catalogo, in docs/controlli.md (descrizione e tabella) e in docs/formato-dati.md ("La proposta"); prova nei due versi
+  `ForseLaStessaCasaAlRitorno` (una scheda di ritorno in piu' nella prova che passa dal centro e poi dalla casa di nessuno PAP-343).
+  **Sabotaggi**, ognuno ricompilato e provato da solo: 7, tutti presi, ognuno dalla sua prova (la persona
+  legata contata fino alla fine della scheda; le persone legate non contate tra chi ha diritto; la scheda persona attrezzata non guardata;
+  K-CTR-199 variante 1 data come 0; la discesa non confrontata nella conferma; la volta della discesa non confrontata; K-CTR-243 sempre
+  variante 0). Nei due della conferma la riga sbagliata resta rifiutata da un secondo controllo (la regola non ha giorni validi), quindi
+  niente sarebbe scritto; la prova li prende perche' guarda il messaggio. **Verifiche**: compilato senza avvisi (gcc, avvisi come errori);
+  1703 prove su 1703 verdi (5 nuove), anche le 260 sugli schemi e le 16 del deposito. Le domande e le proposte per il punto 1 sono nel
+  file K-035-domande-per-l-arbitro.md (consegnato al supervisore): nessun codice del punto 1 prima delle risposte.
 ## Bug e limiti noti
 - (K-034) Un alunno dell'elenco del committente che e' anche la persona di una scheda persona legata si conta due volte nei posti e nel
   confronto (come utente dell'elenco e come persona legata), finche' un mandato non dira' come riconoscere la stessa persona tra l'elenco e
