@@ -1377,6 +1377,41 @@
   niente sarebbe scritto; la prova li prende perche' guarda il messaggio. **Verifiche**: compilato senza avvisi (gcc, avvisi come errori);
   1703 prove su 1703 verdi (5 nuove), anche le 260 sugli schemi e le 16 del deposito. Le domande e le proposte per il punto 1 sono nel
   file K-035-domande-per-l-arbitro.md (consegnato al supervisore): nessun codice del punto 1 prima delle risposte.
+- 2026-12-10 - K-035 punti 1 e 2 (programma, proposta "K-035: finestre sull'ora della scheda"), con le risposte dell'arbitro D1-D5. **La
+  finestra sull'ora della scheda legata**: una persona legata viaggia all'ora della scheda servizio (all'andata la riga dove scende, al
+  ritorno quella dove sale, nel luogo che conta della scheda persona); quell'ora si giudica con le regole del K-032, senza il bordo della
+  ditta, solo nei giorni in cui il legame vale (nostra ditta o da decidere; ogni legame valido con la sua ora) e solo se e' diversa
+  dall'orario della persona. Nel nucleo `link_window_on` e `judge_card_time` (finestre.hpp, legami_persona.hpp; il conto dei viaggi del
+  K-032 diventa `TripCount`, comune ai due); esiti nell'ordine di D4 (da completare, luogo diverso, uguale, ritorno con l'orario fisso,
+  finestra non controllabile, fuori dal bordo duro, dentro, coperto da deroga, fuori dalla regola). **Avvisi** in `kzero controlla` (D3):
+  K-CTR-219 variante 2 (comune), K-CTR-220 varianti 2 e 3 (particolari; titolo "Orario della ditta o della scheda legata fuori dalla regola,
+  senza deroga"), per scheda persona e scheda servizio, con la posizione della regola del legame. **`kzero legami-persona`** uscita versione
+  2 (la 1 tra quelle non piu' prodotte): per ogni periodo in cui il legame vale la riga della finestra (l'ora della scheda, l'orario della
+  persona e di chi e', l'esito, il perche' se non si controlla, l'avviso); la deroga solo con i dati particolari, senza "riservata" sempre
+  nella stessa forma, e i periodi si formano sulla forma vista (mai spezzati alla deroga). L'intestazione non dice piu' "uguale per ogni
+  utente". **Prove**: pacchetto tests/esempi/k035-finestre (dati inventati: due centri, sette schede servizio, otto schede persona),
+  tests/finestre_scheda_prove.hpp, tests/test_finestre_scheda.cpp (9 prove), 13 prove sul programma `finestre_scheda_*`
+  (tests/programma/prepara_k035.cmake, tre utenti in piu' nella cassaforte) e la **prova per differenza obbligatoria**
+  tests/programma/differenza_k035.cmake (64 uscite del programma, "legato" e "derogato" letti da ogni utente; la deroga a meta' dei periodi,
+  dal 2026-10-05 al 2026-11-30, perche' una deroga che comincia e finisce dove i periodi si spezzano gia' non farebbe vedere i periodi
+  spezzati). **Prove cambiate**: l'intestazione di `kzero legami-persona` in `programma.legami_persona` e in
+  `Legami.LegamiPersonaStoriaEPeriodi`, e in questa la riga della finestra del giorno da completare. **Documenti**: docs/formato-dati.md (la
+  sezione nelle "Finestre dei centri", la regola per il calcolo, l'ora mancante di D1, la frase "uguale per ogni utente" del K-034),
+  docs/controlli.md, docs/sicurezza.md (il rischio di D2), DECISIONI.md, CLAUDE.md. **Errore mio, corretto**: una lambda che usava un nome
+  di un legame strutturato compilava con gcc ma non con clang (estensione del C++20, avvisi come errori): due controlli GitHub rossi su
+  9b54731; da qui ogni file cambiato si compila anche con clang prima di spingere. **Sabotaggi**: 14, ognuno ricompilato e provato da solo,
+  tutti presi (l'elenco "sabotaggio -> prove" e' nel resoconto): l'ora della scheda fuori dal bordo duro senza K-CTR-219 variante 2; una
+  deroga che ammette un'ora fuori dal bordo duro; una deroga scaduta che vale ancora; l'avviso doppio con l'ora uguale all'orario della
+  persona; K-CTR-220 visibile senza i dati particolari; "coperto da deroga" visibile senza i dati particolari; i periodi spezzati alla
+  deroga senza i dati particolari (presi anche dalla prova per differenza, come il precedente); il bordo della ditta sull'ora della scheda;
+  il legame da completare controllato; il ritorno con l'orario fisso controllato; con due legami lo stesso giorno uno solo controllato; un
+  giorno in cui il legame non conta controllato; "uguale" valutato prima di "luogo diverso"; all'andata l'ora della riga dove la persona
+  sale. Tre sabotaggi erano scritti male al primo giro (due non si compilavano, uno cambiava il testo in due punti): corretti e rifatti.
+  **Verifiche**: compilato senza avvisi (gcc, avvisi come errori; i file del programma cambiati anche con clang); 1728 prove su 1728 verdi
+  (25 nuove), anche le 263 sugli schemi e le 16 del deposito (prova completa prima della correzione per clang, che non cambia la logica;
+  dopo, le 101 prove dei legami e delle finestre); con i sanitizer in locale (clang) 1726 prove su 1726 verdi (le due `sicurezza.*` sulle
+  protezioni del compilatore e sulla rete non ci sono in quella costruzione); i quattro controlli GitHub verdi su a654b31. Le uscite del
+  programma sono nel file K-035-mostrami.md e il resoconto in K-035-resoconto-per-l-arbitro.md (consegnati al supervisore).
 ## Bug e limiti noti
 - (K-035) L'avviso "ora diversa" (l'ora della scheda servizio diversa dall'orario della persona) e il "visto" di chi ha guardato la
   differenza non ci sono: vengono con il K-037. Oggi `kzero legami-persona` mostra le due ore e l'esito della finestra, e `kzero controlla`
