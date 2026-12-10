@@ -126,6 +126,12 @@ target_link_libraries(test_legami PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_legami PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_legami PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_legami PROPERTIES LABELS sicurezza)
+# K-035: le finestre dei centri sull'ora della scheda servizio legata.
+add_executable(test_finestre_scheda test_finestre_scheda.cpp)
+target_link_libraries(test_finestre_scheda PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_finestre_scheda PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_finestre_scheda PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_finestre_scheda PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -3173,7 +3179,7 @@ kzero_legami(legami_scheda_tolta_json legato USCITA 0 FORMATO json SCHEMA scheda
              ARGOMENTI togli-scheda-persona @PACCHETTO@ --scheda SP-000001 --tutte ${K034_RIF} --formato json)
 # kzero legami-persona: la storia e i periodi; solo codici.
 kzero_legami(legami_persona legato USCITA 0 FORMATO testo
-             CONTIENE "Legami delle schede persona dal 2026-12-21 al 2026-12-31 (solo codici: uguale per ogni utente"
+             CONTIENE "Legami delle schede persona dal 2026-12-21 al 2026-12-31 (solo codici; legge soltanto)."
                       "    lunedi 2026-12-21: da completare (trasbordo, avviso K-CTR-241), SCH-4000934-1 versione 1, sale 07:00 PAP-346 (1a volta), scende 07:12 L-TRASB-CROCE (1a volta), trasbordo autorizzato a voce."
                       "    mercoledi dal 2026-12-23 al 2026-12-30 (2 giorni): il legame non vale: la scheda servizio non gira (il calendario della versione o un'interruzione) (K-CTR-238)."
                       "Scheda persona SP-000006 (persona PT-000004):\n  Nessuna voce del legame."
@@ -3220,6 +3226,102 @@ kzero_legami(legami_confronto_json legato USCITA 0 FORMATO json SCHEMA confronto
              CONTIENE "\"SP-000001\""
              NON_CONTIENE ${K034_NOMI}
              ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000931-1 --dal 2026-09-14 --al 2026-09-14 --formato json)
+
+# --- Le finestre dei centri sull'ora della scheda legata (K-035): la base del K-034 con le aggiunte e le schede di tests/esempi/k035-finestre
+# lette con il programma (tests/programma/prepara_k035.cmake): "base" (le schede persona, nessun legame), "legato" (gli otto legami) e
+# "derogato" ("legato" con la deroga di SP-000014 dal 2026-10-05 al 2026-11-30, l'unica differenza); utenti PERSONALI, PARTICOLARI ed
+# ENTRAMBI oltre al titolare. Dati inventati.
+set(KZERO_K035 ${CMAKE_CURRENT_BINARY_DIR}/k035)
+add_test(NAME finestre_scheda.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK034=${KZERO_K034}
+                 -DLEGAMI=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k034-legami -DFINESTRE=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k035-finestre
+                 -DUSCITA=${KZERO_K035} -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k035.cmake)
+set_tests_properties(finestre_scheda.prepara PROPERTIES FIXTURES_SETUP k035 FIXTURES_REQUIRED k034 LABELS programma)
+function(kzero_k035 nome base)
+  cmake_parse_arguments(E "" "UTENTE;PW" "ARGOMENTI" ${ARGN})
+  if(NOT E_UTENTE)
+    set(E_UTENTE TITOLARE)
+    set(E_PW "${PW_K028}")
+  endif()
+  kzero_prova(${nome} BASE ${KZERO_K035}/${base} INGRESSO "${E_PW}" ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k035)
+endfunction()
+set(K035_NOMI "Alberti" "Bassi" "Corsi" "Donati" "Esposti" "Fabbri")
+set(K035_PERSONA "orario della persona 09:00, provvisorio")
+# kzero controlla: K-CTR-219 variante 2 (comune) per le due schede fuori dall'orario del centro; K-CTR-220 variante 2 (particolare) solo con i
+# dati particolari, se no contato soltanto; nella copia con la deroga la variante 2 prima del suo inizio e la 3 dopo la sua fine.
+# Sabotaggi: l'ora della scheda fuori dal bordo duro senza K-CTR-219 variante 2; K-CTR-220 variante 2 visibile senza i dati particolari.
+kzero_k035(finestre_scheda_controlla legato USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-219 (schede_persona.json, /legami/2/storia/0/regole/0): Scheda persona SP-000012: 105 viaggi con l'ora della scheda servizio SCH-4000952-1 del legame fuori dall'orario del centro (il primo il 2026-09-14; giorni: lunedi, mercoledi, giovedi): il mezzo arriva (andata) o parte (ritorno) prima dell'apertura o dopo la chiusura. Nessuna deroga lo ammette e il calcolo non usa mai quell'ora"
+                    "Avviso K-CTR-219 (schede_persona.json, /legami/3/storia/0/regole/0): Scheda persona SP-000013: 105 viaggi con l'ora della scheda servizio SCH-4000956-1"
+           NON_CONTIENE "Avviso K-CTR-220 (schede_persona.json, /legami" "Errore" ${K035_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+kzero_k035(finestre_scheda_controlla_particolari legato USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-220 (schede_persona.json, /legami/4/storia/0/regole/0): Scheda persona SP-000014: 105 viaggi con l'ora della scheda servizio SCH-4000953-1 del legame fuori dalla regola del centro e senza una deroga (il primo il 2026-09-14; giorni: lunedi, mercoledi, giovedi): serve una deroga (kzero deroga-persona)"
+           NON_CONTIENE "Errore" ${K035_NOMI}
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+kzero_k035(finestre_scheda_controlla_scaduta derogato USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-220 (schede_persona.json, /legami/4/storia/0/regole/0): Scheda persona SP-000014: 9 viaggi con l'ora della scheda servizio SCH-4000953-1 del legame fuori dalla regola del centro e senza una deroga (il primo il 2026-09-14;"
+                    "Avviso K-CTR-220 (schede_persona.json, /legami/4/storia/0/regole/0): Scheda persona SP-000014: 72 viaggi con l'ora della scheda servizio SCH-4000953-1 del legame fuori dalla regola del centro dopo la fine della sua deroga, scaduta il 2026-11-30 (il primo il 2026-12-02; giorni: lunedi, mercoledi, giovedi): rinnovare la deroga"
+           NON_CONTIENE "Errore" ${K035_NOMI}
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+kzero_k035(finestre_scheda_controlla_json legato USCITA 0 FORMATO json SCHEMA controlla
+           CONTIENE "Scheda persona SP-000012: 105 viaggi con l'ora della scheda servizio SCH-4000952-1 del legame fuori dall'orario del centro"
+                    "\"puntatore\": \"/legami/2/storia/0/regole/0\""
+           NON_CONTIENE "Scheda persona SP-000014: 105 viaggi" ${K035_NOMI}
+           ARGOMENTI controlla @PACCHETTO@ --formato json)
+# kzero legami-persona: l'esito per giorno della settimana e periodo. Con i dati particolari "senza", "coperto" e "dopo la fine" della deroga,
+# con i periodi spezzati alla deroga; senza, la stessa forma per tutti e nessun periodo spezzato. Sabotaggi: "coperto da deroga" senza i
+# dati particolari; i periodi spezzati alla deroga senza i dati particolari.
+kzero_k035(finestre_scheda_legami derogato USCITA 0 FORMATO testo
+           CONTIENE "    lunedi dal 2026-09-21 al 2026-09-28 (2 giorni): vale, SCH-4000953-1 versione 1, sale 09:15 PAP-363 (1a volta), scende 09:40 L-QUERCIA (1a volta).\n      finestra sull'ora della scheda 09:40 (${K035_PERSONA}): fuori dalla regola, senza una deroga (avviso K-CTR-220)."
+                    "    lunedi dal 2026-10-05 al 2026-11-30 (9 giorni): vale, SCH-4000953-1 versione 1, sale 09:15 PAP-363 (1a volta), scende 09:40 L-QUERCIA (1a volta).\n      finestra sull'ora della scheda 09:40 (${K035_PERSONA}): fuori dalla regola, coperto da una deroga (dal 2026-10-05 al 2026-11-30)."
+                    "    lunedi dal 2026-12-07 al 2026-12-14 (2 giorni): vale, SCH-4000953-1 versione 1, sale 09:15 PAP-363 (1a volta), scende 09:40 L-QUERCIA (1a volta).\n      finestra sull'ora della scheda 09:40 (${K035_PERSONA}): fuori dalla regola, dopo la fine della sua deroga (dal 2026-10-05 al 2026-11-30) (avviso K-CTR-220)."
+           NON_CONTIENE "Errore" ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000009 --dal 2026-09-21 --al 2026-12-14 --includi-dati-particolari)
+kzero_k035(finestre_scheda_legami_riservata derogato USCITA 0 FORMATO testo
+           CONTIENE "    lunedi dal 2026-09-21 al 2026-12-14 (13 giorni): vale, SCH-4000953-1 versione 1, sale 09:15 PAP-363 (1a volta), scende 09:40 L-QUERCIA (1a volta).\n      finestra sull'ora della scheda 09:40 (${K035_PERSONA}): fuori dalla regola (se una deroga lo ammette: dati particolari, --includi-dati-particolari)."
+           NON_CONTIENE "coperto" "scaduta" "dopo la fine" "senza una deroga" "2026-10-05" "2026-11-30" "Errore" ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000009 --dal 2026-09-21 --al 2026-12-14 --includi-dati-personali)
+# Gli esiti degli altri legami: dentro, fuori dall'orario del centro, uguale all'orario della persona (provvisorio e della ditta), il ritorno
+# con l'orario fisso non controllabile. Sabotaggi: un avviso in piu' quando l'ora della scheda e' uguale; il ritorno con l'orario fisso
+# controllato.
+kzero_k035(finestre_scheda_esiti legato USCITA 0 FORMATO testo
+           CONTIENE "finestra sull'ora della scheda 09:05 (${K035_PERSONA}): dentro la finestra."
+                    "finestra sull'ora della scheda 16:00 (orario della persona 16:15, provvisorio): dentro la finestra."
+                    "finestra sull'ora della scheda 08:50 (${K035_PERSONA}): fuori dall'orario del centro: nessuna deroga lo ammette e il calcolo non usa quell'ora (avviso K-CTR-219)."
+                    "finestra sull'ora della scheda 09:20 (orario della persona 09:20, della ditta): uguale all'orario della persona, che si controlla gia' (kzero schede-persona --data): niente in piu'."
+                    "finestra sull'ora della scheda 08:50 (orario della persona 08:50, provvisorio): uguale all'orario della persona"
+                    "finestra sull'ora della scheda 10:50 (orario della persona 11:00, provvisorio): non controllabile: ritorno con l'orario fisso: l'ora della riga e' quando arriva il mezzo, non quando la persona esce."
+           NON_CONTIENE "Errore" ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-14)
+kzero_k035(finestre_scheda_legami_json derogato USCITA 0 FORMATO json SCHEMA legami_persona
+           CONTIENE "\"schema_versione\": 2" "\"deroga\": \"copre\"" "\"deroga\": \"scaduta\"" "\"deroga\": \"nessuna\"" "\"esito\": \"fuori_orario_centro\""
+                    "\"esito\": \"uguale\"" "\"esito\": \"dentro\"" "\"perche\": \"ritorno_orario_fisso\"" "\"di\": \"ditta\""
+           NON_CONTIENE ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --formato json --includi-dati-particolari)
+kzero_k035(finestre_scheda_legami_json_riservata derogato USCITA 0 FORMATO json SCHEMA legami_persona
+           CONTIENE "\"deroga\": \"riservata\"" "\"esito\": \"fuori_regola\""
+           NON_CONTIENE "\"copre\"" "\"scaduta\"" "\"nessuna\"" "\"deroga_dal\": \"" "\"deroga_al\": \"" ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --formato json)
+# Gli utenti della cassaforte: chi ha solo i dati particolari vede la deroga; chi ha solo i personali no, e i dati particolari oltre il
+# permesso sono un errore, mai un'uscita filtrata in silenzio.
+kzero_k035(finestre_scheda_legami_particolari derogato USCITA 0 FORMATO testo
+           UTENTE PARTICOLARI PW "un'altra frase lunga per chi vede solo i dati particolari"
+           CONTIENE "fuori dalla regola, coperto da una deroga (dal 2026-10-05 al 2026-11-30)."
+           NON_CONTIENE "Errore" ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000009 --includi-dati-particolari)
+kzero_k035(finestre_scheda_legami_personali derogato USCITA 0 FORMATO testo
+           UTENTE PERSONALI PW "un'altra frase lunga per chi vede solo i dati personali"
+           CONTIENE "fuori dalla regola (se una deroga lo ammette: dati particolari, --includi-dati-particolari)."
+           NON_CONTIENE "coperto" "scaduta" "Errore" ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000009 --includi-dati-personali)
+# La prova per differenza obbligatoria (tests/programma/differenza_k035.cmake): "legato" e "derogato" letti da ogni utente.
+add_test(NAME programma.finestre_scheda_differenza
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK035=${KZERO_K035} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k035-differenza
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/differenza_k035.cmake)
+set_tests_properties(programma.finestre_scheda_differenza PROPERTIES FIXTURES_REQUIRED k035 LABELS "programma;sicurezza")
 
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo

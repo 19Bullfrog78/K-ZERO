@@ -1059,14 +1059,17 @@ TEST(Legami, LegamiPersonaStoriaEPeriodi) {
         };
     };
     const std::string t = le::leggi(m, "legami-persona", periodo("PT-000004", nullptr));
-    EXPECT_TRUE(contiene(t, "Legami delle schede persona dal 2026-12-21 al 2027-01-13 (solo codici: uguale per ogni utente; legge soltanto).\n"
+    EXPECT_TRUE(contiene(t, "Legami delle schede persona dal 2026-12-21 al 2027-01-13 (solo codici; legge soltanto).\n"
                             "Scheda persona SP-000005 (persona PT-000004):\n  Storia (anche le voci sostituite e tolte, che non contano):\n    dal "
                             "2026-09-14 (a mano, scritta il 2026-09-12, riferimento \"telefonata del 12/9 (prova)\", utente TITOLARE): tutti i giorni: "
                             "SCH-4000934-1 versione 1, sale a PAP-346 (1a volta), scende a L-TRASB-CROCE (1a volta).\n"))
         << t;
+    // K-035: nei giorni in cui il legame vale anche la finestra sull'ora della scheda (da completare: non controllabile, senza avvisi).
     EXPECT_TRUE(contiene(t, "    lunedi 2026-12-21: da completare (trasbordo, avviso K-CTR-241), SCH-4000934-1 versione 1, sale 07:00 PAP-346 (1a "
-                            "volta), scende 07:12 L-TRASB-CROCE (1a volta), trasbordo autorizzato a voce.\n    lunedi dal 2026-12-28 al 2027-01-04 (2 "
-                            "giorni): il legame non vale: la scheda servizio non gira (il calendario della versione o un'interruzione) (K-CTR-238).\n"))
+                            "volta), scende 07:12 L-TRASB-CROCE (1a volta), trasbordo autorizzato a voce.\n      finestra sull'ora della scheda "
+                            "(orario della persona 08:20, provvisorio): non controllabile: il legame e' da completare (trasbordo): l'ora al centro non "
+                            "e' sulla scheda.\n    lunedi dal 2026-12-28 al 2027-01-04 (2 giorni): il legame non vale: la scheda servizio non gira (il "
+                            "calendario della versione o un'interruzione) (K-CTR-238).\n"))
         << t;
     EXPECT_TRUE(contiene(t, "Scheda persona SP-000006 (persona PT-000004):\n  Nessuna voce del legame.\n")) << t;
     EXPECT_TRUE(contiene(t, "    lunedi dal 2026-12-21 al 2027-01-11 (4 giorni): nessun legame (avviso K-CTR-240).\n")) << t;
