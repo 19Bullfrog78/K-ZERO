@@ -776,7 +776,9 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
                 k.fuori.add(d, ld.rule->src);
             }
         }
-        for (const auto& [scheda, k] : per_scheda) {
+        for (const auto& voce : per_scheda) {
+            const Code& scheda = voce.first;   // un nome vero, non un legame strutturato: la lambda sotto lo usa (C++17)
+            const Conti& k = voce.second;
             const auto par = [&](const TripCount& n) {
                 std::vector<Param> v{text_param("scheda", c.code), ref_param("scheda_servizio", Element::ServiceCard, scheda)};
                 for (Param& x : n.params()) v.push_back(std::move(x));
