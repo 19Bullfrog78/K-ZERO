@@ -1412,6 +1412,37 @@
   dopo, le 101 prove dei legami e delle finestre); con i sanitizer in locale (clang) 1726 prove su 1726 verdi (le due `sicurezza.*` sulle
   protezioni del compilatore e sulla rete non ci sono in quella costruzione); i quattro controlli GitHub verdi su a654b31. Le uscite del
   programma sono nel file K-035-mostrami.md e il resoconto in K-035-resoconto-per-l-arbitro.md (consegnati al supervisore).
+- **2026-12-10 - K-036 - Velocita': meno attesa, stessi controlli** (ramo claude/kind-johnson-qoejoe, proposta n. 37). Cambia come si
+  costruisce e si prova, non cosa si controlla: nessun file in src/, nessuna prova tolta, i quattro controlli obbligatori con gli stessi nomi.
+  **Misure prima** (punto 0, dai log GitHub di main da1037c e della proposta n. 36): compila-e-prova 37-54 minuti (prove una alla volta),
+  sanitizer 85-90 (costruzione 11-12, prove 73-78; una prova sola, Unione.NonVerificatiDichiaratiSenzaPermessi, 47 minuti; 309
+  minuti-processore in tutto), fuzzing 13-18, nomi 1,3; da un invio alle quattro spunte 85-90 minuti. In locale: 4 processori; costruzione
+  da zero 5,9 minuti; tutte le prove in parallelo 9,3 minuti (prima si facevano in fila, circa 35). Risposte dell'arbitro D1-D7: tutte A,
+  D6 con le condizioni. **Controllo GitHub** (.github/workflows/controllo.yml, nomi.yml, .github/actions/memoria-compilazione): memoria della
+  compilazione ccache con actions/cache in tutti i lavori (una chiave per tipo di costruzione; del sanitizer salva una parte sola; gli scarichi
+  delle librerie non si conservano, libsodium si ricostruisce e si riprova a ogni giro); sanitizer in 6 parti ("sanitizer, parte k di 6", stesse
+  opzioni di prima) e lavoro finale "sanitizer" che gira sempre e controlla l'unione delle prove eseguite e passate contro l'elenco completo
+  (tests/strumenti/parti_delle_prove.py: gruppi delle preparazioni insieme, gruppi alle parti a giro); prove in parallelo in compila-e-prova;
+  sulle proposte un invio nuovo annulla i lavori in corso, su main mai. **Prove**: le tre Unione.NonVerificatiDichiarati* divise in 8 pezzi
+  ciascuna (Unione/NonVerificatiDichiarati.SenzaParticolari/0..7, SenzaPersonali/0..7, SenzaPermessi/0..7) con la funzione sola `nel_pezzo`, e
+  Unione.NonVerificatiCorpoDiviso (ogni pacchetto in un solo pezzo, piu' di 300 usati in tutto, oggi 436, almeno 30 per pezzo, oggi 53-56);
+  ogni pezzo controlla di averne usati almeno 30. Prove da 1728 a 1750. **Sabotaggi** (ognuno ricompilato e provato da solo, tutti presi): un
+  pezzo che salta i suoi pacchetti (i tre pezzi /3 rossi: 0 usati); un pacchetto in due pezzi e un pacchetto in nessun pezzo (la prova sul corpo
+  rossa); in piu' la soglia a 1000 per leggere i conti dei pezzi. **Documenti**: CLAUDE.md piu' corto (da 43 a 31 KB): i comandi lunghi in
+  docs/comandi.md (nuovo), in CLAUDE.md le regole (quelle che stavano tra i comandi raccolte in "Regole che vengono dai comandi"), i comandi
+  di ogni giorno e le regole nuove "Lavoro in locale e controlli GitHub" e "Sessione che si ferma"; rimandi aggiornati in tests/CMakeLists.txt,
+  tests/fuzz/fuzz_pacchetto.cpp, CMakeLists.txt e docs/sicurezza.md; DECISIONI.md; docs/sicurezza.md (stessi controlli, memoria che non
+  cambia il risultato e che una proposta non scrive per main). **Prova che i controlli prendono gli errori** (a memoria piena): commit 468bf35
+  con la prova ProvaK036.RossaApposta che fallisce apposta, poi il commit che la toglie, spinto solo a giro rosso finito. **Verifiche**:
+  compilato senza avvisi (gcc, avvisi come errori; test_unione anche con clang e i sanitizer); 1750 prove su 1750 verdi in locale (9,6 minuti);
+  con i sanitizer in locale l'area toccata (la prova sul corpo e il pezzo 0 di ogni tipo di utente) verde. **Giri GitHub**: il primo, a memoria vuota, su 0ba45bb tutto verde in
+  36 minuti da invio a quattro spunte (costruzioni da zero 6-18 minuti; il lavoro finale "sanitizer": 1748 prove su 1748 eseguite e passate,
+  le 1750 meno le due `sicurezza.*` che nella costruzione con i sanitizer non ci sono); la prova rossa su 468bf35, a memoria piena, rossa in 27
+  minuti (costruzioni 1,0-1,7 minuti; compila-e-prova, la parte 5 e "sanitizer" rossi, con il messaggio "ProvaK036.RossaApposta non e'
+  passata"; gli altri verdi); il commit che la toglie (0cea597) spinto solo a giro rosso finito. I tempi DOPO sull'ultimo commit sono nel
+  resoconto (K-036-resoconto-per-l-arbitro.md). **Limite visto**: la divisione a giro (D3 = A) non bilancia le parti: la parte con il gruppo
+  delle prove "scala" e tre pezzi grandi fa 22-25 minuti di prove, le altre 10-18; una tabella dei tempi (D3 = B) la porterebbe a circa 13.
+
 ## Bug e limiti noti
 - (K-035) L'avviso "ora diversa" (l'ora della scheda servizio diversa dall'orario della persona) e il "visto" di chi ha guardato la
   differenza non ci sono: vengono con il K-037. Oggi `kzero legami-persona` mostra le due ore e l'esito della finestra, e `kzero controlla`
