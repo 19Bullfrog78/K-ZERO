@@ -912,3 +912,31 @@ Formato: data - decisione - perche'.
   `schede_persona` 4; uscite `proposte_legami` 1, `legami_persona` 1, `posti_liberi` 3, `confronto_schede` 3 (`scheda_persona` resta alla 4
   del punto 0). **Rinviato al K-035** (D1 dell'arbitro): orari del legame, "visto" e finestre sull'ora della scheda servizio (il punto 3 del
   mandato); per questo niente K-CTR-214 variante 16 e niente K-ERR-075.
+- 2026-12-10 - K-035 - **La finestra del centro sull'ora della scheda legata** (punto 1 del mandato): una persona legata viaggia all'ora
+  della scheda servizio (all'andata la riga dove scende, al ritorno quella dove sale, nel luogo che conta della scheda persona); quell'ora si
+  controlla con le regole del K-032 (bordo duro, regola con accordi e orari autorizzati, deroghe, calendario) in una regola sola nel nucleo
+  (`link_window_on`, `judge_card_time`), solo nei giorni in cui il legame vale e il viaggio e' della nostra ditta o da decidere, ogni legame
+  valido con la sua ora (anche con due legami lo stesso giorno, K-CTR-244). Perche': il mezzo arriva all'ora della scheda, non all'orario
+  della persona; se quell'ora e' fuori dall'orario del centro la persona arriva quando il centro e' chiuso.
+- 2026-12-10 - K-035 - **Il controllo solo quando l'ora e' diversa** (P12): se l'ora della scheda e' uguale all'orario della persona (quello
+  della ditta se confermato o cambiato, se no il provvisorio del committente) l'esito e' "uguale" e non c'e' nessun avviso in piu'. Perche':
+  quell'ora la controlla gia' il K-032 sull'orario della persona; un secondo avviso sulla stessa ora sarebbe un doppione.
+- 2026-12-10 - K-035 - **Nessun bordo della ditta sull'ora della scheda** (P12): sull'ora della scheda valgono il bordo duro e la regola del
+  centro (con accordi, orari autorizzati e deroghe), mai il bordo della ditta. Perche': il bordo della ditta stringe gli orari che sceglie la
+  ditta (K-032); l'ora della scheda la scrive il committente, come l'orario provvisorio, su cui il bordo della ditta non vale.
+- 2026-12-10 - K-035 - **L'ordine degli esiti** (D4 dell'arbitro), il primo che vale: da completare (trasbordo); luogo diverso; uguale; ritorno
+  con l'orario fisso; finestra non controllabile (i casi K-CTR-225); fuori dal bordo duro (K-CTR-219 variante 2, comune); dentro la regola;
+  coperto da una deroga; fuori dalla regola, senza deroga (K-CTR-220 variante 2) o dopo la sua fine (variante 3), particolari. "Luogo diverso"
+  viene prima di "uguale": un'ora uguale in un altro luogo non e' l'ora al centro. Ogni esito non controllabile dice il perche' e non da' mai
+  un avviso falso ne' "dentro". Nessuna deroga ammette un'ora fuori dal bordo duro (il bordo duro si guarda prima della deroga, e la deroga
+  stessa non vale fuori dal bordo duro). L'ora mancante non c'e' oggi (D1 = A): se un mandato rendera' l'ora della riga facoltativa sara'
+  "non controllabile: ora mancante".
+- 2026-12-10 - K-035 - **Chi vede la deroga** (D2 = A, P8, P9): "fuori dalla regola" e il bordo duro sono comuni; "coperto da deroga",
+  "deroga scaduta", "senza deroga" e le date sono particolari. Senza i dati particolari la deroga e' "riservata" sempre nella stessa forma e i
+  periodi di `kzero legami-persona` si formano sulla chiave che l'utente vede: mai spezzati all'inizio o alla fine di una deroga. La prova per
+  differenza sul programma (obbligatoria) lo controlla per ogni utente della cassaforte; per chi ha il permesso ma non il parametro esclude,
+  come il K-013 e il K-014, il numero dei problemi riservati e i totali (rischio in docs/sicurezza.md). Gli avvisi solo in `kzero controlla`
+  (D3): `kzero confronta-schede` e `kzero posti-liberi` non cambiano.
+- 2026-12-10 - K-035 - **Codici e schemi**: K-CTR-219 variante 2 (comune) e K-CTR-220 varianti 2 e 3 (particolari; titolo "Orario della
+  ditta o della scheda legata fuori dalla regola, senza deroga"); uscita `legami_persona` 2 (la 1 tra quelle non piu' prodotte). Nessun
+  nuovo K-ERR, nessun file di dati cambia forma. Rinviati al K-037: l'avviso "ora diversa" tra la scheda e la persona e il "visto".

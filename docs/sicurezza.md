@@ -525,6 +525,22 @@ non ha una password; non protegge da tutto. Detto onestamente:
   sempre, per una disabilita') ed e' la stessa intuizione gia' accettata per la casa (la riga della scheda con il codice della casa); (2) il
   riferimento del legame e' un testo comune: "mail del committente" va bene, il nome di una persona no (K-CTR-136 lo vede); (3)
   l'accompagnatore che la scheda persona vuole e' un dato particolare: K-CTR-242 senza i dati particolari si conta soltanto.
+- **La finestra sull'ora della scheda legata** (K-035). `kzero legami-persona` e `kzero controlla` controllano anche l'ora della scheda servizio
+  su cui la persona e' legata, con le regole del K-032. Per questo l'uscita di `kzero legami-persona`, che nel K-034 era uguale per ogni
+  utente, **ora dipende dai permessi** in un punto solo: la deroga. "Fuori dalla regola" e "fuori dall'orario del centro" (K-CTR-219 variante
+  2) sono comuni; "coperto da una deroga", "dopo la fine della deroga", "senza deroga" e le date sono particolari (come nel K-032), e
+  K-CTR-220 varianti 2 e 3 senza i dati particolari si contano soltanto. Senza i dati particolari (permesso o parametro) la deroga e'
+  "riservata" sempre nella stessa forma e **i periodi non si spezzano mai** all'inizio o alla fine di una deroga, se no l'inizio di un periodo
+  nuovo direbbe la data della deroga. Una **prova per differenza sul programma** (tests/programma/differenza_k035.cmake, obbligatoria) legge due
+  pacchetti chiusi uguali tranne una deroga a meta' dei periodi, con ogni utente della cassaforte: senza i dati particolari `kzero
+  legami-persona` e' identico per tutti, in testo e JSON; `kzero controlla` e' identico per chi non ha il permesso dei dati particolari, tranne
+  la riga dei dati personali e particolari nel pacchetto. **Rischi che restano**: (1) l'ora della scheda, la regola del centro e l'orario
+  della persona sono comuni: chi ha i soli dati comuni vede "fuori dalla regola" e, quando ci sara' il calcolo dei giri, potra' capire dalla
+  scelta del calcolo se c'e' una deroga (lo stesso rischio, accettato, del K-032 punto 2); (2) **D2 dell'arbitro**, come il K-013 e il K-014:
+  chi ha il permesso dei dati particolari ma non usa `--includi-dati-particolari` (il titolare, o il pacchetto in chiaro senza il parametro)
+  vede in `kzero controlla` il **numero** dei problemi riservati e i totali, che cambiano con la deroga (con la deroga a meta' periodo
+  K-CTR-220 diventa due problemi, la variante 2 prima e la 3 dopo). E' accettato: quell'utente puo' gia' vedere la deroga con il parametro.
+  Per l'utente della cassaforte **senza** il permesso la prova resta stretta (gli stessi numeri con e senza deroga).
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

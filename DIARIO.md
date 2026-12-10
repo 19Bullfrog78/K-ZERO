@@ -1378,6 +1378,17 @@
   1703 prove su 1703 verdi (5 nuove), anche le 260 sugli schemi e le 16 del deposito. Le domande e le proposte per il punto 1 sono nel
   file K-035-domande-per-l-arbitro.md (consegnato al supervisore): nessun codice del punto 1 prima delle risposte.
 ## Bug e limiti noti
+- (K-035) L'avviso "ora diversa" (l'ora della scheda servizio diversa dall'orario della persona) e il "visto" di chi ha guardato la
+  differenza non ci sono: vengono con il K-037. Oggi `kzero legami-persona` mostra le due ore e l'esito della finestra, e `kzero controlla`
+  avvisa solo se l'ora della scheda e' fuori dall'orario del centro (K-CTR-219 variante 2) o dalla regola (K-CTR-220 varianti 2 e 3).
+- (K-035) Al ritorno dalle terapie (orario fisso) l'ora della riga della scheda e' quando arriva il mezzo, non quando la persona esce: la
+  finestra e' "non controllabile" (ritorno con l'orario fisso); "il mezzo sul posto non dopo la fine della seduta" resta scritta e non
+  controllata, come nel K-032.
+- (K-035) Coincidenze: un legame che finisce (andata) o comincia (ritorno) a un punto di trasbordo e' "da completare" e la sua finestra "non
+  controllabile": l'ora al centro e' sulla scheda B, che si potra' controllare solo con il legame A -> B (un mandato dopo).
+- (K-035) L'ora mancante (D1 dell'arbitro): oggi ogni riga di una scheda servizio ha la sua ora (la lettura la vuole), quindi il caso non
+  esiste e non ha una prova. Se un mandato rendera' facoltativa l'ora della riga, il controllo dira' "non controllabile: ora mancante", mai
+  "dentro" e mai un avviso.
 - (K-034) Un alunno dell'elenco del committente che e' anche la persona di una scheda persona legata si conta due volte nei posti e nel
   confronto (come utente dell'elenco e come persona legata), finche' un mandato non dira' come riconoscere la stessa persona tra l'elenco e
   le schede persona: il programma non la indovina mai.
