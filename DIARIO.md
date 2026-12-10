@@ -1360,7 +1360,70 @@
   trasbordo. **Verifiche**: compilato senza avvisi (gcc, avvisi come errori); 1698 prove su 1698 verdi, anche le 260 sugli schemi; fuzzing in
   locale, `persone-campi`, `pacchetto-schede_persona.json` e `pacchetto-luoghi.json` 300 secondi ciascuno: nessun guasto; i quattro controlli
   GitHub verdi su 1747ebf (gli stessi sorgenti del programma).
+- 2026-12-10 - K-035 punto 0 (programma, proposta "K-035: finestre sull'ora della scheda"). **Prove che mancavano al K-034** (il programma
+  era giusto), in tests/test_legami.cpp: una persona legata al ritorno che scende a meta' scheda non e' contata sui tratti dopo la sua discesa
+  (`RitornoConLaDiscesaAMetaScheda`, una scheda di ritorno in piu' nella prova, su un mezzo che nessun'altra scheda usa, con una seconda persona
+  legata che sale dopo); un giro oltre i posti del mezzo solo per le persone legate e' "grave" (`GiroGraveSoloPerLePersoneLegate`: con due
+  persone legate dentro, con tre grave e K-CTR-195); K-CTR-199 variante 1 con la scheda persona attrezzata (`PersonaLegataConLaSchedaAttrezzata`);
+  `kzero conferma-legami` con la discesa che non e' quella del candidato, un altro luogo o un'altra volta: rifiutata con K-ERR-074, niente
+  scritto (`ConfermaConLaDiscesaSbagliata`). **K-CTR-243 al ritorno**: il testo diceva sempre "la casa, poi il luogo della persona", giusto
+  solo all'andata (la ricerca era gia' giusta); ora due varianti, 0 all'andata e 1 al ritorno ("il luogo della persona, poi il luogo
+  privato"), nel catalogo, in docs/controlli.md (descrizione e tabella) e in docs/formato-dati.md ("La proposta"); prova nei due versi
+  `ForseLaStessaCasaAlRitorno` (una scheda di ritorno in piu' nella prova che passa dal centro e poi dalla casa di nessuno PAP-343).
+  **Sabotaggi**, ognuno ricompilato e provato da solo: 7, tutti presi, ognuno dalla sua prova (la persona
+  legata contata fino alla fine della scheda; le persone legate non contate tra chi ha diritto; la scheda persona attrezzata non guardata;
+  K-CTR-199 variante 1 data come 0; la discesa non confrontata nella conferma; la volta della discesa non confrontata; K-CTR-243 sempre
+  variante 0). Nei due della conferma la riga sbagliata resta rifiutata da un secondo controllo (la regola non ha giorni validi), quindi
+  niente sarebbe scritto; la prova li prende perche' guarda il messaggio. **Verifiche**: compilato senza avvisi (gcc, avvisi come errori);
+  1703 prove su 1703 verdi (5 nuove), anche le 260 sugli schemi e le 16 del deposito. Le domande e le proposte per il punto 1 sono nel
+  file K-035-domande-per-l-arbitro.md (consegnato al supervisore): nessun codice del punto 1 prima delle risposte.
+- 2026-12-10 - K-035 punti 1 e 2 (programma, proposta "K-035: finestre sull'ora della scheda"), con le risposte dell'arbitro D1-D5. **La
+  finestra sull'ora della scheda legata**: una persona legata viaggia all'ora della scheda servizio (all'andata la riga dove scende, al
+  ritorno quella dove sale, nel luogo che conta della scheda persona); quell'ora si giudica con le regole del K-032, senza il bordo della
+  ditta, solo nei giorni in cui il legame vale (nostra ditta o da decidere; ogni legame valido con la sua ora) e solo se e' diversa
+  dall'orario della persona. Nel nucleo `link_window_on` e `judge_card_time` (finestre.hpp, legami_persona.hpp; il conto dei viaggi del
+  K-032 diventa `TripCount`, comune ai due); esiti nell'ordine di D4 (da completare, luogo diverso, uguale, ritorno con l'orario fisso,
+  finestra non controllabile, fuori dal bordo duro, dentro, coperto da deroga, fuori dalla regola). **Avvisi** in `kzero controlla` (D3):
+  K-CTR-219 variante 2 (comune), K-CTR-220 varianti 2 e 3 (particolari; titolo "Orario della ditta o della scheda legata fuori dalla regola,
+  senza deroga"), per scheda persona e scheda servizio, con la posizione della regola del legame. **`kzero legami-persona`** uscita versione
+  2 (la 1 tra quelle non piu' prodotte): per ogni periodo in cui il legame vale la riga della finestra (l'ora della scheda, l'orario della
+  persona e di chi e', l'esito, il perche' se non si controlla, l'avviso); la deroga solo con i dati particolari, senza "riservata" sempre
+  nella stessa forma, e i periodi si formano sulla forma vista (mai spezzati alla deroga). L'intestazione non dice piu' "uguale per ogni
+  utente". **Prove**: pacchetto tests/esempi/k035-finestre (dati inventati: due centri, sette schede servizio, otto schede persona),
+  tests/finestre_scheda_prove.hpp, tests/test_finestre_scheda.cpp (9 prove), 13 prove sul programma `finestre_scheda_*`
+  (tests/programma/prepara_k035.cmake, tre utenti in piu' nella cassaforte) e la **prova per differenza obbligatoria**
+  tests/programma/differenza_k035.cmake (64 uscite del programma, "legato" e "derogato" letti da ogni utente; la deroga a meta' dei periodi,
+  dal 2026-10-05 al 2026-11-30, perche' una deroga che comincia e finisce dove i periodi si spezzano gia' non farebbe vedere i periodi
+  spezzati). **Prove cambiate**: l'intestazione di `kzero legami-persona` in `programma.legami_persona` e in
+  `Legami.LegamiPersonaStoriaEPeriodi`, e in questa la riga della finestra del giorno da completare. **Documenti**: docs/formato-dati.md (la
+  sezione nelle "Finestre dei centri", la regola per il calcolo, l'ora mancante di D1, la frase "uguale per ogni utente" del K-034),
+  docs/controlli.md, docs/sicurezza.md (il rischio di D2), DECISIONI.md, CLAUDE.md. **Errore mio, corretto**: una lambda che usava un nome
+  di un legame strutturato compilava con gcc ma non con clang (estensione del C++20, avvisi come errori): due controlli GitHub rossi su
+  9b54731; da qui ogni file cambiato si compila anche con clang prima di spingere. **Sabotaggi**: 14, ognuno ricompilato e provato da solo,
+  tutti presi (l'elenco "sabotaggio -> prove" e' nel resoconto): l'ora della scheda fuori dal bordo duro senza K-CTR-219 variante 2; una
+  deroga che ammette un'ora fuori dal bordo duro; una deroga scaduta che vale ancora; l'avviso doppio con l'ora uguale all'orario della
+  persona; K-CTR-220 visibile senza i dati particolari; "coperto da deroga" visibile senza i dati particolari; i periodi spezzati alla
+  deroga senza i dati particolari (presi anche dalla prova per differenza, come il precedente); il bordo della ditta sull'ora della scheda;
+  il legame da completare controllato; il ritorno con l'orario fisso controllato; con due legami lo stesso giorno uno solo controllato; un
+  giorno in cui il legame non conta controllato; "uguale" valutato prima di "luogo diverso"; all'andata l'ora della riga dove la persona
+  sale. Tre sabotaggi erano scritti male al primo giro (due non si compilavano, uno cambiava il testo in due punti): corretti e rifatti.
+  **Verifiche**: compilato senza avvisi (gcc, avvisi come errori; i file del programma cambiati anche con clang); 1728 prove su 1728 verdi
+  (25 nuove), anche le 263 sugli schemi e le 16 del deposito (prova completa prima della correzione per clang, che non cambia la logica;
+  dopo, le 101 prove dei legami e delle finestre); con i sanitizer in locale (clang) 1726 prove su 1726 verdi (le due `sicurezza.*` sulle
+  protezioni del compilatore e sulla rete non ci sono in quella costruzione); i quattro controlli GitHub verdi su a654b31. Le uscite del
+  programma sono nel file K-035-mostrami.md e il resoconto in K-035-resoconto-per-l-arbitro.md (consegnati al supervisore).
 ## Bug e limiti noti
+- (K-035) L'avviso "ora diversa" (l'ora della scheda servizio diversa dall'orario della persona) e il "visto" di chi ha guardato la
+  differenza non ci sono: vengono con il K-037. Oggi `kzero legami-persona` mostra le due ore e l'esito della finestra, e `kzero controlla`
+  avvisa solo se l'ora della scheda e' fuori dall'orario del centro (K-CTR-219 variante 2) o dalla regola (K-CTR-220 varianti 2 e 3).
+- (K-035) Al ritorno dalle terapie (orario fisso) l'ora della riga della scheda e' quando arriva il mezzo, non quando la persona esce: la
+  finestra e' "non controllabile" (ritorno con l'orario fisso); "il mezzo sul posto non dopo la fine della seduta" resta scritta e non
+  controllata, come nel K-032.
+- (K-035) Coincidenze: un legame che finisce (andata) o comincia (ritorno) a un punto di trasbordo e' "da completare" e la sua finestra "non
+  controllabile": l'ora al centro e' sulla scheda B, che si potra' controllare solo con il legame A -> B (un mandato dopo).
+- (K-035) L'ora mancante (D1 dell'arbitro): oggi ogni riga di una scheda servizio ha la sua ora (la lettura la vuole), quindi il caso non
+  esiste e non ha una prova. Se un mandato rendera' facoltativa l'ora della riga, il controllo dira' "non controllabile: ora mancante", mai
+  "dentro" e mai un avviso.
 - (K-034) Un alunno dell'elenco del committente che e' anche la persona di una scheda persona legata si conta due volte nei posti e nel
   confronto (come utente dell'elenco e come persona legata), finche' un mandato non dira' come riconoscere la stessa persona tra l'elenco e
   le schede persona: il programma non la indovina mai.

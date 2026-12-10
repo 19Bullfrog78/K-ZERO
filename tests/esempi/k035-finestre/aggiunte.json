@@ -1,0 +1,15 @@
+{
+  "descrizione": "K-035, prove: da aggiungere al pacchetto di prova del K-034 (tests/esempi/k034-legami sul pacchetto del K-029). Un centro diurno senza 'arrivo entro' (09:00-16:30, dal lunedi' al venerdi': la regola del regolamento R-TN e' l'arrivo dalle 09:00 alle 09:30 e la partenza dalle 16:00 alle 16:30) e un centro di terapie (08:00-18:00; per il regolamento l'orario e' l'appuntamento: al ritorno l'ora della riga della scheda e' quando arriva il mezzo). Dati inventati.",
+  "luoghi": [
+    {"codice": "L-QUERCIA", "tipo": "centro", "nome": "Valfonda, Centro diurno La Quercia", "comune": "Valfonda", "coordinate": {"lat": 46.3949, "lon": 11.0541}, "sensibile": true},
+    {"codice": "L-TERAPIE", "tipo": "centro", "nome": "Valfonda, Centro terapie Il Ponte", "comune": "Valfonda", "coordinate": {"lat": 46.3977, "lon": 11.0502}, "sensibile": true}
+  ],
+  "scuole": [
+    {"codice": "SC-QUERCIA", "nome": "Centro diurno La Quercia", "luogo": "L-QUERCIA", "tipo": "centro", "tipo_centro": {"valore": "diurno"},
+     "codici_esterni": [{"sistema": "Consorzio Valle Alta", "tipo": "scuola", "codice": "Centro diurno La Quercia"}],
+     "orari": [{"dal": "2026-09-01", "al": "2027-07-30", "giorni": ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi"], "inizio": "09:00", "fine": "16:30"}]},
+    {"codice": "SC-TERAPIE", "nome": "Centro terapie Il Ponte", "luogo": "L-TERAPIE", "tipo": "centro", "tipo_centro": {"valore": "terapie"},
+     "codici_esterni": [{"sistema": "Consorzio Valle Alta", "tipo": "scuola", "codice": "Centro terapie Il Ponte"}],
+     "orari": [{"dal": "2026-09-01", "al": "2027-07-30", "giorni": ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi"], "inizio": "08:00", "fine": "18:00"}]}
+  ]
+}

@@ -1459,8 +1459,11 @@ std::vector<DefinizioneComando> comandi_persone() {
         c.push_back({"legami-persona",
                      "I legami delle schede persona: la storia (anche le voci sostituite e tolte) e, per giorno della settimana e periodo, nei giorni in "
                      "cui la persona viaggia con la nostra ditta, la scheda servizio e i due passaggi con le loro ore, o perche' il legame non vale, o "
-                     "che manca. Solo codici, uguale per ogni utente. Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 1}, esegui_legami_persona});
+                     "che manca; dal K-035 la finestra del centro sull'ora della scheda (uguale all'orario della persona, dentro, fuori dall'orario "
+                     "del centro, fuori dalla regola o non controllabile e perche'). Solo codici. Se una deroga copre l'ora fuori dalla regola, o e' "
+                     "scaduta, solo con i dati particolari (--includi-dati-particolari, entro i permessi): senza, la stessa uscita con o senza deroga. "
+                     "Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 2}, esegui_legami_persona});
     }
     {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
@@ -1596,7 +1599,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"scheda_persona", 1}, {"elenco_schede_persona", 1},    // K-032: finestre, calendario e deroghe
         {"scheda_persona", 2}, {"elenco_schede_persona", 2},    // K-033: casa e punti della persona
         {"scheda_persona", 3},                                  // K-034, punto 0: il luogo privato del punto tolto
-        {"posti_liberi", 2},  {"confronto_schede", 2}};         // K-034: le persone legate
+        {"posti_liberi", 2},  {"confronto_schede", 2},          // K-034: le persone legate
+        {"legami_persona", 1}};                                 // K-035: la finestra sull'ora della scheda
     return s;
 }
 

@@ -2318,6 +2318,43 @@ stesso giorno, o se un giorno non e' della scheda in quel periodo (K-ERR-070). F
 "fuori dalla regola" (K-CTR-220 variante 1, deroga scaduta). Le deroghe si vedono solo con i dati particolari; senza, "riservato" sempre,
 anche quando non ce ne sono. "Coperto da deroga" e' un dato particolare; "fuori dalla regola" e' comune.
 
+**L'ora della scheda servizio del legame (K-035).** Una persona legata (K-034) viaggia all'ora della scheda servizio, che puo' essere diversa
+dall'orario della persona. Quell'ora si controlla con le stesse regole (il luogo che conta, il bordo duro, la regola con gli accordi e gli
+orari autorizzati, le deroghe, il calendario), con queste differenze:
+- **quale ora**: all'andata l'ora della riga dove la persona scende, al ritorno quella della riga dove sale; la riga dev'essere nel luogo che
+  conta della scheda persona;
+- **quali giorni**: solo quelli in cui il legame vale e il viaggio e' della nostra ditta o da decidere; con due legami validi lo stesso giorno
+  (K-CTR-244) ognuno con la sua ora;
+- **quando**: solo se l'ora della scheda e' **diversa** dall'orario della persona (quello della ditta, se confermato o cambiato; se no quello
+  provvisorio del committente). Se e' uguale lo controlla gia' l'orario della persona: niente in piu', mai un avviso doppio;
+- **nessun bordo della ditta**: il bordo della ditta vale solo per gli orari che sceglie la ditta, l'ora della scheda la scrive il committente
+  (DECISIONI.md).
+
+L'**esito**, per giorno, e' il primo che vale in quest'ordine (D4 dell'arbitro):
+1. **da completare**: il legame finisce (andata) o comincia (ritorno) a un punto di trasbordo; l'ora al centro non e' sulla scheda;
+2. **luogo diverso**: la riga del legame non e' nel luogo che conta della scheda persona;
+3. **uguale** all'orario della persona;
+4. **ritorno con l'orario fisso** (es. le terapie): l'ora della riga e' quando arriva il mezzo, non quando la persona esce (la regola "il
+   mezzo sul posto non dopo la fine della seduta" non si controlla ancora);
+5. **finestra non controllabile**: i casi di K-CTR-225 (luogo non riconosciuto, piu' scuole o centri, piu' orari, nessun orario), con l'avviso
+   che c'e' gia';
+6. **fuori dal bordo duro**: avviso K-CTR-219 variante 2, comune; nessuna deroga lo ammette;
+7. **dentro la regola**;
+8. **coperto da una deroga** valida quel giorno;
+9. **fuori dalla regola**: senza deroga (K-CTR-220 variante 2) o dopo la fine della deroga che lo copriva (variante 3, con la data della
+   fine).
+
+I casi 1, 2, 4 e 5 sono "**non controllabile**" con il perche': mai "dentro", mai un avviso falso. Gli avvisi sono uno per scheda persona e
+scheda servizio, con il numero dei viaggi, il primo e i giorni della settimana; il posto e' la regola del legame.
+
+**L'ora mancante** (D1 dell'arbitro): oggi ogni riga di una scheda servizio ha la sua ora (la lettura la vuole), quindi il caso non esiste. Se
+un mandato rendera' facoltativa l'ora della riga, il controllo dira' "non controllabile: ora mancante", mai "dentro" e mai un avviso.
+
+**Chi vede cosa.** "Fuori dalla regola" e "fuori dall'orario del centro" sono comuni; "coperto da una deroga", "dopo la fine della deroga",
+"senza deroga" e le date della deroga sono **particolari**. Senza i dati particolari (permesso o parametro) l'esito e' "fuori dalla regola" con
+la deroga "riservata", sempre nella stessa forma, i periodi di `kzero legami-persona` **non si spezzano mai** all'inizio o alla fine di una
+deroga e K-CTR-220 varianti 2 e 3 si contano soltanto. Una prova per differenza lo controlla (docs/sicurezza.md).
+
 **La regola per il calcolo** (scritta qui per il calcolo dei giri; oggi la seguono i controlli e i comandi):
 - il calcolo usa un orario **solo se e' dentro la regola** (accordi, orari autorizzati e bordo della ditta compresi) **o dentro una deroga
   valida** quel giorno;
@@ -2325,7 +2362,9 @@ anche quando non ce ne sono. "Coperto da deroga" e' un dato particolare; "fuori 
 - un orario **provvisorio del committente fuori dalla regola** e senza deroga **non si usa**: e' un **"orario da confermare"** (K-CTR-221),
   finche' la ditta non sceglie un orario (`kzero orario-persona`) o non c'e' una deroga;
 - **senza regola** basta il bordo duro;
-- una finestra **non controllabile** da' un risultato "non verificato", mai "dentro".
+- una finestra **non controllabile** da' un risultato "non verificato", mai "dentro";
+- l'**ora della scheda servizio** di un legame (K-035) **fuori dal bordo duro non si usa mai**, nemmeno con una deroga; un esito non
+  controllabile e' "non verificato", mai "dentro".
 
 **I comandi.** `kzero orario-persona` controlla gli orari della ditta (confermati o cambiati) dal `--dal` alla fine della versione che vale
 quel giorno: un orario fuori dal bordo duro, o fuori dalla regola senza una deroga che lo ammetta, ferma il comando (K-ERR-071, niente
@@ -2410,8 +2449,8 @@ leggono gli indirizzi (K-CTR-231, 232) senza tutti e due i permessi non sono ver
 
 **Il legame** dice su quale scheda servizio viaggia la persona di una scheda persona: la scheda (del committente, con l'ID, o della ditta), dove
 sale e dove scende (il **passaggio**: luogo e volta, perche' una scheda puo' passare piu' volte dallo stesso luogo), in quali giorni della
-settimana, da quando. E' un dato **comune** (solo codici, giorni, date, riferimenti), uguale per ogni utente, in `schede_persona.json`
-(`legami`, versione 4). Come i punti degli utenti dell'elenco (K-027): **K-Zero propone, una persona conferma**; il programma non lega, non
+settimana, da quando. E' un dato **comune** (solo codici, giorni, date, riferimenti) in `schede_persona.json` (`legami`, versione 4); in
+`kzero legami-persona` solo la finestra sull'ora della scheda (K-035) ha un pezzo particolare, la deroga (in "Finestre dei centri"). Come i punti degli utenti dell'elenco (K-027): **K-Zero propone, una persona conferma**; il programma non lega, non
 sposta e non riaggancia mai da solo.
 
 **La storia.** Una voce dal giorno D vale da D fino alla voce dopo (o fino al suo `al`); una voce nuova dal giorno D **sostituisce** le voci che
@@ -2437,7 +2476,8 @@ suoi giorni della settimana** (mai un solo giorno di calendario: un `--dal` in v
 dello stesso committente e della stessa azienda che passano dal luogo dove la persona sale e poi da quello dove scende, ordinate per vicinanza
 all'orario della persona, **nessuna esclusa**. Le righe pronte solo per i giorni con un candidato solo. Senza candidati, se una scheda passa da
 un luogo privato che non e' la casa ne' il punto di nessuno (persone delle schede persona, punti fuori casa compresi, e utenti dell'elenco) e
-poi dal luogo della persona: forse la stessa casa con due codici (K-CTR-243), mai unita da sola.
+poi dal luogo della persona (all'andata), o dal luogo della persona e poi da quel luogo privato (al ritorno, dove la casa viene dopo): forse la
+stessa casa con due codici (K-CTR-243, una variante per verso), mai unita da sola.
 
 **La conferma** (`kzero conferma-legami <pacchetto chiuso> --dal AAAA-MM-GG`, le righe pronte sull'ingresso standard, una per riga: `SP-000001:
 <scheda> / <luogo> / <volta> -> <luogo> / <volta> [/ giorni]`): ogni riga dev'essere ancora un candidato il `--dal`, se no niente e' scritto;
@@ -2464,14 +2504,16 @@ particolari si conta soltanto.
 
 Legge soltanto: `kzero legami-persona <cartella> [--scheda SP | --persona PT] [--dal ... --al ...]`: la storia com'e' scritta e, nel periodo
 (senza `--dal`, quello del pacchetto), per giorno della settimana e periodo, la scheda servizio e i due passaggi con le loro ore, o perche' il
-legame non vale, o che manca.
+legame non vale, o che manca; dal K-035, per ogni periodo in cui il legame vale, la **finestra sull'ora della scheda** (l'esito e perche',
+in "Finestre dei centri"; la deroga solo con i dati particolari).
 
 **Un limite noto** (DIARIO.md): un alunno dell'elenco che e' anche una persona legata si conta due volte, finche' un mandato non dira' come
 riconoscere la stessa persona tra l'elenco e le schede persona; sulla scheda B di una coincidenza l'avviso K-CTR-182 resta al punto di
 trasbordo.
 
 Uscite: [proposte_legami versione 1](schema/proposte_legami.v1.schema.json) (`kzero proponi-legami`), [legami_persona versione
-1](schema/legami_persona.v1.schema.json) (`kzero legami-persona`), [scheda_persona versione 4](schema/scheda_persona.v4.schema.json) (i comandi
+2](schema/legami_persona.v2.schema.json) (`kzero legami-persona`; dal K-035 la finestra sull'ora della scheda, la versione 1 tra quelle non
+piu' prodotte), [scheda_persona versione 4](schema/scheda_persona.v4.schema.json) (i comandi
 che scrivono, anche `kzero conferma-legami` e `kzero lega-persona`); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
 [confronto_schede versione 3](schema/confronto_schede.v3.schema.json) (le persone legate; le versioni 2 tra quelle non piu' prodotte).
 

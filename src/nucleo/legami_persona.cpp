@@ -654,6 +654,7 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
     // Nel periodo del pacchetto: K-CTR-238 ... 244, giorno per giorno (i giorni uguali si uniscono dopo).
     const PointsCalendar cal(p, idx);
     check_person_link_days(p, idx, cal, p.manifest.period, std::string(), out);
+    check_link_windows(p, idx, cal, p.manifest.period, out);   // K-035: le finestre sull'ora della scheda del legame
 }
 
 bool link_same_client_and_company(const ServiceCard& s, const PersonCard& c, const Index& idx) { return stessi_committente_e_azienda(s, c, idx); }
@@ -689,6 +690,109 @@ std::vector<LinkRuleDays> link_entry_days(const Package& p, const Index& idx, co
         }
     }
     return out;
+}
+
+// --- K-035: la finestra del centro sull'ora della scheda servizio del legame -------------------------------------------------------
+
+LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& c, const LinkDay& ld, Day d) {
+    LinkWindow out;
+    if (!ld.valid) return out;
+    const auto esito = [&](LinkWindowOutcome o) {
+        out.outcome = o;
+        return out;
+    };
+    if (const std::optional<PersonTripDay> t = person_trip(p, idx, c, d)) {
+        out.person_time = ora_della_persona(*t);
+        out.company_time = t->state != PersonTimeState::Provisional && t->company_time.has_value();
+    }
+    // a) Da completare: il legame finisce (andata) o comincia (ritorno) a un punto di trasbordo; l'ora al centro non e' sulla scheda A.
+    if (ld.transfer) return esito(LinkWindowOutcome::ToComplete);
+    const bool andata = ld.version->content.direction == Direction::Outbound;
+    const Card& k = ld.card_version->card;
+    const std::size_t riga = andata ? ld.alight_row : ld.board_row;
+    out.card_time = k.stops[riga].time;
+    // d) Luogo diverso: la riga non e' nel luogo che conta della scheda persona (solo nei giorni bloccati, dove il luogo non si controlla), o
+    // quel luogo non e' riconosciuto: la sua ora non e' quella al centro, anche se fosse uguale all'orario della persona (prima di "uguale").
+    const std::optional<Code> luogo = person_place(ld.version->content);
+    if (!luogo || k.stops[riga].place != *luogo) return esito(LinkWindowOutcome::OtherPlace);
+    // c) Uguale all'orario della persona: lo controlla gia' il K-032 (niente doppio avviso).
+    if (out.person_time && *out.person_time == *out.card_time) return esito(LinkWindowOutcome::Same);
+    const TripWindow w = trip_window(idx, c, *ld.version, d);
+    // e) Ritorno con l'orario fisso (terapie): l'ora della riga e' quando arriva il mezzo, non quando la persona parte.
+    if (!andata && w.rule_kind == WindowRuleKind::FixedTime) return esito(LinkWindowOutcome::FixedReturn);
+    // f) La finestra non si controlla (i casi di K-CTR-225; con l'orario fisso senza l'orario del centro la regola si', il bordo duro no).
+    if (!w.checkable()) {
+        out.window_uncheckable = w.uncheckable;
+        return esito(LinkWindowOutcome::Uncheckable);
+    }
+    // g) ... l): il bordo duro, la regola, le deroghe (mai il bordo della ditta).
+    const TimeJudgment j = judge_card_time(p, c, w, d, *out.card_time);
+    out.derogation = j.derogation;
+    switch (j.verdict) {
+        case TimeVerdict::OutsideHard: return esito(LinkWindowOutcome::OutsideHard);
+        case TimeVerdict::Inside: return esito(LinkWindowOutcome::Inside);
+        case TimeVerdict::Derogated: return esito(LinkWindowOutcome::Derogated);
+        case TimeVerdict::OutsideRule: return esito(LinkWindowOutcome::OutsideRule);
+        case TimeVerdict::Uncheckable: break;   // non succede: la finestra si controlla
+    }
+    out.window_uncheckable = w.uncheckable;
+    return esito(LinkWindowOutcome::Uncheckable);
+}
+
+void check_link_windows(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, std::vector<Problem>& out) {
+    if (!p.has_person_cards || p.person_links.empty()) return;
+    std::vector<const PersonCard*> ordine;
+    for (const PersonCard& c : p.person_cards) ordine.push_back(&c);
+    std::stable_sort(ordine.begin(), ordine.end(), [](const PersonCard* a, const PersonCard* b) { return a->code < b->code; });
+    // I viaggi contati, con la posizione: la regola del legame del primo giorno contato.
+    struct Conto {
+        TripCount n;
+        Source src;
+        void add(Day d, const Source& s) {
+            if (!n.trips) src = s;
+            n.add(d);
+        }
+    };
+    struct Conti {
+        Conto duro, fuori, scaduta;   // K-CTR-219 v2, 220 v2, 220 v3
+        Day fine = 0;                 // 220 v3: la fine della deroga finita piu' recente
+    };
+    for (const PersonCard* cp : ordine) {
+        const PersonCard& c = *cp;
+        if (!person_links_of(p, c.code)) continue;
+        std::map<Code, Conti> per_scheda;   // per scheda servizio (codice del registro)
+        for (Day d = periodo.from; d <= periodo.to; ++d) {
+            const LinkDay ld = person_link_day(p, idx, cal, c, d);
+            if (!ld.valid) continue;
+            const LinkWindow lw = link_window_on(p, idx, c, ld, d);
+            if (lw.outcome != LinkWindowOutcome::OutsideHard && lw.outcome != LinkWindowOutcome::OutsideRule) continue;
+            Conti& k = per_scheda[ld.card->code];
+            if (lw.outcome == LinkWindowOutcome::OutsideHard) {
+                k.duro.add(d, ld.rule->src);
+            } else if (lw.derogation) {
+                k.scaduta.add(d, ld.rule->src);
+                k.fine = std::max(k.fine, lw.derogation->range.to);
+            } else {
+                k.fuori.add(d, ld.rule->src);
+            }
+        }
+        for (const auto& voce : per_scheda) {
+            const Code& scheda = voce.first;   // un nome vero, non un legame strutturato: la lambda sotto lo usa (C++17)
+            const Conti& k = voce.second;
+            const auto par = [&](const TripCount& n) {
+                std::vector<Param> v{text_param("scheda", c.code), ref_param("scheda_servizio", Element::ServiceCard, scheda)};
+                for (Param& x : n.params()) v.push_back(std::move(x));
+                return v;
+            };
+            if (k.duro.n.trips) out.push_back(Problem{Check::WindowOutsideHard, 2, k.duro.src, par(k.duro.n)});
+            if (k.fuori.n.trips) out.push_back(Problem{Check::WindowCompanyOutsideRule, 2, k.fuori.src, par(k.fuori.n)});
+            if (k.scaduta.n.trips) {
+                std::vector<Param> v = par(k.scaduta.n);
+                v.push_back(date_param("fine", k.fine));
+                out.push_back(Problem{Check::WindowCompanyOutsideRule, 3, k.scaduta.src, std::move(v)});
+            }
+        }
+    }
 }
 
 void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, const std::string& only_card,
@@ -742,8 +846,10 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
                     it = proposte.emplace(chiave, link_day_proposal(p, idx, cal, c, *ld.version, weekday_of(d), d)).first;
                 const LinkDayProposal& g = it->second;
                 if (!g.candidates.empty()) continue;
+                // Variante 0 all'andata (la casa, poi il luogo della persona), 1 al ritorno (il luogo della persona, poi la casa): K-035, punto 0.
+                const int verso = ld.version->content.direction == Direction::Return ? 1 : 0;
                 for (const LinkSameHome& h : g.same_home)
-                    add(Check::LinkMaybeSameHome, 0, c.src,
+                    add(Check::LinkMaybeSameHome, verso, c.src,
                         {sp, pp, ref_param("scheda_servizio", Element::ServiceCard, h.card->code), text_param("luogo", h.place),
                          number_param("volta", h.occurrence), text_param("casa", ld.home_stop.place), days_param("giorni", d)});
                 continue;

@@ -16,10 +16,13 @@
 //   ritorno l'anticipo si scrive soltanto); con la forma sbagliata non vale (un errore);
 // - la deroga (schede_persona.json, dato particolare) vale per la sua scheda, i suoi giorni della settimana e il suo periodo, con la sua
 //   finestra (dalle-alle) dentro il bordo duro;
-// - il calendario del luogo che conta dice i giorni di apertura; fuori dal suo periodo (o senza) i viaggi si contano come senza calendario.
+// - il calendario del luogo che conta dice i giorni di apertura; fuori dal suo periodo (o senza) i viaggi si contano come senza calendario;
+// - K-035: l'ora della scheda servizio di un legame (legami_persona.hpp) si giudica con le stesse regole, senza il bordo della ditta
+//   (judge_card_time): fuori dal bordo duro mai, nemmeno con una deroga.
 // Nessun numero nel programma: minuti e orari sono dati.
 
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "controlli.hpp"
@@ -121,6 +124,9 @@ struct TimeJudgment {
 TimeJudgment judge_company_time(const Package& p, const PersonCard& c, const TripWindow& w, Day d, Minutes t);
 // L'orario provvisorio del committente: bordo duro e regola, senza il bordo della ditta e senza le deroghe (K-CTR-219 v1, 221).
 TimeJudgment judge_client_time(const TripWindow& w, Minutes t);
+// K-035: l'ora della scheda servizio del legame (la scrive il committente): bordo duro, regola (accordi e orari autorizzati compresi), deroghe
+// della scheda persona; mai il bordo della ditta, che vale solo per gli orari della ditta (DECISIONI.md, K-035).
+TimeJudgment judge_card_time(const Package& p, const PersonCard& c, const TripWindow& w, Day d, Minutes t);
 
 // La finestra della deroga in quel giorno, dentro il bordo duro, e se esce dal bordo duro (K-CTR-222 v1). Serve (la deroga ammette un
 // minuto che la regola, con il bordo della ditta, non ammette)?
@@ -130,6 +136,16 @@ struct DerogationDay {
     bool unknown = false;       // la finestra non si controlla quel giorno: non si sa
 };
 DerogationDay derogation_on(const PersonDerogation& g, const TripWindow& w);
+
+// I viaggi contati di un controllo per scheda persona (K-CTR-219 ... 226, e dal K-035 K-CTR-219 e 220 sull'ora della scheda del legame):
+// quanti, il primo giorno, i giorni della settimana; i parametri viaggi, primo e giorni del messaggio.
+struct TripCount {
+    int trips = 0;
+    std::optional<Day> first;
+    std::set<Weekday> weekdays;
+    void add(Day d);
+    std::vector<Param> params() const;
+};
 
 // --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------------
 // K-CTR-219 ... 229 e K-CTR-021 (varianti 2 e 3, per le schede persona; i servizi li controlla controlli.cpp); K-CTR-214 variante 10 (le

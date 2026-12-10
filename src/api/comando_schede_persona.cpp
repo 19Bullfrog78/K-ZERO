@@ -4106,7 +4106,8 @@ Risultato schede_persona_su(const DefinizioneComando& comando, const Parametri& 
     return {t, 0};
 }
 
-// --- K-034: kzero proponi-legami e kzero legami-persona (leggono soltanto; tutto comune: solo codici, uguale per ogni utente) ----------
+// --- K-034: kzero proponi-legami e kzero legami-persona (leggono soltanto; solo codici; dal K-035 la finestra sull'ora della scheda in
+// kzero legami-persona: la deroga che copre o e' scaduta solo con i dati particolari, senza la stessa uscita per tutti) -------------
 
 namespace {
 
@@ -4302,8 +4303,123 @@ Risultato proponi_legami_su(const DefinizioneComando& comando, const Parametri& 
 
 namespace {
 
+// K-035: la finestra del centro sull'ora della scheda servizio del legame (kzero::link_window_on), nella forma che l'utente vede. Senza i dati
+// particolari una deroga non cambia niente: coperto, scaduto e senza deroga sono lo stesso "fuori dalla regola", senza date (ne' nell'uscita
+// ne' nella chiave dei periodi, che cosi' non si spezzano mai all'inizio o alla fine di una deroga).
+struct FinestraVista {
+    std::string esito;   // uguale, dentro, fuori_orario_centro, fuori_regola, non_controllabile; vuoto: il legame non vale o manca
+    std::optional<kzero::Minutes> ora_scheda, ora_persona;
+    bool della_ditta = false;
+    std::string deroga;   // solo con fuori_regola: nessuna, copre, scaduta (dati particolari) o riservata (senza)
+    std::optional<kzero::Day> deroga_dal, deroga_al;   // copre e scaduta, solo con i dati particolari
+    std::string perche;   // non_controllabile: da_completare, luogo_diverso, ritorno_orario_fisso, finestra
+    kzero::WindowUncheckable finestra = kzero::WindowUncheckable::None;   // perche' finestra: la variante di K-CTR-225
+    bool operator==(const FinestraVista& o) const {
+        return esito == o.esito && ora_scheda == o.ora_scheda && ora_persona == o.ora_persona && della_ditta == o.della_ditta &&
+               deroga == o.deroga && deroga_dal == o.deroga_dal && deroga_al == o.deroga_al && perche == o.perche && finestra == o.finestra;
+    }
+};
+
+FinestraVista finestra_vista(const kzero::LinkWindow& w, bool particolari) {
+    FinestraVista f;
+    if (w.outcome == kzero::LinkWindowOutcome::None) return f;
+    f.ora_scheda = w.card_time;
+    f.ora_persona = w.person_time;
+    f.della_ditta = w.company_time;
+    const auto non_controllabile = [&](const char* perche) {
+        f.esito = "non_controllabile";
+        f.perche = perche;
+    };
+    switch (w.outcome) {
+        case kzero::LinkWindowOutcome::None: break;
+        case kzero::LinkWindowOutcome::ToComplete: non_controllabile("da_completare"); break;
+        case kzero::LinkWindowOutcome::OtherPlace: non_controllabile("luogo_diverso"); break;
+        case kzero::LinkWindowOutcome::FixedReturn: non_controllabile("ritorno_orario_fisso"); break;
+        case kzero::LinkWindowOutcome::Uncheckable:
+            non_controllabile("finestra");
+            f.finestra = w.window_uncheckable;
+            break;
+        case kzero::LinkWindowOutcome::Same: f.esito = "uguale"; break;
+        case kzero::LinkWindowOutcome::Inside: f.esito = "dentro"; break;
+        case kzero::LinkWindowOutcome::OutsideHard: f.esito = "fuori_orario_centro"; break;
+        case kzero::LinkWindowOutcome::Derogated:
+        case kzero::LinkWindowOutcome::OutsideRule:
+            f.esito = "fuori_regola";
+            if (!particolari) {
+                f.deroga = "riservata";
+                break;
+            }
+            f.deroga = w.outcome == kzero::LinkWindowOutcome::Derogated ? "copre" : w.derogation ? "scaduta" : "nessuna";
+            if (w.derogation) {
+                f.deroga_dal = w.derogation->range.from;
+                f.deroga_al = w.derogation->range.to;
+            }
+            break;
+    }
+    return f;
+}
+
+// L'avviso di kzero controlla che dice la stessa cosa (K-CTR-219 variante 2, K-CTR-220 varianti 2 e 3 solo con i dati particolari, K-CTR-225).
+std::optional<std::pair<kzero::Check, int>> avviso_della_finestra(const FinestraVista& f) {
+    if (f.esito == "fuori_orario_centro") return std::make_pair(kzero::Check::WindowOutsideHard, 2);
+    if (f.esito == "fuori_regola" && f.deroga == "nessuna") return std::make_pair(kzero::Check::WindowCompanyOutsideRule, 2);
+    if (f.esito == "fuori_regola" && f.deroga == "scaduta") return std::make_pair(kzero::Check::WindowCompanyOutsideRule, 3);
+    if (f.perche == "finestra") {
+        switch (f.finestra) {
+            case kzero::WindowUncheckable::NotInstitute: return std::make_pair(kzero::Check::WindowUncheckable, 0);
+            case kzero::WindowUncheckable::ManyInstitutes: return std::make_pair(kzero::Check::WindowUncheckable, 1);
+            case kzero::WindowUncheckable::NoTimetable: return std::make_pair(kzero::Check::WindowUncheckable, 2);
+            case kzero::WindowUncheckable::TherapyNoTimetable:
+            case kzero::WindowUncheckable::None: break;
+        }
+    }
+    return std::nullopt;
+}
+
+Json finestra_legame_json(const FinestraVista& f) {
+    if (f.esito.empty()) return nullptr;
+    Json avviso = nullptr;
+    if (const auto a = avviso_della_finestra(f)) avviso = {{"controllo", definizione_controllo(a->first).codice}, {"variante", a->second}};
+    return {{"esito", f.esito},
+            {"ora_scheda", ora_json(f.ora_scheda)},
+            {"ora_persona", ora_json(f.ora_persona)},
+            {"di", f.ora_persona ? Json(f.della_ditta ? "ditta" : "committente") : Json(nullptr)},
+            {"deroga", f.deroga.empty() ? Json(nullptr) : Json(f.deroga)},
+            {"deroga_dal", f.deroga_dal ? Json(kzero::text_from_day(*f.deroga_dal)) : Json(nullptr)},
+            {"deroga_al", f.deroga_al ? Json(kzero::text_from_day(*f.deroga_al)) : Json(nullptr)},
+            {"perche", f.perche.empty() ? Json(nullptr) : Json(f.perche)},
+            {"avviso", avviso}};
+}
+
+std::string finestra_legame_testo(const FinestraVista& f) {
+    std::string t = "finestra sull'ora della scheda" + (f.ora_scheda ? " " + ora_testo(*f.ora_scheda) : std::string()) + " (orario della persona " +
+                    (f.ora_persona ? ora_testo(*f.ora_persona) + (f.della_ditta ? ", della ditta" : ", provvisorio") : std::string("non scritto")) +
+                    "): ";
+    const auto avviso = [&]() {
+        const auto a = avviso_della_finestra(f);
+        return a ? " (avviso " + std::string(definizione_controllo(a->first).codice) + ")" : std::string();
+    };
+    if (f.esito == "uguale") return t + "uguale all'orario della persona, che si controlla gia' (kzero schede-persona --data): niente in piu'";
+    if (f.esito == "dentro") return t + "dentro la finestra";
+    if (f.esito == "fuori_orario_centro") return t + "fuori dall'orario del centro: nessuna deroga lo ammette e il calcolo non usa quell'ora" + avviso();
+    if (f.esito == "fuori_regola") {
+        const std::string periodo =
+            f.deroga_dal && f.deroga_al ? " dal " + kzero::text_from_day(*f.deroga_dal) + " al " + kzero::text_from_day(*f.deroga_al) : std::string();
+        if (f.deroga == "copre") return t + "fuori dalla regola, coperto da una deroga (" + periodo.substr(1) + ")";
+        if (f.deroga == "scaduta") return t + "fuori dalla regola, dopo la fine della sua deroga (" + periodo.substr(1) + ")" + avviso();
+        if (f.deroga == "nessuna") return t + "fuori dalla regola, senza una deroga" + avviso();
+        return t + "fuori dalla regola (se una deroga lo ammette: dati particolari, --includi-dati-particolari)";
+    }
+    t += "non controllabile: ";
+    if (f.perche == "da_completare") return t + "il legame e' da completare (trasbordo): l'ora al centro non e' sulla scheda";
+    if (f.perche == "luogo_diverso")
+        return t + "la riga della scheda non e' nel luogo che conta della scheda persona (o quel luogo non e' riconosciuto): non e' l'ora al centro";
+    if (f.perche == "ritorno_orario_fisso") return t + "ritorno con l'orario fisso: l'ora della riga e' quando arriva il mezzo, non quando la persona esce";
+    return t + non_controllabile_testo(f.finestra) + avviso();
+}
+
 // Lo stato del legame in un giorno, per i periodi di kzero legami-persona: i giorni di fila (dello stesso giorno della settimana) con la stessa
-// chiave stanno in un periodo.
+// chiave (dal K-035 anche la finestra nella forma vista) stanno in un periodo.
 struct StatoLegame {
     std::string stato;           // vale, da_completare, non_vale, nessun_legame
     const kzero::PersonLinkEntry* voce = nullptr;
@@ -4314,10 +4430,11 @@ struct StatoLegame {
     bool a_voce = false, da_decidere = false, non_verificabile = false;
     kzero::LinkFault guasto = kzero::LinkFault::None;
     std::string perche;
+    FinestraVista finestra;   // K-035: solo nei giorni in cui il legame vale
     bool operator==(const StatoLegame& o) const {
         return stato == o.stato && voce == o.voce && regola == o.regola && scheda == o.scheda && versione == o.versione && sale == o.sale &&
                scende == o.scende && a_voce == o.a_voce && da_decidere == o.da_decidere && non_verificabile == o.non_verificabile &&
-               guasto == o.guasto && perche == o.perche;
+               guasto == o.guasto && perche == o.perche && finestra == o.finestra;
     }
 };
 struct PeriodoLegame {
@@ -4326,7 +4443,8 @@ struct PeriodoLegame {
     StatoLegame s;
 };
 
-StatoLegame stato_del_giorno(const kzero::LinkDay& ld) {
+StatoLegame stato_del_giorno(const kzero::Package& p, const kzero::Index& idx, const kzero::PersonCard& c, const kzero::LinkDay& ld, kzero::Day d,
+                             bool particolari) {
     StatoLegame s;
     s.voce = ld.entry;
     s.regola = ld.rule;
@@ -4343,6 +4461,7 @@ StatoLegame stato_del_giorno(const kzero::LinkDay& ld) {
         s.sale = ld.board_row;
         s.scende = ld.alight_row;
         s.a_voce = ld.verbal;
+        s.finestra = finestra_vista(kzero::link_window_on(p, idx, c, ld, d), particolari);
         return s;
     }
     s.stato = "non_vale";
@@ -4352,13 +4471,13 @@ StatoLegame stato_del_giorno(const kzero::LinkDay& ld) {
 }
 
 std::vector<PeriodoLegame> periodi_dei_legami(const kzero::Package& p, const kzero::Index& idx, const kzero::PointsCalendar& cal, const kzero::PersonCard& c,
-                                              kzero::DateRange periodo) {
+                                              kzero::DateRange periodo, bool particolari) {
     std::vector<PeriodoLegame> out;
     std::map<int, std::size_t> ultimo;   // giorno della settimana -> l'ultimo periodo
     for (kzero::Day d = periodo.from; d <= periodo.to; ++d) {
         const kzero::LinkDay ld = kzero::person_link_day(p, idx, cal, c, d);
         if (!ld.ours) continue;
-        const StatoLegame s = stato_del_giorno(ld);
+        const StatoLegame s = stato_del_giorno(p, idx, c, ld, d, particolari);
         const kzero::Weekday w = kzero::weekday_of(d);
         const auto it = ultimo.find(static_cast<int>(w));
         if (it != ultimo.end() && out[it->second].s == s && out[it->second].giorni.back() + 7 == d) {
@@ -4395,6 +4514,8 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
     if (par.dal && par.al && *par.al < *par.dal) throw ErroreKZero(Errore::ValoreScrittoMale, "--al e' prima di --dal.");
     const kzero::DateRange periodo = par.dal ? kzero::DateRange{*par.dal, *par.al} : p.manifest.period;
     const kzero::PointsCalendar cal(p, idx);
+    // K-035: le deroghe solo con i dati particolari (permessi e parametro insieme); senza, la stessa uscita con o senza deroga.
+    const bool particolari = lc.visibilita.particolari;
     std::vector<const kzero::PersonCard*> schede;
     for (const kzero::PersonCard& c : p.person_cards) {
         if (!par.scheda.empty() && c.code != par.scheda) continue;
@@ -4416,7 +4537,7 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
             const kzero::PersonLinks* l = kzero::person_links_of(p, c->code);
             Json storia = l ? Json::parse(legami_json(l->history).dump()) : Json::array();
             Json per = Json::array();
-            for (const PeriodoLegame& x : periodi_dei_legami(p, idx, cal, *c, periodo)) {
+            for (const PeriodoLegame& x : periodi_dei_legami(p, idx, cal, *c, periodo, particolari)) {
                 Json giorni = Json::array();
                 for (kzero::Day d : x.giorni) giorni.push_back(kzero::text_from_day(d));
                 const StatoLegame& s = x.s;
@@ -4439,7 +4560,8 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
                                {"a_voce", s.a_voce},
                                {"motivo", motivo},
                                {"chi_da_decidere", s.da_decidere},
-                               {"luogo_non_verificabile", s.non_verificabile}});
+                               {"luogo_non_verificabile", s.non_verificabile},
+                               {"finestra", finestra_legame_json(s.finestra)}});
             }
             sj.push_back({{"scheda_persona", c->code}, {"persona", kzero::person_now(p, c->person)}, {"storia", storia}, {"periodi", per}});
         }
@@ -4447,7 +4569,7 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
         return {testo_json(j), 0};
     }
     std::string t = "Legami delle schede persona dal " + kzero::text_from_day(periodo.from) + " al " + kzero::text_from_day(periodo.to) +
-                    " (solo codici: uguale per ogni utente; legge soltanto).\n";
+                    " (solo codici; legge soltanto).\n";
     if (schede.empty()) t += "Nessuna scheda persona.\n";
     for (const kzero::PersonCard* c : schede) {
         t += "Scheda persona " + c->code + " (persona " + kzero::person_now(p, c->person) + "):\n";
@@ -4477,7 +4599,7 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
                 t += "\n";
             }
         }
-        const std::vector<PeriodoLegame> per = periodi_dei_legami(p, idx, cal, *c, periodo);
+        const std::vector<PeriodoLegame> per = periodi_dei_legami(p, idx, cal, *c, periodo, particolari);
         if (per.empty()) {
             t += "  Nessun viaggio della nostra ditta nel periodo.\n";
             continue;
@@ -4507,6 +4629,7 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
             if (s.da_decidere) t += "; chi fa il viaggio e' da decidere";
             if (s.non_verificabile) t += "; il luogo della persona non si puo' verificare (vedi i suoi avvisi)";
             t += ".\n";
+            if (!s.finestra.esito.empty()) t += "      " + finestra_legame_testo(s.finestra) + ".\n";
         }
     }
     return {t, 0};

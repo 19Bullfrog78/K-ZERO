@@ -663,7 +663,8 @@ void aggiungi_schede_persona(std::vector<DefinizioneControllo>& c) {
 // K-032: le finestre orarie dei centri e delle scuole per le schede persona, e il calendario del luogo. Messaggi solo con i codici: una
 // scheda non sta mai accanto alla sua scuola o al suo centro (il legame direbbe la disabilita'); i controlli per scuola o centro non dicono
 // la scheda. Il fatto che un orario della ditta sia fuori dalla regola senza deroga (220) e le deroghe (222) sono dati particolari: senza i
-// dati particolari si contano soltanto (D9).
+// dati particolari si contano soltanto (D9). Dal K-035 anche l'ora della scheda servizio del legame: K-CTR-219 variante 2 (comune) e K-CTR-220
+// varianti 2 e 3 (particolari come la 0 e la 1); il messaggio dice la scheda persona e la scheda servizio, mai il centro.
 void aggiungi_finestre(std::vector<DefinizioneControllo>& c) {
     const Livello E = Livello::Errore, A = Livello::Avviso;
     const Classe N = Classe::Comune, PA = Classe::Particolare;
@@ -674,12 +675,23 @@ void aggiungi_finestre(std::vector<DefinizioneControllo>& c) {
                       ": all'andata l'arrivo non puo' essere prima dell'apertura ne' dopo la chiusura, al ritorno la partenza non puo' essere "
                       "dopo la chiusura ne' prima dell'apertura. Nessuna deroga lo ammette: cambiare l'orario (kzero orario-persona).",
                   "Scheda persona {scheda}: " + viaggi + " con l'orario provvisorio del committente fuori dall'orario del centro" + quando +
-                      ": il calcolo non lo usa mai. Chiedere al committente o scegliere un altro orario (kzero orario-persona)."}});
-    c.push_back({Check::WindowCompanyOutsideRule, "K-CTR-220", A, PA, "Orario della ditta fuori dalla regola, senza deroga",
+                      ": il calcolo non lo usa mai. Chiedere al committente o scegliere un altro orario (kzero orario-persona).",
+                  // K-035: l'ora della scheda servizio del legame (la riga dove la persona scende all'andata, dove sale al ritorno).
+                  "Scheda persona {scheda}: " + viaggi + " con l'ora della scheda servizio {scheda_servizio} del legame fuori dall'orario del centro" +
+                      quando + ": il mezzo arriva (andata) o parte (ritorno) prima dell'apertura o dopo la chiusura. Nessuna deroga lo ammette e "
+                      "il calcolo non usa mai quell'ora: chiedere al committente o legare la persona a un'altra scheda (kzero proponi-legami)."}});
+    c.push_back({Check::WindowCompanyOutsideRule, "K-CTR-220", A, PA, "Orario della ditta o della scheda legata fuori dalla regola, senza deroga",
                  {"Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dalla regola del centro (o dal bordo della ditta) e "
                       "senza una deroga" + quando + ": serve una deroga (kzero deroga-persona) o un altro orario (kzero orario-persona).",
                   "Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dalla regola del centro dopo la fine della sua deroga, "
-                      "scaduta il {fine}" + quando + ": rinnovare la deroga (kzero deroga-persona) o scegliere un altro orario."}});
+                      "scaduta il {fine}" + quando + ": rinnovare la deroga (kzero deroga-persona) o scegliere un altro orario.",
+                  // K-035: l'ora della scheda servizio del legame (senza il bordo della ditta, che vale solo per gli orari della ditta).
+                  "Scheda persona {scheda}: " + viaggi + " con l'ora della scheda servizio {scheda_servizio} del legame fuori dalla regola del "
+                      "centro e senza una deroga" + quando + ": serve una deroga (kzero deroga-persona), un'altra ora del committente o un'altra "
+                      "scheda.",
+                  "Scheda persona {scheda}: " + viaggi + " con l'ora della scheda servizio {scheda_servizio} del legame fuori dalla regola del "
+                      "centro dopo la fine della sua deroga, scaduta il {fine}" + quando + ": rinnovare la deroga (kzero deroga-persona) o "
+                      "chiedere un'altra ora."}});
     c.push_back({Check::WindowClientOutsideRule, "K-CTR-221", A, N, "Orario provvisorio del committente fuori dalla regola",
                  {"Scheda persona {scheda}: " + viaggi + " con l'orario provvisorio del committente fuori dalla regola del centro" + quando +
                   ": e' un orario da confermare. Il calcolo non lo usa finche' la ditta non sceglie un orario (kzero orario-persona) o non "
@@ -828,11 +840,16 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
     c.push_back({Check::LinkEscortMissing, "K-CTR-242", A, PA, "Accompagnatore mancante sulla scheda del legame",
                  {chi + "la scheda persona vuole l'accompagnatore, e la scheda {scheda_servizio} del legame non ha l'accompagnatore a bordo su "
                         "tutti i tratti della persona {giorni}. Il posto non cambia: l'accompagnatore lo conta la scheda servizio."}});
+    // K-035, punto 0: un testo per verso (all'andata la casa viene prima del luogo della persona, al ritorno dopo); la ricerca era gia' giusta.
+    const std::string stessa_casa = ": forse e' la stessa casa con due codici. Se e' cosi', scrivere la casa della persona con il codice della scheda "
+                                    "(kzero casa-persona), poi kzero proponi-legami. Il programma non unisce mai da solo.";
     c.push_back({Check::LinkMaybeSameHome, "K-CTR-243", A, N, "Forse la stessa casa con due codici",
-                 {chi + "nessuna scheda passa dalla casa {casa} e poi dal luogo della persona, ma la scheda {scheda_servizio} passa dal luogo "
-                        "privato {luogo} ({volta}a volta), che non e' la casa ne' il punto di nessuno, e poi dal luogo della persona {giorni}: "
-                        "forse e' la stessa casa con due codici. Se e' cosi', scrivere la casa della persona con il codice della scheda (kzero "
-                        "casa-persona), poi kzero proponi-legami. Il programma non unisce mai da solo."}});
+                 {chi + "all'andata nessuna scheda passa dalla casa {casa} e poi dal luogo della persona, ma la scheda {scheda_servizio} passa "
+                        "dal luogo privato {luogo} ({volta}a volta), che non e' la casa ne' il punto di nessuno, e poi dal luogo della persona "
+                        "{giorni}" + stessa_casa,
+                  chi + "al ritorno nessuna scheda passa dal luogo della persona e poi dalla casa {casa}, ma la scheda {scheda_servizio} passa "
+                        "dal luogo della persona e poi dal luogo privato {luogo} ({volta}a volta) {giorni}, e quel luogo non e' la casa ne' il "
+                        "punto di nessuno" + stessa_casa}});
     c.push_back({Check::LinkTwoLinks, "K-CTR-244", A, N, "Due legami diversi per la stessa persona",
                  {"La persona {persona} ha due legami validi diversi ({verso}, schede persona {schede}) {giorni}: da decidere, il programma "
                   "non sceglie (nei posti la persona e' contata una volta, sui tratti di tutti e due). Togliere il legame sbagliato (kzero "

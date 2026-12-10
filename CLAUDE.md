@@ -158,6 +158,11 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   `./build/kzero legami-persona <cartella> [--scheda SP | --persona PT] [--dal ... --al ...]`. Prove con dati inventati: tests/esempi/k034-legami
   (le schede del committente sopra il pacchetto del K-029), tests/legami_prove.hpp, tests/test_legami.cpp e le prove `legami_*` sul programma
   (tests/programma/prepara_k034.cmake).
+- Finestre sull'ora della scheda legata (K-035, docs/formato-dati.md "Finestre dei centri"): `kzero legami-persona` mostra per ogni periodo in
+  cui il legame vale l'esito della finestra del centro sull'ora della scheda (la deroga solo con i dati particolari) e `kzero controlla` gli
+  avvisi K-CTR-219 variante 2 e K-CTR-220 varianti 2 e 3. Prove con dati inventati: tests/esempi/k035-finestre (sopra la base del K-034),
+  tests/finestre_scheda_prove.hpp, tests/test_finestre_scheda.cpp, le prove `finestre_scheda_*` sul programma (tests/programma/prepara_k035.cmake)
+  e la prova per differenza obbligatoria con ogni utente della cassaforte (tests/programma/differenza_k035.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -377,6 +382,11 @@ Si parte da ALP (3 minibus + 1 auto) e si deve poter crescere fino a 500 mezzi e
   solo per giorno (K-CTR-240 solo senza nessuna regola); una persona legata si conta una volta, mai tra gli utenti dell'elenco; senza l'elenco
   del committente il conto e' "almeno", mai un numero completo; i luoghi privati usati da un legame sono legati per sempre. Orari del legame e
   finestre sull'ora della scheda: K-035.
+- Finestra sull'ora della scheda legata (K-035): all'andata l'ora della riga dove la persona scende, al ritorno di quella dove sale, nel luogo
+  che conta; solo nei giorni in cui il legame vale (nostra ditta o da decidere), ogni legame valido con la sua ora; solo se diversa
+  dall'orario della persona (uguale: nessun avviso in piu'); mai il bordo della ditta; nessuna deroga oltre il bordo duro e un'ora fuori dal
+  bordo duro non si usa mai; non controllabile sempre con il perche', mai "dentro"; l'ordine degli esiti e' in DECISIONI.md. Senza i dati
+  particolari la deroga e' "riservata" sempre nella stessa forma e i periodi non si spezzano mai alla deroga.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

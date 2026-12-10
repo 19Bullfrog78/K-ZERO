@@ -183,7 +183,7 @@ comunque la regola qui sopra):
 | K-CTR-211 | particolare | tutti i casi | che una persona delle schede persona abbia un'eccezione alla consegna (dice che non puo' scendere da sola; K-031) |
 | K-CTR-214 | particolare | alcuni casi | che una scheda persona abbia una deroga alla finestra del centro (variante 10: la deroga cambiata a mano non torna; K-032); che un punto per scendere fuori casa non abbia il documento, o che un'eccezione alla consegna rimandi a un punto (variante 13; K-033) |
 | K-CTR-215 | personale | tutti i casi | che il nome scritto nel file del committente sia diverso da quello della persona, e quale persona (il codice PT; K-031) |
-| K-CTR-220 | particolare | tutti i casi | che un orario della ditta fuori dalla regola del centro non abbia una deroga, o l'abbia avuta (deroga scaduta): la sua assenza direbbe che c'e' una deroga (K-032) |
+| K-CTR-220 | particolare | tutti i casi | che un orario della ditta, o l'ora della scheda servizio del legame (K-035), fuori dalla regola del centro non abbia una deroga, o l'abbia avuta (deroga scaduta): la sua assenza direbbe che c'e' una deroga (K-032) |
 | K-CTR-222 | particolare | tutti i casi | che una scheda persona abbia una deroga alla finestra del centro, con il suo periodo (K-032) |
 | K-CTR-232 | personale | tutti i casi | che l'indirizzo scritto sulla scheda sia diverso da quello della casa della persona, e quale casa (il codice; K-033) |
 | K-CTR-233 | particolare | tutti i casi | che una persona salga fuori casa senza il documento della famiglia (la sua assenza direbbe che c'e'; K-033) |
@@ -737,10 +737,12 @@ messaggi dicono solo i codici: una scheda non sta mai accanto alla sua scuola o 
 schede. I viaggi si contano nei giorni del periodo del pacchetto, solo i nostri e quelli da decidere (non quelli di un'altra ditta), con
 quanti, il primo giorno e i giorni della settimana.
 - **K-CTR-219** (avviso): un orario fuori dall'orario del centro (il bordo duro, dall'apertura alla chiusura, per i due versi): della ditta
-  (0) o provvisorio del committente (1, anche nella lettura delle schede). Nessuna deroga lo ammette; il calcolo non lo usa mai;
+  (0) o provvisorio del committente (1, anche nella lettura delle schede); dal K-035 l'ora della scheda servizio del legame (2, per scheda
+  persona e scheda servizio, sotto). Nessuna deroga lo ammette; il calcolo non lo usa mai;
 - **K-CTR-220** (avviso, rivela un dato particolare): un orario della ditta (confermato o cambiato) fuori dalla regola o dal bordo della
-  ditta, senza deroga (0) o dopo la fine della sua deroga (1, deroga scaduta). Richiede i dati particolari (senza, non verificato): il fatto
-  che manchi direbbe che c'e' una deroga;
+  ditta, senza deroga (0) o dopo la fine della sua deroga (1, deroga scaduta); dal K-035 l'ora della scheda servizio del legame fuori dalla
+  regola (senza il bordo della ditta), senza deroga (2) o dopo la fine della sua deroga (3). Richiede i dati particolari (senza, non
+  verificato): il fatto che manchi direbbe che c'e' una deroga;
 - **K-CTR-221** (avviso): un orario provvisorio del committente fuori dalla regola (anche nella lettura). Non guarda le deroghe: e' un
   "orario da confermare", che il calcolo non usa finche' la ditta non sceglie un orario o non c'e' una deroga;
 - **K-CTR-222** (avviso, rivela un dato particolare): una deroga che non serve, perche' nei viaggi del periodo i suoi orari sono gia'
@@ -764,6 +766,17 @@ quanti, il primo giorno e i giorni della settimana.
 - **K-CTR-229** (errore): lo stesso tipo di centro in due valori di `finestra_centri` di un regolamento;
 - **K-CTR-021** varianti 2 e 3: l'attesa concordata con un centro (dentro l'orario, all'andata o al ritorno) e' piu' larga della finestra
   del regolamento. Le varianti 0 e 1 restano per le scuole.
+
+**L'ora della scheda servizio del legame (K-035).** Nei giorni in cui il legame persona -> scheda servizio (K-034) conta, la finestra si
+controlla anche sull'ora della scheda servizio: all'andata l'ora della riga dove la persona scende, al ritorno quella dove sale. Solo se
+quell'ora e' diversa dall'orario della persona quel giorno (della ditta se confermato o cambiato, se no quello provvisorio del committente):
+se e' uguale lo controlla gia' l'orario della persona (niente doppio avviso). Con due legami validi lo stesso giorno ognuno si controlla con
+la sua ora. Le regole sono quelle sopra (luogo che conta, accordi, orari autorizzati, deroghe, calendario), mai il bordo della ditta, che
+vale solo per gli orari della ditta. Non si controlla, senza avvisi nuovi, se il legame e' da completare (coincidenza, K-CTR-241), se la
+riga non e' nel luogo che conta, al ritorno con l'orario fisso (terapie: l'ora della riga e' quando arriva il mezzo) e nei casi di
+K-CTR-225; l'esito giorno per giorno, anche "non controllabile" con il perche', lo mostra `kzero legami-persona`. Gli avvisi (K-CTR-219
+variante 2, K-CTR-220 varianti 2 e 3) sono per scheda persona e scheda servizio, con quanti viaggi, il primo giorno e i giorni della
+settimana; la posizione e' la regola del legame. Solo in `kzero controlla`: il confronto delle schede e i posti non cambiano.
 
 ## Casa e punto della persona (K-033)
 
@@ -824,7 +837,8 @@ K-CTR-238 varianti 4 e 5.
 - **K-CTR-242** (avviso, rivela un dato particolare): la scheda persona vuole l'accompagnatore e la scheda servizio del legame non l'ha a
   bordo su tutti i tratti della persona. Senza i dati particolari si conta soltanto;
 - **K-CTR-243** (avviso): un giorno senza legame e senza candidati, ma una scheda dello stesso committente passa da un luogo privato che non
-  e' la casa ne' il punto di nessuno e poi dal luogo della persona: forse la stessa casa con due codici. Il programma non unisce mai;
+  e' la casa ne' il punto di nessuno e poi dal luogo della persona (andata, 0), o dal luogo della persona e poi da quel luogo privato
+  (ritorno, 1): forse la stessa casa con due codici. Il programma non unisce mai;
 - **K-CTR-244** (avviso): la stessa persona (anche persone unite) con due legami validi diversi nello stesso giorno e verso: da decidere.
   Nei posti la persona e' contata una volta, sui tratti di tutti e due (il numero piu' prudente).
 
@@ -1054,8 +1068,8 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-216 | avviso | Modifica a mano e file del committente | (K-031) Il file e' uguale a quello di prima di una modifica a mano, che resta (0), oppure il committente ha cambiato la scheda dopo la modifica a mano e vale il file (1). | Controllare la scheda. |
 | K-CTR-217 | avviso | Scelta su un viaggio che la scheda non ha piu' | (K-031) Una scelta sull'orario (0) o su chi fa (1) riguarda un giorno che la versione in vigore non ha piu'. | Togliere la scelta (`--togli`) o scegliere di nuovo. |
 | K-CTR-218 | errore | Profilo delle schede persona che non torna | (K-031) Un profilo di `profili_schede_persona.json` c'e' due volte, il committente o un'azienda della tabella delle ditte non c'e', lo stesso giorno e' scritto due volte o due colonne hanno lo stesso titolo. | Correggere il profilo. |
-| K-CTR-219 | avviso | Orario fuori dall'orario del centro | (K-032) Un orario della ditta, o uno provvisorio del committente, e' fuori dall'orario della scuola o del centro (il bordo duro). | Scegliere un altro orario (`kzero orario-persona`) o chiedere al committente: nessuna deroga lo ammette. |
-| K-CTR-220 | avviso | Orario della ditta fuori dalla regola, senza deroga | (K-032) Un orario della ditta e' fuori dalla regola del centro (o dal bordo della ditta) senza una deroga, o dopo la fine della deroga. Dato particolare. | Scrivere o rinnovare la deroga (`kzero deroga-persona`) o scegliere un altro orario. |
+| K-CTR-219 | avviso | Orario fuori dall'orario del centro | (K-032) Un orario della ditta, o uno provvisorio del committente, e' fuori dall'orario della scuola o del centro (il bordo duro); dal K-035 anche l'ora della scheda servizio del legame (2). | Scegliere un altro orario (`kzero orario-persona`), chiedere al committente o legare la persona a un'altra scheda: nessuna deroga lo ammette. |
+| K-CTR-220 | avviso | Orario della ditta o della scheda legata fuori dalla regola, senza deroga | (K-032) Un orario della ditta e' fuori dalla regola del centro (o dal bordo della ditta) senza una deroga, o dopo la fine della deroga; dal K-035 anche l'ora della scheda servizio del legame (2 e 3, senza il bordo della ditta). Dato particolare. | Scrivere o rinnovare la deroga (`kzero deroga-persona`), scegliere un altro orario o chiedere un'altra ora al committente. |
 | K-CTR-221 | avviso | Orario provvisorio del committente fuori dalla regola | (K-032) L'orario del committente, ancora provvisorio, e' fuori dalla regola: e' un orario da confermare. | Scegliere un orario (`kzero orario-persona`) o scrivere una deroga. |
 | K-CTR-222 | avviso | Deroga che non serve o che esce dall'orario del centro | (K-032) Una deroga non serve in nessun viaggio del periodo, o esce dall'orario del centro in qualche giorno. Dato particolare. | Togliere la deroga (`kzero deroga-persona --togli`) o scriverne una nuova. |
 | K-CTR-223 | errore | Bordo della ditta che non torna | (K-032) Il bordo della ditta e' piu' largo della regola, non ha la sua forma, e' su una scuola o e' scritto due volte. | Correggere `aziende.json`. |
@@ -1078,5 +1092,5 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-240 | avviso | Persona che viaggia con la nostra ditta senza legame | (K-034) Nessuna regola lega la persona a una scheda servizio in un giorno in cui viaggia con la nostra ditta (mai nei giorni da decidere o bloccati). | `kzero proponi-legami`, poi `kzero conferma-legami` o `kzero lega-persona`. |
 | K-CTR-241 | avviso | Legame da completare (coincidenza) | (K-034) Il legame finisce o comincia a un punto di trasbordo, non al centro (+2 autorizzato solo a voce). | Il legame A -> B verra' con un mandato dopo; per la voce, il documento. |
 | K-CTR-242 | avviso | Accompagnatore mancante sulla scheda del legame | (K-034) La scheda persona vuole l'accompagnatore e la scheda servizio non l'ha su tutti i tratti della persona. Dato particolare. | Chiedere al committente l'accompagnatore, o legare la persona a un'altra scheda. |
-| K-CTR-243 | avviso | Forse la stessa casa con due codici | (K-034) Nessun candidato, ma una scheda passa da un luogo privato di nessuno e poi dal luogo della persona. | Se e' la stessa casa, `kzero casa-persona` con il codice della scheda, poi `kzero proponi-legami`. |
+| K-CTR-243 | avviso | Forse la stessa casa con due codici | (K-034) Nessun candidato, ma una scheda passa da un luogo privato di nessuno e poi dal luogo della persona (andata), o dal luogo della persona e poi da quel luogo privato (ritorno). | Se e' la stessa casa, `kzero casa-persona` con il codice della scheda, poi `kzero proponi-legami`. |
 | K-CTR-244 | avviso | Due legami diversi per la stessa persona | (K-034) La stessa persona (anche unita) ha due legami validi diversi nello stesso giorno e verso. | Togliere il legame sbagliato (`kzero lega-persona --togli`). |

@@ -18,7 +18,11 @@
 // - il verso della scheda servizio non conta: conta l'ordine dei passaggi;
 // - mai un legame senza conferma: la proposta non scrive niente; i candidati sono ordinati per vicinanza all'orario della persona, mai
 //   esclusi; una riga pronta solo per i giorni con un candidato solo;
-// - tutto e' comune (codici): il confronto e i posti sono uguali per ogni utente.
+// - il legame e' comune (codici): il confronto e i posti sono uguali per ogni utente;
+// - K-035: la finestra del centro si controlla anche sull'ora della scheda servizio (all'andata la riga dove la persona scende, al ritorno
+//   quella dove sale), solo nei giorni in cui il legame conta e solo se l'ora e' diversa dall'orario della persona quel giorno; le regole del
+//   K-032 (luogo che conta, accordi, orari autorizzati, deroghe, calendario), mai il bordo della ditta. Fuori dal bordo duro e' comune;
+//   coperto da una deroga e deroga scaduta sono dati particolari.
 
 #include <map>
 #include <optional>
@@ -28,6 +32,7 @@
 #include "case_persona.hpp"
 #include "controlli.hpp"
 #include "domain_models.hpp"
+#include "finestre.hpp"
 #include "pacchetto.hpp"
 #include "punti.hpp"
 #include "schede_persona.hpp"
@@ -218,9 +223,43 @@ struct LinkLines {
 };
 LinkLines parse_link_lines(const std::vector<std::string>& lines, LinkLinesMode mode);
 
+// --- K-035: la finestra del centro sull'ora della scheda servizio del legame -------------------------------------------------------
+
+// L'esito di un giorno, nell'ordine (vale il primo; DECISIONI.md, K-035): da completare, luogo diverso, uguale, ritorno con l'orario fisso,
+// finestra non controllabile, fuori dal bordo duro, dentro, coperto da una deroga, fuori dalla regola (senza deroga, o dopo la sua fine).
+enum class LinkWindowOutcome {
+    None,          // il legame non conta quel giorno: nessun esito
+    ToComplete,    // da completare (fino a, o da, un punto di trasbordo, K-CTR-241): l'ora al centro non e' sulla scheda
+    OtherPlace,    // la riga non e' nel luogo che conta della scheda persona, o quel luogo non e' riconosciuto (solo nei giorni bloccati)
+    Same,          // l'ora della scheda e' l'orario della persona: lo controlla gia' il K-032, niente in piu'
+    FixedReturn,   // ritorno con l'orario fisso (terapie): l'ora della riga e' quando arriva il mezzo, non quando la persona parte
+    Uncheckable,   // la finestra non si controlla (i casi di K-CTR-225: window_uncheckable)
+    OutsideHard,   // fuori dal bordo duro (prima dell'apertura o dopo la chiusura): K-CTR-219 variante 2, nessuna deroga lo ammette
+    Inside,        // dentro la regola (accordi e orari autorizzati compresi; senza regola, dentro il bordo duro)
+    Derogated,     // fuori dalla regola, coperto da una deroga valida quel giorno (dato particolare)
+    OutsideRule,   // fuori dalla regola senza deroga: K-CTR-220 variante 2; dopo la fine di una deroga (derogation): variante 3
+};
+struct LinkWindow {
+    LinkWindowOutcome outcome = LinkWindowOutcome::None;
+    std::optional<Minutes> card_time;     // l'ora della riga della scheda servizio (andata: dove la persona scende; ritorno: dove sale);
+                                          // da completare: nessuna
+    std::optional<Minutes> person_time;   // l'orario della persona quel giorno
+    bool company_time = false;            // l'orario della persona e' quello della ditta (confermato o cambiato); se no il provvisorio
+    WindowUncheckable window_uncheckable = WindowUncheckable::None;   // Uncheckable: la variante di K-CTR-225
+    const PersonDerogation* derogation = nullptr;   // Derogated: la deroga che copre; OutsideRule: la deroga finita prima (variante 3)
+};
+// L'esito del giorno d per il legame del giorno ld della scheda persona c (ld da person_link_day dello stesso giorno). Una sola regola per
+// kzero controlla e kzero legami-persona: mai due conti diversi. Le deroghe che l'utente non puo' leggere non contano (chi giudica con le
+// deroghe chiede i dati particolari).
+LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& c, const LinkDay& ld, Day d);
+
 // --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------------
-// K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 244.
+// K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 244 e (K-035) K-CTR-219 variante 2 e K-CTR-220
+// varianti 2 e 3.
 void check_person_links(const Package& p, const Index& idx, std::vector<Problem>& out);
+// K-035: K-CTR-219 variante 2 e K-CTR-220 varianti 2 e 3 nei giorni di range, per scheda persona e scheda servizio. Solo in kzero controlla:
+// kzero confronta-schede e i posti non cambiano (D3 dell'arbitro).
+void check_link_windows(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range, std::vector<Problem>& out);
 // K-CTR-238 ... 244 nei giorni di range (anche per kzero confronta-schede). only_card (codice o ID): solo i problemi dei legami su quella
 // scheda (238, 239, 241, 242); vuoto = tutti.
 void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range, const std::string& only_card,
