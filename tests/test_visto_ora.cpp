@@ -594,7 +594,7 @@ TEST(VistoOra, LegamiPersonaIlMotivoSoloConIParticolari) {
     EXPECT_TRUE(contiene(con, "con il visto sull'ora del 2026-10-05 (l'avviso K-CTR-245 tace)")) << con;
     EXPECT_TRUE(contiene(con, "diversi, la scheda dice 09:05, la ditta 09:00 (avviso K-CTR-245)")) << con;   // prima del visto e gli altri giorni
     const JsonDati j = JsonDati::parse(legami(m, "SP-000010", Visibilita{true, true}, true));
-    EXPECT_EQ(j.at("schema_versione"), 3);
+    EXPECT_EQ(j.at("schema_versione"), 4);   // dal K-038 la versione 4 (la catena)
     const JsonDati& sj = j.at("schede").at(0);
     EXPECT_EQ(sj.at("visti_ora").at(0).at("motivo"), "la famiglia preferisce arrivare cinque minuti dopo (inventato)");
     EXPECT_EQ(sj.at("visti_ora").at(0).at("motivo_riservato"), false);

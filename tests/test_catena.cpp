@@ -819,8 +819,9 @@ TEST(Catena, AccompagnatoreSullaB) {
         << tutti(v);
 }
 
-// K-CTR-244: due catene con la stessa A e un'altra B (o B e altra ditta) sono legami diversi; due catene uguali no. Due schede persona della
-// stessa persona (PT-000007) per l'andata. Sabotaggio: K-CTR-244 che non vede due B diverse.
+// K-CTR-244: due catene con la stessa A e un'altra B (o B e altra ditta, o due altre ditte diverse, o la catena e la stessa A senza
+// completamento) sono legami diversi; due catene uguali no. Due schede persona della stessa persona (PT-000007) per l'andata. Sabotaggi:
+// K-CTR-244 che non vede due B diverse; l'altra ditta letta come nessun completamento.
 TEST(Catena, DueCateneDiverse) {
     PacchettoInMemoria m = le::scheda_nuova(base(), "PT-000007", "", "andata", "casa", "L-CENTRO", "08:45");   // SP-000013
     m = lega(m, "SP-000010", "2026-09-14", {ca::con_b(ca::kA, "", kB962)});
@@ -828,4 +829,175 @@ TEST(Catena, DueCateneDiverse) {
     EXPECT_EQ(con(ca::con_b(ca::kA, "", kB962)).size(), 0u);
     EXPECT_TRUE(uno_con(con(ca::con_b(ca::kA, "", "SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO")), "schede persona SP-000010, SP-000013"));
     EXPECT_TRUE(uno_con(con(ca::kA + " / altra ditta"), "schede persona SP-000010, SP-000013"));
+    // L'altra ditta conta nel confronto (sabotaggio: l'altra ditta letta come nessun completamento): due altre ditte diverse (BETA e "non
+    // scritta"), e l'altra ditta contro la stessa A senza completamento, sono legami diversi; due volte la stessa altra ditta no.
+    PacchettoInMemoria n = lega(m, "SP-000010", "2026-09-14", {ca::kA + " / altra ditta: BETA"});
+    const auto con_n = [&](const std::string& riga) { return problemi(lega(n, "SP-000013", "2026-09-14", {riga}), {Check::LinkTwoLinks}); };
+    EXPECT_EQ(con_n(ca::kA + " / altra ditta: BETA").size(), 0u);
+    EXPECT_TRUE(uno_con(con_n(ca::kA + " / altra ditta"), "schede persona SP-000010, SP-000013"));
+    EXPECT_TRUE(uno_con(con_n(ca::kA), "schede persona SP-000010, SP-000013"));
+}
+
+// --- kzero legami-persona (versione 4) e il visto sull'ora con la catena ---------------------------------------------------------------
+
+namespace {
+// kzero legami-persona di una scheda persona, la prima settimana (dal 14 al 20 settembre: lunedi', mercoledi' e giovedi').
+std::string legami_persona(const PacchettoInMemoria& m, const char* scheda, bool json = false, const char* dal = "2026-09-14",
+                           const char* al = "2026-09-20") {
+    return le::leggi(
+        m, "legami-persona",
+        [&](Parametri& p) {
+            p.scheda = scheda;
+            p.dal = day_from_text(dal);
+            p.al = day_from_text(al);
+        },
+        {true, true}, json);
+}
+}  // namespace
+
+// La catena nei periodi di kzero legami-persona (versione 4), testo e JSON: la scheda A con la sua ora al trasbordo, la scheda B con le ore al
+// trasbordo e al centro, l'attesa (4 minuti il lunedi', il caso del supervisore, senza avviso; il mercoledi' la B passa 6 minuti prima: -6 e
+// K-CTR-246 variante 0; al ritorno 10, e -5 con la variante 1); la finestra e l'ora "non controllabile" perche' l'ora al centro e' sulla B.
+// Sabotaggi: lo stato "catena" detto "da completare"; l'attesa negativa detta come attesa; l'avviso dell'attesa negativa perso nel JSON; il
+// perche' della finestra e dell'ora detto "da completare"; i testi dell'andata e del ritorno scambiati.
+TEST(Catena, LegamiPersonaConLaCatena) {
+    const PacchettoInMemoria m = il_caso_del_supervisore();
+    const std::string a = legami_persona(m, "SP-000010");
+    EXPECT_TRUE(contiene(a, "lunedi 2026-09-14: catena con la scheda B, scheda A SCH-4000961-1 versione 1, sale 08:05 PAP-352 (1a volta), scende "
+                            "08:21 L-TRASB-PONTE (1a volta); scheda B SCH-4000962-1 versione 1, sale 08:25 L-TRASB-PONTE (1a volta), scende 08:50 "
+                            "L-CENTRO (1a volta); al trasbordo la scheda A arriva alle 08:21 e la scheda B parte alle 08:25, al centro la scheda B "
+                            "arriva alle 08:50: attesa al trasbordo 4 minuti.\n"))
+        << a;
+    EXPECT_TRUE(contiene(a, "mercoledi 2026-09-16: catena con la scheda B, scheda A SCH-4000961-1 versione 1, sale 08:05 PAP-352 (1a volta), scende "
+                            "08:21 L-TRASB-PONTE (1a volta); scheda B SCH-4000964-1 versione 1, sale 08:15 L-TRASB-PONTE (1a volta), scende 08:35 "
+                            "L-CENTRO (1a volta); al trasbordo la scheda A arriva alle 08:21 e la scheda B parte alle 08:15, al centro la scheda B "
+                            "arriva alle 08:35: la scheda B passa dal trasbordo 6 minuti prima della scheda A (avviso K-CTR-246).\n"))
+        << a;
+    EXPECT_TRUE(contiene(a, "finestra sull'ora della scheda (orario della persona 08:45, provvisorio): non controllabile: la catena: l'ora al centro e' "
+                            "sulla scheda B.\n"))
+        << a;
+    EXPECT_TRUE(contiene(a, "ora della scheda e orario della ditta: non si confrontano (la catena: l'ora al centro e' sulla scheda B).\n")) << a;
+    EXPECT_TRUE(contiene(a, "lunedi, giovedi: SCH-4000961-1 versione 1, sale a PAP-352 (1a volta), scende a L-TRASB-PONTE (1a volta), con la scheda B "
+                            "SCH-4000962-1 versione 1 (sale a L-TRASB-PONTE (1a volta), scende a L-CENTRO (1a volta))"))
+        << a;   // la storia
+    EXPECT_FALSE(contiene(a, "K-CTR-241")) << a;
+    const std::string r = legami_persona(m, "SP-000011");
+    EXPECT_TRUE(contiene(r, "lunedi 2026-09-14: catena con la scheda B, scheda A SCH-4000967-1 versione 1, sale 16:40 L-TRASB-PONTE (1a volta), scende "
+                            "16:55 PAP-352 (1a volta); scheda B SCH-4000968-1 versione 1, sale 16:10 L-CENTRO (1a volta), scende 16:30 L-TRASB-PONTE "
+                            "(1a volta); dal centro la scheda B parte alle 16:10, al trasbordo la scheda B arriva alle 16:30 e la scheda A parte alle "
+                            "16:40: attesa al trasbordo 10 minuti.\n"))
+        << r;
+    EXPECT_TRUE(contiene(r, "dal centro la scheda B parte alle 16:20, al trasbordo la scheda B arriva alle 16:45 e la scheda A parte alle 16:40: la "
+                            "scheda B arriva al trasbordo 5 minuti dopo la partenza della scheda A (avviso K-CTR-246).\n"))
+        << r;
+    // JSON
+    const JsonDati j = JsonDati::parse(legami_persona(m, "SP-000010", true));
+    EXPECT_EQ(j.at("schema"), "legami_persona");
+    EXPECT_EQ(j.at("schema_versione"), 4);
+    const JsonDati& per = j.at("schede").at(0).at("periodi");
+    ASSERT_EQ(per.size(), 3u) << per.dump(2);
+    const JsonDati& lu = per.at(0);
+    EXPECT_EQ(lu.at("stato"), "catena");
+    EXPECT_EQ(lu.at("catena"), JsonDati::parse(R"({"ora_a": "08:21", "scheda_b": {"scheda_servizio": "SCH-4000962-1", "versione": 1,
+        "sale": {"luogo": "L-TRASB-PONTE", "volta": 1, "riga": 1, "orario": "08:25"}, "scende": {"luogo": "L-CENTRO", "volta": 1, "riga": 2,
+        "orario": "08:50"}, "vale": true, "motivo": null, "ora_trasbordo": "08:25", "ora_centro": "08:50"}, "altra_ditta": null, "attesa": 4,
+        "avviso": null})"))
+        << lu.dump(2);
+    EXPECT_EQ(lu.at("finestra").at("esito"), "non_controllabile");
+    EXPECT_EQ(lu.at("finestra").at("perche"), "catena");
+    EXPECT_EQ(lu.at("ora").at("perche"), "catena");
+    const JsonDati& me = per.at(1);
+    EXPECT_EQ(me.at("catena").at("attesa"), -6);
+    EXPECT_EQ(me.at("catena").at("avviso"), JsonDati::parse(R"({"controllo": "K-CTR-246", "variante": 0})"));
+    const JsonDati jr = JsonDati::parse(legami_persona(m, "SP-000011", true));
+    const JsonDati& mr = jr.at("schede").at(0).at("periodi").at(1);
+    EXPECT_EQ(mr.at("catena").at("attesa"), -5);
+    EXPECT_EQ(mr.at("catena").at("avviso"), JsonDati::parse(R"({"controllo": "K-CTR-246", "variante": 1})"));
+    EXPECT_EQ(jr.at("schede").at(0).at("periodi").at(0).at("catena").at("attesa"), 10);
+}
+
+// L'altra ditta: all'andata la persona e' consegnata (con l'azienda, se scritta), al ritorno ricevuta; nessuna scheda B, nessuna attesa; la
+// finestra e l'ora "non controllabile" con il perche' "altra_ditta" e il testo del verso. Sabotaggi: consegnata e ricevuta scambiate; il
+// perche' detto "catena".
+TEST(Catena, LegamiPersonaConLAltraDitta) {
+    const PacchettoInMemoria m =
+        lega(lega(base(), "SP-000010", "2026-09-14", {ca::kA + " / altra ditta: BETA"}), "SP-000011", "2026-09-14", {ca::kAR + " / altra ditta"});
+    const std::string a = legami_persona(m, "SP-000010");
+    EXPECT_TRUE(contiene(a, "lunedi 2026-09-14: catena con un'altra ditta, scheda A SCH-4000961-1 versione 1, sale 08:05 PAP-352 (1a volta), scende "
+                            "08:21 L-TRASB-PONTE (1a volta); al trasbordo, alle 08:21, la persona e' consegnata a un'altra ditta (BETA).\n"))
+        << a;
+    EXPECT_TRUE(contiene(a, "non controllabile: la persona prosegue con un'altra ditta: l'ora al centro non e' sulle nostre schede.\n")) << a;
+    EXPECT_TRUE(contiene(a, "non si confrontano (la persona prosegue con un'altra ditta).\n")) << a;
+    EXPECT_TRUE(contiene(a, "tutti i giorni: SCH-4000961-1 versione 1, sale a PAP-352 (1a volta), scende a L-TRASB-PONTE (1a volta), con un'altra "
+                            "ditta (BETA)."))
+        << a;
+    const std::string r = legami_persona(m, "SP-000011");
+    EXPECT_TRUE(contiene(r, "16:55 PAP-352 (1a volta); al trasbordo la persona e' ricevuta da un'altra ditta e sale sulla scheda A alle 16:40.\n")) << r;
+    EXPECT_TRUE(contiene(r, "non controllabile: la persona arriva da un'altra ditta: l'ora al centro non e' sulle nostre schede.\n")) << r;
+    EXPECT_TRUE(contiene(r, "con un'altra ditta (azienda non scritta).")) << r;
+    const JsonDati j = JsonDati::parse(legami_persona(m, "SP-000010", true));
+    const JsonDati& p = j.at("schede").at(0).at("periodi").at(0);
+    EXPECT_EQ(p.at("stato"), "altra_ditta");
+    EXPECT_EQ(p.at("catena"), JsonDati::parse(R"({"ora_a": "08:21", "scheda_b": null, "altra_ditta": {"azienda": "BETA", "verso": "consegnata"},
+        "attesa": null, "avviso": null})"));
+    EXPECT_EQ(p.at("finestra").at("perche"), "altra_ditta");
+    EXPECT_EQ(p.at("ora").at("perche"), "altra_ditta");
+    EXPECT_EQ(j.at("schede").at(0).at("storia").at(0).at("regole").at(0).at("altra_ditta"), JsonDati::parse(R"({"azienda": "BETA"})"));
+    const JsonDati jr = JsonDati::parse(legami_persona(m, "SP-000011", true));
+    EXPECT_EQ(jr.at("schede").at(0).at("periodi").at(0).at("catena").at("altra_ditta"),
+              JsonDati::parse(R"({"azienda": null, "verso": "ricevuta"})"));
+}
+
+// Un giorno con la parte B che non vale (la 4000963 non gira il giovedi'): lo stato resta "catena" (la A vale fino al trasbordo), la B "vale":
+// falso con il controllo, la variante e il perche', senza righe, ore ne' attesa; la finestra e l'ora "non controllabile" perche' la parte B non
+// vale. Gli altri giorni la B vale (attesa 9). Sabotaggi: la parte B che non vale detta "catena" (che vale) nella finestra; il motivo perso.
+TEST(Catena, LegamiPersonaLaParteBCheNonVale) {
+    const PacchettoInMemoria m = con_la_b("SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO");
+    const std::string a = legami_persona(m, "SP-000010");
+    EXPECT_TRUE(contiene(a, "giovedi 2026-09-17: catena con la scheda B, scheda A SCH-4000961-1 versione 1, sale 08:05 PAP-352 (1a volta), scende "
+                            "08:21 L-TRASB-PONTE (1a volta); scheda B SCH-4000963-1 (sale a L-TRASB-PONTE, scende a L-CENTRO): la parte B non vale: la "
+                            "scheda B SCH-4000963-1 non gira (il calendario della versione o un'interruzione) (K-CTR-238).\n"))
+        << a;
+    EXPECT_TRUE(contiene(a, "non controllabile: la parte B della catena non vale: l'ora al centro non si sa.\n")) << a;
+    EXPECT_TRUE(contiene(a, "non si confrontano (la parte B della catena non vale).\n")) << a;
+    EXPECT_TRUE(contiene(a, ": attesa al trasbordo 9 minuti.\n")) << a;
+    const JsonDati j = JsonDati::parse(legami_persona(m, "SP-000010", true));
+    const JsonDati& gi = j.at("schede").at(0).at("periodi").at(2);
+    EXPECT_EQ(gi.at("giorno"), "giovedi");
+    EXPECT_EQ(gi.at("stato"), "catena");
+    // (Il testo del motivo ha ")" seguito da virgolette: la stringa grezza con un delimitatore.)
+    EXPECT_EQ(gi.at("catena"), JsonDati::parse(R"j({"ora_a": "08:21", "scheda_b": {"scheda_servizio": "SCH-4000963-1", "versione": null,
+        "sale": {"luogo": "L-TRASB-PONTE", "volta": 1, "riga": null, "orario": null}, "scende": {"luogo": "L-CENTRO", "volta": 1, "riga": null,
+        "orario": null}, "vale": false, "motivo": {"controllo": "K-CTR-238", "variante": 8,
+        "testo": "la scheda B SCH-4000963-1 non gira (il calendario della versione o un'interruzione)"}, "ora_trasbordo": null,
+        "ora_centro": null}, "altra_ditta": null, "attesa": null, "avviso": null})j"))
+        << gi.dump(2);
+    EXPECT_EQ(gi.at("finestra").at("perche"), "parte_b_non_vale");
+    EXPECT_EQ(gi.at("ora").at("perche"), "parte_b_non_vale");
+}
+
+// kzero orario-visto con la catena: il primo giorno valido non ha l'ora diversa perche' l'ora al centro e' sulla scheda B, o la persona
+// prosegue con (arriva da) un'altra ditta, o la parte B non vale: K-ERR-075, niente cambia. Sabotaggio: il visto accettato con la catena.
+TEST(Catena, IlVistoSullOraConLaCatena) {
+    const auto visto = [](const PacchettoInMemoria& m, const char* scheda, const char* giorno_settimana, const char* dal) {
+        Parametri p = le::par();
+        p.scheda = scheda;
+        p.giorno = giorno_settimana;
+        p.dal = day_from_text(dal);
+        return le::errore(m, "orario-visto", p, {"motivo: la famiglia lo sa (inventato)"});
+    };
+    const PacchettoInMemoria m = il_caso_del_supervisore();
+    EXPECT_EQ(visto(m, "SP-000010", "lunedi", "2026-09-14"),
+              "K-ERR-075: Il primo giorno valido da --dal, il 2026-09-14, non ha l'ora diversa: la catena: l'ora al centro e' sulla scheda B, non si "
+              "confronta. Da li' in poi nessun lunedi della scheda ha l'ora diversa. Niente e' cambiato.");
+    const PacchettoInMemoria a =
+        lega(lega(base(), "SP-000010", "2026-09-14", {ca::kA + " / altra ditta: BETA"}), "SP-000011", "2026-09-14", {ca::kAR + " / altra ditta"});
+    EXPECT_TRUE(contiene(visto(a, "SP-000010", "lunedi", "2026-09-14"),
+                         "non ha l'ora diversa: la persona prosegue con un'altra ditta: l'ora al centro non e' sulle nostre schede."));
+    EXPECT_TRUE(contiene(visto(a, "SP-000011", "lunedi", "2026-09-14"),
+                         "non ha l'ora diversa: la persona arriva da un'altra ditta: l'ora al centro non e' sulle nostre schede."));
+    const PacchettoInMemoria n = con_la_b("SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO");
+    EXPECT_TRUE(contiene(visto(n, "SP-000010", "giovedi", "2026-09-14"),
+                         "Il primo giorno valido da --dal, il 2026-09-17, non ha l'ora diversa: la parte B della catena non vale quel giorno: l'ora al "
+                         "centro non si sa."));
 }

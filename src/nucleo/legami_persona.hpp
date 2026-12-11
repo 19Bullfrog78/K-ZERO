@@ -313,6 +313,13 @@ enum class LinkWindowOutcome {
     Derogated,     // fuori dalla regola, coperto da una deroga valida quel giorno (dato particolare)
     OutsideRule,   // fuori dalla regola senza deroga: K-CTR-220 variante 2; dopo la fine di una deroga (derogation): variante 3
 };
+// K-038: perche' un giorno da completare con il completamento scritto non si controlla (finestre K-035 e ora diversa K-037; mai "dentro").
+enum class LinkChainReason {
+    None,           // nessun completamento: da completare
+    Chain,          // la catena con la scheda B che vale: l'ora al centro e' sulla scheda B (le finestre e l'ora sulla B: K-039)
+    OtherCompany,   // la persona prosegue (andata) o arriva (ritorno) con un'altra ditta
+    PartBNotValid,  // la parte B non vale quel giorno (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5)
+};
 struct LinkWindow {
     LinkWindowOutcome outcome = LinkWindowOutcome::None;
     std::optional<Minutes> card_time;     // l'ora della riga della scheda servizio (andata: dove la persona scende; ritorno: dove sale);
@@ -321,6 +328,9 @@ struct LinkWindow {
     bool company_time = false;            // l'orario della persona e' quello della ditta (confermato o cambiato); se no il provvisorio
     WindowUncheckable window_uncheckable = WindowUncheckable::None;   // Uncheckable: la variante di K-CTR-225
     const PersonDerogation* derogation = nullptr;   // Derogated: la deroga che copre; OutsideRule: la deroga finita prima (variante 3)
+    // K-038, ToComplete: con il completamento scritto, perche' non si controlla (la catena: l'ora al centro e' sulla scheda B; l'altra ditta;
+    // la parte B che non vale quel giorno). None: nessun completamento (da completare).
+    LinkChainReason chain = LinkChainReason::None;
 };
 // L'esito del giorno d per il legame del giorno ld della scheda persona c (ld da person_link_day dello stesso giorno). Una sola regola per
 // kzero controlla e kzero legami-persona: mai due conti diversi. Le deroghe che l'utente non puo' leggere non contano (chi giudica con le
@@ -340,6 +350,10 @@ enum class LinkTimeOutcome {
     Same,          // l'ora della scheda e' l'orario della ditta
     FixedReturn,   // non controllabile: ritorno con l'orario fisso (l'ora della riga e' quando arriva il mezzo)
     Different,     // l'ora della scheda e' diversa dall'orario della ditta: K-CTR-245
+    // K-038: non controllabili, al posto di ToComplete quando il completamento e' scritto (LinkWindow::chain).
+    Chain,          // la catena: l'ora al centro e' sulla scheda B
+    OtherCompany,   // prosegue con un'altra ditta (andata), arriva da un'altra ditta (ritorno)
+    PartBNotValid,  // la parte B non vale quel giorno
 };
 // Una sola regola per kzero controlla, kzero legami-persona e il visto sull'ora: mai due conti diversi. Legge di w soltanto l'esito (per da
 // completare, luogo diverso e ritorno con l'orario fisso), l'ora della scheda, l'orario della persona e se e' della ditta.

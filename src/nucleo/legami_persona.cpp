@@ -1012,7 +1012,12 @@ LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& 
         out.company_time = t->state != PersonTimeState::Provisional && t->company_time.has_value();
     }
     // a) Da completare: il legame finisce (andata) o comincia (ritorno) a un punto di trasbordo; l'ora al centro non e' sulla scheda A.
-    if (ld.transfer) return esito(LinkWindowOutcome::ToComplete);
+    if (ld.transfer) {
+        // K-038: con il completamento scritto, il perche' (sempre non controllabile: le finestre e l'ora sulla scheda B sono del K-039).
+        if (ld.chain == LinkChain::OtherCompany) out.chain = LinkChainReason::OtherCompany;
+        else if (ld.chain == LinkChain::PartB) out.chain = ld.valid_b ? LinkChainReason::Chain : LinkChainReason::PartBNotValid;
+        return esito(LinkWindowOutcome::ToComplete);
+    }
     const bool andata = ld.version->content.direction == Direction::Outbound;
     const Card& k = ld.card_version->card;
     const std::size_t riga = andata ? ld.alight_row : ld.board_row;
@@ -1050,7 +1055,15 @@ LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& 
 LinkTimeOutcome link_time_outcome(const LinkWindow& w) {
     // a) e b) Non controllabile: da completare (l'ora al centro non e' sulla scheda) o luogo diverso (la riga non e' al centro).
     if (w.outcome == LinkWindowOutcome::None) return LinkTimeOutcome::None;
-    if (w.outcome == LinkWindowOutcome::ToComplete) return LinkTimeOutcome::ToComplete;
+    if (w.outcome == LinkWindowOutcome::ToComplete) {
+        switch (w.chain) {
+            case LinkChainReason::Chain: return LinkTimeOutcome::Chain;
+            case LinkChainReason::OtherCompany: return LinkTimeOutcome::OtherCompany;
+            case LinkChainReason::PartBNotValid: return LinkTimeOutcome::PartBNotValid;
+            case LinkChainReason::None: break;
+        }
+        return LinkTimeOutcome::ToComplete;
+    }
     if (w.outcome == LinkWindowOutcome::OtherPlace) return LinkTimeOutcome::OtherPlace;
     // c) L'orario della persona quel giorno non e' della ditta: nessun confronto (D3 dell'arbitro: prima di "uguale").
     if (!w.company_time || !w.person_time || !w.card_time) return LinkTimeOutcome::Provisional;

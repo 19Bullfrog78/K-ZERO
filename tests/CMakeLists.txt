@@ -3314,7 +3314,7 @@ kzero_k035(finestre_scheda_esiti legato USCITA 0 FORMATO testo
            NON_CONTIENE "Errore" ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-14)
 kzero_k035(finestre_scheda_legami_json derogato USCITA 0 FORMATO json SCHEMA legami_persona
-           CONTIENE "\"schema_versione\": 3" "\"deroga\": \"copre\"" "\"deroga\": \"scaduta\"" "\"deroga\": \"nessuna\"" "\"esito\": \"fuori_orario_centro\""
+           CONTIENE "\"schema_versione\": 4" "\"deroga\": \"copre\"" "\"deroga\": \"scaduta\"" "\"deroga\": \"nessuna\"" "\"esito\": \"fuori_orario_centro\""
                     "\"esito\": \"uguale\"" "\"esito\": \"dentro\"" "\"perche\": \"ritorno_orario_fisso\"" "\"di\": \"ditta\""
            NON_CONTIENE ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --formato json --includi-dati-particolari)
@@ -3433,7 +3433,7 @@ kzero_k037(visto_ora_legami_riservato visto USCITA 0 FORMATO testo
            NON_CONTIENE "Errore" ${K037_MOTIVI} ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000007 --includi-dati-personali)
 kzero_k037(visto_ora_legami_json visto USCITA 0 FORMATO json SCHEMA legami_persona
-           CONTIENE "\"schema_versione\": 3" "\"visto_dal\": \"2026-09-14\"" "\"motivo_riservato\": true" "\"controllo\": \"K-CTR-245\""
+           CONTIENE "\"schema_versione\": 4" "\"visto_dal\": \"2026-09-14\"" "\"motivo_riservato\": true" "\"controllo\": \"K-CTR-245\""
            NON_CONTIENE ${K037_MOTIVI} ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --formato json)
 # kzero controlla con il motivo che manca (un file scritto a mano): K-CTR-214 variante 17 solo con i dati particolari; senza, contato
@@ -3517,6 +3517,41 @@ kzero_k038(catena_conferma da_completare USCITA 0 FORMATO testo
                     "Vale 69 giorni (il primo il 2026-09-14), di cui 69 da completare (trasbordo) (com'era: la regola della voce in vigore negli altri giorni, non completata)."
            NON_CONTIENE "Errore" ${K038_NOMI}
            ARGOMENTI conferma-legami @PACCHETTO@ --dal 2026-09-14 ${K038_RIF})
+# kzero legami-persona (versione 4) sulla copia "catena": la scheda A con la sua ora al trasbordo, la scheda B con le ore e l'attesa (4 minuti;
+# il mercoledi' la B passa 6 minuti prima: K-CTR-246), l'altra ditta al ritorno (ricevuta), il trasbordo a voce con la catena (K-CTR-247); la
+# finestra e l'ora "non controllabile" con il perche' della catena. Sabotaggi (tests/test_catena.cpp e qui): lo stato "catena" detto "da
+# completare"; l'attesa negativa detta come attesa; il perche' della finestra detto "da completare".
+kzero_k038(catena_legami_persona catena USCITA 0 FORMATO testo
+           CONTIENE "lunedi 2026-09-14: catena con la scheda B, scheda A SCH-4000961-1 versione 1, sale 08:05 PAP-352 (1a volta), scende 08:21 L-TRASB-PONTE (1a volta); scheda B SCH-4000962-1 versione 1, sale 08:25 L-TRASB-PONTE (1a volta), scende 08:50 L-CENTRO (1a volta); al trasbordo la scheda A arriva alle 08:21 e la scheda B parte alle 08:25, al centro la scheda B arriva alle 08:50: attesa al trasbordo 4 minuti."
+                    "la scheda B passa dal trasbordo 6 minuti prima della scheda A (avviso K-CTR-246)."
+                    "lunedi 2026-09-14: catena con un'altra ditta, scheda A SCH-4000967-1 versione 1, sale 16:40 L-TRASB-PONTE (1a volta), scende 16:55 PAP-352 (1a volta); al trasbordo la persona e' ricevuta da un'altra ditta (BETA) e sale sulla scheda A alle 16:40."
+                    "scende 07:45 L-TRASB-CROCE (1a volta), trasbordo autorizzato a voce (avviso K-CTR-247); scheda B SCH-4000971-1 versione 1"
+                    "non controllabile: la catena: l'ora al centro e' sulla scheda B."
+                    "non controllabile: la persona arriva da un'altra ditta: l'ora al centro non e' sulle nostre schede."
+           NON_CONTIENE "Errore" "K-CTR-241" ${K038_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20)
+kzero_k038(catena_legami_persona_json catena USCITA 0 FORMATO json SCHEMA legami_persona
+           CONTIENE "\"schema_versione\": 4" "\"stato\": \"catena\"" "\"stato\": \"altra_ditta\"" "\"attesa\": 4" "\"attesa\": -6"
+                    "\"controllo\": \"K-CTR-246\"" "\"verso\": \"ricevuta\"" "\"perche\": \"catena\"" "\"perche\": \"altra_ditta\""
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20 --formato json)
+# kzero controlla sulla copia "catena": K-CTR-246 (la B prima della A, raggruppato come il K-037) e K-CTR-247 (il trasbordo a voce con la
+# catena, come K-CTR-241); nessun K-CTR-241 (le tre catene sono scritte). Sabotaggi: 241 con la catena completa; la voce persa.
+kzero_k038(catena_controlla catena USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-246 (schede_persona.json, /legami/0/storia/1/regole/1): Scheda persona SP-000010: 34 viaggi all'andata con la scheda B SCH-4000964-1 che parte dal trasbordo prima che arrivi la scheda A SCH-4000961-1 (il primo il 2026-09-16; giorni: mercoledi)"
+                    "Avviso K-CTR-247 (schede_persona.json, /legami/2/storia/1/regole/0): Scheda persona SP-000012 (persona PT-000008): all'andata il legame sulla scheda SCH-4000970-1 finisce al punto di trasbordo L-TRASB-CROCE e la catena e' scritta, ma il trasbordo e' autorizzato solo a voce: manca il documento, in 105 giorni"
+           NON_CONTIENE "K-CTR-241" ${K038_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+# kzero orario-visto con la catena (K-ERR-075): l'ora al centro e' sulla scheda B; al ritorno la persona arriva da un'altra ditta. Niente
+# cambia. Sabotaggio: il visto accettato con la catena.
+kzero_k038(catena_visto_rifiuto catena USCITA 2 FORMATO testo ERRORE K-ERR-075
+           RIGHE "motivo: la famiglia lo sa (inventato)"
+           CONTIENE "non ha l'ora diversa: la catena: l'ora al centro e' sulla scheda B, non si confronta." "Niente e' cambiato."
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000010 --giorno lunedi --dal 2026-09-14 ${K038_RIF} --scrivi @PACCHETTO@)
+kzero_k038(catena_visto_rifiuto_altra_ditta catena USCITA 2 FORMATO testo ERRORE K-ERR-075
+           RIGHE "motivo: la famiglia lo sa (inventato)"
+           CONTIENE "non ha l'ora diversa: la persona arriva da un'altra ditta: l'ora al centro non e' sulle nostre schede."
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000011 --giorno lunedi --dal 2026-09-14 ${K038_RIF} --scrivi @PACCHETTO@)
 
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo

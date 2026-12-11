@@ -1484,10 +1484,12 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "I legami delle schede persona: la storia (anche le voci sostituite e tolte) e, per giorno della settimana e periodo, nei giorni in "
                      "cui la persona viaggia con la nostra ditta, la scheda servizio e i due passaggi con le loro ore, o perche' il legame non vale, o "
                      "che manca; dal K-035 la finestra del centro sull'ora della scheda (uguale all'orario della persona, dentro, fuori dall'orario "
-                     "del centro, fuori dalla regola o non controllabile e perche'). Solo codici. Se una deroga copre l'ora fuori dalla regola, o e' "
-                     "scaduta, solo con i dati particolari (--includi-dati-particolari, entro i permessi): senza, la stessa uscita con o senza deroga. "
-                     "Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 3}, esegui_legami_persona});
+                     "del centro, fuori dalla regola o non controllabile e perche'); dal K-037 l'ora della scheda contro l'orario della ditta e i "
+                     "visti sull'ora; dal K-038 la catena: la scheda A con la sua ora al trasbordo, poi la scheda B con le ore al trasbordo e al "
+                     "centro e l'attesa in minuti (negativa: la scheda B passa prima della A), o la persona consegnata a (ricevuta da) un'altra ditta, "
+                     "o perche' la parte B non vale. Solo codici. Se una deroga copre l'ora fuori dalla regola, o e' scaduta, solo con i dati "
+                     "particolari (--includi-dati-particolari, entro i permessi): senza, la stessa uscita con o senza deroga. Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 4}, esegui_legami_persona});
     }
     {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
@@ -1625,7 +1627,9 @@ const std::vector<Schema>& schemi_ritirati() {
         {"scheda_persona", 3},                                  // K-034, punto 0: il luogo privato del punto tolto
         {"posti_liberi", 2},  {"confronto_schede", 2},          // K-034: le persone legate
         {"legami_persona", 1},                                  // K-035: la finestra sull'ora della scheda
-        {"scheda_persona", 4}, {"legami_persona", 2}};          // K-037: l'ora diversa e il visto sull'ora
+        {"scheda_persona", 4}, {"legami_persona", 2},           // K-037: l'ora diversa e il visto sull'ora
+        {"scheda_persona", 5}, {"proposte_legami", 1},          // K-038: la catena A -> B
+        {"legami_persona", 3}};
     return s;
 }
 

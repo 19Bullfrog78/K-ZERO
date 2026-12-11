@@ -1786,6 +1786,9 @@
                             "provvisorio",
                             "diversa",
                             "da_completare",
+                            "catena",
+                            "altra_ditta",
+                            "parte_b_non_vale",
                             "luogo_diverso",
                             "ritorno_orario_fisso"
                           ]
@@ -1846,6 +1849,9 @@
                             "provvisorio",
                             "diversa",
                             "da_completare",
+                            "catena",
+                            "altra_ditta",
+                            "parte_b_non_vale",
                             "luogo_diverso",
                             "ritorno_orario_fisso"
                           ]
