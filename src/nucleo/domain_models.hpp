@@ -2333,6 +2333,23 @@ struct PersonWhoChoice {
     Code user;
     Source src;
 };
+// K-037: il visto sull'ora. Una persona ha guardato la differenza tra l'ora della scheda servizio del legame e l'orario della ditta, per un
+// giorno della settimana dal giorno from, e va bene cosi': spegne soltanto K-CTR-245, finche' i valori restano gli stessi (finisce al primo
+// cambio: legami_persona.hpp). Chiave: giorno e dal. Tutto comune tranne il motivo (particolare).
+struct PersonTimeSeen {
+    Weekday day = Weekday::Monday;
+    Day from = 0;
+    std::string card_id;                 // la scheda servizio come la scrive il legame (l'ID del committente o il codice di una scheda della ditta)
+    Code place;                          // il passaggio da cui viene l'ora (all'andata dove la persona scende, al ritorno dove sale): il luogo
+    int occurrence = 1;                  // ... e la volta (da 1; 0 solo in un file scritto a mano: K-CTR-214 variante 16)
+    Minutes card_time = 0;               // l'ora della scheda
+    Minutes company_time = 0;            // l'orario della ditta
+    std::optional<std::string> reason;   // il motivo (particolare): manca a chi non puo' leggerlo
+    bool reason_known = true;            // falso: l'utente non puo' leggere il motivo (non si sa se c'e'); vero: manca davvero se non c'e'
+    ManualMark mark;
+    Code user;
+    Source src;
+};
 struct PersonCard {
     Code code;                    // SP-000001
     Ref client, contract, profile;   // profile vuoto: scheda scritta a mano
@@ -2342,6 +2359,7 @@ struct PersonCard {
     std::vector<PersonCardVersion> versions;
     std::vector<PersonTimeChoice> times;    // in ordine
     std::vector<PersonWhoChoice> who;       // in ordine
+    std::vector<PersonTimeSeen> times_seen;   // K-037: i visti sull'ora, in ordine
     Source src;
 };
 // La persona: solo il nome (personale; tra i legati: la scheda stessa dice la disabilita', D3).

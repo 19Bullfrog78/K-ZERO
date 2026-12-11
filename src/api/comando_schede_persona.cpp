@@ -312,7 +312,7 @@ JsonDati contenuto_json(const kzero::PersonCardContent& k) {
 }
 
 JsonDati documento_persone(const Stato& st) {
-    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 4}, {"persone_ultimo_numero", st.persone_ultimo},
+    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 5}, {"persone_ultimo_numero", st.persone_ultimo},
                   {"schede_ultimo_numero", st.schede_ultimo}};
     if (st.punti_ultimo > 0) d["punti_ultimo_numero"] = st.punti_ultimo;
     std::vector<const kzero::TransportedPerson*> persone;
@@ -385,6 +385,19 @@ JsonDati documento_persone(const Stato& st) {
                 o.push_back(y);
             }
             x["chi_fa"] = o;
+        }
+        if (!c->times_seen.empty()) {   // K-037 (versione 5): i visti sull'ora; il motivo particolare
+            JsonDati o = JsonDati::array();
+            for (const kzero::PersonTimeSeen& s : c->times_seen) {
+                if (!s.reason_known) throw std::logic_error("visto sull'ora con il motivo non noto da scrivere");   // chi scrive ha i permessi
+                JsonDati y = {{"giorno", kzero::person_weekday_name(s.day)}, {"dal", kzero::text_from_day(s.from)}, {"scheda_servizio", s.card_id},
+                              {"luogo", s.place}, {"volta", s.occurrence}, {"ora_scheda", kzero::text_from_minutes(s.card_time)},
+                              {"orario_ditta", kzero::text_from_minutes(s.company_time)}};
+                if (s.reason) y["motivo"] = *s.reason;
+                y.update(segno_json(s.mark, s.user));
+                o.push_back(y);
+            }
+            x["visti_ora"] = o;
         }
         sj.push_back(x);
     }
@@ -1186,7 +1199,9 @@ enum class Azione {
     // K-033
     Casa, Indirizzo, IndirizzoVisto, IndirizzoVistoTolto, Punto, PuntoCompletato, PuntoTolto, PuntoAccorciato, ConsegnaAccorciata,
     // K-034
-    Legame, LegameTolto, LegameAccorciato, LegamiConfermati
+    Legame, LegameTolto, LegameAccorciato, LegamiConfermati,
+    // K-037
+    OrarioVisto, OrarioVistoTolto
 };
 const char* nome_azione(Azione a) {
     switch (a) {
@@ -1219,6 +1234,8 @@ const char* nome_azione(Azione a) {
         case Azione::LegameTolto: return "legame_tolto";
         case Azione::LegameAccorciato: return "legame_accorciato";
         case Azione::LegamiConfermati: return "legami_confermati";
+        case Azione::OrarioVisto: return "orario_visto";
+        case Azione::OrarioVistoTolto: return "orario_visto_tolto";
     }
     return "?";
 }
@@ -1260,6 +1277,13 @@ struct LegameScritto {
     std::vector<kzero::Day> sostituite;   // i dal delle voci sostituite
 };
 
+// K-037: il visto sull'ora scritto o tolto. Tutto comune tranne il motivo (dentro seen, particolare).
+struct VistoOra {
+    kzero::PersonTimeSeen seen;
+    std::optional<kzero::Day> primo;   // scritto: il primo giorno valido, da cui vengono le ore
+    bool fuori_orario_centro = false;   // scritto: l'ora della scheda e' fuori dall'orario del centro quel giorno (K-CTR-219 resta)
+};
+
 struct Uscita {
     Azione azione = Azione::Nuova;
     kzero::Code scheda, persona, altra;
@@ -1298,6 +1322,7 @@ struct Uscita {
     std::optional<kzero::Day> legame_al_prima;   // accorciata: l'ultimo giorno di prima (nessuno: senza fine)
     std::optional<kzero::Day> legame_dopo;       // accorciata: il dal della voce dopo che conta, se c'e'
     int legami_via = 0;                          // scheda tolta del tutto: le voci dei suoi legami (cambio 11 dell'arbitro)
+    std::optional<VistoOra> visto_ora;           // K-037
     std::set<kzero::Code> toccati;       // per gli avvisi
 };
 
@@ -1754,6 +1779,82 @@ kzero::PersonLinkRule regola_a_mano(const kzero::Package& p, const kzero::Index&
                                                            "salita (" + r.board.place + ") non viene prima di quello di discesa (" + r.alight.place +
                                                            "): il verso della scheda non conta, conta l'ordine dei passaggi. Niente e' cambiato.");
     return r;
+}
+
+// K-037: perche' un giorno non ha l'ora diversa (kzero orario-visto), e come finisce un visto.
+std::string esito_ora_testo(kzero::LinkTimeOutcome o, const kzero::LinkWindow& w) {
+    switch (o) {
+        case kzero::LinkTimeOutcome::ToComplete: return "il legame e' da completare (trasbordo): l'ora al centro non e' sulla scheda";
+        case kzero::LinkTimeOutcome::OtherPlace:
+            return "la riga della scheda non e' nel luogo che conta della scheda persona (o quel luogo non e' riconosciuto)";
+        case kzero::LinkTimeOutcome::Provisional:
+            return "l'orario della persona e' quello provvisorio del committente: l'ora si confronta solo con l'orario della ditta (kzero orario-persona)";
+        case kzero::LinkTimeOutcome::Same:
+            return "l'ora della scheda (" + ora_testo(*w.card_time) + ") e' uguale all'orario della ditta";
+        case kzero::LinkTimeOutcome::FixedReturn: return "ritorno con l'orario fisso: l'ora della riga e' quando arriva il mezzo, non si confronta";
+        case kzero::LinkTimeOutcome::Different:
+            return "l'ora della scheda (" + ora_testo(*w.card_time) + ") e l'orario della ditta (" + ora_testo(*w.person_time) + ") sono altri";
+        case kzero::LinkTimeOutcome::None: break;
+    }
+    return "il legame non vale";
+}
+const char* codice_esito_ora(kzero::LinkTimeOutcome o) {
+    switch (o) {
+        case kzero::LinkTimeOutcome::ToComplete: return "da_completare";
+        case kzero::LinkTimeOutcome::OtherPlace: return "luogo_diverso";
+        case kzero::LinkTimeOutcome::Provisional: return "provvisorio";
+        case kzero::LinkTimeOutcome::Same: return "uguale";
+        case kzero::LinkTimeOutcome::FixedReturn: return "ritorno_orario_fisso";
+        case kzero::LinkTimeOutcome::Different: return "diversa";
+        case kzero::LinkTimeOutcome::None: break;
+    }
+    return "nessuno";
+}
+// Lo stato di un visto nel pacchetto (kzero::TimeSeenState) nella forma che l'utente vede: comune (date e codici).
+struct StatoVisto {
+    kzero::Day dal = 0;
+    std::string stato;   // vale, finito, chiuso, scheda_servizio_tolta
+    std::optional<kzero::Day> fine;   // finito: il primo giorno senza gli stessi valori; chiuso: il dal del visto dopo
+    kzero::LinkTimeOutcome perche = kzero::LinkTimeOutcome::None;   // finito: l'esito di quel giorno
+};
+StatoVisto stato_visto(const kzero::TimeSeenState& x) {
+    StatoVisto s;
+    s.dal = x.seen->from;
+    if (x.end == kzero::TimeSeenEnd::CardGone) {
+        s.stato = "scheda_servizio_tolta";
+    } else if (x.end_day) {
+        s.stato = "finito";
+        s.fine = x.end_day;
+        s.perche = x.end_outcome;
+    } else if (x.closed_from) {
+        s.stato = "chiuso";
+        s.fine = x.closed_from;
+    } else {
+        s.stato = "vale";
+    }
+    return s;
+}
+std::string stato_visto_testo(const StatoVisto& s) {
+    if (s.stato == "scheda_servizio_tolta") return "finito: la scheda servizio non e' piu' nel registro";
+    if (s.stato == "chiuso") return "chiuso dal visto del " + kzero::text_from_day(*s.fine);
+    if (s.stato == "vale") return "vale, finche' niente cambia, fino all'ultimo giorno della scheda persona";
+    std::string perche;
+    switch (s.perche) {
+        case kzero::LinkTimeOutcome::Same: perche = "l'ora della scheda e' uguale all'orario della ditta"; break;
+        case kzero::LinkTimeOutcome::Provisional: perche = "l'orario della persona e' provvisorio"; break;
+        case kzero::LinkTimeOutcome::Different: perche = "l'ora e' diversa con altri valori: scheda servizio, passaggio o ore"; break;
+        case kzero::LinkTimeOutcome::ToComplete: perche = "il legame e' da completare: l'ora non si confronta"; break;
+        case kzero::LinkTimeOutcome::OtherPlace: perche = "la riga non e' nel luogo che conta: l'ora non si confronta"; break;
+        case kzero::LinkTimeOutcome::FixedReturn: perche = "ritorno con l'orario fisso: l'ora non si confronta"; break;
+        case kzero::LinkTimeOutcome::None: break;
+    }
+    return "finito il " + kzero::text_from_day(*s.fine) + " (primo cambio: " + perche + "; non torna piu', anche se i valori tornano)";
+}
+Json stato_visto_json(const StatoVisto& s) {
+    return {{"dal", kzero::text_from_day(s.dal)},
+            {"stato", s.stato},
+            {"fine", s.fine ? Json(kzero::text_from_day(*s.fine)) : Json(nullptr)},
+            {"fine_perche", s.stato == "finito" ? Json(codice_esito_ora(s.perche)) : Json(nullptr)}};
 }
 
 Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, const std::vector<std::string>& righe, const std::string& cartella) {
@@ -2260,6 +2361,74 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             });
             u.deroga = g;
             c.nota = "deroga: scheda persona " + s.code;
+            break;
+        }
+        // --- K-037: il visto sull'ora ---------------------------------------------------------------------------------------------------
+        case Azione::OrarioVisto:
+        case Azione::OrarioVistoTolto: {
+            kzero::PersonCard& s = *scheda_in(st, par.scheda);
+            const kzero::Weekday giorno = *kzero::person_weekday_from(par.giorno);
+            const kzero::Day dal = *par.dal;
+            u.scheda = s.code;
+            u.persona = s.person;
+            u.toccati = {s.code, s.person};
+            const auto stesso = [&](const kzero::PersonTimeSeen& x) { return x.day == giorno && x.from == dal; };
+            const std::string quale = "il " + giorno_testo(giorno) + " dal " + kzero::text_from_day(dal);
+            if (azione == Azione::OrarioVistoTolto) {
+                const auto it = std::find_if(s.times_seen.begin(), s.times_seen.end(), stesso);
+                if (it == s.times_seen.end())
+                    throw ErroreKZero(Errore::VistoOraNonAmmesso, "La scheda " + s.code + " non ha un visto sull'ora " + quale + ". Niente e' cambiato.");
+                u.visto_ora = VistoOra{*it, std::nullopt, false};
+                // Il visto se ne va con il suo motivo: il file si riscrive senza, e la cassaforte con lui (DECISIONI.md, K-037).
+                s.times_seen.erase(it);
+                c.nota = "visto sull'ora tolto: scheda persona " + s.code;
+                break;
+            }
+            const kzero::PersonLines l = righe_lette(righe, kzero::PersonLinesMode::TimeSeen);
+            if (!l.motive || l.motive->empty())
+                throw ErroreKZero(Errore::VistoOraNonAmmesso, "Manca il motivo (riga \"motivo: ...\"): un visto sull'ora si scrive sempre con il perche'. "
+                                                              "Niente e' cambiato.");
+            if (std::any_of(s.times_seen.begin(), s.times_seen.end(), stesso))
+                throw ErroreKZero(Errore::VistoOraNonAmmesso, "La scheda " + s.code + " ha gia' un visto sull'ora " + quale + ": per cambiarlo, prima si "
+                                                              "toglie (--togli). Niente e' cambiato.");
+            // Le ore vengono dal primo giorno valido da --dal (dal pacchetto com'e': il visto non cambia ne' i legami ne' gli orari).
+            const kzero::PersonCard* k = nullptr;
+            for (const kzero::PersonCard& x : p.person_cards)
+                if (x.code == s.code) k = &x;
+            const kzero::PointsCalendar cal(p, idx);
+            const std::optional<kzero::LinkTimeDay> g = kzero::first_link_time_day(p, idx, cal, *k, giorno, dal);
+            if (!g)
+                throw ErroreKZero(Errore::VistoOraNonAmmesso, "Dal " + kzero::text_from_day(dal) + " nessun " + giorno_testo(giorno) + " della scheda " +
+                                                              s.code + " ha il legame che vale (la persona viaggia con la nostra ditta, o da "
+                                                              "decidere, e il legame conta): non c'e' un'ora da vedere. Niente e' cambiato.");
+            if (g->outcome != kzero::LinkTimeOutcome::Different) {
+                const std::optional<kzero::LinkTimeDay> dopo = kzero::first_different_day(p, idx, cal, *k, giorno, g->day + 1);
+                throw ErroreKZero(Errore::VistoOraNonAmmesso,
+                                  "Il primo giorno valido da --dal, il " + kzero::text_from_day(g->day) + ", non ha l'ora diversa: " +
+                                      esito_ora_testo(g->outcome, g->lw) + ". " +
+                                      (dopo ? "Il primo " + giorno_testo(giorno) + " con l'ora diversa e' il " + kzero::text_from_day(dopo->day) +
+                                                  ": si scrive --dal " + kzero::text_from_day(dopo->day) + "."
+                                            : "Da li' in poi nessun " + giorno_testo(giorno) + " della scheda ha l'ora diversa.") +
+                                      " Niente e' cambiato.");
+            }
+            const kzero::LinkPassage& x = kzero::link_time_passage(*g->ld.rule, g->ld.version->content.direction);
+            kzero::PersonTimeSeen v;
+            v.day = giorno;
+            v.from = dal;
+            v.card_id = g->ld.rule->card_id;
+            v.place = x.place;
+            v.occurrence = x.occurrence;
+            v.card_time = *g->lw.card_time;
+            v.company_time = *g->lw.person_time;
+            v.reason = *l.motive;
+            v.mark = segno;
+            v.user = par.utente;
+            s.times_seen.push_back(v);
+            std::stable_sort(s.times_seen.begin(), s.times_seen.end(), [](const kzero::PersonTimeSeen& a, const kzero::PersonTimeSeen& b) {
+                return std::make_pair(static_cast<int>(a.day), a.from) < std::make_pair(static_cast<int>(b.day), b.from);
+            });
+            u.visto_ora = VistoOra{v, g->day, g->lw.outcome == kzero::LinkWindowOutcome::OutsideHard};
+            c.nota = "visto sull'ora: scheda persona " + s.code;
             break;
         }
         // --- K-033: la casa ---------------------------------------------------------------------------------------------------------
@@ -2916,6 +3085,25 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
     std::optional<kzero::PointUse> uso;
     if (u.punto) uso = kzero::person_point_use(p, idx, *u.punto);
     const bool accorciato_visto = u.al_prima && (u.azione == Azione::PuntoAccorciato || v.particolari);
+    // K-037: lo stato del visto scritto e di quello di prima dello stesso giorno della settimana (che il nuovo chiude, o che con --togli
+    // torna, se non era gia' finito), nel pacchetto nuovo. Il motivo solo con i dati particolari.
+    std::optional<StatoVisto> visto_stato, visto_prima;
+    if (u.visto_ora) {
+        const kzero::PointsCalendar cal(p, idx);
+        const kzero::PersonTimeSeen& w = u.visto_ora->seen;
+        for (const kzero::PersonCard& k : p.person_cards) {
+            if (k.code != u.scheda) continue;
+            for (const kzero::TimeSeenState& x : kzero::time_seen_states(p, idx, cal, k)) {
+                if (x.seen->day != w.day) continue;
+                if (x.seen->from == w.from) {
+                    if (u.azione == Azione::OrarioVisto) visto_stato = stato_visto(x);
+                } else if (x.seen->from < w.from && (!visto_prima || x.seen->from > visto_prima->dal)) {
+                    visto_prima = stato_visto(x);
+                }
+            }
+        }
+    }
+    const kzero::ServiceCard* scheda_del_visto = u.visto_ora ? kzero::card_by_id(p, u.visto_ora->seen.card_id) : nullptr;
     if (par.formato == Formato::Json) {
         Json j = documento(comando.schema);
         j["comando"] = comando.nome;
@@ -3081,6 +3269,25 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
             j["legame"] = nullptr;
         }
         j["legami_tolti"] = u.legami_via;
+        if (u.visto_ora) {   // K-037: tutto comune tranne il motivo; "motivo riservato" sempre nella stessa forma senza i dati particolari
+            const kzero::PersonTimeSeen& w = u.visto_ora->seen;
+            j["visto_ora"] = {{"giorno", giorno_testo(w.day)},
+                              {"dal", kzero::text_from_day(w.from)},
+                              {"scheda_servizio", scheda_del_visto ? scheda_del_visto->code : w.card_id},
+                              {"id", w.card_id},
+                              {"luogo", w.place},
+                              {"volta", w.occurrence},
+                              {"ora_scheda", ora_testo(w.card_time)},
+                              {"orario_ditta", ora_testo(w.company_time)},
+                              {"primo_giorno", u.visto_ora->primo ? Json(kzero::text_from_day(*u.visto_ora->primo)) : Json(nullptr)},
+                              {"fuori_orario_centro", u.azione == Azione::OrarioVisto ? Json(u.visto_ora->fuori_orario_centro) : Json(nullptr)},
+                              {"motivo", v.particolari && w.reason ? Json(*w.reason) : Json(nullptr)},
+                              {"motivo_riservato", !v.particolari},
+                              {"stato", visto_stato ? stato_visto_json(*visto_stato) : Json(nullptr)},
+                              {"prima", visto_prima ? stato_visto_json(*visto_prima) : Json(nullptr)}};
+        } else {
+            j["visto_ora"] = nullptr;
+        }
         j["problemi"] = problemi_json(problemi, false);
         j["problemi_riservati"] = problemi.riservati;
         j["avvisi"] = avvisi_json(avvisi);
@@ -3303,6 +3510,30 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                 t += "  I giorni prima del " + kzero::text_from_day(w.dal) + " non cambiano.\n";
             }
             break;
+        case Azione::OrarioVisto:
+        case Azione::OrarioVistoTolto: {
+            const kzero::PersonTimeSeen& w = u.visto_ora->seen;
+            const std::string giorno = giorno_testo(w.day);
+            t += std::string(u.azione == Azione::OrarioVisto ? "Visto sull'ora scritto" : "Visto sull'ora tolto") + " per la scheda persona " + u.scheda +
+                 ", " + giorno + " dal " + kzero::text_from_day(w.from) + ": scheda servizio " + (scheda_del_visto ? scheda_del_visto->code : w.card_id) +
+                 ", passaggio " + w.place + " (" + std::to_string(w.occurrence) + "a volta), la scheda dice " + ora_testo(w.card_time) +
+                 ", l'orario della ditta e' " + ora_testo(w.company_time) +
+                 (u.visto_ora->primo ? " (dal primo giorno valido, il " + kzero::text_from_day(*u.visto_ora->primo) + ")" : std::string()) + ".\n";
+            t += v.particolari ? (w.reason ? "  Motivo: \"" + *w.reason + "\".\n" : std::string("  Motivo: non scritto.\n"))
+                               : std::string("  Il motivo e' un dato particolare: --includi-dati-particolari.\n");
+            if (u.azione == Azione::OrarioVisto) {
+                t += "  Spegne soltanto l'avviso K-CTR-245 e finisce al primo cambio (scheda servizio, passaggio, ora della scheda o orario della ditta): " +
+                     (visto_stato ? stato_visto_testo(*visto_stato) : std::string("non vale")) + ".\n";
+                if (u.visto_ora->fuori_orario_centro)
+                    t += "  L'ora della scheda e' fuori dall'orario del centro: l'avviso K-CTR-219 resta (il visto non lo spegne).\n";
+            } else {
+                t += "  Se ne va anche il motivo, anche dalla cassaforte. Dal " + kzero::text_from_day(w.from) + " l'avviso K-CTR-245 torna dove l'ora e' "
+                     "diversa" + (visto_prima && visto_prima->stato == "vale" ? std::string(", tranne dove vale il visto di prima") : std::string()) + ".\n";
+            }
+            if (visto_prima)
+                t += "  Il visto di prima del " + giorno + ", dal " + kzero::text_from_day(visto_prima->dal) + ": " + stato_visto_testo(*visto_prima) + ".\n";
+            break;
+        }
         case Azione::LegameTolto:
             t += "Legame della scheda persona " + u.scheda + ": tolta la voce del " + kzero::text_from_day(*u.legame_dal) +
                  " (resta scritta, segnata \"tolta\", e non conta piu'; non si ripristina: si scrive una voce nuova).\n";
@@ -3381,6 +3612,7 @@ const char* aiuto_di(Azione a) {
         case Azione::Deroga:
             return "Scrivi \"giorni: lunedi, mercoledi\" (o \"tutti\"), \"dalle: 09:30\", \"alle: 09:45\", \"motivo: ...\", \"autorizzata da: ...\"; una "
                    "riga vuota per finire.\n";
+        case Azione::OrarioVisto: return "Scrivi \"motivo: ...\" (perche' l'ora della scheda va bene cosi'); una riga vuota per finire.\n";
         default: return nullptr;
     }
 }
@@ -3436,6 +3668,7 @@ Azione azione_di(const DefinizioneComando& c, const Parametri& p) {
     if (c.nome == "deroga-persona") return p.togli ? Azione::DerogaTolta : Azione::Deroga;
     if (c.nome == "lega-persona") return p.togli ? Azione::LegameTolto : p.fino_al ? Azione::LegameAccorciato : Azione::Legame;
     if (c.nome == "conferma-legami") return Azione::LegamiConfermati;
+    if (c.nome == "orario-visto") return p.togli ? Azione::OrarioVistoTolto : Azione::OrarioVisto;
     throw std::logic_error("comando delle schede persona sconosciuto");
 }
 
@@ -4418,8 +4651,73 @@ std::string finestra_legame_testo(const FinestraVista& f) {
     return t + non_controllabile_testo(f.finestra) + avviso();
 }
 
+// K-037: l'esito "ora" di un giorno (kzero::link_time_outcome) e il visto che spegne K-CTR-245. Solo dati comuni: i periodi non si spezzano
+// mai sul motivo del visto ne' sulle deroghe (P9 dell'arbitro).
+struct OraVista {
+    std::string esito;    // diversa, uguale, provvisorio, non_controllabile; vuoto: il legame non vale
+    std::string perche;   // non_controllabile: da_completare, luogo_diverso, ritorno_orario_fisso
+    std::optional<kzero::Minutes> ora_scheda, orario_ditta;
+    std::optional<kzero::Day> visto;   // diversa: il dal del visto che vale quel giorno (l'avviso tace)
+    bool andata = true;
+    bool operator==(const OraVista& o) const {
+        return esito == o.esito && perche == o.perche && ora_scheda == o.ora_scheda && orario_ditta == o.orario_ditta && visto == o.visto &&
+               andata == o.andata;
+    }
+};
+
+OraVista ora_vista(const kzero::LinkDay& ld, const kzero::LinkWindow& w, const std::vector<kzero::TimeSeenState>& visti, kzero::Day d) {
+    OraVista o;
+    const kzero::LinkTimeOutcome e = kzero::link_time_outcome(w);
+    if (e == kzero::LinkTimeOutcome::None) return o;
+    o.andata = ld.version->content.direction == kzero::Direction::Outbound;
+    o.ora_scheda = w.card_time;
+    if (w.company_time) o.orario_ditta = w.person_time;
+    switch (e) {
+        case kzero::LinkTimeOutcome::ToComplete:
+        case kzero::LinkTimeOutcome::OtherPlace:
+        case kzero::LinkTimeOutcome::FixedReturn:
+            o.esito = "non_controllabile";
+            o.perche = codice_esito_ora(e);
+            break;
+        case kzero::LinkTimeOutcome::Provisional: o.esito = "provvisorio"; break;
+        case kzero::LinkTimeOutcome::Same: o.esito = "uguale"; break;
+        case kzero::LinkTimeOutcome::Different:
+            o.esito = "diversa";
+            if (kzero::time_seen_silences(visti, ld, w, d)) o.visto = kzero::time_seen_on(visti, d)->seen->from;
+            break;
+        case kzero::LinkTimeOutcome::None: break;
+    }
+    return o;
+}
+
+Json ora_legame_json(const OraVista& o) {
+    if (o.esito.empty()) return nullptr;
+    const bool avviso = o.esito == "diversa" && !o.visto;
+    return {{"esito", o.esito},
+            {"perche", o.perche.empty() ? Json(nullptr) : Json(o.perche)},
+            {"ora_scheda", ora_json(o.ora_scheda)},
+            {"orario_ditta", ora_json(o.orario_ditta)},
+            {"visto_dal", o.visto ? Json(kzero::text_from_day(*o.visto)) : Json(nullptr)},
+            {"avviso", avviso ? Json{{"controllo", definizione_controllo(kzero::Check::LinkTimeDifferent).codice}, {"variante", o.andata ? 0 : 1}}
+                              : Json(nullptr)}};
+}
+
+std::string ora_legame_testo(const OraVista& o) {
+    std::string t = "ora della scheda e orario della ditta: ";
+    if (o.esito == "provvisorio") return t + "l'orario della persona e' provvisorio, si confronta solo quello della ditta (kzero orario-persona)";
+    if (o.esito == "uguale") return t + "uguali (" + ora_testo(*o.ora_scheda) + ")";
+    if (o.esito == "non_controllabile") {
+        if (o.perche == "da_completare") return t + "non si confrontano (legame da completare)";
+        if (o.perche == "luogo_diverso") return t + "non si confrontano (la riga non e' nel luogo che conta)";
+        return t + "non si confrontano (ritorno con l'orario fisso)";
+    }
+    t += "diversi, la scheda dice " + ora_testo(*o.ora_scheda) + ", la ditta " + ora_testo(*o.orario_ditta);
+    if (o.visto) return t + ", con il visto sull'ora del " + kzero::text_from_day(*o.visto) + " (l'avviso K-CTR-245 tace)";
+    return t + " (avviso " + definizione_controllo(kzero::Check::LinkTimeDifferent).codice + ")";
+}
+
 // Lo stato del legame in un giorno, per i periodi di kzero legami-persona: i giorni di fila (dello stesso giorno della settimana) con la stessa
-// chiave (dal K-035 anche la finestra nella forma vista) stanno in un periodo.
+// chiave (dal K-035 anche la finestra nella forma vista, dal K-037 l'esito "ora") stanno in un periodo.
 struct StatoLegame {
     std::string stato;           // vale, da_completare, non_vale, nessun_legame
     const kzero::PersonLinkEntry* voce = nullptr;
@@ -4431,10 +4729,11 @@ struct StatoLegame {
     kzero::LinkFault guasto = kzero::LinkFault::None;
     std::string perche;
     FinestraVista finestra;   // K-035: solo nei giorni in cui il legame vale
+    OraVista ora;             // K-037: solo nei giorni in cui il legame vale
     bool operator==(const StatoLegame& o) const {
         return stato == o.stato && voce == o.voce && regola == o.regola && scheda == o.scheda && versione == o.versione && sale == o.sale &&
                scende == o.scende && a_voce == o.a_voce && da_decidere == o.da_decidere && non_verificabile == o.non_verificabile &&
-               guasto == o.guasto && perche == o.perche && finestra == o.finestra;
+               guasto == o.guasto && perche == o.perche && finestra == o.finestra && ora == o.ora;
     }
 };
 struct PeriodoLegame {
@@ -4444,7 +4743,7 @@ struct PeriodoLegame {
 };
 
 StatoLegame stato_del_giorno(const kzero::Package& p, const kzero::Index& idx, const kzero::PersonCard& c, const kzero::LinkDay& ld, kzero::Day d,
-                             bool particolari) {
+                             bool particolari, const std::vector<kzero::TimeSeenState>& visti) {
     StatoLegame s;
     s.voce = ld.entry;
     s.regola = ld.rule;
@@ -4461,7 +4760,9 @@ StatoLegame stato_del_giorno(const kzero::Package& p, const kzero::Index& idx, c
         s.sale = ld.board_row;
         s.scende = ld.alight_row;
         s.a_voce = ld.verbal;
-        s.finestra = finestra_vista(kzero::link_window_on(p, idx, c, ld, d), particolari);
+        const kzero::LinkWindow w = kzero::link_window_on(p, idx, c, ld, d);
+        s.finestra = finestra_vista(w, particolari);
+        s.ora = ora_vista(ld, w, visti, d);
         return s;
     }
     s.stato = "non_vale";
@@ -4474,10 +4775,11 @@ std::vector<PeriodoLegame> periodi_dei_legami(const kzero::Package& p, const kze
                                               kzero::DateRange periodo, bool particolari) {
     std::vector<PeriodoLegame> out;
     std::map<int, std::size_t> ultimo;   // giorno della settimana -> l'ultimo periodo
+    const std::vector<kzero::TimeSeenState> visti = kzero::time_seen_states(p, idx, cal, c);   // K-037
     for (kzero::Day d = periodo.from; d <= periodo.to; ++d) {
         const kzero::LinkDay ld = kzero::person_link_day(p, idx, cal, c, d);
         if (!ld.ours) continue;
-        const StatoLegame s = stato_del_giorno(p, idx, c, ld, d, particolari);
+        const StatoLegame s = stato_del_giorno(p, idx, c, ld, d, particolari, visti);
         const kzero::Weekday w = kzero::weekday_of(d);
         const auto it = ultimo.find(static_cast<int>(w));
         if (it != ultimo.end() && out[it->second].s == s && out[it->second].giorni.back() + 7 == d) {
@@ -4491,6 +4793,48 @@ std::vector<PeriodoLegame> periodi_dei_legami(const kzero::Package& p, const kze
         return std::make_pair(static_cast<int>(a.giorno), a.giorni.front()) < std::make_pair(static_cast<int>(b.giorno), b.giorni.front());
     });
     return out;
+}
+
+// K-037: i visti sull'ora della scheda persona, tutti (anche quelli finiti), con il loro stato. Il motivo solo con i dati particolari; senza,
+// "riservato" sempre nella stessa forma, anche quando nel file manca (P8 dell'arbitro).
+Json visti_ora_json(const kzero::Package& p, const kzero::Index& idx, const kzero::PointsCalendar& cal, const kzero::PersonCard& c, bool particolari) {
+    Json a = Json::array();
+    for (const kzero::TimeSeenState& x : kzero::time_seen_states(p, idx, cal, c)) {
+        const kzero::PersonTimeSeen& w = *x.seen;
+        const kzero::ServiceCard* s = kzero::card_by_id(p, w.card_id);
+        Json y = {{"giorno", giorno_testo(w.day)},
+                  {"dal", kzero::text_from_day(w.from)},
+                  {"scheda_servizio", s ? s->code : w.card_id},
+                  {"id", w.card_id},
+                  {"luogo", w.place},
+                  {"volta", w.occurrence},
+                  {"ora_scheda", ora_testo(w.card_time)},
+                  {"orario_ditta", ora_testo(w.company_time)},
+                  {"data", kzero::text_from_day(w.mark.date)},
+                  {"riferimento", w.mark.reference},
+                  {"utente", w.user},
+                  {"motivo", particolari && w.reason ? Json(*w.reason) : Json(nullptr)},
+                  {"motivo_riservato", !particolari}};
+        y["stato"] = stato_visto_json(stato_visto(x));
+        a.push_back(y);
+    }
+    return a;
+}
+std::string visti_ora_testo(const kzero::Package& p, const kzero::Index& idx, const kzero::PointsCalendar& cal, const kzero::PersonCard& c,
+                            bool particolari) {
+    const std::vector<kzero::TimeSeenState> visti = kzero::time_seen_states(p, idx, cal, c);
+    if (visti.empty()) return std::string();
+    std::string t = "  Visti sull'ora (spengono soltanto K-CTR-245; finiscono al primo cambio):\n";
+    for (const kzero::TimeSeenState& x : visti) {
+        const kzero::PersonTimeSeen& w = *x.seen;
+        const kzero::ServiceCard* s = kzero::card_by_id(p, w.card_id);
+        t += "    " + giorno_testo(w.day) + " dal " + kzero::text_from_day(w.from) + ": scheda servizio " + (s ? s->code : w.card_id) + ", passaggio " +
+             w.place + " (" + std::to_string(w.occurrence) + "a volta), la scheda " + ora_testo(w.card_time) + ", la ditta " + ora_testo(w.company_time) +
+             " (scritto il " + kzero::text_from_day(w.mark.date) + ", riferimento \"" + w.mark.reference + "\", utente " + w.user + "); motivo " +
+             (!particolari ? std::string("riservato (--includi-dati-particolari)") : w.reason ? "\"" + *w.reason + "\"" : std::string("non scritto")) +
+             "; " + stato_visto_testo(stato_visto(x)) + ".\n";
+    }
+    return t;
 }
 
 std::string segno_legame_testo(const kzero::LinkMark& m) {
@@ -4561,9 +4905,14 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
                                {"motivo", motivo},
                                {"chi_da_decidere", s.da_decidere},
                                {"luogo_non_verificabile", s.non_verificabile},
-                               {"finestra", finestra_legame_json(s.finestra)}});
+                               {"finestra", finestra_legame_json(s.finestra)},
+                               {"ora", ora_legame_json(s.ora)}});
             }
-            sj.push_back({{"scheda_persona", c->code}, {"persona", kzero::person_now(p, c->person)}, {"storia", storia}, {"periodi", per}});
+            sj.push_back({{"scheda_persona", c->code},
+                          {"persona", kzero::person_now(p, c->person)},
+                          {"storia", storia},
+                          {"visti_ora", visti_ora_json(p, idx, cal, *c, particolari)},
+                          {"periodi", per}});
         }
         j["schede"] = sj;
         return {testo_json(j), 0};
@@ -4599,6 +4948,7 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
                 t += "\n";
             }
         }
+        t += visti_ora_testo(p, idx, cal, *c, particolari);
         const std::vector<PeriodoLegame> per = periodi_dei_legami(p, idx, cal, *c, periodo, particolari);
         if (per.empty()) {
             t += "  Nessun viaggio della nostra ditta nel periodo.\n";
@@ -4630,6 +4980,7 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
             if (s.non_verificabile) t += "; il luogo della persona non si puo' verificare (vedi i suoi avvisi)";
             t += ".\n";
             if (!s.finestra.esito.empty()) t += "      " + finestra_legame_testo(s.finestra) + ".\n";
+            if (!s.ora.esito.empty()) t += "      " + ora_legame_testo(s.ora) + ".\n";
         }
     }
     return {t, 0};

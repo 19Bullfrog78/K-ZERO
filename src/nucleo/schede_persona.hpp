@@ -246,7 +246,7 @@ const DeliveryException* person_delivery_on(const Package& p, const Code& person
 // --- I valori dall'ingresso standard ----------------------------------------------------------------------------------------
 // Una riga per valore, "campo: valore" (docs/formato-dati.md, "Schede persona"); le righe arrivano gia' pulite e nei limiti (l'API).
 
-enum class PersonLinesMode { Card, Name, Times, Who, Suspension, Delivery, Derogation, Home, Address, Point };
+enum class PersonLinesMode { Card, Name, Times, Who, Suspension, Delivery, Derogation, Home, Address, Point, TimeSeen };
 enum class PersonLinesFault { None, UnknownField, RepeatedField, BadValue };
 struct PersonDayLine {
     bool all = false;                    // "tutti"
@@ -287,7 +287,7 @@ struct PersonLines {
     bool all_days = false;
     std::optional<std::vector<Weekday>> weekdays;
     std::optional<Minutes> from_time, to_time;
-    std::optional<std::string> motive;
+    std::optional<std::string> motive;   // anche TimeSeen (K-037): "motivo" soltanto, vuoto compreso
     // K-033. Home: "casa: CODICE" o "casa: nessuna", con le righe dell'indirizzo per un codice nuovo. Address: solo le righe dell'indirizzo
     // (a pezzi: una riga vuota toglie il campo). Point: "verso", "giorni" (anche Delivery), "luogo" (un codice), "documento", "autorizzata
     // da", "consegna: responsabile|nessuno", con le righe dell'indirizzo per un luogo nuovo.

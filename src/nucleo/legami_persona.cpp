@@ -650,6 +650,20 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
         }
         if (!ok) add(Check::PersonCardsInvalid, 15, l.src, {text_param("codice", l.card)});
     }
+    // K-037: K-CTR-214 (16): i visti sull'ora che non tornano (un altro visto con lo stesso giorno e lo stesso dal, la volta 0, l'ora della
+    // scheda uguale all'orario della ditta; forma sbagliata e campi mancanti li ferma lo schema, D2 dell'arbitro). Una scheda servizio che non
+    // e' piu' nel registro non e' un errore: il visto finisce (D1). (17, particolare): il motivo manca o e' vuoto, solo se l'utente puo'
+    // leggerlo.
+    for (const PersonCard& c : p.person_cards) {
+        std::set<std::pair<int, Day>> chiavi;
+        for (const PersonTimeSeen& s : c.times_seen) {
+            const std::vector<Param> v{text_param("codice", c.code), text_param("giorno", person_weekday_name(s.day)), date_param("dal", s.from)};
+            const bool doppione = !chiavi.insert({static_cast<int>(s.day), s.from}).second;
+            if (doppione || s.occurrence < 1 || s.card_time == s.company_time) add(Check::PersonCardsInvalid, 16, s.src, v);
+            const bool vuoto = !s.reason || s.reason->find_first_not_of(" \t") == std::string::npos;
+            if (s.reason_known && vuoto) add(Check::PersonCardsInvalid, 17, s.src, v);
+        }
+    }
 
     // Nel periodo del pacchetto: K-CTR-238 ... 244, giorno per giorno (i giorni uguali si uniscono dopo).
     const PointsCalendar cal(p, idx);
@@ -758,6 +772,112 @@ LinkTimeOutcome link_time_outcome(const LinkWindow& w) {
 
 const LinkPassage& link_time_passage(const PersonLinkRule& r, Direction d) { return d == Direction::Outbound ? r.alight : r.board; }
 
+// --- K-037: il visto sull'ora ----------------------------------------------------------------------------------------------------
+
+namespace {
+
+// L'ultimo giorno delle versioni della scheda persona: dopo non ci sono viaggi.
+Day ultimo_giorno_della_scheda(const PersonCard& c) {
+    Day ultimo = 0;
+    for (const PersonCardVersion& v : c.versions) ultimo = std::max({ultimo, v.valid.to, v.content.period.to});
+    return ultimo;
+}
+
+// Il primo giorno da from in poi del giorno della settimana w.
+Day primo_del_giorno(Day from, Weekday w) {
+    Day d = from;
+    while (weekday_of(d) != w) ++d;
+    return d;
+}
+
+// I giorni del giorno della settimana w, da from a to, in cui il legame vale: f(giorno) torna falso per fermarsi.
+template <typename F>
+void giorni_del_legame(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Weekday w, Day from, Day to, F f) {
+    for (Day d = primo_del_giorno(from, w); d <= to; d += 7) {
+        LinkDay ld = person_link_day(p, idx, cal, c, d);
+        if (!ld.valid) continue;   // i giorni senza legame valido si saltano: non chiudono e non coprono
+        LinkWindow lw = link_window_on(p, idx, c, ld, d);
+        const LinkTimeOutcome o = link_time_outcome(lw);
+        if (!f(LinkTimeDay{d, std::move(ld), std::move(lw), o})) return;
+    }
+}
+
+}  // namespace
+
+bool time_seen_matches(const PersonTimeSeen& s, const LinkDay& ld, const LinkWindow& lw) {
+    if (!ld.valid || !ld.rule || !ld.version || link_time_outcome(lw) != LinkTimeOutcome::Different) return false;
+    const LinkPassage& x = link_time_passage(*ld.rule, ld.version->content.direction);
+    return ld.rule->card_id == s.card_id && x.place == s.place && x.occurrence == s.occurrence && *lw.card_time == s.card_time &&
+           *lw.person_time == s.company_time;
+}
+
+bool TimeSeenState::valid_on(Day d) const {
+    if (!seen || end == TimeSeenEnd::CardGone || d < seen->from || weekday_of(d) != seen->day) return false;
+    if (end_day && d >= *end_day) return false;
+    return !closed_from || d < *closed_from;
+}
+
+std::vector<TimeSeenState> time_seen_states(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c) {
+    std::vector<TimeSeenState> out;
+    const Day ultimo = ultimo_giorno_della_scheda(c);
+    for (const PersonTimeSeen& s : c.times_seen) {
+        TimeSeenState st;
+        st.seen = &s;
+        for (const PersonTimeSeen& o : c.times_seen)
+            if (o.day == s.day && o.from > s.from && (!st.closed_from || o.from < *st.closed_from)) st.closed_from = o.from;
+        if (!card_by_id(p, s.card_id)) {
+            st.end = TimeSeenEnd::CardGone;
+            out.push_back(st);
+            continue;
+        }
+        // Fino al giorno prima della voce dopo: da li' vale quella, e la fine di questa non conta piu'.
+        const Day fine = st.closed_from ? *st.closed_from - 1 : ultimo;
+        giorni_del_legame(p, idx, cal, c, s.day, s.from, fine, [&](const LinkTimeDay& g) {
+            if (time_seen_matches(s, g.ld, g.lw)) return true;
+            st.end = TimeSeenEnd::Changed;
+            st.end_day = g.day;
+            st.end_outcome = g.outcome;
+            return false;
+        });
+        out.push_back(st);
+    }
+    return out;
+}
+
+const TimeSeenState* time_seen_on(const std::vector<TimeSeenState>& states, Day d) {
+    const Weekday w = weekday_of(d);
+    const TimeSeenState* out = nullptr;
+    for (const TimeSeenState& s : states)
+        if (s.seen->day == w && s.seen->from <= d && (!out || s.seen->from > out->seen->from)) out = &s;
+    return out;
+}
+
+bool time_seen_silences(const std::vector<TimeSeenState>& states, const LinkDay& ld, const LinkWindow& lw, Day d) {
+    const TimeSeenState* s = time_seen_on(states, d);
+    return s && s->valid_on(d) && time_seen_matches(*s->seen, ld, lw);
+}
+
+std::optional<LinkTimeDay> first_link_time_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Weekday w,
+                                               Day from) {
+    std::optional<LinkTimeDay> out;
+    giorni_del_legame(p, idx, cal, c, w, from, ultimo_giorno_della_scheda(c), [&](const LinkTimeDay& g) {
+        out = g;
+        return false;
+    });
+    return out;
+}
+
+std::optional<LinkTimeDay> first_different_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Weekday w,
+                                               Day from) {
+    std::optional<LinkTimeDay> out;
+    giorni_del_legame(p, idx, cal, c, w, from, ultimo_giorno_della_scheda(c), [&](const LinkTimeDay& g) {
+        if (g.outcome != LinkTimeOutcome::Different) return true;
+        out = g;
+        return false;
+    });
+    return out;
+}
+
 void check_link_windows(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, std::vector<Problem>& out) {
     if (!p.has_person_cards || p.person_links.empty()) return;
     std::vector<const PersonCard*> ordine;
@@ -784,12 +904,14 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
         const PersonCard& c = *cp;
         if (!person_links_of(p, c.code)) continue;
         std::map<Code, Conti> per_scheda;   // per scheda servizio (codice del registro)
+        const std::vector<TimeSeenState> visti = time_seen_states(p, idx, cal, c);   // K-037: i visti sull'ora
         for (Day d = periodo.from; d <= periodo.to; ++d) {
             const LinkDay ld = person_link_day(p, idx, cal, c, d);
             if (!ld.valid) continue;
             const LinkWindow lw = link_window_on(p, idx, c, ld, d);
-            // K-037: dalle due ore soltanto (mai dagli esiti delle deroghe), prima e indipendente dagli esiti del K-035.
-            if (link_time_outcome(lw) == LinkTimeOutcome::Different) {
+            // K-037: dalle due ore soltanto (mai dagli esiti delle deroghe), prima e indipendente dagli esiti del K-035. Il visto sull'ora spegne
+            // soltanto questo avviso.
+            if (link_time_outcome(lw) == LinkTimeOutcome::Different && !time_seen_silences(visti, ld, lw, d)) {
                 const Direction verso = ld.version->content.direction;
                 const LinkPassage& x = link_time_passage(*ld.rule, verso);
                 Conti& k = per_scheda[ld.card->code];

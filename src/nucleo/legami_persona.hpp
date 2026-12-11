@@ -273,6 +273,50 @@ LinkTimeOutcome link_time_outcome(const LinkWindow& w);
 // Il passaggio da cui viene l'ora della scheda: all'andata dove la persona scende, al ritorno dove sale.
 const LinkPassage& link_time_passage(const PersonLinkRule& r, Direction d);
 
+// --- K-037: il visto sull'ora ----------------------------------------------------------------------------------------------------
+
+// Il giorno d (ld e lw di quel giorno) ha l'ora diversa con gli stessi valori della voce s: il legame vale, l'esito "ora" e' diversa, e sono
+// uguali la scheda servizio (come la scrive il legame, senza la versione), il passaggio (luogo e volta), l'ora della scheda e l'orario della
+// ditta.
+bool time_seen_matches(const PersonTimeSeen& s, const LinkDay& ld, const LinkWindow& lw);
+// Come finisce una voce (DECISIONI.md, K-037). Al primo cambio: il primo giorno di quel giorno della settimana, dal suo dal, in cui il legame
+// vale e non ha l'ora diversa con gli stessi valori (anche prima del periodo del pacchetto); da li' non vale piu', anche se i valori tornano.
+// I giorni senza legame valido si saltano: non chiudono e non coprono. Una voce dello stesso giorno della settimana con un dal piu' recente la
+// chiude dal suo dal (togliendo quella, la voce di prima torna, ma solo se non era gia' finita). Una scheda servizio che non e' piu' nel
+// registro (il pacchetto intero) la fa finire senza data (D1 dell'arbitro): non e' un errore.
+enum class TimeSeenEnd { None, Changed, CardGone };
+struct TimeSeenState {
+    const PersonTimeSeen* seen = nullptr;
+    TimeSeenEnd end = TimeSeenEnd::None;
+    std::optional<Day> end_day;                            // Changed: il primo giorno senza gli stessi valori
+    LinkTimeOutcome end_outcome = LinkTimeOutcome::None;   // Changed: l'esito "ora" di quel giorno (Different: con altri valori)
+    std::optional<Day> closed_from;                        // il dal della voce dopo dello stesso giorno della settimana
+    // La voce vale il giorno d: dal suo dal, nel suo giorno della settimana, prima della fine e della voce dopo.
+    bool valid_on(Day d) const;
+};
+// Lo stato di ogni voce dei visti della scheda persona c, nell'ordine dei visti. Si guarda fino all'ultimo giorno delle versioni della scheda
+// persona (dopo non ci sono viaggi).
+std::vector<TimeSeenState> time_seen_states(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c);
+// La voce del giorno d: quella del suo giorno della settimana con il dal piu' recente non dopo d (nullptr: nessuna). Puo' essere finita:
+// valid_on lo dice.
+const TimeSeenState* time_seen_on(const std::vector<TimeSeenState>& states, Day d);
+// K-CTR-245 tace il giorno d (ld e lw di quel giorno): la voce del giorno vale e ha gli stessi valori. Una sola regola per kzero controlla e
+// kzero legami-persona.
+bool time_seen_silences(const std::vector<TimeSeenState>& states, const LinkDay& ld, const LinkWindow& lw, Day d);
+// Il primo giorno da from in poi, del giorno della settimana w, in cui il legame vale (kzero orario-visto: le ore del visto vengono da li'),
+// fino all'ultimo giorno delle versioni della scheda persona; nessuno: nullopt.
+struct LinkTimeDay {
+    Day day = 0;
+    LinkDay ld;
+    LinkWindow lw;
+    LinkTimeOutcome outcome = LinkTimeOutcome::None;
+};
+std::optional<LinkTimeDay> first_link_time_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Weekday w,
+                                               Day from);
+// Il primo giorno da from in poi, del giorno della settimana w, con l'ora diversa (nessuno: nullopt).
+std::optional<LinkTimeDay> first_different_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Weekday w,
+                                               Day from);
+
 // --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------------
 // K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 244 e (K-035) K-CTR-219 variante 2 e K-CTR-220
 // varianti 2 e 3.

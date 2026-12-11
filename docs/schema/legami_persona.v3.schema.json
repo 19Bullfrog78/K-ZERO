@@ -1,0 +1,842 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - legami_persona, versione 3",
+  "description": "Uscita di 'kzero legami-persona --formato json' (K-034, dal K-035 versione 2, dal K-037 versione 3): per ogni scheda persona (o quella di --scheda, o quelle della --persona) la storia dei legami com'e' scritta (le voci con il dal, l'al di --fino-al, l'origine, le regole, chi le ha sostituite, tolte o accorciate e quando) e, nel periodo chiesto, i periodi per giorno della settimana con lo stesso stato: vale, da completare (trasbordo, K-CTR-241), non vale (il controllo e la variante che lo dicono, e perche') o nessun legame, con la voce che conta, la scheda del servizio, la versione, dove sale e dove scende (con la riga e l'orario della scheda), se il trasbordo e' autorizzato solo a voce, se chi fa il viaggio e' da decidere e se il luogo della persona non si puo' verificare; dal K-035, nei periodi in cui il legame vale, la finestra del centro sull'ora della scheda (all'andata la riga dove la persona scende, al ritorno quella dove sale): uguale all'orario della persona (gia' controllato), dentro, fuori dall'orario del centro (K-CTR-219 variante 2), fuori dalla regola o non controllabile e perche'. Legge soltanto. Solo codici; tutto comune tranne la deroga di un'ora fuori dalla regola: 'copre', 'scaduta' (K-CTR-220 variante 3) o 'nessuna' (K-CTR-220 variante 2) con le date solo con i dati particolari, entro i permessi; senza, sempre 'riservata', la stessa uscita con o senza deroga, e i periodi non si spezzano mai all'inizio o alla fine di una deroga. Versione 3 (K-037): nei periodi in cui il legame vale l'esito 'ora' (l'ora della scheda e l'orario della ditta: diversa, con l'avviso K-CTR-245 o con il visto che lo spegne; uguale; provvisorio; non controllabile e perche'), calcolato solo dalle due ore, mai dalle deroghe; per ogni scheda persona i visti sull'ora (tutti, anche quelli finiti, con lo stato). Tutto comune tranne il motivo del visto, solo con i dati particolari; senza, motivo null e motivo_riservato vero sempre nella stessa forma. I periodi si spezzano solo su dati comuni (mai sul motivo ne' sulle deroghe).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "dal",
+    "al",
+    "schede"
+  ],
+  "properties": {
+    "schema": {
+      "const": "legami_persona"
+    },
+    "schema_versione": {
+      "const": 3
+    },
+    "comando": {
+      "const": "legami-persona"
+    },
+    "dal": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "al": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "schede": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda_persona",
+          "persona",
+          "storia",
+          "visti_ora",
+          "periodi"
+        ],
+        "properties": {
+          "scheda_persona": {
+            "type": "string",
+            "pattern": "^SP-[0-9]{6}$"
+          },
+          "persona": {
+            "type": "string",
+            "pattern": "^PT-[0-9]{6}$"
+          },
+          "storia": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dal",
+                "origine",
+                "regole",
+                "data",
+                "riferimento",
+                "utente"
+              ],
+              "properties": {
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "al": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "origine": {
+                  "enum": [
+                    "a_mano",
+                    "proposta"
+                  ]
+                },
+                "regole": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "scheda_servizio",
+                      "versione",
+                      "sale",
+                      "scende"
+                    ],
+                    "properties": {
+                      "giorni": {
+                        "type": "array",
+                        "items": {
+                          "enum": [
+                            "lunedi",
+                            "martedi",
+                            "mercoledi",
+                            "giovedi",
+                            "venerdi",
+                            "sabato",
+                            "domenica"
+                          ]
+                        }
+                      },
+                      "scheda_servizio": {
+                        "type": "string"
+                      },
+                      "versione": {
+                        "type": "integer"
+                      },
+                      "sale": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "luogo",
+                          "volta"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "type": "string"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      "scende": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "luogo",
+                          "volta"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "type": "string"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "sostituita": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [],
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "riferimento": {
+                      "type": "string"
+                    },
+                    "utente": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "tolta": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [],
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "riferimento": {
+                      "type": "string"
+                    },
+                    "utente": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "accorciamenti": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [],
+                    "properties": {
+                      "al_prima": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "data": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "riferimento": {
+                        "type": "string"
+                      },
+                      "utente": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "data": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "riferimento": {
+                  "type": "string"
+                },
+                "utente": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "visti_ora": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorno",
+                "dal",
+                "scheda_servizio",
+                "id",
+                "luogo",
+                "volta",
+                "ora_scheda",
+                "orario_ditta",
+                "data",
+                "riferimento",
+                "utente",
+                "motivo",
+                "motivo_riservato",
+                "stato"
+              ],
+              "properties": {
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                },
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "scheda_servizio": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "luogo": {
+                  "type": "string"
+                },
+                "volta": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "ora_scheda": {
+                  "type": "string",
+                  "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                },
+                "orario_ditta": {
+                  "type": "string",
+                  "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+                },
+                "data": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "riferimento": {
+                  "type": "string"
+                },
+                "utente": {
+                  "type": "string"
+                },
+                "motivo": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "motivo_riservato": {
+                  "type": "boolean"
+                },
+                "stato": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "dal",
+                    "stato",
+                    "fine",
+                    "fine_perche"
+                  ],
+                  "properties": {
+                    "dal": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "stato": {
+                      "enum": [
+                        "vale",
+                        "finito",
+                        "chiuso",
+                        "scheda_servizio_tolta"
+                      ],
+                      "description": "vale: finche' niente cambia; finito: al primo cambio (fine, fine_perche); chiuso: da un visto dello stesso giorno con un dal piu' recente (fine); scheda_servizio_tolta: la scheda servizio non e' piu' nel registro (senza data)."
+                    },
+                    "fine": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        }
+                      ]
+                    },
+                    "fine_perche": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "enum": [
+                            "uguale",
+                            "provvisorio",
+                            "diversa",
+                            "da_completare",
+                            "luogo_diverso",
+                            "ritorno_orario_fisso"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "periodi": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorno",
+                "dal",
+                "al",
+                "giorni",
+                "stato",
+                "voce_dal",
+                "scheda_servizio",
+                "versione",
+                "sale",
+                "scende",
+                "a_voce",
+                "motivo",
+                "chi_da_decidere",
+                "luogo_non_verificabile",
+                "finestra",
+                "ora"
+              ],
+              "properties": {
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                },
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "al": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "giorni": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  }
+                },
+                "stato": {
+                  "enum": [
+                    "vale",
+                    "da_completare",
+                    "non_vale",
+                    "nessun_legame"
+                  ]
+                },
+                "voce_dal": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  ]
+                },
+                "scheda_servizio": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "versione": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  ]
+                },
+                "sale": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "luogo",
+                        "volta",
+                        "riga",
+                        "orario"
+                      ],
+                      "properties": {
+                        "luogo": {
+                          "type": "string"
+                        },
+                        "volta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "riga": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          ]
+                        },
+                        "orario": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{2}:[0-9]{2}$"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "scende": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "luogo",
+                        "volta",
+                        "riga",
+                        "orario"
+                      ],
+                      "properties": {
+                        "luogo": {
+                          "type": "string"
+                        },
+                        "volta": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "riga": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          ]
+                        },
+                        "orario": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{2}:[0-9]{2}$"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "a_voce": {
+                  "type": "boolean"
+                },
+                "motivo": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "controllo",
+                        "variante",
+                        "testo"
+                      ],
+                      "properties": {
+                        "controllo": {
+                          "type": "string",
+                          "pattern": "^K-CTR-[0-9]{3}$"
+                        },
+                        "variante": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "testo": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "chi_da_decidere": {
+                  "type": "boolean"
+                },
+                "luogo_non_verificabile": {
+                  "type": "boolean"
+                },
+                "finestra": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "esito",
+                        "ora_scheda",
+                        "ora_persona",
+                        "di",
+                        "deroga",
+                        "deroga_dal",
+                        "deroga_al",
+                        "perche",
+                        "avviso"
+                      ],
+                      "properties": {
+                        "esito": {
+                          "enum": [
+                            "uguale",
+                            "dentro",
+                            "fuori_orario_centro",
+                            "fuori_regola",
+                            "non_controllabile"
+                          ]
+                        },
+                        "ora_scheda": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{2}:[0-9]{2}$"
+                            }
+                          ]
+                        },
+                        "ora_persona": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{2}:[0-9]{2}$"
+                            }
+                          ]
+                        },
+                        "di": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "enum": [
+                                "ditta",
+                                "committente"
+                              ]
+                            }
+                          ]
+                        },
+                        "deroga": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "enum": [
+                                "nessuna",
+                                "copre",
+                                "scaduta",
+                                "riservata"
+                              ]
+                            }
+                          ]
+                        },
+                        "deroga_dal": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                            }
+                          ]
+                        },
+                        "deroga_al": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                            }
+                          ]
+                        },
+                        "perche": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "enum": [
+                                "da_completare",
+                                "luogo_diverso",
+                                "ritorno_orario_fisso",
+                                "finestra"
+                              ]
+                            }
+                          ]
+                        },
+                        "avviso": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "controllo",
+                                "variante"
+                              ],
+                              "properties": {
+                                "controllo": {
+                                  "enum": [
+                                    "K-CTR-219",
+                                    "K-CTR-220",
+                                    "K-CTR-225"
+                                  ]
+                                },
+                                "variante": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "ora": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "esito",
+                        "perche",
+                        "ora_scheda",
+                        "orario_ditta",
+                        "visto_dal",
+                        "avviso"
+                      ],
+                      "properties": {
+                        "esito": {
+                          "enum": [
+                            "diversa",
+                            "uguale",
+                            "provvisorio",
+                            "non_controllabile"
+                          ]
+                        },
+                        "perche": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "enum": [
+                                "da_completare",
+                                "luogo_diverso",
+                                "ritorno_orario_fisso"
+                              ]
+                            }
+                          ]
+                        },
+                        "ora_scheda": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{2}:[0-9]{2}$"
+                            }
+                          ]
+                        },
+                        "orario_ditta": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{2}:[0-9]{2}$"
+                            }
+                          ]
+                        },
+                        "visto_dal": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                              "description": "diversa: il dal del visto sull'ora che vale quel giorno (l'avviso tace)."
+                            }
+                          ]
+                        },
+                        "avviso": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "controllo",
+                                "variante"
+                              ],
+                              "properties": {
+                                "controllo": {
+                                  "enum": [
+                                    "K-CTR-245"
+                                  ]
+                                },
+                                "variante": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 1
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

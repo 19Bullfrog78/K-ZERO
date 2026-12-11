@@ -1633,6 +1633,11 @@ PersonLines parse_person_lines(const std::vector<std::string>& lines, PersonLine
                     return sbagliata(PersonLinesFault::UnknownField, campo);
                 }
                 continue;
+            case PersonLinesMode::TimeSeen:
+                // K-037: solo il motivo; vuoto si legge, e lo rifiuta il comando (K-ERR-075, con il suo messaggio).
+                if (campo != "motivo") return sbagliata(PersonLinesFault::UnknownField, campo);
+                if (!testo(in.motive, true)) return male();
+                continue;
             case PersonLinesMode::Times:
             case PersonLinesMode::Who: return sbagliata(PersonLinesFault::UnknownField, campo);
             case PersonLinesMode::Card: break;

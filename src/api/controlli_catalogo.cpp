@@ -638,8 +638,12 @@ void aggiungi_schede_persona(std::vector<DefinizioneControllo>& c) {
                   "I legami della scheda persona {codice} non tornano: la scheda persona non c'e' o ha due elenchi; due voci che contano hanno "
                   "lo stesso giorno di inizio; una voce finisce prima di cominciare, e' sostituita e tolta insieme, o e' sostituita, tolta o "
                   "accorciata senza data, riferimento o utente; una regola ha l'elenco dei giorni vuoto, la volta 0 o un luogo che non c'e'; "
-                  "due regole della stessa voce hanno un giorno in comune." + comandi},
-                 {{10, PA}, {13, PA}}});
+                  "due regole della stessa voce hanno un giorno in comune." + comandi,
+                  // K-037
+                  "Il visto sull'ora della scheda persona {codice} ({giorno}, dal {dal}) non torna: un altro visto ha lo stesso giorno e lo stesso "
+                  "dal, la volta e' 0, o l'ora della scheda e' uguale all'orario della ditta." + comandi,
+                  "Il visto sull'ora della scheda persona {codice} ({giorno}, dal {dal}): manca il motivo, o e' vuoto." + comandi},
+                 {{10, PA}, {13, PA}, {17, PA}}});
     c.push_back({Check::PersonNameDiffers, "K-CTR-215", A, PE, "Nome diverso da quello della persona",
                  {"Scheda {scheda}: il nome scritto nel file e' diverso da quello della persona {persona}. La persona non cambia da sola: "
                   "se va corretto, kzero cambia-persona."}});
@@ -857,8 +861,9 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
     // K-037: l'ora della scheda servizio del legame diversa dall'orario della ditta (confermato o cambiato). Comune: le due ore, il passaggio e i
     // giorni; mai dalle deroghe. Un avviso per scheda persona, scheda servizio, passaggio e coppia di ore (D4 dell'arbitro).
     const std::string ora_quando = " (il primo il {primo}; giorni: {giorni})";
-    const std::string ora_rimedio = " Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente o legare un'altra "
-                                    "scheda (kzero proponi-legami).";
+    const std::string ora_rimedio = " Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente, legare un'altra "
+                                    "scheda (kzero proponi-legami) o, se va bene cosi', dare il visto sull'ora (kzero orario-visto: vale fino al "
+                                    "primo cambio).";
     c.push_back({Check::LinkTimeDifferent, "K-CTR-245", A, N, "Ora della scheda servizio diversa dall'orario della ditta",
                  {"Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} all'andata con l'ora della scheda servizio {scheda_servizio} del legame "
                   "diversa dall'orario della ditta" + ora_quando + ": al passaggio {luogo} ({volta}a volta), dove la persona scende, la scheda dice "
