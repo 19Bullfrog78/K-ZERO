@@ -437,12 +437,47 @@ std::string testo(const std::map<std::string, std::string>& d) {
     return t;
 }
 
+// K-037, punto 0: i pezzi che GoogleTest ha davvero registrato per Unione/NonVerificatiDichiarati, per tipo di utente (il nome della prova
+// senza "/n") e con il valore del parametro (il pezzo). Un Range sbagliato nell'INSTANTIATE (es. 0-6 invece di 0-7, o 1-8) lascerebbe un
+// pezzo senza prova senza che nessuna prova lo dica: i nomi "/0" ... "/n" contano le istanze, il valore del parametro dice quale pezzo.
+std::map<std::string, std::multiset<std::string>> pezzi_registrati() {
+    std::map<std::string, std::multiset<std::string>> out;
+    const ::testing::UnitTest& u = *::testing::UnitTest::GetInstance();
+    for (int i = 0; i < u.total_test_suite_count(); ++i) {
+        const ::testing::TestSuite& s = *u.GetTestSuite(i);
+        if (std::string(s.name()) != "Unione/NonVerificatiDichiarati") continue;
+        for (int j = 0; j < s.total_test_count(); ++j) {
+            const ::testing::TestInfo& t = *s.GetTestInfo(j);
+            const std::string nome = t.name();
+            out[nome.substr(0, nome.find('/'))].insert(t.value_param() ? t.value_param() : "");
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
 // La divisione del corpo e il numero dei pacchetti usati (prima del K-036 la verifica "piu' di 300" stava in ognuna delle tre
 // prove; non dipende dai permessi, quindi si fa una volta qui): ogni pacchetto sta in un pezzo solo, in tutto se ne usano piu'
-// di 300 e ogni pezzo ne usa almeno kUsatiMinimiPerPezzo.
+// di 300 e ogni pezzo ne usa almeno kUsatiMinimiPerPezzo. Dal K-037 (punto 0) anche i pezzi registrati: per ognuno dei tre tipi di
+// utente esattamente i pezzi 0 ... kPezziNonVerificati - 1, una volta ciascuno.
 TEST(Unione, NonVerificatiCorpoDiviso) {
+    std::multiset<std::string> attesi;
+    for (std::size_t p = 0; p < kPezziNonVerificati; ++p) attesi.insert(std::to_string(p));
+    const std::map<std::string, std::multiset<std::string>> registrati = pezzi_registrati();
+    for (const char* tipo : {"SenzaParticolari", "SenzaPersonali", "SenzaPermessi"}) {
+        const auto it = registrati.find(tipo);
+        if (it == registrati.end()) {
+            ADD_FAILURE() << "nessun pezzo registrato per NonVerificatiDichiarati." << tipo;
+            continue;
+        }
+        std::string visti;
+        for (const std::string& x : it->second) visti += " " + x;
+        EXPECT_EQ(it->second, attesi) << "NonVerificatiDichiarati." << tipo << ": pezzi registrati" << visti << " invece di 0 ... "
+                                      << kPezziNonVerificati - 1;
+    }
+    EXPECT_EQ(registrati.size(), 3u) << "tipi di utente registrati diversi dai tre attesi";
+
     const CorpoNonVerificati corpo = corpo_non_verificati();
     std::vector<int> usati_per_pezzo(kPezziNonVerificati, 0);
     int usati = 0;

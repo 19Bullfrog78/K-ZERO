@@ -1442,6 +1442,14 @@
   passata"; gli altri verdi); il commit che la toglie (0cea597) spinto solo a giro rosso finito. I tempi DOPO sull'ultimo commit sono nel
   resoconto (K-036-resoconto-per-l-arbitro.md). **Limite visto**: la divisione a giro (D3 = A) non bilancia le parti: la parte con il gruppo
   delle prove "scala" e tre pezzi grandi fa 22-25 minuti di prove, le altre 10-18; una tabella dei tempi (D3 = B) la porterebbe a circa 13.
+- **2026-12-11 - K-037 - Ora diversa e visto sull'ora** (ramo claude/k037-ora-diversa-visto). **Punto 0** (minore del K-036):
+  Unione.NonVerificatiCorpoDiviso controlla anche i pezzi che GoogleTest ha davvero registrato per Unione/NonVerificatiDichiarati: per
+  ognuno dei tre tipi di utente (SenzaParticolari, SenzaPersonali, SenzaPermessi) esattamente i pezzi 0 ... kPezziNonVerificati - 1, una
+  volta ciascuno, letti dal valore del parametro (non dal numero delle prove: i nomi /0 ... /7 contano le istanze, non dicono quale pezzo
+  gira). Prima, con il Range da 0 a 6 invece che da 0 a 7, il pezzo 7 non girava e nessuna prova lo diceva (sabotaggio V6 dell'arbitro).
+  **Sabotaggi** (ognuno ricompilato e provato da solo, tutti e due presi): `Range(0, kPezziNonVerificati - 1)` (il pezzo 7 manca per i tre
+  tipi); `Values(0, 1, 2, 3, 4, 5, 6, 6)` (otto prove con i nomi di sempre, ma il pezzo 7 manca e il 6 gira due volte). Punti 1 e 2 dopo le
+  risposte dell'arbitro alle domande (K-037-domande-per-l-arbitro.md, consegnato al supervisore).
 
 ## Bug e limiti noti
 - (K-035) L'avviso "ora diversa" (l'ora della scheda servizio diversa dall'orario della persona) e il "visto" di chi ha guardato la
