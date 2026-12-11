@@ -1,0 +1,65 @@
+# K-036: memoria della compilazione (ccache) per un lavoro del controllo. Installa ccache se manca, la imposta e ripristina
+# l'ultima memoria salvata per lo stesso tipo di costruzione. Il salvataggio lo fa il lavoro, con actions/cache/save, dopo
+# la costruzione (una sola parte del sanitizer salva). Solo azioni ufficiali (actions/...).
+#
+# Perche' la memoria non cambia il risultato (docs/sicurezza.md, DECISIONI.md): ccache riusa un file compilato solo se sono
+# identici il contenuto del compilatore (compiler_check=content), tutta la riga di comando e il contenuto del file e di ogni
+# file che include; altrimenti compila di nuovo. Gli avvisi del compilatore si ripetono come la prima volta (-Werror resta).
+# La chiave tiene separati i tipi di costruzione: cambia con il tipo, il sistema della macchina, la versione del compilatore,
+# le opzioni di cmake e il contenuto di CMakeLists.txt e cmake/ (versioni e impronte delle librerie esterne).
+# Una proposta non scrive mai nella memoria di main: GitHub tiene la memoria salvata da una proposta nello spazio di quella
+# proposta; main e le altre proposte non la vedono.
+name: Memoria della compilazione
+description: ccache impostata e ripristinata per un tipo di costruzione
+inputs:
+  tipo:
+    description: tipo di costruzione (normale, sanitizer, fuzzing, nomi)
+    required: true
+  compilatore:
+    description: il compilatore C++ della costruzione (es. g++, clang++-18)
+    required: true
+  opzioni:
+    description: le opzioni di cmake della costruzione, scritte come nel comando
+    required: true
+  massimo:
+    description: grandezza massima della memoria (es. 300M)
+    required: true
+outputs:
+  chiave:
+    description: la chiave della memoria di questo tipo, senza il numero del giro
+    value: ${{ steps.chiave.outputs.chiave }}
+runs:
+  using: composite
+  steps:
+    - name: Installa e imposta ccache
+      shell: bash
+      env:
+        MASSIMO: ${{ inputs.massimo }}
+      run: |
+        if ! command -v ccache > /dev/null; then
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ccache
+        fi
+        {
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache"
+          echo "CCACHE_COMPILERCHECK=content"
+          echo "CCACHE_MAXSIZE=$MASSIMO"
+        } >> "$GITHUB_ENV"
+    - name: Chiave della memoria
+      id: chiave
+      shell: bash
+      env:
+        TIPO: ${{ inputs.tipo }}
+        COMPILATORE: ${{ inputs.compilatore }}
+        OPZIONI: ${{ inputs.opzioni }}
+      run: |
+        impronta=$({ "$COMPILATORE" --version; echo "$OPZIONI"; cat CMakeLists.txt cmake/*; } | sha256sum | cut -c1-16)
+        echo "chiave=ccache-$TIPO-$ImageOS-$impronta" >> "$GITHUB_OUTPUT"
+    - name: Ripristina la memoria
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ steps.chiave.outputs.chiave }}
+        restore-keys: ${{ steps.chiave.outputs.chiave }}-
+    - name: Azzera i conti di ccache
+      shell: bash
+      run: ccache --zero-stats

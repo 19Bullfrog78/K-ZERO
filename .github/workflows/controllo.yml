@@ -1,4 +1,4 @@
-# Controllo automatico: a ogni proposta e a ogni salvataggio su main. Tre lavori, in parallelo.
+# Controllo automatico: a ogni proposta e a ogni salvataggio su main. Lavori in parallelo.
 # 1. compila-e-prova: compila senza warning (i warning del codice K-Zero diventano errori), con le protezioni del
 #    compilatore, prova i comandi (anche kzero controlla sui pacchetti di esempio), esegue le prove e verifica le uscite
 #    JSON e i file dei pacchetti di esempio con gli schemi di docs/schema usando uno strumento standard
@@ -8,9 +8,15 @@
 #    li controlla nomi.yml.
 # 2. sanitizer (K-009): compila tutto con AddressSanitizer e UndefinedBehaviorSanitizer ed esegue tutte le prove; il
 #    primo errore di memoria o comportamento non definito ferma la prova (GDPR art. 32 c. 1 lett. d: provare
-#    regolarmente l'efficacia delle misure).
+#    regolarmente l'efficacia delle misure). Dal K-036 le prove sono divise in 6 parti che girano insieme ("sanitizer,
+#    parte k di 6": ognuna costruisce lo stesso commit con le stesse opzioni ed esegue il suo gruppo di prove,
+#    tests/strumenti/parti_delle_prove.py); il lavoro finale "sanitizer" e' verde solo se tutte le parti sono verdi e se
+#    l'unione delle prove eseguite e passate e' esattamente l'elenco completo.
 # 3. fuzzing (K-009): prove con dati casuali e deformati, 20 secondi per bersaglio (docs/sicurezza.md spiega la scelta);
 #    se trova un guasto, il caso che lo provoca si scarica dai risultati del lavoro.
+# K-036: ogni lavoro usa la memoria della compilazione (ccache, .github/actions/memoria-compilazione: non cambia il
+# risultato) e le prove girano tante alla volta quanti sono i processori. Su una proposta un invio nuovo annulla i lavori
+# ancora in corso dell'invio vecchio; su main mai (ogni giro ha un gruppo suo).
 name: Controllo
 
 on:
@@ -18,9 +24,15 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: controllo-${{ github.event_name == 'pull_request' && format('proposta-{0}', github.event.pull_request.number) || format('giro-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   compila-e-prova:
     runs-on: ubuntu-24.04
+    env:
+      OPZIONI: -DKZERO_WERROR=ON -DKZERO_SCHEMI_OBBLIGATORI=ON
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -28,10 +40,26 @@ jobs:
           python-version: "3.12"
       - name: Installa check-jsonschema (versioni e impronte fissate)
         run: python -m pip install --require-hashes -r tests/strumenti/check-jsonschema.txt
+      - name: Memoria della compilazione
+        id: memoria
+        uses: ./.github/actions/memoria-compilazione
+        with:
+          tipo: normale
+          compilatore: c++
+          opzioni: ${{ env.OPZIONI }}
+          massimo: 300M
       - name: Compila
+        id: compila
         run: |
-          cmake -S . -B build -DKZERO_WERROR=ON -DKZERO_SCHEMI_OBBLIGATORI=ON
+          cmake -S . -B build $OPZIONI -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build -j "$(nproc)"
+          ccache --show-stats
+      - name: Salva la memoria della compilazione
+        if: ${{ !cancelled() && steps.compila.outcome == 'success' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ${{ steps.memoria.outputs.chiave }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Prova i comandi
         run: |
           ./build/kzero versione
@@ -41,12 +69,22 @@ jobs:
           ./build/kzero controlla esempi/demo
           ./build/kzero controlla esempi/demo-numeri --formato json
       - name: Esegui le prove
-        run: ctest --test-dir build --output-on-failure --label-exclude schemi
+        run: ctest --test-dir build --output-on-failure -j "$(nproc)" --label-exclude schemi
       - name: Verifica degli schemi JSON
-        run: ctest --test-dir build --output-on-failure --label-regex schemi
+        run: ctest --test-dir build --output-on-failure -j "$(nproc)" --label-regex schemi
 
-  sanitizer:
+  sanitizer-parte:
+    name: sanitizer, parte ${{ matrix.parte }} di 6
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6]
+    env:
+      OPZIONI: >-
+        -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        -DKZERO_SANITIZER=ON -DKZERO_WERROR=ON -DKZERO_SCHEMI_OBBLIGATORI=ON
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -59,21 +97,76 @@ jobs:
           if [ ! -f /usr/lib/llvm-18/lib/clang/18/lib/linux/libclang_rt.asan-x86_64.a ]; then
             sudo apt-get update && sudo apt-get install -y --no-install-recommends libclang-rt-18-dev
           fi
+      - name: Memoria della compilazione
+        id: memoria
+        uses: ./.github/actions/memoria-compilazione
+        with:
+          tipo: sanitizer
+          compilatore: clang++-18
+          opzioni: ${{ env.OPZIONI }}
+          massimo: 1500M
       - name: Compila con AddressSanitizer e UndefinedBehaviorSanitizer
+        id: compila
         run: |
-          cmake -S . -B build -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-                -DKZERO_SANITIZER=ON -DKZERO_WERROR=ON -DKZERO_SCHEMI_OBBLIGATORI=ON
+          cmake -S . -B build $OPZIONI -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build -j "$(nproc)"
-      - name: Esegui tutte le prove
+          ccache --show-stats
+      # Una sola parte salva la memoria: le sei costruzioni sono uguali.
+      - name: Salva la memoria della compilazione
+        if: ${{ !cancelled() && steps.compila.outcome == 'success' && matrix.parte == 1 }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ${{ steps.memoria.outputs.chiave }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Esegui le prove della parte
         env:
           ASAN_OPTIONS: halt_on_error=1:abort_on_error=1:detect_leaks=1
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
-        # In parallele (K-010): con i sanitizer le tre prove del "non verificato" (375 pacchetti ciascuna) durano piu' di
-        # dieci minuti l'una; in fila il lavoro durerebbe circa un'ora.
-        run: ctest --test-dir build --output-on-failure -j "$(nproc)"
+          PARTE: ${{ matrix.parte }}
+        run: |
+          esito="$RUNNER_TEMP/parte"
+          mkdir -p "$esito"
+          ctest --test-dir build --show-only=json-v1 > "$esito/elenco.json"
+          python3 tests/strumenti/parti_delle_prove.py parte "$esito/elenco.json" 6 "$PARTE" > "$esito/prove.txt"
+          ctest --test-dir build --output-on-failure -j "$(nproc)" -I "$esito/prove.txt" --output-junit "$esito/esito.xml"
+      - name: Elenco ed esito della parte
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanitizer-parte-${{ matrix.parte }}
+          path: ${{ runner.temp }}/parte
+          if-no-files-found: error
+          retention-days: 7
+
+  # Il controllo obbligatorio su main si chiama "sanitizer": gira sempre, anche se una parte e' fallita, e' stata annullata o
+  # non e' partita, e in quel caso e' rosso (mai saltato: un controllo saltato conterebbe come passato).
+  sanitizer:
+    needs: sanitizer-parte
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Elenchi ed esiti delle parti
+        uses: actions/download-artifact@v4
+        with:
+          pattern: sanitizer-parte-*
+          path: parti
+      - name: Tutte le prove, ognuna eseguita e passata in una parte
+        run: python3 tests/strumenti/parti_delle_prove.py verifica 6 parti
+      - name: Tutte le parti verdi
+        if: ${{ always() }}
+        env:
+          ESITO: ${{ needs.sanitizer-parte.result }}
+        run: |
+          echo "esito delle parti: $ESITO"
+          test "$ESITO" = success
 
   fuzzing:
     runs-on: ubuntu-24.04
+    env:
+      OPZIONI: >-
+        -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=RelWithDebInfo
+        -DKZERO_FUZZ=ON -DKZERO_WERROR=ON
     steps:
       - uses: actions/checkout@v5
       - name: Librerie di libFuzzer e dei sanitizer di clang
@@ -81,12 +174,27 @@ jobs:
           if [ ! -f /usr/lib/llvm-18/lib/clang/18/lib/linux/libclang_rt.fuzzer-x86_64.a ]; then
             sudo apt-get update && sudo apt-get install -y --no-install-recommends libclang-rt-18-dev
           fi
+      - name: Memoria della compilazione
+        id: memoria
+        uses: ./.github/actions/memoria-compilazione
+        with:
+          tipo: fuzzing
+          compilatore: clang++-18
+          opzioni: ${{ env.OPZIONI }}
+          massimo: 600M
       - name: Compila i bersagli del fuzzing
+        id: compila
         run: |
-          cmake -S . -B build-fuzz -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-                -DKZERO_FUZZ=ON -DKZERO_WERROR=ON
+          cmake -S . -B build-fuzz $OPZIONI -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build-fuzz -j "$(nproc)" --target fuzz_pacchetto fuzz_parametri fuzz_date_e_orari fuzz_cassaforte fuzz_elenco \
             rigioca_fuzz
+          ccache --show-stats
+      - name: Salva la memoria della compilazione
+        if: ${{ !cancelled() && steps.compila.outcome == 'success' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ${{ steps.memoria.outputs.chiave }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Fuzzing, 20 secondi per bersaglio
         run: KZERO_FUZZ_PARALLELI=$(nproc) tests/fuzz/fuzz.sh build-fuzz 20 fuzz-lavoro
       - name: Casi che provocano un guasto

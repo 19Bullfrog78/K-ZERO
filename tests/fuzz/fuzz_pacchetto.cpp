@@ -1,6 +1,6 @@
 // K-Zero - fuzzing (libFuzzer): un file del pacchetto demo sostituito da dati casuali e deformati.
 // Il file da provare si sceglie con la variabile d'ambiente KZERO_FILE (es. KZERO_FILE=corse.json): un file alla
-// volta, partendo dal file del demo (CLAUDE.md, sezione Comandi).
+// volta, partendo dal file del demo (docs/comandi.md, Fuzzing).
 #include <cstdio>
 #include <cstdlib>
 #include <string>

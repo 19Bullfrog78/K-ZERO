@@ -940,3 +940,30 @@ Formato: data - decisione - perche'.
 - 2026-12-10 - K-035 - **Codici e schemi**: K-CTR-219 variante 2 (comune) e K-CTR-220 varianti 2 e 3 (particolari; titolo "Orario della
   ditta o della scheda legata fuori dalla regola, senza deroga"); uscita `legami_persona` 2 (la 1 tra quelle non piu' prodotte). Nessun
   nuovo K-ERR, nessun file di dati cambia forma. Rinviati al K-037: l'avviso "ora diversa" tra la scheda e la persona e il "visto".
+- 2026-12-10 - K-036 - **Memoria della compilazione nel controllo GitHub** (D1, D5 e D7 dell'arbitro): ogni lavoro (anche quello dei nomi)
+  usa ccache, conservata con actions/cache (solo azioni ufficiali; i passi comuni in .github/actions/memoria-compilazione). Una chiave per
+  tipo di costruzione (normale, sanitizer, fuzzing, nomi), che cambia con il sistema della macchina, la versione del compilatore, le opzioni di
+  cmake e il contenuto di CMakeLists.txt e cmake/; ccache controlla il compilatore per contenuto. Del sanitizer salva la memoria una sola
+  parte. Gli scarichi delle librerie non si conservano (D1 = A) e libsodium si ricostruisce e si riprova a ogni giro. Perche': la
+  costruzione passa da 6-12 minuti a 1-3; la memoria non puo' cambiare il risultato (ccache riusa un file solo con compilatore, comando e
+  sorgenti identici), una proposta non scrive mai nella memoria di main, e un download conservato non ricontrollerebbe piu' l'impronta.
+- 2026-12-10 - K-036 - **Sanitizer diviso in 6 parti** (D2, D3, D4 dell'arbitro): lavoro "sanitizer, parte k di 6", ogni parte costruisce lo
+  stesso commit con le stesse opzioni (ASAN_OPTIONS e UBSAN_OPTIONS di prima) ed esegue il suo gruppo; i gruppi li fa
+  tests/strumenti/parti_delle_prove.py (prove legate da una preparazione insieme, gruppi alle parti a giro nell'ordine dell'elenco). Il
+  lavoro finale si chiama ancora "sanitizer" (il nome che la protezione di main richiede): gira sempre ed e' rosso se una parte non e' verde,
+  se gli elenchi completi delle parti non sono uguali o se l'unione delle prove eseguite e passate non e' l'elenco completo. Perche': con i
+  sanitizer le prove costano circa 309 minuti-processore; su una macchina da 4 processori erano 75-78 minuti, divise in 6 circa 13-16. La
+  riduzione delle varianti del K-017 resta com'e'.
+- 2026-12-10 - K-036 - **Le prove del "non verificato" in pezzi** (D6 dell'arbitro, con le sue condizioni): le tre
+  Unione.NonVerificatiDichiarati* (375 pacchetti, con il sanitizer fino a 47 minuti l'una) sono 8 pezzi ciascuna; la divisione e' una
+  funzione sola (`nel_pezzo`, pacchetto -> pezzo), usata dai pezzi e dalla prova Unione.NonVerificatiCorpoDiviso, che sul corpo intero
+  controlla: ogni pacchetto in un solo pezzo, piu' di 300 usati in tutto (la verifica che prima stava in ognuna delle tre prove: non dipende
+  dai permessi), almeno 30 usati per pezzo; ogni pezzo controlla da solo di averne usati almeno 30 (oggi 53-56). Nessun pezzo legge tutto il
+  corpo. OrariSenzaDatiParticolariProvaPerDifferenza resta intera (somma i tre servizi).
+- 2026-12-10 - K-036 - **Cosa si prova in locale e cosa su GitHub**: in locale mai una costruzione da zero senza motivo (ccache se c'e'),
+  durante il lavoro le prove dell'area, sempre in parallelo; prima dell'ultimo invio tutte le prove normali e, con il sanitizer, le prove
+  dell'area costruite con clang. Il sanitizer su tutte le prove lo fa GitHub ed e' obbligatorio prima di unire. Perche': in locale tutte le
+  prove in parallelo durano 9-10 minuti, il sanitizer completo con 4 processori oltre un'ora; GitHub lo fa in parallelo su 6 macchine.
+- 2026-12-10 - K-036 - **Annullare i giri vecchi solo sulle proposte**: nel Controllo un invio nuovo sulla stessa proposta annulla i lavori in
+  corso dell'invio vecchio; su main ogni giro ha un gruppo suo e non si annulla mai; il controllo dei nomi non si annulla (riparte anche al
+  cambio del titolo e deve dare l'esito su ogni testo). Il lavoro finale "sanitizer" di un giro annullato e' rosso, mai saltato.

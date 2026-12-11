@@ -17,10 +17,28 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      # K-036: memoria della compilazione, come nel Controllo (.github/actions/memoria-compilazione). Nessun annullamento dei
+      # giri vecchi: questo controllo riparte anche quando cambiano il titolo o la descrizione e deve dare l'esito su ogni testo.
+      - name: Memoria della compilazione
+        id: memoria
+        uses: ./.github/actions/memoria-compilazione
+        with:
+          tipo: nomi
+          compilatore: c++
+          opzioni: -DKZERO_WERROR=ON
+          massimo: 50M
       - name: Compila lo strumento del controllo
+        id: compila
         run: |
-          cmake -S . -B build -DKZERO_WERROR=ON
+          cmake -S . -B build -DKZERO_WERROR=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build -j "$(nproc)" --target controlla_deposito
+          ccache --show-stats
+      - name: Salva la memoria della compilazione
+        if: ${{ !cancelled() && steps.compila.outcome == 'success' }}
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ${{ steps.memoria.outputs.chiave }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Nomi nel titolo, nella descrizione e nei messaggi dei commit nuovi
         env:
           # Titolo, descrizione e ramo arrivano come variabili, mai scritti dentro il comando (un testo non deve diventare

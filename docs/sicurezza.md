@@ -227,8 +227,34 @@ A ogni proposta, oltre alle prove normali:
   controllano anche la coerenza dei risultati (posizioni mostrate solo su dati comuni, JSON sempre valido, stessa regola
   delle date nel programma e negli schemi). **20 secondi per bersaglio**, piu' bersagli insieme: circa 5 minuti in tutto,
   come le prove normali, per non rallentare ogni proposta; bastano a provare migliaia di file deformati per ogni tipo e a
-  fermare un errore nuovo vicino ai dati di ogni giorno. Le ricerche profonde si fanno in locale, per ore (CLAUDE.md);
+  fermare un errore nuovo vicino ai dati di ogni giorno. Le ricerche profonde si fanno in locale, per ore (docs/comandi.md);
   ogni guasto trovato si corregge e il file che lo provoca diventa una prova normale (`tests/fuzz/casi`).
+
+**Stessi controlli, meno attesa (K-036).** Dal K-036 il controllo GitHub fa gli stessi controlli di prima, con gli stessi
+nomi obbligatori (compila-e-prova, sanitizer, fuzzing, titolo-descrizione-e-commit), le stesse opzioni (sanitizer
+AddressSanitizer e UndefinedBehaviorSanitizer con clang su tutte le prove, fuzzing 20 secondi su tutti i bersagli,
+avvisi come errori, schemi obbligatori) e nessuna prova in meno; cambia solo come gira:
+- **il sanitizer in 6 parti** che girano insieme: ognuna costruisce lo stesso commit con le stesse opzioni ed esegue un
+  gruppo di prove (le prove legate da una preparazione stanno nella stessa parte). Il lavoro finale, che si chiama ancora
+  "sanitizer", gira sempre ed e' rosso se una parte e' rossa, annullata o non partita, se le parti non hanno lo stesso
+  elenco completo delle prove, o se l'unione delle prove eseguite e passate non e' esattamente l'elenco completo (`ctest
+  -N`): una prova che non gira in nessuna parte rende rosso il controllo (tests/strumenti/parti_delle_prove.py). Un controllo
+  annullato e' rosso, mai "saltato" (che per GitHub conterebbe come passato). Le tre prove piu' lunghe del "non verificato"
+  sono divise in pezzi che coprono gli stessi pacchetti, con una prova che controlla la divisione (ogni pacchetto in un
+  pezzo solo, nessun pezzo vuoto);
+- **la memoria della compilazione** (ccache, conservata con actions/cache; solo azioni ufficiali). Non puo' cambiare il
+  risultato: ccache riusa un file compilato solo se sono identici il contenuto del compilatore, tutta la riga di comando e il
+  contenuto del file e di ogni file che include; se anche uno solo cambia, compila di nuovo; gli avvisi del compilatore si
+  ripetono come la prima volta, quindi gli avvisi come errori restano. Le librerie esterne si scaricano a ogni giro con il
+  controllo dell'impronta fissata, e libsodium si costruisce e passa le sue prove a ogni giro, come prima. **Una proposta non
+  puo' scrivere nella memoria di main**: GitHub tiene la memoria salvata durante una proposta nello spazio di quella
+  proposta, che main e le altre proposte non vedono; main legge solo la memoria salvata dai giri di main stesso (commit gia'
+  approvati e uniti). Chiavi separate per tipo di costruzione (normale, sanitizer, fuzzing, nomi), che cambiano con il
+  compilatore, le opzioni e le versioni delle librerie;
+- **le prove in parallelo** (tante alla volta quanti sono i processori), come il sanitizer faceva gia' dal K-010;
+- **sulle proposte un invio nuovo annulla i lavori ancora in corso** dell'invio vecchio dello stesso ramo (il commit vecchio
+  resta con i controlli rossi o annullati, mai verdi); su main mai.
+La prova che i controlli prendono ancora gli errori (una prova rossa apposta, a memoria piena) e' nel DIARIO del K-036.
 
 Il DIARIO riporta quanto ha girato il fuzzing in locale e i guasti trovati.
 
