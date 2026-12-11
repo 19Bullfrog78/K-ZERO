@@ -1574,7 +1574,11 @@
   variante 0). **Punto 3** (documenti): docs/controlli.md (238 varianti 8-14, 239 varianti 3-5, 241 solo senza completamento, 242 variante
   1, 244 con la catena, 246 e 247 nuovi, il paragrafo della catena), docs/formato-dati.md (schede_persona v6, la catena A -> B, le uscite
   proposte_legami v2, legami_persona v4, scheda_persona v6), docs/comandi.md, docs/errori.md (K-ERR-074 e 075 con i casi della catena),
-  DECISIONI.md, docs/sicurezza.md (la catena: cosa e' comune, cosa legato, il rischio che resta), qui sotto limiti e idee.
+  DECISIONI.md, docs/sicurezza.md (la catena: cosa e' comune, cosa legato, il rischio che resta), qui sotto limiti e idee. Le prove complete
+  hanno trovato un mio errore del punto 1: la tabella dei testi liberi in docs/controlli.md non aveva
+  `legami[].storia[].regole[].scheda_b.scheda_servizio` (l'ID della scheda B e' un testo libero come quello della A ed entra nell'avviso sui
+  nomi liberi); la prova TestiLiberi.TabellaDeiCampiNeiDocumenti, che non avevo fatto girare, lo ha visto. Aggiunto. Tutte le prove: 1838,
+  verdi.
 
 ## Bug e limiti noti
 - (K-038) La catena A -> B c'e', ma sulla scheda B le finestre del centro, l'ora diversa e i limiti dell'attesa (minimo e massimo) non si
