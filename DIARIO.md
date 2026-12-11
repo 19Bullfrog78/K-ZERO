@@ -1488,6 +1488,19 @@
   che rivela un dato particolare, come oggi le varianti 10 e 13; la guardia del nucleo (`reason_known`) resta come seconda difesa e la
   prendono le prove in memoria (`VistoOra.Controllo214Varianti16E17`, `Unione.VistiNellaCassaforte`). Prove sul programma: le copie con i
   visti fanno tutte lo stesso giro esporta/richiudi (stesso numero di chiusure e di voci del registro: l'unica differenza e' il motivo).
+- **2026-12-11 - K-038 - La catena A -> B** (ramo claude/lucid-thompson-hyn4nr, proposta "K-038: catena A -> B"). Prima del codice le
+  domande e le proposte per l'arbitro (K-038-domande-per-l-arbitro.md: P1-P19, D1-D8, idee I1-I4). **Punto 0** (prove mancanti del K-037, il
+  programma non cambia): quattro prove nuove in tests/test_visto_ora.cpp sul pacchetto del K-035, con le schede servizio rilette dalla prova
+  (`rileggi`, `cambia_4000951`): `VistoOra.FinisceSeIlLegameCambiaScheda` (dal 2026-11-02 il legame passa alla 4000958, nuova, con le stesse
+  ore e lo stesso passaggio: il visto del lunedi' finisce il 2026-11-02 e K-CTR-245 torna il lunedi' sulla scheda nuova);
+  `VistoOra.FinisceSeCambiaLaVoltaDelPassaggio` (la versione nuova della 4000951 passa due volte da La Quercia, il legame nuovo scende alla
+  2a volta, sempre alle 09:05); `VistoOra.FinisceSeCambiaIlLuogoDelPassaggio` (la scheda persona e la 4000951 vanno al Centro diurno Il Faro,
+  sempre alle 09:05); `VistoOra.DueVistiDelloStessoGiornoValeIlPiuRecente` (due visti del lunedi', dal 2026-09-14 e dal 2026-11-02: il
+  lunedi' non ha mai l'avviso, con gli stessi valori e con la scheda alle 09:10 dal 2026-11-02; il primo visto e' chiuso dal secondo).
+  **Sabotaggi** (ognuno ricompilato e provato da solo, poi il file rimesso com'era; tutti presi, ognuno solo dalla sua prova): il confronto
+  del visto senza la scheda servizio -> FinisceSeIlLegameCambiaScheda; senza la volta -> FinisceSeCambiaLaVoltaDelPassaggio; senza il luogo
+  -> FinisceSeCambiaIlLuogoDelPassaggio; la scelta del visto del giorno che prende il piu' vecchio -> DueVistiDelloStessoGiornoValeIlPiuRecente.
+  Prove da 1794 a 1798.
 
 ## Bug e limiti noti
 - (K-037) Il visto sull'ora la cui scheda servizio non e' piu' nel registro e' finito senza data (D1 dell'arbitro); se la stessa scheda (lo
