@@ -72,6 +72,8 @@ struct Parametri {
     // Casa e punto della persona (K-033)
     std::string casa;                     // --casa: la casa (luogo privato porta a porta) da correggere (kzero indirizzo-casa)
     std::string punto;                    // --punto: il punto fuori casa (PU-000001) da completare, togliere o accorciare
+    // Visto sull'ora (K-037)
+    std::string giorno;                   // --giorno: il giorno della settimana del visto (lunedi ... domenica)
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };
 

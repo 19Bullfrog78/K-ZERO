@@ -295,6 +295,10 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   dall'orario della persona (uguale: nessun avviso in piu'); mai il bordo della ditta; nessuna deroga oltre il bordo duro e un'ora fuori dal
   bordo duro non si usa mai; non controllabile sempre con il perche', mai "dentro"; l'ordine degli esiti e' in DECISIONI.md. Senza i dati
   particolari la deroga e' "riservata" sempre nella stessa forma e i periodi non si spezzano mai alla deroga.
+- Ora diversa e visto sull'ora (K-037): K-CTR-245 solo con l'orario della ditta (mai provvisorio), uno per coppia di ore; il visto
+  (`kzero orario-visto`) spegne soltanto K-CTR-245, per un giorno della settimana, e finisce al primo cambio (cercato anche prima del periodo
+  del pacchetto) senza rivivere mai; il motivo e' particolare, "riservato" sempre nella stessa forma, e `--togli` lo toglie anche dalla
+  cassaforte; i periodi non si spezzano mai sul motivo.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

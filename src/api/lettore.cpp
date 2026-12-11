@@ -2963,6 +2963,24 @@ void schede_persona(const JsonDati& d, Package& pk) {
             y.src = c.src(indice(p + "/chi_fa", j));
             x.who.push_back(std::move(y));
         }
+        // K-037 (versione 5): i visti sull'ora. Il motivo e' particolare: manca a chi non puo' leggerlo (reason_known, in leggi_file).
+        const auto& visti = c.elenco(o, "visti_ora");
+        for (std::size_t j = 0; j < visti.size(); ++j) {
+            const auto& w = visti[j];
+            PersonTimeSeen y;
+            y.day = giorno_persona(w.at("giorno"));
+            y.from = c.data(w.at("dal"));
+            y.card_id = w.at("scheda_servizio").get<std::string>();
+            y.place = w.at("luogo").get<std::string>();
+            y.occurrence = w.at("volta").get<int>();
+            y.card_time = c.orario(w.at("ora_scheda"));
+            y.company_time = c.orario(w.at("orario_ditta"));
+            if (w.contains("motivo")) y.reason = w.at("motivo").get<std::string>();
+            y.mark = segno_di(c, w);
+            y.user = w.at("utente").get<std::string>();
+            y.src = c.src(indice(p + "/visti_ora", j));
+            x.times_seen.push_back(std::move(y));
+        }
         x.src = c.src(p);
         pk.person_cards.push_back(std::move(x));
     }
@@ -3347,6 +3365,11 @@ void leggi_file(const std::string& file, const std::string& testo, Lettura& out,
         return;
     }
     converti(f.file, d, out.pacchetto);
+    // K-037: il motivo dei visti sull'ora (particolare) manca anche a chi non puo' leggerlo: solo chi puo' leggerlo sa se manca davvero
+    // (K-CTR-214 variante 17).
+    if (f.file == "schede_persona.json" && !out.leggibili.particolari)
+        for (kzero::PersonCard& k : out.pacchetto.person_cards)
+            for (kzero::PersonTimeSeen& s : k.times_seen) s.reason_known = false;
     indicizza(f.file, f.schema, static_cast<int>(v), d, out);
     const JsonDati& schema = *SchemiDati::incorporati().schema(f.schema, static_cast<int>(v));
     Lettura::ValoriRiservati valori;

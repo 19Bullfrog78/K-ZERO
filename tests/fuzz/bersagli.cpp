@@ -1559,7 +1559,7 @@ void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
     const kzero::Index idx(l.pacchetto);
     using Modo = kzero::PersonLinesMode;
     for (const Modo modo : {Modo::Card, Modo::Name, Modo::Times, Modo::Who, Modo::Suspension, Modo::Delivery, Modo::Derogation, Modo::Home,
-                            Modo::Address, Modo::Point}) {
+                            Modo::Address, Modo::Point, Modo::TimeSeen}) {
         const kzero::PersonLines a = kzero::parse_person_lines(r.righe, modo);
         const kzero::PersonLines b = kzero::parse_person_lines(r.righe, modo);
         if (a.fault != b.fault || a.line != b.line || a.field != b.field || a.days.size() != b.days.size() || a.name != b.name)
@@ -1572,7 +1572,13 @@ void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
         if (modo == Modo::Delivery && a.place && a.home) guasto("casa e luogo insieme nella consegna");
         // K-032: le righe della deroga solo nel suo comando; i giorni senza doppioni, in ordine, e "tutti" da solo; le ore nei limiti. K-033: i
         // giorni anche nella consegna e nel punto.
-        if (modo != Modo::Derogation && (a.from_time || a.to_time || a.motive)) guasto("valori della deroga in un altro comando");
+        // K-037: il motivo anche nel visto sull'ora (kzero orario-visto), dove e' l'unico campo.
+        if (modo != Modo::Derogation && (a.from_time || a.to_time)) guasto("valori della deroga in un altro comando");
+        if (modo != Modo::Derogation && modo != Modo::TimeSeen && a.motive) guasto("il motivo in un altro comando");
+        if (modo == Modo::TimeSeen && (a.name || a.document || a.authorized_by || a.home_code || a.home_none || a.place || a.home ||
+                                       a.address_lines.any() || !a.days.empty() || a.weekdays || a.all_days || a.delivery_none))
+            guasto("un altro campo nel visto sull'ora");
+        if (modo == Modo::TimeSeen && a.motive && a.motive->size() > 300) guasto("testo troppo lungo accettato");
         const bool con_giorni = modo == Modo::Derogation || modo == Modo::Delivery || modo == Modo::Point;
         if (!con_giorni && (a.all_days || a.weekdays)) guasto("giorni della settimana in un comando senza giorni");
         if (con_giorni) {
@@ -1693,6 +1699,8 @@ void scrivi_semi_persone(const std::string& cartella) {
     scrivi("persone-campi", "seme-legame-nessuno", "nessuno\n");
     scrivi("persone-campi", "seme-conferma-legami", "SP-000001: SCH-4000931-1 / PAP-341 / 1 -> L-CENTRO / 1 / lunedi, mercoledi, giovedi\n"
                                                     "SP-000002: SCH-4000932-1 / L-CENTRO / 1 -> PAP-341 / 1\n");
+    // K-037: la riga del visto sull'ora (dati inventati).
+    scrivi("persone-campi", "seme-visto-ora", "motivo: la famiglia preferisce arrivare dopo (inventato)\n");
     scrivi("persone-campi", "seme-consegna-giorni", "verso: ritorno\nluogo: F-PRADELLO\ngiorni: tutti\ndocumento: modulo di prova\n"
                                                     "autorizzata da: genitore di prova\n");
 }

@@ -129,6 +129,14 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   avvisi K-CTR-219 variante 2 e K-CTR-220 varianti 2 e 3. Prove con dati inventati: tests/esempi/k035-finestre (sopra la base del K-034),
   tests/finestre_scheda_prove.hpp, tests/test_finestre_scheda.cpp, le prove `finestre_scheda_*` sul programma (tests/programma/prepara_k035.cmake)
   e la prova per differenza obbligatoria con ogni utente della cassaforte (tests/programma/differenza_k035.cmake).
+- Ora diversa e visto sull'ora (K-037, docs/formato-dati.md "L'ora diversa" e "Il visto sull'ora"): `kzero controlla` da' l'avviso K-CTR-245
+  quando l'ora della scheda servizio del legame e' diversa dall'orario della ditta; `./build/kzero orario-visto <pacchetto chiuso> --scheda
+  SP-000001 --giorno lunedi --dal AAAA-MM-GG` (riga `motivo: ...` sull'ingresso standard, dopo la password; `--togli` toglie il visto e il suo
+  motivo), sempre con `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <pacchetto chiuso>]`: spegne soltanto K-CTR-245, fino al
+  primo cambio; `kzero legami-persona` mostra l'esito "ora" e i visti (il motivo solo con i dati particolari). Prove con dati inventati:
+  tests/test_ora_diversa.cpp, tests/test_visto_ora.cpp, Unione.VistiNellaCassaforte, le prove `visto_ora_*` sul programma
+  (tests/programma/prepara_k037.cmake, sopra la copia "legato" del K-035) e le prove per differenza obbligatorie con ogni utente della cassaforte
+  (tests/programma/differenza_k037.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -161,7 +169,8 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   `ditta-campi` e il file `schede_ditta.json`; dal K-031 `persone-righe`, `persone-campi` e i file `profili_schede_persona.json` e
   `schede_persona.json`, e le caselle unite in `elenco-foglio`; dal K-032 le righe di `kzero deroga-persona` in `persone-campi`; dal K-033 le
   righe della casa, dell'indirizzo e del punto in `persone-campi` e i file `luoghi.json` e `schede_persona.json` alla versione 3; dal K-034 le
-  righe dei legami in `persone-campi` e il file `schede_persona.json` alla versione 4; nel
+  righe dei legami in `persone-campi` e il file `schede_persona.json` alla versione 4; dal K-037 la riga del visto sull'ora in `persone-campi`
+  e il file `schede_persona.json` alla versione 5; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).

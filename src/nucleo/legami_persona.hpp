@@ -253,12 +253,77 @@ struct LinkWindow {
 // deroghe chiede i dati particolari).
 LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& c, const LinkDay& ld, Day d);
 
+// --- K-037: l'ora della scheda servizio del legame e l'orario della ditta ("ora diversa") ------------------------------------------
+
+// L'esito "ora" di un giorno, nell'ordine (vale il primo; DECISIONI.md, K-037): da completare, luogo diverso, orario provvisorio, uguale,
+// ritorno con l'orario fisso, diversa (K-CTR-245). Solo dalle due ore e dagli esiti che non dipendono dalle deroghe; i casi di K-CTR-225, il
+// bordo duro, la regola e le deroghe non entrano: li' si confrontano le due ore e basta. Nessuna tolleranza: un minuto e' diverso.
+enum class LinkTimeOutcome {
+    None,          // il legame non conta quel giorno: nessun esito
+    ToComplete,    // non controllabile: da completare (fino a, o da, un punto di trasbordo): l'ora al centro non e' sulla scheda
+    OtherPlace,    // non controllabile: la riga non e' nel luogo che conta della scheda persona, o quel luogo non e' riconosciuto
+    Provisional,   // l'orario della persona quel giorno non e' della ditta (provvisorio del committente): nessun confronto
+    Same,          // l'ora della scheda e' l'orario della ditta
+    FixedReturn,   // non controllabile: ritorno con l'orario fisso (l'ora della riga e' quando arriva il mezzo)
+    Different,     // l'ora della scheda e' diversa dall'orario della ditta: K-CTR-245
+};
+// Una sola regola per kzero controlla, kzero legami-persona e il visto sull'ora: mai due conti diversi. Legge di w soltanto l'esito (per da
+// completare, luogo diverso e ritorno con l'orario fisso), l'ora della scheda, l'orario della persona e se e' della ditta.
+LinkTimeOutcome link_time_outcome(const LinkWindow& w);
+// Il passaggio da cui viene l'ora della scheda: all'andata dove la persona scende, al ritorno dove sale.
+const LinkPassage& link_time_passage(const PersonLinkRule& r, Direction d);
+
+// --- K-037: il visto sull'ora ----------------------------------------------------------------------------------------------------
+
+// Il giorno d (ld e lw di quel giorno) ha l'ora diversa con gli stessi valori della voce s: il legame vale, l'esito "ora" e' diversa, e sono
+// uguali la scheda servizio (come la scrive il legame, senza la versione), il passaggio (luogo e volta), l'ora della scheda e l'orario della
+// ditta.
+bool time_seen_matches(const PersonTimeSeen& s, const LinkDay& ld, const LinkWindow& lw);
+// Come finisce una voce (DECISIONI.md, K-037). Al primo cambio: il primo giorno di quel giorno della settimana, dal suo dal, in cui il legame
+// vale e non ha l'ora diversa con gli stessi valori (anche prima del periodo del pacchetto); da li' non vale piu', anche se i valori tornano.
+// I giorni senza legame valido si saltano: non chiudono e non coprono. Una voce dello stesso giorno della settimana con un dal piu' recente la
+// chiude dal suo dal (togliendo quella, la voce di prima torna, ma solo se non era gia' finita). Una scheda servizio che non e' piu' nel
+// registro (il pacchetto intero) la fa finire senza data (D1 dell'arbitro): non e' un errore.
+enum class TimeSeenEnd { None, Changed, CardGone };
+struct TimeSeenState {
+    const PersonTimeSeen* seen = nullptr;
+    TimeSeenEnd end = TimeSeenEnd::None;
+    std::optional<Day> end_day;                            // Changed: il primo giorno senza gli stessi valori
+    LinkTimeOutcome end_outcome = LinkTimeOutcome::None;   // Changed: l'esito "ora" di quel giorno (Different: con altri valori)
+    std::optional<Day> closed_from;                        // il dal della voce dopo dello stesso giorno della settimana
+    // La voce vale il giorno d: dal suo dal, nel suo giorno della settimana, prima della fine e della voce dopo.
+    bool valid_on(Day d) const;
+};
+// Lo stato di ogni voce dei visti della scheda persona c, nell'ordine dei visti. Si guarda fino all'ultimo giorno delle versioni della scheda
+// persona (dopo non ci sono viaggi).
+std::vector<TimeSeenState> time_seen_states(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c);
+// La voce del giorno d: quella del suo giorno della settimana con il dal piu' recente non dopo d (nullptr: nessuna). Puo' essere finita:
+// valid_on lo dice.
+const TimeSeenState* time_seen_on(const std::vector<TimeSeenState>& states, Day d);
+// K-CTR-245 tace il giorno d (ld e lw di quel giorno): la voce del giorno vale e ha gli stessi valori. Una sola regola per kzero controlla e
+// kzero legami-persona.
+bool time_seen_silences(const std::vector<TimeSeenState>& states, const LinkDay& ld, const LinkWindow& lw, Day d);
+// Il primo giorno da from in poi, del giorno della settimana w, in cui il legame vale (kzero orario-visto: le ore del visto vengono da li'),
+// fino all'ultimo giorno delle versioni della scheda persona; nessuno: nullopt.
+struct LinkTimeDay {
+    Day day = 0;
+    LinkDay ld;
+    LinkWindow lw;
+    LinkTimeOutcome outcome = LinkTimeOutcome::None;
+};
+std::optional<LinkTimeDay> first_link_time_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Weekday w,
+                                               Day from);
+// Il primo giorno da from in poi, del giorno della settimana w, con l'ora diversa (nessuno: nullopt).
+std::optional<LinkTimeDay> first_different_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Weekday w,
+                                               Day from);
+
 // --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------------
 // K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 244 e (K-035) K-CTR-219 variante 2 e K-CTR-220
 // varianti 2 e 3.
 void check_person_links(const Package& p, const Index& idx, std::vector<Problem>& out);
 // K-035: K-CTR-219 variante 2 e K-CTR-220 varianti 2 e 3 nei giorni di range, per scheda persona e scheda servizio. Solo in kzero controlla:
-// kzero confronta-schede e i posti non cambiano (D3 dell'arbitro).
+// kzero confronta-schede e i posti non cambiano (D3 dell'arbitro). K-037: K-CTR-245 (variante 0 andata, 1 ritorno) per scheda persona, scheda
+// servizio, passaggio e coppia di ore (D4 dell'arbitro), indipendente dagli altri: nessuno spegne l'altro.
 void check_link_windows(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range, std::vector<Problem>& out);
 // K-CTR-238 ... 244 nei giorni di range (anche per kzero confronta-schede). only_card (codice o ID): solo i problemi dei legami su quella
 // scheda (238, 239, 241, 242); vuoto = tutti.

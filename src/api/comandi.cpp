@@ -1065,7 +1065,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_persone() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, livello completo, per scrivere)."}};
-    const Schema uscita{"scheda_persona", 4};
+    const Schema uscita{"scheda_persona", 5};
     const auto testo = [](const char* nome, bool obbligatorio, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
         DefinizioneParametro x;
         x.nome = nome;
@@ -1310,6 +1310,30 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "serve in nessun giorno non si scrive. Senza --scrivi mostra soltanto cosa cambierebbe.",
                      cartella, p, uscita, esegui_scheda_persona});
     }
+    {   // K-037: il visto sull'ora
+        auto p = base_scrittura("del visto");
+        p.push_back(scheda(true, "La scheda persona (codice, es. SP-000001)."));
+        DefinizioneParametro g;
+        g.nome = "--giorno";
+        g.tipo = TipoParametro::Scelta;
+        g.valori = {"domenica", "giovedi", "lunedi", "martedi", "mercoledi", "sabato", "venerdi"};
+        g.obbligatorio = true;
+        g.descrizione = "Il giorno della settimana del visto (un visto vale per un giorno della settimana).";
+        g.applica = [](Parametri& par, const std::string& v) { par.giorno = v; };
+        p.push_back(g);
+        p.push_back(dal(true, "Da quando vale il visto: le ore vengono dal primo giorno di quel giorno della settimana, da qui in poi, in cui "
+                              "il legame vale (con --togli: il visto da togliere)."));
+        p.push_back(interruttore("--togli", "Toglie il visto della scheda con quel giorno e quel --dal, e il suo motivo (anche dalla cassaforte); "
+                                            "sull'ingresso niente. Torna a valere il visto di prima, se non era gia' finito.",
+                                 [](Parametri& par, const std::string&) { par.togli = true; }));
+        c.push_back({"orario-visto",
+                     "Scrive il visto sull'ora (K-037): una persona ha guardato la differenza tra l'ora della scheda servizio del legame e l'orario "
+                     "della ditta (avviso K-CTR-245) per un giorno della settimana, e va bene cosi'. Il visto spegne soltanto K-CTR-245 e finisce al "
+                     "primo cambio (la scheda servizio, il passaggio, l'ora della scheda o l'orario della ditta), anche se poi i valori tornano. Le "
+                     "ore le prende il programma dal primo giorno valido da --dal. Sull'ingresso standard, obbligatoria: \"motivo: ...\" (dato "
+                     "particolare). Senza --scrivi mostra soltanto cosa cambierebbe.",
+                     cartella, p, uscita, esegui_scheda_persona});
+    }
     // K-033: la casa e il punto della persona.
     {
         auto p = base_scrittura("della casa");
@@ -1463,7 +1487,7 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "del centro, fuori dalla regola o non controllabile e perche'). Solo codici. Se una deroga copre l'ora fuori dalla regola, o e' "
                      "scaduta, solo con i dati particolari (--includi-dati-particolari, entro i permessi): senza, la stessa uscita con o senza deroga. "
                      "Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 2}, esegui_legami_persona});
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 3}, esegui_legami_persona});
     }
     {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
@@ -1600,7 +1624,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"scheda_persona", 2}, {"elenco_schede_persona", 2},    // K-033: casa e punti della persona
         {"scheda_persona", 3},                                  // K-034, punto 0: il luogo privato del punto tolto
         {"posti_liberi", 2},  {"confronto_schede", 2},          // K-034: le persone legate
-        {"legami_persona", 1}};                                 // K-035: la finestra sull'ora della scheda
+        {"legami_persona", 1},                                  // K-035: la finestra sull'ora della scheda
+        {"scheda_persona", 4}, {"legami_persona", 2}};          // K-037: l'ora diversa e il visto sull'ora
     return s;
 }
 

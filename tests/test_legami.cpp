@@ -1064,11 +1064,12 @@ TEST(Legami, LegamiPersonaStoriaEPeriodi) {
                             "2026-09-14 (a mano, scritta il 2026-09-12, riferimento \"telefonata del 12/9 (prova)\", utente TITOLARE): tutti i giorni: "
                             "SCH-4000934-1 versione 1, sale a PAP-346 (1a volta), scende a L-TRASB-CROCE (1a volta).\n"))
         << t;
-    // K-035: nei giorni in cui il legame vale anche la finestra sull'ora della scheda (da completare: non controllabile, senza avvisi).
+    // K-035: nei giorni in cui il legame vale anche la finestra sull'ora della scheda (da completare: non controllabile, senza avvisi); dal
+    // K-037 anche l'ora della scheda confrontata con l'orario della ditta (qui non si confrontano).
     EXPECT_TRUE(contiene(t, "    lunedi 2026-12-21: da completare (trasbordo, avviso K-CTR-241), SCH-4000934-1 versione 1, sale 07:00 PAP-346 (1a "
                             "volta), scende 07:12 L-TRASB-CROCE (1a volta), trasbordo autorizzato a voce.\n      finestra sull'ora della scheda "
                             "(orario della persona 08:20, provvisorio): non controllabile: il legame e' da completare (trasbordo): l'ora al centro non "
-                            "e' sulla scheda.\n    lunedi dal 2026-12-28 al 2027-01-04 (2 giorni): il legame non vale: la scheda servizio non gira (il "
+                            "e' sulla scheda.\n      ora della scheda e orario della ditta: non si confrontano (legame da completare).\n    lunedi dal 2026-12-28 al 2027-01-04 (2 giorni): il legame non vale: la scheda servizio non gira (il "
                             "calendario della versione o un'interruzione) (K-CTR-238).\n"))
         << t;
     EXPECT_TRUE(contiene(t, "Scheda persona SP-000006 (persona PT-000004):\n  Nessuna voce del legame.\n")) << t;

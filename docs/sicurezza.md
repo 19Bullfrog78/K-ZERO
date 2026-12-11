@@ -567,6 +567,28 @@ non ha una password; non protegge da tutto. Detto onestamente:
   vede in `kzero controlla` il **numero** dei problemi riservati e i totali, che cambiano con la deroga (con la deroga a meta' periodo
   K-CTR-220 diventa due problemi, la variante 2 prima e la 3 dopo). E' accettato: quell'utente puo' gia' vedere la deroga con il parametro.
   Per l'utente della cassaforte **senza** il permesso la prova resta stretta (gli stessi numeri con e senza deroga).
+- **L'ora diversa** (K-037). K-CTR-245 (l'ora della scheda servizio del legame diversa dall'orario della ditta) e' **comune**: dice la scheda
+  persona, la scheda servizio, il passaggio (codici del luogo e volta), le due ore e i giorni, tutti dati comuni gia' visibili nel K-035. Viene
+  **solo dalle due ore** e dai casi non controllabili, mai dalle deroghe, dal bordo duro o dalla regola: e' uguale per ogni utente, con e
+  senza deroghe (prova OraDiversa.LaDerogaNonCambiaLAvviso). **Rischio che resta**: come K-CTR-239 e 241 del K-034, il messaggio mette il
+  luogo della scheda persona (di solito il centro) accanto al codice della scheda persona; il luogo della scheda persona e' gia' un codice
+  comune nei dati.
+- **Il visto sull'ora** (K-037, `kzero orario-visto`). Il visto e' **comune** (giorno della settimana, dal, scheda servizio, passaggio, le due
+  ore, data, riferimento, utente) tranne il **motivo**, **particolare** (puo' dire la salute: "terapia", "inserimento"): sta nella sezione dei
+  particolari della cassaforte, mai nel file normale (prova Unione.VistiNellaCassaforte), si vede solo con i dati particolari e, senza, e'
+  "motivo riservato" **sempre nella stessa forma**, anche quando nel file manca (P8 dell'arbitro). K-CTR-214 variante 17 (il motivo che manca)
+  e' particolare e nasce solo per chi puo' leggere il motivo: per chi non puo', il motivo e' "non noto", mai "mancante". Il visto spegne
+  soltanto K-CTR-245 e dipende solo da dati comuni (le due ore, i legami, i giorni): mai dalle deroghe; i periodi di `kzero legami-persona`
+  si spezzano solo su dati comuni (il dal del visto e la sua fine), mai sul motivo ne' sulle deroghe (P9). `--togli` cancella il visto e il
+  motivo, anche dalla cassaforte: un motivo tolto non resta scritto (DECISIONI.md). Il registro degli accessi scrive l'azione, mai il motivo.
+  Due **prove per differenza sul programma** (tests/programma/differenza_k037.cmake, obbligatorie) leggono con ogni utente della cassaforte
+  pacchetti chiusi uguali tranne (a) il testo del motivo, o il motivo mancante, e (b) una deroga nei giorni di un visto: senza i dati
+  particolari `kzero legami-persona` e l'anteprima di `kzero orario-visto --togli` sono identici, e `kzero controlla` e' identico per chi non
+  ha il permesso (per chi ha il permesso ma non il parametro cambiano solo il conto dei problemi riservati e i totali, D2 come nel K-035).
+  **Rischi che restano**: (1) il `dal` del visto e' comune e spezza i periodi di `kzero legami-persona`: un `--dal` scelto uguale
+  all'inizio di una deroga ne mostra la data a chi non ha i dati particolari. Il programma non lo impedisce (non sceglie lui il `dal` e non
+  confronta il visto con le deroghe, che non devono contare); il consiglio e' scrivere come `dal` il primo giorno con l'ora diversa (quello
+  che il comando dice quando rifiuta un `--dal` senza l'ora diversa); (2) chi scrive il motivo puo' metterci un dato sulla salute: e' per questo che il motivo e' particolare.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

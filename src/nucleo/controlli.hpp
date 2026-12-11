@@ -162,6 +162,7 @@ enum class Check {
     LinkEscortMissing,         // la scheda persona vuole l'accompagnatore, la scheda servizio non l'ha sui suoi tratti (K-CTR-242, particolare)
     LinkMaybeSameHome,         // forse la stessa casa con due codici (K-CTR-243)
     LinkTwoLinks,              // due legami validi diversi della stessa persona nello stesso giorno e verso: da decidere (K-CTR-244)
+    LinkTimeDifferent,         // l'ora della scheda servizio del legame diversa dall'orario della ditta (K-CTR-245, K-037)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

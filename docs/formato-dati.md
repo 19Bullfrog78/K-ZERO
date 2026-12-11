@@ -2180,13 +2180,14 @@ ditta scritta, ed e' un'altra azienda del pacchetto o un nome che la tabella non
 (K-031) Le **schede persona**: la domanda di trasporto di una persona, **una scheda per verso** (l'andata e il ritorno hanno Numeri diversi), con
 le sue **versioni**; le **persone**; le **scelte della ditta** (l'orario e chi fa il viaggio), fuori dalle versioni; le **sospensioni**; le
 **eccezioni alla consegna**. Lo scrivono solo i comandi (`kzero leggi-schede-persona` e i comandi a mano, sotto); facoltativo; solo nel livello
-"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v4.schema.json](schema/schede_persona.v4.schema.json) (versione
-attuale, K-034: i `legami` delle schede persona con le schede servizio),
+"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v5.schema.json](schema/schede_persona.v5.schema.json) (versione
+attuale, K-037: i `visti_ora` di ogni scheda), [docs/schema/schede_persona.v4.schema.json](schema/schede_persona.v4.schema.json) (versione 4,
+ancora letta, K-034: i `legami` delle schede persona con le schede servizio),
 [docs/schema/schede_persona.v3.schema.json](schema/schede_persona.v3.schema.json) (versione 3, ancora letta, K-033: le `case`, i `punti` fuori
 casa, gli `indirizzi_scritti` e gli `indirizzi_visti`; nelle `consegne` i `giorni`, il `punto` e gli `accorciamenti`),
 [docs/schema/schede_persona.v2.schema.json](schema/schede_persona.v2.schema.json) (versione 2, ancora letta, K-032: le
 `deroghe` alla finestra oraria del centro) e [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json) (versione 1,
-ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 4.
+ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 5.
 
 **Riservatezza (D3 dell'arbitro).** Una scheda persona dice che quella persona ha bisogno di un trasporto speciale, quindi **ogni persona e
 ogni scheda sono legate** (come chi va in un luogo sensibile): il nome, i testi e gli indirizzi dei lati stanno nella sezione dei legati della
@@ -2210,6 +2211,7 @@ codici.
 | `...scheda.partenza`, `arrivo` | si' | comune (`testo`, `indirizzo`: personale, legato) | `tipo`: `casa`, `luogo` (con `luogo` e `riconosciuto`: `scuola`, `codice_esterno`, `nome`, `codice` scritto a mano) o `testo` (il testo del file, non riconosciuto); `indirizzo` (`via`, `via2`, `citta`, `valle`) come nel file |
 | `...scheda.attrezzato`, `accompagnatore`, `accompagnatore_di`, `tipo` | no | particolare | Scheda attrezzata, con l'accompagnatore (e di chi, dal profilo), il tipo; manca = non scritto |
 | `schede[].orari[]` | no | comune | Le scelte della ditta sull'orario, per giorno della settimana, da `dal`: `stato` (`provvisorio`, `confermato`, `cambiato` con l'`orario` della ditta) e l'`orario_committente` di quel momento (per l'avviso K-CTR-209) |
+| `schede[].visti_ora[]` | no (v5) | comune (`motivo`: particolare) | K-037: i **visti sull'ora** (`kzero orario-visto`): `giorno` (della settimana), `dal`, `scheda_servizio` (l'ID, come nei legami), `luogo` e `volta` (il passaggio), `ora_scheda` e `orario_ditta` (le due ore viste), la data, il riferimento, l'utente, `motivo` (perche' va bene cosi': particolare, puo' dire la salute). Chiave: `giorno` e `dal`. Sotto, "Il visto sull'ora" |
 | `schede[].chi_fa[]` | no | comune | Le scelte su chi fa il viaggio, per giorno, da `dal`: `fa`, `azienda` o `nome`, e le `ditte_committente` di quel momento |
 | `sospensioni[]` | no | comune | `per` (`scheda`, `persona`, `luogo`), `codice`, `dal`, `al`, `motivo` (`chiusura`, `assenza`, `altro`): quei giorni il viaggio non si fa; la scheda resta com'e' |
 | `consegne[]` | no | particolare (`autorizzata_da`: personale) | Le eccezioni alla consegna di base (a un responsabile): `persona`, `verso`, `casa` o `luogo`, `documento`, `autorizzata_da`, `dal`, `al`. Senza documento e chi l'ha autorizzata non si scrive. Dalla versione 3 (K-033): `giorni[]` (della settimana; mancano = tutti), `punto` (l'eccezione scritta con un punto, "consegna: nessuno": si toglie prima di togliere il punto), `accorciamenti[]` (`al_prima`, la data, il riferimento, l'utente: un'eccezione si accorcia soltanto, `kzero consegna-persona --fino-al`) |
@@ -2355,6 +2357,50 @@ un mandato rendera' facoltativa l'ora della riga, il controllo dira' "non contro
 la deroga "riservata", sempre nella stessa forma, i periodi di `kzero legami-persona` **non si spezzano mai** all'inizio o alla fine di una
 deroga e K-CTR-220 varianti 2 e 3 si contano soltanto. Una prova per differenza lo controlla (docs/sicurezza.md).
 
+**L'ora diversa (K-037).** Nei giorni in cui il legame vale (nostra ditta o da decidere; con due legami validi lo stesso giorno ognuno con la
+sua ora) l'ora della scheda servizio (la stessa di sopra) si confronta con l'**orario della ditta** sulla scheda persona, cioe' l'orario
+confermato o cambiato dalla ditta quel giorno. **Nessuna tolleranza**: un minuto e' diverso. L'esito "ora", per giorno, e' il primo che vale in
+quest'ordine (D3 dell'arbitro, DECISIONI.md):
+1. **da completare** (non controllabile): il legame finisce o comincia a un punto di trasbordo;
+2. **luogo diverso** (non controllabile): la riga non e' nel luogo che conta, o quel luogo non e' riconosciuto;
+3. **orario provvisorio**: quel giorno l'orario della persona e' quello provvisorio del committente; nessun confronto, anche con le ore uguali;
+4. **uguale**: l'ora della scheda e' l'orario della ditta;
+5. **ritorno con l'orario fisso** (non controllabile): l'ora della riga e' quando arriva il mezzo, non quando la persona esce;
+6. **diversa**: avviso K-CTR-245 (comune; variante 0 all'andata, 1 al ritorno).
+
+L'esito viene **soltanto dalle due ore** e dai casi non controllabili qui sopra: mai dalle deroghe, dal bordo duro o dalla regola. Nei casi di
+K-CTR-225 (la finestra non si controlla) le due ore si confrontano lo stesso; un'ora prima dell'apertura da' K-CTR-245 e K-CTR-219 variante 2
+insieme. K-CTR-245 e' uno per scheda persona, scheda servizio, passaggio (luogo e volta) e coppia di ore, con i viaggi contati, il primo
+giorno e i giorni della settimana; il posto e' la regola del legame. Solo in `kzero controlla`. Il visto sull'ora (sotto) la spegne.
+
+**Il visto sull'ora (K-037).** Una persona ha guardato la differenza e va bene cosi': `kzero orario-visto <cartella> --scheda SP --giorno
+lunedi --dal AAAA-MM-GG --riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <cartella>]`, con il **motivo** dall'ingresso standard
+("motivo: ...", obbligatorio). Il visto e' per **un giorno della settimana**, da `dal`, e scrive quello che la persona ha visto: la scheda
+servizio del legame (l'ID, mai la versione), il passaggio (luogo e volta), l'ora della scheda e l'orario della ditta, presi dal **primo giorno
+valido** da `--dal` (di quel giorno della settimana, in cui il legame vale: nostra ditta o da decidere). Il comando rifiuta (K-ERR-075): nessun
+giorno valido; il primo giorno valido senza l'ora diversa (il messaggio dice il primo giorno che ce l'ha, se c'e'); il motivo vuoto; un altro
+visto con lo stesso giorno e lo stesso `dal`. Un'ora fuori dal bordo duro non si rifiuta: il messaggio dice che K-CTR-219 resta. Le regole
+(una sola, `time_seen_states` nel nucleo):
+- **spegne soltanto K-CTR-245**, nei giorni in cui vale e solo per gli stessi valori (scheda servizio, passaggio, le due ore); K-CTR-219,
+  K-CTR-220 e gli altri controlli restano;
+- vale **fino al primo cambio**: il primo giorno valido di quel giorno della settimana, da `dal` in poi, con un esito diverso da "diversa" con
+  gli stessi valori (un'altra scheda servizio, un altro passaggio, un'altra ora della scheda o un altro orario della ditta, l'orario tornato
+  provvisorio, uguale, non controllabile) lo **finisce**. Il primo cambio si cerca **anche prima del periodo del pacchetto**. Un visto finito
+  **non rivive**, anche se i valori tornano: serve un visto nuovo;
+- i **giorni senza legame valido si saltano** (P5 dell'arbitro): un giorno fatto da un'altra ditta, sospeso o in cui la scheda servizio non
+  gira non chiude il visto e non e' coperto;
+- un visto con un `dal` piu' recente dello stesso giorno della settimana **chiude** quello di prima dal suo `dal`; tolto con `--togli`, quello
+  di prima torna, se non era gia' finito;
+- se la scheda servizio non e' piu' nel registro (il pacchetto intero), il visto e' **finito, senza data** ("la scheda servizio non e' piu'
+  nel registro"), non e' un errore (D1 dell'arbitro). Il limite: rimessa la stessa scheda (lo stesso ID), il visto torna (DECISIONI.md);
+- `--togli` (con `--giorno` e `--dal`) toglie il visto **e il suo motivo**, anche dalla cassaforte: non resta scritto (DECISIONI.md).
+Problemi (K-CTR-214): variante 16 (comune) un altro visto con lo stesso giorno e lo stesso `dal`, la volta 0, l'ora della scheda uguale
+all'orario della ditta; variante 17 (particolare) il motivo che manca o e' vuoto, solo per chi puo' leggere il motivo (senza i dati
+particolari il motivo e' "non noto", mai "mancante"). Forma sbagliata e campi mancanti li ferma lo schema. Il motivo si vede solo con i dati
+particolari; senza, "motivo riservato" sempre nella stessa forma, anche quando nel file manca (P8). I periodi di `kzero legami-persona` si
+spezzano al `dal` del visto e alla sua fine (dati comuni), **mai sul motivo ne' sulle deroghe** (P9). Il registro degli accessi scrive
+l'azione, mai il motivo.
+
 **La regola per il calcolo** (scritta qui per il calcolo dei giri; oggi la seguono i controlli e i comandi):
 - il calcolo usa un orario **solo se e' dentro la regola** (accordi, orari autorizzati e bordo della ditta compresi) **o dentro una deroga
   valida** quel giorno;
@@ -2412,7 +2458,8 @@ punto di una persona: dopo `--togli` il suo indirizzo si vedrebbe con i soli dat
 punto, cercando il suo codice in **tutti** i file del pacchetto (ogni valore uguale al codice, voci sostituite o accorciate comprese: case,
 punti, consegne, sospensioni, punti degli utenti, passeggeri e fermate dei servizi, schede, codici esterni, legami):
 - **nessuno lo usa piu'**: il luogo se ne va con il punto, da `luoghi.json` e con il suo indirizzo dalla cassaforte; l'uscita lo dice
-  (`luogo.tolto`, [scheda_persona versione 4](schema/scheda_persona.v4.schema.json));
+  (`luogo.tolto`, dal K-034 nella [scheda_persona versione 4](schema/scheda_persona.v4.schema.json), oggi nella
+  [versione 5](schema/scheda_persona.v5.schema.json));
 - **qualcuno lo usa** e il luogo resta legato grazie a un altro dato (la casa o il punto di un'altra persona, o il porta a porta sensibile):
   il luogo resta;
 - **qualcuno lo usa** e il luogo resterebbe senza legame (es. una consegna o la riga di un servizio): il comando rifiuta (K-ERR-073) e dice
@@ -2505,16 +2552,19 @@ particolari si conta soltanto.
 Legge soltanto: `kzero legami-persona <cartella> [--scheda SP | --persona PT] [--dal ... --al ...]`: la storia com'e' scritta e, nel periodo
 (senza `--dal`, quello del pacchetto), per giorno della settimana e periodo, la scheda servizio e i due passaggi con le loro ore, o perche' il
 legame non vale, o che manca; dal K-035, per ogni periodo in cui il legame vale, la **finestra sull'ora della scheda** (l'esito e perche',
-in "Finestre dei centri"; la deroga solo con i dati particolari).
+in "Finestre dei centri"; la deroga solo con i dati particolari); dal K-037 l'esito **"ora"** (diversa con l'avviso K-CTR-245 o con il visto
+che lo spegne, uguale, provvisorio, non controllabile) e, per ogni scheda persona, i **visti sull'ora** con il loro stato (vale, finito con il
+giorno e il perche', chiuso dal visto dopo, scheda servizio tolta; il motivo solo con i dati particolari).
 
 **Un limite noto** (DIARIO.md): un alunno dell'elenco che e' anche una persona legata si conta due volte, finche' un mandato non dira' come
 riconoscere la stessa persona tra l'elenco e le schede persona; sulla scheda B di una coincidenza l'avviso K-CTR-182 resta al punto di
 trasbordo.
 
 Uscite: [proposte_legami versione 1](schema/proposte_legami.v1.schema.json) (`kzero proponi-legami`), [legami_persona versione
-2](schema/legami_persona.v2.schema.json) (`kzero legami-persona`; dal K-035 la finestra sull'ora della scheda, la versione 1 tra quelle non
-piu' prodotte), [scheda_persona versione 4](schema/scheda_persona.v4.schema.json) (i comandi
-che scrivono, anche `kzero conferma-legami` e `kzero lega-persona`); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
+3](schema/legami_persona.v3.schema.json) (`kzero legami-persona`; dal K-037 l'esito "ora" e i visti sull'ora; la versione 2, K-035, con la
+finestra sull'ora della scheda, e la 1 tra quelle non piu' prodotte), [scheda_persona versione 5](schema/scheda_persona.v5.schema.json) (i comandi
+che scrivono, anche `kzero conferma-legami`, `kzero lega-persona` e, dal K-037, `kzero orario-visto` con il visto scritto o tolto e il suo
+stato; la versione 4 tra quelle non piu' prodotte); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
 [confronto_schede versione 3](schema/confronto_schede.v3.schema.json) (le persone legate; le versioni 2 tra quelle non piu' prodotte).
 
 ## Ricerca dei luoghi per nome o codice esterno

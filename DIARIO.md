@@ -1442,11 +1442,60 @@
   passata"; gli altri verdi); il commit che la toglie (0cea597) spinto solo a giro rosso finito. I tempi DOPO sull'ultimo commit sono nel
   resoconto (K-036-resoconto-per-l-arbitro.md). **Limite visto**: la divisione a giro (D3 = A) non bilancia le parti: la parte con il gruppo
   delle prove "scala" e tre pezzi grandi fa 22-25 minuti di prove, le altre 10-18; una tabella dei tempi (D3 = B) la porterebbe a circa 13.
+- **2026-12-11 - K-037 - Ora diversa e visto sull'ora** (ramo claude/k037-ora-diversa-visto). **Punto 0** (minore del K-036):
+  Unione.NonVerificatiCorpoDiviso controlla anche i pezzi che GoogleTest ha davvero registrato per Unione/NonVerificatiDichiarati: per
+  ognuno dei tre tipi di utente (SenzaParticolari, SenzaPersonali, SenzaPermessi) esattamente i pezzi 0 ... kPezziNonVerificati - 1, una
+  volta ciascuno, letti dal valore del parametro (non dal numero delle prove: i nomi /0 ... /7 contano le istanze, non dicono quale pezzo
+  gira). Prima, con il Range da 0 a 6 invece che da 0 a 7, il pezzo 7 non girava e nessuna prova lo diceva (sabotaggio V6 dell'arbitro).
+  **Sabotaggi** (ognuno ricompilato e provato da solo, tutti e due presi): `Range(0, kPezziNonVerificati - 1)` (il pezzo 7 manca per i tre
+  tipi); `Values(0, 1, 2, 3, 4, 5, 6, 6)` (otto prove con i nomi di sempre, ma il pezzo 7 manca e il 6 gira due volte). Proposta n. 38.
+  Risposte dell'arbitro alle domande (K-037-domande-per-l-arbitro.md): piano accettato (P1-P13), D1-D4 tutte A, con le precisazioni su P5,
+  P8 e P9. **Punto 1, l'ora diversa (K-CTR-245)**: nel nucleo la regola sola `link_time_outcome` (legami_persona: legge del K-035 solo l'ora
+  della scheda, l'orario della persona, se e' della ditta e tre esiti) e `link_time_passage` (il passaggio dell'ora: all'andata dove la persona
+  scende, al ritorno dove sale); esiti nell'ordine da completare, luogo diverso, orario provvisorio, uguale, ritorno con l'orario fisso, diversa.
+  K-CTR-245 (comune, avviso; 0 andata, 1 ritorno) in `check_link_windows`, uno per scheda persona, scheda servizio, passaggio e coppia di ore,
+  accanto a K-CTR-219 variante 2 e 220 (nessuno spegne l'altro). Catalogo, docs/controlli.md, docs/formato-dati.md ("L'ora diversa"),
+  docs/sicurezza.md, DECISIONI.md. **Prove**: tests/test_ora_diversa.cpp, 11 prove sul pacchetto del K-035 (gli orari della ditta scritti con
+  kzero orario-persona), e il catalogo a 245. **Sabotaggi** (14, ognuno ricompilato e provato da solo, tutti presi; l'elenco variante -> prova
+  nel resoconto): l'avviso con l'orario provvisorio; nessun avviso con l'orario cambiato; un minuto ignorato; il legame da completare
+  controllato; il ritorno a orario fisso controllato; due schede persona lo stesso giorno, una sola controllata; un giorno in cui il legame non
+  vale controllato; un caso di K-CTR-225 non confrontato; K-CTR-245 che cambia con una deroga; "uguale" prima di "provvisorio"; "uguale" prima
+  di "luogo diverso"; K-CTR-245 taciuto quando c'e' K-CTR-219; un avviso solo per scheda servizio; al ritorno la riga dove la persona scende.
+  **Punto 2, il visto sull'ora**: nel nucleo (legami_persona) `time_seen_states` (per ogni visto: chiuso dal visto dopo dello stesso giorno
+  della settimana, finito senza data se la scheda servizio non e' piu' nel registro, altrimenti il primo giorno valido, da `dal` in poi e anche
+  prima del periodo del pacchetto, in cui passaggio, ore o esito non tornano: fine, mai piu' valido), `time_seen_on` e `time_seen_silences`
+  (spegne soltanto K-CTR-245, in `check_link_windows`); K-CTR-214 varianti 16 (comune: doppione, volta 0, ore uguali) e 17 (particolare:
+  motivo mancante o vuoto, solo per chi puo' leggerlo). Lettore: schede_persona.json alla versione 5 (`schede[].visti_ora[]`, chiave
+  `giorno` e `dal`, `motivo` particolare nella cassaforte); la versione 4 si legge come prima. Comando `kzero orario-visto` (il motivo solo
+  dall'ingresso; le ore dal primo giorno valido; `--togli` toglie anche il motivo), K-ERR-075; uscite `scheda_persona` v5 e `legami_persona`
+  v3 (l'esito "ora" e i visti; il motivo solo con i dati particolari, "riservato" sempre nella stessa forma). Il limite della D1 (la stessa
+  scheda servizio rimessa: il visto torna) in DECISIONI.md e in "Bug e limiti noti". **Prove**: tests/test_visto_ora.cpp (14 prove),
+  `Unione.VistiNellaCassaforte`, il pacchetto "k037-visto" in `Unione.OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve`; sul
+  programma tests/programma/prepara_k037.cmake (le copie confermato, visto, visto-altro, visto-senza, visto-derogato) e le prove
+  `programma.visto_ora_*`, con la prova per differenza tests/programma/differenza_k037.cmake (pacchetti diversi solo nel testo del motivo, o
+  senza il motivo, o con una deroga nei giorni del visto: le uscite senza i dati particolari sono uguali byte per byte); il seme del fuzzing
+  alla versione 5 e la riga "motivo" del bersaglio persone-campi. **Sabotaggi** (22, ognuno ricompilato e provato da solo; l'elenco
+  sabotaggio -> prova nel resoconto): il visto che spegne K-CTR-219; che spegne K-CTR-220; il visto che vale ancora dopo il primo cambio; il visto che rivive; un giorno con
+  l'orario tornato provvisorio saltato; il primo cambio cercato solo nel periodo del pacchetto; il visto di un altro giorno della settimana che
+  spegne questo; --togli che lascia il visto e il motivo; il motivo visibile senza i dati particolari (legami-persona in testo e JSON,
+  orario-visto in testo e JSON); le ore da un giorno senza viaggio; le ore da un altro giorno della settimana; un visto senza l'ora diversa
+  il primo giorno valido accettato; il doppione accettato dal comando; il doppione nel file senza K-CTR-214; la scheda servizio tolta che da'
+  K-CTR-214; la variante 17 con il motivo non leggibile; la variante 17 comune nel catalogo; il motivo comune nello schema; un dal piu'
+  recente che non chiude il visto di prima. Tutti presi (due rifatti perche' la prima forma non compilava). Cinque rifatti anche contro le
+  prove sul programma (il motivo visibile, quattro uscite, e la variante 17 con il motivo non leggibile): i primi quattro presi anche da `programma.visto_ora_differenza` (e da
+  `programma.visto_ora_legami_riservato`, `_legami_json`, `_scrivi`, `_togli`); il quinto no, perche' sul programma non si puo' vedere: per
+  chi non puo' leggere i dati particolari il filtro generale delle classi (`verificabile` in src/api/controllo.cpp) toglie gia' ogni problema
+  che rivela un dato particolare, come oggi le varianti 10 e 13; la guardia del nucleo (`reason_known`) resta come seconda difesa e la
+  prendono le prove in memoria (`VistoOra.Controllo214Varianti16E17`, `Unione.VistiNellaCassaforte`). Prove sul programma: le copie con i
+  visti fanno tutte lo stesso giro esporta/richiudi (stesso numero di chiusure e di voci del registro: l'unica differenza e' il motivo).
 
 ## Bug e limiti noti
-- (K-035) L'avviso "ora diversa" (l'ora della scheda servizio diversa dall'orario della persona) e il "visto" di chi ha guardato la
-  differenza non ci sono: vengono con il K-037. Oggi `kzero legami-persona` mostra le due ore e l'esito della finestra, e `kzero controlla`
-  avvisa solo se l'ora della scheda e' fuori dall'orario del centro (K-CTR-219 variante 2) o dalla regola (K-CTR-220 varianti 2 e 3).
+- (K-037) Il visto sull'ora la cui scheda servizio non e' piu' nel registro e' finito senza data (D1 dell'arbitro); se la stessa scheda (lo
+  stesso ID) torna nel registro con gli stessi valori, il visto torna a valere: il programma non ricorda che la scheda era sparita.
+- (K-037) Il motivo del visto e' un dato particolare: in un pacchetto chiuso chi non puo' leggere i dati particolari non sa se il motivo
+  c'e', quindi K-CTR-214 variante 17 (motivo mancante o vuoto) non si controlla per lui (nessun problema, nessun conteggio, come le varianti
+  10 e 13), e K-CTR-214 non e' nella riga "Non verificato" (vale per tutto il controllo, che ha anche varianti comuni); il comando rifiuta
+  sempre il motivo vuoto, quindi il caso nasce solo da un file cambiato a mano.
 - (K-035) Al ritorno dalle terapie (orario fisso) l'ora della riga della scheda e' quando arriva il mezzo, non quando la persona esce: la
   finestra e' "non controllabile" (ritorno con l'orario fisso); "il mezzo sul posto non dopo la fine della seduta" resta scritta e non
   controllata, come nel K-032.

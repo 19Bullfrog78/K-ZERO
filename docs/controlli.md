@@ -181,7 +181,7 @@ comunque la regola qui sopra):
 | K-CTR-199 | particolare | tutti i casi | che una scheda sia attrezzata (serve la pedana: dice che a bordo c'e' qualcuno in carrozzina; K-028) |
 | K-CTR-210 | personale | tutti i casi | che due persone delle schede persona abbiano lo stesso nome o nomi molto simili, e quali (i codici PT, di base nascosti; K-031). Il nome no: si legge solo con tutti e due i permessi |
 | K-CTR-211 | particolare | tutti i casi | che una persona delle schede persona abbia un'eccezione alla consegna (dice che non puo' scendere da sola; K-031) |
-| K-CTR-214 | particolare | alcuni casi | che una scheda persona abbia una deroga alla finestra del centro (variante 10: la deroga cambiata a mano non torna; K-032); che un punto per scendere fuori casa non abbia il documento, o che un'eccezione alla consegna rimandi a un punto (variante 13; K-033) |
+| K-CTR-214 | particolare | alcuni casi | che una scheda persona abbia una deroga alla finestra del centro (variante 10: la deroga cambiata a mano non torna; K-032); che un punto per scendere fuori casa non abbia il documento, o che un'eccezione alla consegna rimandi a un punto (variante 13; K-033); che il motivo di un visto sull'ora manchi o sia vuoto (variante 17; K-037) |
 | K-CTR-215 | personale | tutti i casi | che il nome scritto nel file del committente sia diverso da quello della persona, e quale persona (il codice PT; K-031) |
 | K-CTR-220 | particolare | tutti i casi | che un orario della ditta, o l'ora della scheda servizio del legame (K-035), fuori dalla regola del centro non abbia una deroga, o l'abbia avuta (deroga scaduta): la sua assenza direbbe che c'e' una deroga (K-032) |
 | K-CTR-222 | particolare | tutti i casi | che una scheda persona abbia una deroga alla finestra del centro, con il suo periodo (K-032) |
@@ -411,7 +411,7 @@ campi controllati, ultima versione di ogni file (una prova li confronta con il p
 | `stradari.json` | `stradari[].righe[].comune`, `stradari[].righe[].frazione`, `stradari[].righe[].nota`, `stradari[].righe[].via` |
 | `schede_ditta.json` | `schede[].codice`, `schede[].legami[].riferimento`, `schede[].legami[].scheda`, `schede[].nome`, `schede[].origine.id`, `schede[].origine.riferimento`, `schede[].scelte[].riferimento`, `schede[].scelte[].scheda`, `schede[].versioni[].modifiche[].riferimento`, `schede[].versioni[].scheda.momento`, `schede[].versioni[].stati[].come`, `schede[].versioni[].stati[].riferimento`, `tolte[].riferimento` |
 | `profili_schede_persona.json` | `profili[].codice`, `profili[].codici_esterni.sistema`, `profili[].codici_esterni.tipo_luogo`, `profili[].codici_esterni.tipo_scuola`, `profili[].nome` |
-| `schede_persona.json` | `case[].riferimento`, `case[].sostituita.riferimento`, `decisioni[].riferimento`, `indirizzi_scritti[].riferimento`, `indirizzi_visti[].riferimento`, `legami[].storia[].accorciamenti[].riferimento`, `legami[].storia[].regole[].scheda_servizio`, `legami[].storia[].riferimento`, `legami[].storia[].sostituita.riferimento`, `legami[].storia[].tolta.riferimento`, `persone[].codice`, `persone[].nata.riferimento`, `punti[].accorciamenti[].riferimento`, `punti[].codice`, `punti[].riferimento`, `schede[].chi_fa[].ditte_committente[]`, `schede[].chi_fa[].nome`, `schede[].chi_fa[].riferimento`, `schede[].codice`, `schede[].numero`, `schede[].orari[].riferimento`, `schede[].versioni[].riferimento`, `schede[].versioni[].scheda.chi.nome`, `schede[].versioni[].scheda.ditte[].testo`, `sospensioni[].codice`, `sospensioni[].riferimento`, `tolte[].riferimento` |
+| `schede_persona.json` | `case[].riferimento`, `case[].sostituita.riferimento`, `decisioni[].riferimento`, `indirizzi_scritti[].riferimento`, `indirizzi_visti[].riferimento`, `legami[].storia[].accorciamenti[].riferimento`, `legami[].storia[].regole[].scheda_servizio`, `legami[].storia[].riferimento`, `legami[].storia[].sostituita.riferimento`, `legami[].storia[].tolta.riferimento`, `persone[].codice`, `persone[].nata.riferimento`, `punti[].accorciamenti[].riferimento`, `punti[].codice`, `punti[].riferimento`, `schede[].chi_fa[].ditte_committente[]`, `schede[].chi_fa[].nome`, `schede[].chi_fa[].riferimento`, `schede[].codice`, `schede[].numero`, `schede[].orari[].riferimento`, `schede[].versioni[].riferimento`, `schede[].versioni[].scheda.chi.nome`, `schede[].versioni[].scheda.ditte[].testo`, `schede[].visti_ora[].riferimento`, `schede[].visti_ora[].scheda_servizio`, `sospensioni[].codice`, `sospensioni[].riferimento`, `tolte[].riferimento` |
 | `giri.json` | `limiti[].giro.scheda`, `limiti[].nota`, `limiti[].riferimento`, `limiti[].servizio.numero`, `scelte[].giro.scheda`, `scelte[].riferimento` |
 <!-- campi dei testi comuni: fine -->
 
@@ -720,7 +720,11 @@ disabilita' (D3), quindi si legge solo con tutti e due i permessi (personali e p
   "dal"; (e) una voce sostituita e tolta insieme; (f) una voce sostituita senza la data o il riferimento; (g) una voce tolta senza la data,
   il riferimento o l'utente; (h) un accorciamento senza la data, il riferimento, l'utente o il nuovo "al", o con l'"al" di prima che non
   viene dopo quello nuovo; (i) una regola con l'elenco dei giorni vuoto; (j) una salita o una discesa con la volta 0; (k) un luogo della
-  regola che non c'e'; (l) due regole della stessa voce con un giorno della settimana in comune;
+  regola che non c'e'; (l) due regole della stessa voce con un giorno della settimana in comune; dal K-037: 16 un visto sull'ora che non
+  torna: un altro visto con lo stesso giorno della settimana e lo stesso "dal", la volta 0 o l'ora della scheda uguale all'orario della ditta
+  (forma sbagliata e campi mancanti li ferma lo schema; una scheda servizio che non e' piu' nel registro non e' un errore: il visto e' finito,
+  D1 dell'arbitro); 17 (rivela un dato particolare) un visto sull'ora senza il motivo o con il motivo vuoto (solo spazi), soltanto per chi
+  puo' leggere il motivo: senza i dati particolari il motivo e' "non noto" e la variante 17 non nasce (da fuori non si vede, P8);
 - **K-CTR-215** (avviso, nella lettura, rivela un dato personale: il codice): il nome nel file e' diverso da quello della persona della
   scheda; la persona non cambia da sola (`kzero cambia-persona`);
 - **K-CTR-216** (avviso, nella lettura): una modifica a mano e il file del committente. 0: il file e' uguale a quello di prima della modifica
@@ -841,6 +845,21 @@ K-CTR-238 varianti 4 e 5.
   (ritorno, 1): forse la stessa casa con due codici. Il programma non unisce mai;
 - **K-CTR-244** (avviso): la stessa persona (anche persone unite) con due legami validi diversi nello stesso giorno e verso: da decidere.
   Nei posti la persona e' contata una volta, sui tratti di tutti e due (il numero piu' prudente).
+
+**L'ora della scheda servizio del legame e l'orario della ditta (K-037).** Nei giorni in cui il legame conta (anche quelli da decidere), l'ora
+della scheda servizio (all'andata l'ora della riga dove la persona scende, al ritorno quella dove sale, la stessa del K-035) si confronta con
+l'orario della ditta sulla scheda persona (confermato o cambiato), senza tolleranza: un minuto e' diverso. L'esito di ogni giorno e' il primo
+che vale, in quest'ordine: da completare (K-CTR-241) e riga in un altro luogo o luogo non riconosciuto (non controllabili), orario provvisorio
+del committente (nessun confronto: l'orario della ditta non c'e'), ore uguali, ritorno con l'orario fisso (non controllabile: l'ora della riga
+e' quando arriva il mezzo), ore diverse. I non controllabili non danno avvisi: il perche' lo mostra `kzero legami-persona`. Nei casi di
+K-CTR-225 (la finestra non si controlla) le due ore si confrontano lo stesso. L'esito viene solo dalle due ore e dai non controllabili, mai
+dalle deroghe, dal bordo duro o dalla regola: un'ora prima dell'apertura da' insieme K-CTR-245 e K-CTR-219 variante 2, e nessuno dei due
+spegne l'altro. Con due legami validi lo stesso giorno (K-CTR-244) ogni scheda persona si confronta con la sua ora.
+- **K-CTR-245** (avviso): l'ora della scheda servizio del legame e' diversa dall'orario della ditta: andata (0) o ritorno (1). Un avviso per
+  scheda persona, scheda servizio, passaggio (luogo e volta) e coppia di ore (l'ora della scheda e l'orario della ditta), con quanti viaggi,
+  il primo giorno e i giorni della settimana; la posizione e' la regola del legame. Solo in `kzero controlla`. Il visto sull'ora (`kzero
+  orario-visto`, docs/formato-dati.md "Il visto sull'ora") lo spegne nei giorni in cui vale e solo per gli stessi valori; non spegne nient'altro
+  (K-CTR-219 e 220 restano) e finisce al primo cambio.
 
 ## Elenco completo
 
@@ -1063,7 +1082,7 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-211 | avviso | Eccezione alla consegna che finisce prima del periodo | (K-031) Un'eccezione alla consegna finisce dentro il periodo: dopo torna la consegna a un responsabile. Rivela un dato particolare. | Rinnovarla con il documento (`kzero consegna-persona`), se vale ancora. |
 | K-CTR-212 | avviso | Scheda persona senza viaggi nostri | (K-031) Nel periodo nessun viaggio della scheda e' della nostra ditta: non entra nei nostri conti. | Niente, se e' giusto; altrimenti `kzero chi-fa-viaggio`. |
 | K-CTR-213 | avviso | Partenza o arrivo non riconosciuti | (K-031) La partenza, l'arrivo o tutti e due non sono un luogo del pacchetto: resta il testo del file (dato personale). | Aggiungere il luogo al pacchetto (con il codice esterno del committente) e rileggere, se serve. |
-| K-CTR-214 | errore | Schede persona incoerenti | (K-031) `schede_persona.json` cambiato a mano (varianti 0 ... 9 nella sezione "Schede persona"; dal K-032 la 10, le deroghe, che rivela un dato particolare; dal K-033 le 11 ... 14, case, punti e indirizzi, la 13 rivela un dato particolare; dal K-034 la 15, i legami con le schede servizio, cause a ... l). | Il file lo scrivono i comandi: rimetterlo com'era. |
+| K-CTR-214 | errore | Schede persona incoerenti | (K-031) `schede_persona.json` cambiato a mano (varianti 0 ... 9 nella sezione "Schede persona"; dal K-032 la 10, le deroghe, che rivela un dato particolare; dal K-033 le 11 ... 14, case, punti e indirizzi, la 13 rivela un dato particolare; dal K-034 la 15, i legami con le schede servizio, cause a ... l; dal K-037 la 16, i visti sull'ora, e la 17, il loro motivo, che rivela un dato particolare). | Il file lo scrivono i comandi: rimetterlo com'era. |
 | K-CTR-215 | avviso | Nome diverso da quello della persona | (K-031) Il nome scritto nel file e' diverso da quello della persona della scheda. Rivela un dato personale (il codice). | Se va corretto: `kzero cambia-persona`. |
 | K-CTR-216 | avviso | Modifica a mano e file del committente | (K-031) Il file e' uguale a quello di prima di una modifica a mano, che resta (0), oppure il committente ha cambiato la scheda dopo la modifica a mano e vale il file (1). | Controllare la scheda. |
 | K-CTR-217 | avviso | Scelta su un viaggio che la scheda non ha piu' | (K-031) Una scelta sull'orario (0) o su chi fa (1) riguarda un giorno che la versione in vigore non ha piu'. | Togliere la scelta (`--togli`) o scegliere di nuovo. |
@@ -1094,3 +1113,4 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-242 | avviso | Accompagnatore mancante sulla scheda del legame | (K-034) La scheda persona vuole l'accompagnatore e la scheda servizio non l'ha su tutti i tratti della persona. Dato particolare. | Chiedere al committente l'accompagnatore, o legare la persona a un'altra scheda. |
 | K-CTR-243 | avviso | Forse la stessa casa con due codici | (K-034) Nessun candidato, ma una scheda passa da un luogo privato di nessuno e poi dal luogo della persona (andata), o dal luogo della persona e poi da quel luogo privato (ritorno). | Se e' la stessa casa, `kzero casa-persona` con il codice della scheda, poi `kzero proponi-legami`. |
 | K-CTR-244 | avviso | Due legami diversi per la stessa persona | (K-034) La stessa persona (anche unita) ha due legami validi diversi nello stesso giorno e verso. | Togliere il legame sbagliato (`kzero lega-persona --togli`). |
+| K-CTR-245 | avviso | Ora della scheda servizio diversa dall'orario della ditta | (K-037) Nei giorni in cui il legame conta, l'ora della scheda servizio (andata: dove la persona scende; ritorno: dove sale) e' diversa dall'orario della ditta (confermato o cambiato) sulla scheda persona (+1 ritorno). | Scegliere l'orario della ditta (`kzero orario-persona`), chiedere un'altra ora al committente, legare un'altra scheda (`kzero proponi-legami`) o, se va bene cosi', dare il visto sull'ora (`kzero orario-visto`: vale fino al primo cambio). |
