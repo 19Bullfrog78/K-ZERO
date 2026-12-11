@@ -1501,6 +1501,34 @@
   del visto senza la scheda servizio -> FinisceSeIlLegameCambiaScheda; senza la volta -> FinisceSeCambiaLaVoltaDelPassaggio; senza il luogo
   -> FinisceSeCambiaIlLuogoDelPassaggio; la scelta del visto del giorno che prende il piu' vecchio -> DueVistiDelloStessoGiornoValeIlPiuRecente.
   Prove da 1794 a 1798.
+  **Punto 1** (dati e comandi; risposte dell'arbitro D1-D8, correzione P12): il legame da completare si completa nella sua regola, con la
+  scheda B (stesse regole della A, compresi lo stesso committente e la stessa azienda del contratto della scheda persona) o con un'altra ditta
+  (azienda facoltativa, da aziende.json, mai quella del contratto); schede_persona versione 6 (la 5 si legge ancora, senza catena: lo schema
+  la ferma), scheda_persona v6, proposte_legami v2. Le righe di lega-persona e conferma-legami hanno una coda dopo i giorni: "/ scheda b: ..."
+  o "/ altra ditta[: AZ]" (P2: il ";" puo' stare nell'ID di una scheda, quindi la coda si riconosce dalla parola chiave dopo "/"; prova
+  `LeRigheConLaCoda`). La proposta cerca le B anche senza --tutti, in ordine di attesa, poi vicinanza all'orario della persona al centro, poi
+  codice e righe; mai una B che passa prima della A, mai una B di un altro committente o di un'altra azienda; righe pronte solo per i giorni
+  con una B sola. conferma-legami (P12): la copia tiene anche l'"al" della voce in vigore, i giorni non confermati restano com'erano ("com'era",
+  JSON `come_prima`), e una voce che conta dopo il --dal ferma tutto (K-ERR-074 con la sua data). K-CTR-214 cause m, n, o, p, q, r (file
+  scritti a mano). I luoghi privati della parte B (tutta la storia) sono legati come quelli della A (src/api/riservatezza.cpp). Prove:
+  tests/test_catena.cpp (13), il pacchetto inventato tests/esempi/k038-catena, le prove sul programma `catena_*` (tests/programma/
+  prepara_k038.cmake), i semi del fuzzing alla versione 6. Un controllo in piu' (scrivi_voce): una catena riletta diversa da quella scritta
+  e' un errore interno, mai un'uscita su dati sbagliati. **Sabotaggi del punto 1** (29, ognuno nella copia fuori dal deposito, ricompilato e
+  provato da solo, poi il file rimesso com'era; tutti presi): ore confrontate al contrario all'andata -> IlCasoDelSupervisore,
+  LegaPersonaConLaSchedaB; al ritorno -> IlCasoDelSupervisore; proposta non ordinata per attesa -> LaPropostaAllAndata; B che passa dal centro
+  prima del trasbordo proposta -> LaPropostaAllAndata, LaPropostaAlRitorno, DaCompletareAncheSenzaTutti; B prima della A proposta (andata) ->
+  LaPropostaAllAndata, ConfermaRifiuta; B dopo la A proposta (ritorno) -> LaPropostaAlRitorno; B di un altro committente o azienda proposta ->
+  LaPropostaAllAndata; legame da completare saltato senza --tutti -> DaCompletareAncheSenzaTutti (e le due proposte); lega-persona con la B di
+  un altro committente o azienda -> LegaPersonaRifiuta; con il trasbordo della B diverso -> LegaPersonaRifiuta (il messaggio esatto: senza
+  quel rifiuto la regola verrebbe fermata dopo, con un altro messaggio); altra ditta con la nostra azienda -> LegaPersonaRifiuta;
+  completamento di una regola non da completare -> LegaPersonaRifiuta; scheda b e altra ditta insieme -> LegaPersonaRifiuta; luogo privato
+  della parte B non legato -> CentroPrivatoDellaParteBLegato; file v5 letto con la catena -> FileDellaVersione5ConLaCatena; conferma che
+  sostituisce in silenzio una voce futura -> ConfermaRifiuta; giorni non confermati persi -> ConfermaCompleta; "al" perso ->
+  ConfermaCompleta; B non candidata accettata in conferma -> ConfermaRifiuta; catena scritta non detta nell'uscita ->
+  LegaPersonaConLaSchedaB; giorni con la B prima della A non contati -> LegaPersonaConLaSchedaB; altra ditta del file non letta ->
+  AltraDitta, LegaPersonaConLaSchedaB, LegamiScrittiAManoCheNonTornano (prima la prova si interrompeva: il controllore dei sabotaggi ora
+  conta anche le prove interrotte); coda letta come parte della regola A -> undici prove; K-CTR-214 cause m, n, o, p, q, r non guardate ->
+  LegamiScrittiAManoCheNonTornano (una per causa).
 
 ## Bug e limiti noti
 - (K-037) Il visto sull'ora la cui scheda servizio non e' piu' nel registro e' finito senza data (D1 dell'arbitro); se la stessa scheda (lo

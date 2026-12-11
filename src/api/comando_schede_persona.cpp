@@ -1789,6 +1789,9 @@ LegameScritto scrivi_voce(Stato& st, const Lettura& vecchia, const kzero::Person
                 throw ErroreKZero(Errore::LegamePersonaNonAmmesso, sul + " non ha nessun giorno da completare: nei giorni in cui vale la scheda A non " +
                                                                 "arriva (o non parte) a un punto di trasbordo autorizzato, e il completamento non serve. "
                                                                 "Niente e' cambiato.");
+            // Ogni giorno da completare della regola completata ha la catena che vale o la parte B che non vale (link_entry_days): senza
+            // nessuno dei due la regola riletta non e' quella scritta, un errore interno, mai un'uscita fatta su dati sbagliati.
+            if (!w.giorni.primo_b_non_valido) throw std::logic_error("catena riletta diversa da quella scritta (nessun giorno della parte B)");
             throw ErroreKZero(Errore::LegamePersonaNonAmmesso, sul + " non ha nessun giorno valido: il " + kzero::text_from_day(*w.giorni.primo_b_non_valido) +
                                                             " (il primo giorno da completare) " + w.giorni.perche_b + ". Niente e' cambiato.");
         }

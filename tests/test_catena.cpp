@@ -244,8 +244,10 @@ TEST(Catena, LegaPersonaRifiuta) {
             {"la scheda B SCH-4000966-1 e' di un altro committente o di un'altra azienda", "altra ditta"});
     rifiuta(di_un_altro(base(), "SCH-4000963-1", "COM-VF", "CT-COMUNE"), "SP-000010", ca::con_b(ca::kA, "", "SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO"),
             {"la scheda B SCH-4000963-1 e' di un altro committente o di un'altra azienda", "altra ditta"});
-    // Il trasbordo della B diverso da quello della A (la 4000971 parte da Croce, la A finisce al Ponte).
-    rifiuta(base(), "SP-000010", ca::con_b(ca::kA, "", "SCH-4000971-1 / L-TRASB-CROCE -> L-CENTRO"), {"L-TRASB-PONTE"});
+    // Il trasbordo della B diverso da quello della A (la 4000971 parte da Croce, la A finisce al Ponte): il rifiuto del comando, con il suo
+    // messaggio (senza, la regola non avrebbe nessun giorno con la catena valida e il rifiuto verrebbe dopo, con un altro messaggio).
+    rifiuta(base(), "SP-000010", ca::con_b(ca::kA, "", "SCH-4000971-1 / L-TRASB-CROCE -> L-CENTRO"),
+            {"la scheda B sale a L-TRASB-CROCE: deve salire al punto di trasbordo dove la scheda A finisce (L-TRASB-PONTE)"});
     // La B che passa dal centro prima del trasbordo (4000965: L-CENTRO 17:00 -> L-TRASB-PONTE 17:20).
     rifiuta(base(), "SP-000010", ca::con_b(ca::kA, "", "SCH-4000965-1 / L-TRASB-PONTE -> L-CENTRO"), {"SCH-4000965-1"});
     // La B che non arriva al luogo della scheda persona (SP-000012 va a PAP-354; la 4000971 scende anche a L-CENTRO).
