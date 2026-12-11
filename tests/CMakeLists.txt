@@ -3335,6 +3335,118 @@ add_test(NAME programma.finestre_scheda_differenza
 set_tests_properties(programma.finestre_scheda_differenza PROPERTIES FIXTURES_REQUIRED k035 LABELS "programma;sicurezza")
 
 
+# --- L'ora diversa e il visto sull'ora (K-037): la copia "legato" del K-035 con l'orario della ditta confermato e i visti, scritti con il
+# programma (tests/programma/prepara_k037.cmake): "confermato" (SP-000010, SP-000012 e SP-000014 confermati alle 09:00), "visto" (i visti del
+# lunedi'), "visto-altro" (un altro motivo), "visto-senza" (il motivo di SP-000010 tolto a mano), "visto-derogato" (una deroga nei giorni
+# del visto di SP-000014). Utenti come nel K-035. Dati inventati.
+set(KZERO_K037 ${CMAKE_CURRENT_BINARY_DIR}/k037)
+add_test(NAME visto_ora.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK035=${KZERO_K035} -DUSCITA=${KZERO_K037}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k037.cmake)
+set_tests_properties(visto_ora.prepara PROPERTIES FIXTURES_SETUP k037 FIXTURES_REQUIRED k035 LABELS programma)
+function(kzero_k037 nome base)
+  cmake_parse_arguments(E "" "UTENTE;PW" "ARGOMENTI;RIGHE" ${ARGN})
+  if(NOT E_UTENTE)
+    set(E_UTENTE TITOLARE)
+    set(E_PW "${PW_K028}")
+  endif()
+  kzero_prova(${nome} BASE ${KZERO_K037}/${base} INGRESSO "${E_PW}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k037)
+endfunction()
+set(K037_RIF --riferimento "telefonata del 12/9 (prova)" --data 2026-09-12)
+set(K037_MOTIVI "la famiglia preferisce" "il centro apre la porta")
+# kzero controlla con l'orario confermato: K-CTR-245 accanto a K-CTR-219 variante 2 (nessuno spegne l'altro). Con i visti del lunedi': K-CTR-245
+# resta il mercoledi' e il giovedi', K-CTR-219 resta tutto. Sabotaggi: il visto che spegne 219; il visto di un altro giorno che spegne questo.
+kzero_k037(visto_ora_controlla confermato USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-245 (schede_persona.json, /legami/0/storia/0/regole/0): Scheda persona SP-000010: 105 viaggi all'andata con l'ora della scheda servizio SCH-4000951-1"
+                    "Avviso K-CTR-219 (schede_persona.json, /legami/2/storia/0/regole/0): Scheda persona SP-000012: 105 viaggi"
+           NON_CONTIENE "Errore" ${K035_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+kzero_k037(visto_ora_controlla_visto visto USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-245 (schede_persona.json, /legami/0/storia/0/regole/0): Scheda persona SP-000010: 70 viaggi all'andata con l'ora della scheda servizio SCH-4000951-1"
+                    "(il primo il 2026-09-16; giorni: mercoledi, giovedi)"
+                    "Avviso K-CTR-219 (schede_persona.json, /legami/2/storia/0/regole/0): Scheda persona SP-000012: 105 viaggi"
+           NON_CONTIENE "Errore" "Scheda persona SP-000010: 105 viaggi all'andata" ${K035_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+# kzero orario-visto: scrive il visto (anteprima senza --scrivi), dice da quale giorno vengono le ore e che K-CTR-219 resta. Il motivo solo con
+# i dati particolari. Sabotaggi: il motivo visibile senza i dati particolari; il visto che spegne 219.
+kzero_k037(visto_ora_scrivi confermato USCITA 0 FORMATO testo
+           RIGHE "motivo: la famiglia preferisce arrivare dopo (inventato)"
+           CONTIENE "Anteprima (niente e' stato scritto: per scrivere, --scrivi)."
+                    "Visto sull'ora scritto per la scheda persona SP-000012, lunedi dal 2026-09-14: scheda servizio SCH-4000952-1, passaggio L-QUERCIA (1a volta), la scheda dice 08:50, l'orario della ditta e' 09:00 (dal primo giorno valido, il 2026-09-14)."
+                    "Il motivo e' un dato particolare: --includi-dati-particolari."
+                    "L'ora della scheda e' fuori dall'orario del centro: l'avviso K-CTR-219 resta (il visto non lo spegne)."
+           NON_CONTIENE "Errore" ${K037_MOTIVI} ${K035_NOMI}
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000012 --giorno lunedi --dal 2026-09-14 ${K037_RIF})
+kzero_k037(visto_ora_scrivi_particolari confermato USCITA 0 FORMATO json SCHEMA scheda_persona
+           RIGHE "motivo: la famiglia preferisce arrivare dopo (inventato)"
+           CONTIENE "\"azione\": \"orario_visto\"" "\"motivo\": \"la famiglia preferisce arrivare dopo (inventato)\"" "\"primo_giorno\": \"2026-09-14\""
+                    "\"stato\": \"vale\""
+           NON_CONTIENE ${K035_NOMI}
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000010 --giorno lunedi --dal 2026-09-14 ${K037_RIF} --includi-dati-particolari
+                     --formato json --scrivi @PACCHETTO@)
+# I rifiuti (K-ERR-075): il doppione; il primo giorno valido senza l'ora diversa (il messaggio dice il primo giorno che ce l'ha). I permessi:
+# chi ha solo i dati personali non scrive (K-ERR-023). Sabotaggi: il doppione accettato; un visto senza l'ora diversa accettato.
+kzero_k037(visto_ora_doppione visto USCITA 2 FORMATO testo ERRORE K-ERR-075
+           RIGHE "motivo: di nuovo (inventato)"
+           CONTIENE "La scheda SP-000010 ha gia' un visto sull'ora il lunedi dal 2026-09-14"
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000010 --giorno lunedi --dal 2026-09-14 ${K037_RIF} --scrivi @PACCHETTO@)
+kzero_k037(visto_ora_senza_ora_diversa visto USCITA 2 FORMATO testo ERRORE K-ERR-075
+           RIGHE "motivo: va bene cosi' (inventato)"
+           CONTIENE "Il primo giorno valido da --dal, il 2026-09-14, non ha l'ora diversa: l'ora della scheda (09:20) e' uguale all'orario della ditta"
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000015 --giorno lunedi --dal 2026-09-14 ${K037_RIF})
+kzero_k037(visto_ora_permessi confermato USCITA 2 FORMATO testo ERRORE K-ERR-023
+           UTENTE PERSONALI PW "un'altra frase lunga per chi vede solo i dati personali"
+           RIGHE "motivo: la famiglia preferisce arrivare dopo (inventato)"
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000010 --giorno lunedi --dal 2026-09-14 ${K037_RIF})
+# --togli: il visto e il motivo se ne vanno; l'avviso torna il lunedi'. Il registro degli accessi dice l'azione, mai il motivo. Sabotaggio:
+# --togli che lascia il visto e il motivo.
+kzero_k037(visto_ora_togli visto USCITA 0 FORMATO testo
+           CONTIENE "Visto sull'ora tolto per la scheda persona SP-000010, lunedi dal 2026-09-14" "Se ne va anche il motivo, anche dalla cassaforte."
+           NON_CONTIENE "Errore" "Anteprima" ${K037_MOTIVI} ${K035_NOMI}
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000010 --giorno lunedi --dal 2026-09-14 --togli ${K037_RIF} --scrivi @PACCHETTO@)
+kzero_k037(visto_ora_registro visto USCITA 0 FORMATO testo VARIABILI
+           PREPARA orario-visto @PACCHETTO@ --scheda SP-000010 --giorno lunedi --dal 2026-09-14 --togli ${K037_RIF} --scrivi @PACCHETTO@
+                   --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K028}"
+           CONTIENE "TITOLARE  orario-visto"
+           NON_CONTIENE ${K037_MOTIVI} ${K035_NOMI}
+           ARGOMENTI registro @PACCHETTO@)
+# kzero legami-persona: l'esito "ora" e i visti; il motivo solo con i dati particolari ("motivo riservato" sempre nella stessa forma).
+# Sabotaggi: il motivo visibile senza i dati particolari (testo e JSON).
+kzero_k037(visto_ora_legami visto USCITA 0 FORMATO testo
+           CONTIENE "ora della scheda e orario della ditta: diversi, la scheda dice 09:05, la ditta 09:00, con il visto sull'ora del 2026-09-14 (l'avviso K-CTR-245 tace)."
+                    "ora della scheda e orario della ditta: diversi, la scheda dice 09:05, la ditta 09:00 (avviso K-CTR-245)."
+                    "    lunedi dal 2026-09-14: scheda servizio SCH-4000951-1, passaggio L-QUERCIA (1a volta), la scheda 09:05, la ditta 09:00"
+                    "motivo \"la famiglia preferisce arrivare dopo (inventato)\"; vale"
+           NON_CONTIENE "Errore" ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000007 --includi-dati-particolari)
+kzero_k037(visto_ora_legami_riservato visto USCITA 0 FORMATO testo
+           CONTIENE "motivo riservato (--includi-dati-particolari); vale"
+           NON_CONTIENE "Errore" ${K037_MOTIVI} ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000007 --includi-dati-personali)
+kzero_k037(visto_ora_legami_json visto USCITA 0 FORMATO json SCHEMA legami_persona
+           CONTIENE "\"schema_versione\": 3" "\"visto_dal\": \"2026-09-14\"" "\"motivo_riservato\": true" "\"controllo\": \"K-CTR-245\""
+           NON_CONTIENE ${K037_MOTIVI} ${K035_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --formato json)
+# kzero controlla con il motivo che manca (un file scritto a mano): K-CTR-214 variante 17 solo con i dati particolari; senza, contato
+# soltanto. Sabotaggio: la variante 17 comune nel catalogo.
+kzero_k037(visto_ora_motivo_mancante visto-senza USCITA 1 FORMATO testo RESOCONTO
+           CONTIENE "Il visto sull'ora della scheda persona SP-000010 (lunedi, dal 2026-09-14): manca il motivo, o e' vuoto."
+           NON_CONTIENE ${K035_NOMI}
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+kzero_k037(visto_ora_motivo_mancante_riservato visto-senza USCITA 1 FORMATO testo RESOCONTO
+           CONTIENE "Problemi sui dati particolari (salute), non elencati"
+           NON_CONTIENE "manca il motivo" ${K035_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+# Le prove per differenza obbligatorie (tests/programma/differenza_k037.cmake): le copie con i visti lette da ogni utente.
+add_test(NAME programma.visto_ora_differenza
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK037=${KZERO_K037} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k037-differenza
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/differenza_k037.cmake)
+set_tests_properties(programma.visto_ora_differenza PROPERTIES FIXTURES_REQUIRED k037 LABELS "programma;sicurezza")
+
+
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"
              ARGOMENTI controlla @PACCHETTO@)
