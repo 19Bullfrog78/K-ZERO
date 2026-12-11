@@ -3153,6 +3153,21 @@ void schede_persona(const JsonDati& d, Package& pk) {
                 z.version = r.at("versione").get<int>();
                 z.board = passaggio(r.at("sale"));
                 z.alight = passaggio(r.at("scende"));
+                // K-038 (versione 6): il completamento della regola, la scheda B o l'altra ditta (insieme: K-CTR-214 variante 15).
+                if (r.contains("scheda_b")) {
+                    const auto& b = r.at("scheda_b");
+                    LinkPartB y;
+                    y.card_id = b.at("scheda_servizio").get<std::string>();
+                    y.version = b.at("versione").get<int>();
+                    y.board = passaggio(b.at("sale"));
+                    y.alight = passaggio(b.at("scende"));
+                    z.part_b = std::move(y);
+                }
+                if (r.contains("altra_ditta")) {
+                    LinkOtherCompany y;
+                    if (r.at("altra_ditta").contains("azienda")) y.company = r.at("altra_ditta").at("azienda").get<std::string>();
+                    z.other_company = std::move(y);
+                }
                 z.src = c.src(indice(pe + "/regole", k));
                 y.rules.push_back(std::move(z));
             }

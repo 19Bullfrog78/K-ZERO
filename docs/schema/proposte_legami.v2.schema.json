@@ -1,0 +1,727 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "kzero - proposte_legami, versione 2",
+  "description": "Uscita di 'kzero proponi-legami --formato json' (K-034): per ogni scheda persona con viaggi della nostra ditta e senza legame il --dal (con --tutti anche con il legame), per ogni giorno della settimana della versione in vigore i candidati (scheda del servizio, versione, dove sale e dove scende con la riga e l'orario della scheda, la distanza dall'orario della persona, se e' un trasbordo e se e' autorizzato solo a voce), le altre schede con la stessa casa, il blocco che ferma la proposta (senza casa, casa o punto da decidere, luogo scritto come testo), e le righe pronte per kzero conferma-legami (un solo candidato per giorno). Piu' candidati: nessuna scelta. Niente e' scritto. Tutto comune: solo codici, uguale per ogni utente. Versione 2 (K-038): una scheda persona con un legame da completare (la scheda A finisce o comincia a un punto di trasbordo e la regola non e' completata) si propone anche senza --tutti (\"da_completare\" vero); in ogni giorno \"catena\" (null se il giorno non e' da completare): la scheda A, dove sale e dove scende, il punto di trasbordo, se e' autorizzato solo a voce, l'ora della scheda A al trasbordo, e le schede B candidate (stesso committente e stessa azienda del contratto della scheda persona: all'andata dal trasbordo all'ora della A o dopo, poi al centro; al ritorno dal centro, poi al trasbordo all'ora della A o prima), con la riga e l'orario di dove sale e dove scende, l'ora al trasbordo, l'ora al centro, l'attesa in minuti e la distanza dall'orario della persona al centro, nell'ordine: attesa piu' corta, poi la distanza, poi il codice della scheda e le righe. Nessuna scheda B: nessuna (la persona puo' proseguire con un'altra ditta: \"altra ditta\" nella riga). Le righe pronte con la scheda B solo per i giorni con una sola scheda B (\"scheda_b\" nella riga pronta). Niente e' scritto. Tutto comune.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "dal",
+    "schede",
+    "righe_pronte"
+  ],
+  "properties": {
+    "schema": {
+      "const": "proposte_legami"
+    },
+    "schema_versione": {
+      "const": 2
+    },
+    "comando": {
+      "const": "proponi-legami"
+    },
+    "dal": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "schede": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheda_persona",
+          "persona",
+          "versione",
+          "verso",
+          "motivo",
+          "ha_legame",
+          "da_completare",
+          "giorni",
+          "pronte"
+        ],
+        "properties": {
+          "scheda_persona": {
+            "type": "string",
+            "pattern": "^SP-[0-9]{6}$"
+          },
+          "persona": {
+            "type": "string",
+            "pattern": "^PT-[0-9]{6}$"
+          },
+          "versione": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ]
+          },
+          "verso": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "andata",
+                  "ritorno"
+                ]
+              }
+            ]
+          },
+          "motivo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "nessuna_versione",
+                  "nessun_viaggio_nostro"
+                ]
+              }
+            ]
+          },
+          "ha_legame": {
+            "type": "boolean"
+          },
+          "da_completare": {
+            "type": "boolean",
+            "description": "Vero: la scheda persona ha un legame da completare con una scheda B o un'altra ditta (proposta anche senza --tutti)."
+          },
+          "giorni": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorno",
+                "dal",
+                "catena",
+                "chi_da_decidere",
+                "orario_persona",
+                "blocco",
+                "lato_casa",
+                "casa",
+                "lato_centro",
+                "candidati",
+                "stessa_casa"
+              ],
+              "properties": {
+                "giorno": {
+                  "enum": [
+                    "lunedi",
+                    "martedi",
+                    "mercoledi",
+                    "giovedi",
+                    "venerdi",
+                    "sabato",
+                    "domenica"
+                  ]
+                },
+                "dal": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "catena": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "scheda_a",
+                        "sale",
+                        "scende",
+                        "trasbordo",
+                        "a_voce",
+                        "ora_a",
+                        "schede_b"
+                      ],
+                      "properties": {
+                        "scheda_a": {
+                          "type": "string"
+                        },
+                        "sale": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "luogo",
+                            "volta"
+                          ],
+                          "properties": {
+                            "luogo": {
+                              "type": "string"
+                            },
+                            "volta": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        },
+                        "scende": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "luogo",
+                            "volta"
+                          ],
+                          "properties": {
+                            "luogo": {
+                              "type": "string"
+                            },
+                            "volta": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        },
+                        "trasbordo": {
+                          "type": "string",
+                          "description": "Il punto di trasbordo dove la scheda A finisce (andata) o comincia (ritorno)."
+                        },
+                        "a_voce": {
+                          "type": "boolean"
+                        },
+                        "ora_a": {
+                          "type": "string",
+                          "pattern": "^[0-9]{2}:[0-9]{2}$",
+                          "description": "L'ora della scheda A al punto di trasbordo."
+                        },
+                        "schede_b": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "scheda",
+                              "id",
+                              "versione",
+                              "sale",
+                              "scende",
+                              "ora_trasbordo",
+                              "ora_centro",
+                              "attesa_minuti",
+                              "distanza_minuti"
+                            ],
+                            "properties": {
+                              "scheda": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "versione": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "sale": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "luogo",
+                                  "volta",
+                                  "riga",
+                                  "orario"
+                                ],
+                                "properties": {
+                                  "luogo": {
+                                    "type": "string"
+                                  },
+                                  "volta": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "riga": {
+                                    "oneOf": [
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1
+                                      }
+                                    ]
+                                  },
+                                  "orario": {
+                                    "oneOf": [
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^[0-9]{2}:[0-9]{2}$"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "scende": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "luogo",
+                                  "volta",
+                                  "riga",
+                                  "orario"
+                                ],
+                                "properties": {
+                                  "luogo": {
+                                    "type": "string"
+                                  },
+                                  "volta": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "riga": {
+                                    "oneOf": [
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "integer",
+                                        "minimum": 1
+                                      }
+                                    ]
+                                  },
+                                  "orario": {
+                                    "oneOf": [
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "pattern": "^[0-9]{2}:[0-9]{2}$"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "ora_trasbordo": {
+                                "type": "string",
+                                "pattern": "^[0-9]{2}:[0-9]{2}$"
+                              },
+                              "ora_centro": {
+                                "type": "string",
+                                "pattern": "^[0-9]{2}:[0-9]{2}$"
+                              },
+                              "attesa_minuti": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "I minuti tra la scheda A e la scheda B al trasbordo (solo mostrati, nessun limite)."
+                              },
+                              "distanza_minuti": {
+                                "oneOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "chi_da_decidere": {
+                  "type": "boolean"
+                },
+                "orario_persona": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]{2}:[0-9]{2}$"
+                    }
+                  ]
+                },
+                "blocco": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "enum": [
+                        "senza_casa",
+                        "da_decidere",
+                        "luogo_testo"
+                      ]
+                    }
+                  ]
+                },
+                "lato_casa": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "casa": {
+                  "type": "boolean"
+                },
+                "lato_centro": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "candidati": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "scheda",
+                      "id",
+                      "versione",
+                      "sale",
+                      "scende",
+                      "orario",
+                      "distanza_minuti",
+                      "trasbordo",
+                      "a_voce"
+                    ],
+                    "properties": {
+                      "scheda": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "versione": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "sale": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "luogo",
+                          "volta",
+                          "riga",
+                          "orario"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "type": "string"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "riga": {
+                            "oneOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            ]
+                          },
+                          "orario": {
+                            "oneOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{2}:[0-9]{2}$"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "scende": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "luogo",
+                          "volta",
+                          "riga",
+                          "orario"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "type": "string"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "riga": {
+                            "oneOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            ]
+                          },
+                          "orario": {
+                            "oneOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string",
+                                "pattern": "^[0-9]{2}:[0-9]{2}$"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "orario": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^[0-9]{2}:[0-9]{2}$"
+                          }
+                        ]
+                      },
+                      "distanza_minuti": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        ]
+                      },
+                      "trasbordo": {
+                        "type": "boolean"
+                      },
+                      "a_voce": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "stessa_casa": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "scheda",
+                      "id",
+                      "versione",
+                      "luogo",
+                      "volta"
+                    ],
+                    "properties": {
+                      "scheda": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "versione": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "luogo": {
+                        "type": "string"
+                      },
+                      "volta": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "pronte": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giorni",
+                "scheda",
+                "id",
+                "versione",
+                "sale",
+                "scende",
+                "scheda_b",
+                "riga"
+              ],
+              "properties": {
+                "giorni": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "lunedi",
+                          "martedi",
+                          "mercoledi",
+                          "giovedi",
+                          "venerdi",
+                          "sabato",
+                          "domenica"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "scheda": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "versione": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "sale": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "luogo",
+                    "volta"
+                  ],
+                  "properties": {
+                    "luogo": {
+                      "type": "string"
+                    },
+                    "volta": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "scende": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "luogo",
+                    "volta"
+                  ],
+                  "properties": {
+                    "luogo": {
+                      "type": "string"
+                    },
+                    "volta": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "scheda_b": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "scheda",
+                        "id",
+                        "versione",
+                        "sale",
+                        "scende"
+                      ],
+                      "properties": {
+                        "scheda": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "versione": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "sale": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "luogo",
+                            "volta"
+                          ],
+                          "properties": {
+                            "luogo": {
+                              "type": "string"
+                            },
+                            "volta": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        },
+                        "scende": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "luogo",
+                            "volta"
+                          ],
+                          "properties": {
+                            "luogo": {
+                              "type": "string"
+                            },
+                            "volta": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "riga": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "righe_pronte": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

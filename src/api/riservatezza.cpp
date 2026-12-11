@@ -167,11 +167,16 @@ LegameSensibile::LegameSensibile(const kzero::Index* indice) {
     std::set<kzero::Code> porta_a_porta_privati;
     for (const kzero::Place& l : p.places)
         if (l.is_private && l.type == kzero::PlaceType::DoorToDoor) porta_a_porta_privati.insert(l.code);
+    // K-038: anche i luoghi della parte B della catena (scheda_b: sale e scende), allo stesso modo.
     for (const kzero::PersonLinks& l : p.person_links)
         for (const kzero::PersonLinkEntry& e : l.history)
-            for (const kzero::PersonLinkRule& r : e.rules)
+            for (const kzero::PersonLinkRule& r : e.rules) {
                 for (const kzero::Code& c : {r.board.place, r.alight.place})
                     if (porta_a_porta_privati.count(c)) case_.insert(c);
+                if (r.part_b)
+                    for (const kzero::Code& c : {r.part_b->board.place, r.part_b->alight.place})
+                        if (porta_a_porta_privati.count(c)) case_.insert(c);
+            }
 
     if (sensibili.empty() && !(tutto_il_porta_a_porta && !porta_a_porta.empty()) && case_.empty()) return;
     const auto sensibile = [&](const kzero::Code& c) { return sensibili.count(c) > 0; };

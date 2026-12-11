@@ -2498,12 +2498,28 @@ struct LinkPassage {
     Code place;
     int occurrence = 1;      // la volta (da 1; 0 solo in un file scritto a mano: K-CTR-214 variante 15)
 };
+// K-038 (schede_persona.json versione 6): il completamento di una regola "da completare" (la scheda A finisce, o comincia, a un punto di
+// trasbordo autorizzato). La catena A -> B: la scheda B (stesse regole della A: registro, stesso committente e stessa azienda, versione
+// confermata, passaggi con luogo e volta) sale al trasbordo dove A finisce e scende al luogo della scheda persona (andata), o sale al luogo
+// della scheda persona e scende al trasbordo dove A comincia (ritorno). Oppure un'altra ditta consegna (o riceve) la persona al trasbordo,
+// all'ora di A. Mai tutte e due (K-CTR-214 variante 15). Tutto comune (solo codici).
+struct LinkPartB {
+    std::string card_id;            // come PersonLinkRule::card_id
+    int version = 1;                // la versione della scheda B su cui si e' confermato
+    LinkPassage board, alight;      // sale, scende
+};
+struct LinkOtherCompany {
+    std::optional<Code> company;    // l'azienda (aziende.json), se si sa; mai quella del contratto della scheda persona
+};
 struct PersonLinkRule {
     std::optional<Weekdays> days;   // i giorni della settimana (nessuno = tutti i giorni della scheda persona)
     std::string card_id;            // l'ID della scheda del committente o il codice della scheda della ditta (schede[].id)
     int version = 1;                // la versione della scheda su cui si e' confermato
     LinkPassage board, alight;      // sale, scende
+    std::optional<LinkPartB> part_b;                // K-038: la catena con la scheda B
+    std::optional<LinkOtherCompany> other_company;  // K-038: un'altra ditta al trasbordo
     Source src;
+    bool completed() const { return part_b.has_value() || other_company.has_value(); }
 };
 enum class LinkOrigin { Proposal, Manual };   // proposta confermata, scritta a mano
 // Il segno di una voce sostituita, tolta o accorciata: data e riferimento (in un file scritto a mano possono mancare: K-CTR-214 variante 15).

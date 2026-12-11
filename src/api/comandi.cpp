@@ -1065,7 +1065,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_persone() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, livello completo, per scrivere)."}};
-    const Schema uscita{"scheda_persona", 5};
+    const Schema uscita{"scheda_persona", 6};
     const auto testo = [](const char* nome, bool obbligatorio, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
         DefinizioneParametro x;
         x.nome = nome;
@@ -1467,7 +1467,7 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "quello dove scende (o fino a un punto di trasbordo autorizzato: da completare), ordinate per vicinanza all'orario della persona "
                      "(nessuna esclusa), e le righe pronte per kzero conferma-legami (solo i giorni con un candidato solo). Senza candidati, forse la "
                      "stessa casa con due codici (K-CTR-243). Solo codici, uguale per ogni utente. Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"proposte_legami", 1}, esegui_proponi_legami});
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"proposte_legami", 2}, esegui_proponi_legami});
     }
     {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
