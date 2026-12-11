@@ -3469,6 +3469,54 @@ function(kzero_k038 nome base)
 endfunction()
 set(K038_RIF --riferimento "telefonata del 12/9 (prova)" --data 2026-09-12)
 set(K038_NOMI "Moro" "Neri" "Via dei Gelsi")
+set(K038_A10 "regola: SCH-4000961-1 / PAP-352 -> L-TRASB-PONTE")
+# kzero proponi-legami: il legame da completare cerca le schede B anche senza --tutti, ordinate per attesa; mai la B di un'altra azienda
+# (4000966, BETA) ne' quella che passa dal trasbordo prima della A (4000964); le righe pronte con la coda solo nei giorni con una B sola.
+# Sabotaggi (tests/test_catena.cpp e qui): l'ordine per attesa; la B di un'altra azienda; la B prima della A; il legame da completare saltato.
+kzero_k038(catena_proponi da_completare USCITA 0 FORMATO testo
+           CONTIENE "Scheda persona SP-000010 (persona PT-000007), versione 1, andata (legame da completare: si cercano le schede B):"
+                    "  lunedi (dal 2026-09-14): la scheda A SCH-4000961-1 arriva al trasbordo L-TRASB-PONTE alle 08:21; la persona va a L-CENTRO, orario 08:45."
+                    "    1. scheda B SCH-4000962-1 (versione 1): L-TRASB-PONTE / 1 -> L-CENTRO / 1, al trasbordo 08:25 (attesa 4 minuti), al centro 08:50 (5 minuti dall'orario della persona)."
+                    "    2. scheda B SCH-4000963-1 (versione 1): L-TRASB-PONTE / 1 -> L-CENTRO / 1, al trasbordo 08:30 (attesa 9 minuti), al centro 08:45 (0 minuti dall'orario della persona)."
+                    "    1. scheda B SCH-4000968-1 (versione 1): L-CENTRO / 1 -> L-TRASB-PONTE / 1, al trasbordo 16:30 (attesa 10 minuti), dal centro 16:10 (10 minuti dall'orario della persona)."
+                    "  SP-000010: SCH-4000961-1 / PAP-352 / 1 -> L-TRASB-PONTE / 1 / giovedi / scheda b: SCH-4000962-1 / L-TRASB-PONTE / 1 -> L-CENTRO / 1"
+                    "  SP-000012: SCH-4000970-1 / PAP-353 / 1 -> L-TRASB-CROCE / 1 / lunedi, mercoledi, giovedi / scheda b: SCH-4000971-1 / L-TRASB-CROCE / 1 -> PAP-354 / 1"
+           NON_CONTIENE "SCH-4000966-1" "SCH-4000964-1" "Errore" ${K038_NOMI}
+           ARGOMENTI proponi-legami @PACCHETTO@ --dal 2026-09-14)
+kzero_k038(catena_proponi_json da_completare USCITA 0 FORMATO json SCHEMA proposte_legami
+           CONTIENE "\"schema_versione\": 2" "\"da_completare\": true" "\"attesa_minuti\": 4" "\"attesa_minuti\": 9" "\"attesa_minuti\": 10"
+           NON_CONTIENE "SCH-4000966-1" "SCH-4000964-1" ${K038_NOMI}
+           ARGOMENTI proponi-legami @PACCHETTO@ --dal 2026-09-14 --formato json)
+# kzero lega-persona con la coda: la catena con la scheda B e il conto dei giorni in cui la B passa prima della A (K-CTR-246 dal punto 2);
+# l'altra ditta (JSON, scheda_persona v6). Sabotaggi: le due ore confrontate al contrario; il conto della B prima della A perso.
+kzero_k038(catena_lega da_completare USCITA 0 FORMATO testo
+           RIGHE "${K038_A10} / lunedi, giovedi / scheda b: SCH-4000962-1 / L-TRASB-PONTE -> L-CENTRO"
+                 "${K038_A10} / mercoledi / scheda b: SCH-4000964-1 / L-TRASB-PONTE -> L-CENTRO"
+           CONTIENE "Anteprima (niente e' stato scritto: per scrivere, --scrivi)."
+                    "    Catena: poi la scheda B SCH-4000962-1 (versione 1), sale a L-TRASB-PONTE (1a volta), scende a L-CENTRO (1a volta). Vale 71 giorni."
+                    "    Catena: poi la scheda B SCH-4000964-1 (versione 1), sale a L-TRASB-PONTE (1a volta), scende a L-CENTRO (1a volta). Vale 34 giorni. In 34 giorni la scheda B passa dal trasbordo prima della scheda A: avviso K-CTR-246 (kzero controlla)."
+           NON_CONTIENE "Errore" ${K038_NOMI}
+           ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000010 --dal 2026-09-14 ${K038_RIF})
+kzero_k038(catena_altra_ditta_json da_completare USCITA 0 FORMATO json SCHEMA scheda_persona
+           RIGHE "regola: SCH-4000967-1 / L-TRASB-PONTE -> PAP-352 / altra ditta: BETA"
+           CONTIENE "\"schema_versione\": 6" "\"tipo\": \"altra_ditta\"" "\"azienda\": \"BETA\"" "\"giorni_catena\": 105"
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000011 --dal 2026-09-14 ${K038_RIF} --formato json)
+# Il rifiuto (K-ERR-074): la scheda B di un'altra azienda (4000966, contratto CT-ASILO della ditta BETA); il messaggio ricorda "altra ditta".
+# Sabotaggio: la B di un'altra azienda accettata.
+kzero_k038(catena_lega_rifiuto da_completare USCITA 2 FORMATO testo ERRORE K-ERR-074
+           RIGHE "${K038_A10} / scheda b: SCH-4000966-1 / L-TRASB-PONTE -> L-CENTRO"
+           CONTIENE "la scheda B SCH-4000966-1 e' di un altro committente o di un'altra azienda" "si scrive \"altra ditta\""
+           ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000010 --dal 2026-09-14 ${K038_RIF} --scrivi @PACCHETTO@)
+# kzero conferma-legami con la riga pronta del giovedi': la regola completata e il resto della voce in vigore com'era (P12 dell'arbitro).
+# Sabotaggio: il resto della voce perso o rifiutato.
+kzero_k038(catena_conferma da_completare USCITA 0 FORMATO testo
+           RIGHE "SP-000010: SCH-4000961-1 / PAP-352 / 1 -> L-TRASB-PONTE / 1 / giovedi / scheda b: SCH-4000962-1 / L-TRASB-PONTE / 1 -> L-CENTRO / 1"
+           CONTIENE "Legame della scheda persona SP-000010 dal 2026-09-14 (proposta confermata):"
+                    "    Catena: poi la scheda B SCH-4000962-1 (versione 1), sale a L-TRASB-PONTE (1a volta), scende a L-CENTRO (1a volta). Vale 36 giorni."
+                    "Vale 69 giorni (il primo il 2026-09-14), di cui 69 da completare (trasbordo) (com'era: la regola della voce in vigore negli altri giorni, non completata)."
+           NON_CONTIENE "Errore" ${K038_NOMI}
+           ARGOMENTI conferma-legami @PACCHETTO@ --dal 2026-09-14 ${K038_RIF})
 
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
