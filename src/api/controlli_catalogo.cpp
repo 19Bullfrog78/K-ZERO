@@ -801,6 +801,10 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
     const Classe N = Classe::Comune, PA = Classe::Particolare;
     const std::string chi = "Scheda persona {scheda} (persona {persona}): ";
     const std::string riscrivere = " Confermare di nuovo il legame (kzero proponi-legami, poi kzero conferma-legami o kzero lega-persona).";
+    // K-038: la parte B della catena che non vale (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5).
+    const std::string coda_b = ": in quei giorni la catena non e' completa e la persona e' contata sulla scheda {scheda_servizio} fino al trasbordo "
+                               "(andata) o dal trasbordo (ritorno). Completare di nuovo il legame (kzero proponi-legami, poi kzero conferma-legami "
+                               "o kzero lega-persona).";
     c.push_back({Check::LinkNotValid, "K-CTR-238", A, N, "Legame che non vale",
                  {chi + "la scheda {scheda_servizio} del legame (versione {versione}) non gira {giorni} (calendario o interruzioni), e la persona "
                         "viaggia con la nostra ditta: in quei giorni il legame non conta." + riscrivere,
@@ -817,7 +821,22 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
                   chi + "la scheda della ditta {scheda_servizio} del legame e' fuori dai conti {giorni} (vale la scheda del committente "
                         "{committente}): in quei giorni il legame non conta." + riscrivere,
                   chi + "la scheda {scheda_servizio} del legame e' di un altro committente o di un contratto di un'altra azienda rispetto alla "
-                        "scheda persona: il legame non conta {giorni}." + riscrivere}});
+                        "scheda persona: il legame non conta {giorni}." + riscrivere,
+                  // K-038: la parte B della catena (varianti 8 ... 14, come 0 ... 7 sulla scheda B; la 4 e la 5 di A sono la 12 di B).
+                  chi + "la scheda B {scheda_b} della catena del legame sulla scheda {scheda_servizio} (versione {versione} della scheda B) non gira "
+                        "{giorni} (calendario o interruzioni)" + coda_b,
+                  chi + "la scheda B {scheda_b} della catena del legame sulla scheda {scheda_servizio} non ha una versione in vigore {giorni}" + coda_b,
+                  chi + "la catena del legame sulla scheda {scheda_servizio} e' sulla scheda B con l'ID \"{scheda_b}\", che non e' nel registro "
+                        "delle schede (forse tolta), {giorni}" + coda_b,
+                  chi + "la scheda B {scheda_b} della catena del legame sulla scheda {scheda_servizio} e' sostituita dalla scheda della ditta {ditta} "
+                        "{giorni} (il programma non la sposta: completare con la scheda della ditta)" + coda_b,
+                  chi + "la scheda B {scheda_b} della catena del legame sulla scheda {scheda_servizio} passa da {luogo}, che non e' il punto di "
+                        "trasbordo della scheda A o non e' piu' il luogo della scheda persona, {giorni} (mai riagganciata)" + coda_b,
+                  chi + "la scheda della ditta {scheda_b}, scheda B della catena del legame sulla scheda {scheda_servizio}, e' fuori dai conti "
+                        "{giorni} (vale la scheda del committente {committente})" + coda_b,
+                  chi + "la scheda B {scheda_b} della catena del legame sulla scheda {scheda_servizio} e' di un altro committente o di un contratto "
+                        "di un'altra azienda rispetto alla scheda persona, {giorni} (se la persona prosegue con un'altra ditta, si scrive \"altra "
+                        "ditta\")" + coda_b}});
     c.push_back({Check::LinkPassageChanged, "K-CTR-239", A, N, "Passaggio del legame forse cambiato tra le versioni della scheda",
                  {chi + "il legame passa da {luogo} ({volta}a volta) sulla scheda {scheda_servizio}, confermato sulla versione {confermata}, che "
                         "passa da li' {volte_prima:# volta|# volte}; la versione {versione} ci passa {volte:# volta|# volte}: forse e' un altro "
@@ -825,12 +844,22 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
                   chi + "il legame e' stato confermato sulla versione {confermata} della scheda {scheda_servizio}, che non c'e' piu' (tolta): i "
                         "passaggi non si riconoscono nella versione {versione}. Il legame non conta {giorni}." + riscrivere,
                   chi + "nella versione {versione} della scheda {scheda_servizio} la salita del legame non viene prima della discesa: il legame "
-                        "non conta {giorni}." + riscrivere}});
+                        "non conta {giorni}." + riscrivere,
+                  // K-038: la parte B della catena (varianti 3 ... 5, come 0 ... 2 sulla scheda B).
+                  chi + "la scheda B {scheda_b} della catena del legame sulla scheda {scheda_servizio} passa da {luogo} ({volta}a volta), "
+                        "confermata sulla versione {confermata}, che passa da li' {volte_prima:# volta|# volte}; la versione {versione} ci passa "
+                        "{volte:# volta|# volte}: forse e' un altro passaggio. Il programma non lo riaggancia, {giorni}" + coda_b,
+                  chi + "la catena del legame sulla scheda {scheda_servizio} e' stata confermata sulla versione {confermata} della scheda B "
+                        "{scheda_b}, che non c'e' piu' (tolta): i passaggi non si riconoscono nella versione {versione}, {giorni}" + coda_b,
+                  chi + "nella versione {versione} della scheda B {scheda_b} della catena del legame sulla scheda {scheda_servizio} la salita "
+                        "non viene prima della discesa, {giorni}" + coda_b}});
     c.push_back({Check::LinkMissing, "K-CTR-240", A, N, "Persona che viaggia con la nostra ditta senza legame",
                  {chi + "la persona viaggia con la nostra ditta {giorni}, ma non e' legata a nessuna scheda servizio: ha diritto al servizio e "
                         "non e' contata nel confronto ne' nei posti. Legarla: kzero proponi-legami, poi kzero conferma-legami o kzero "
                         "lega-persona."}});
-    const std::string completare = " Il legame A -> B delle coincidenze verra' con un mandato dopo: finche' manca la persona e' contata fino al "
+    // K-038: cosa fare (prima: "il legame A -> B verra' con un mandato dopo").
+    const std::string completare = " Completarlo con la scheda B o con un'altra ditta (kzero proponi-legami, poi kzero conferma-legami, o kzero "
+                                   "lega-persona con la coda \"/ scheda b\" o \"/ altra ditta\"): finche' manca, la persona e' contata fino al "
                                    "trasbordo (andata) o dal trasbordo (ritorno).";
     c.push_back({Check::LinkToComplete, "K-CTR-241", A, N, "Legame da completare (coincidenza)",
                  {chi + "all'andata il legame sulla scheda {scheda_servizio} finisce al punto di trasbordo {luogo}, non al centro: da completare "
@@ -843,7 +872,12 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
                         "completare {giorni}. Il trasbordo e' autorizzato solo a voce: manca il documento." + completare}});
     c.push_back({Check::LinkEscortMissing, "K-CTR-242", A, PA, "Accompagnatore mancante sulla scheda del legame",
                  {chi + "la scheda persona vuole l'accompagnatore, e la scheda {scheda_servizio} del legame non ha l'accompagnatore a bordo su "
-                        "tutti i tratti della persona {giorni}. Il posto non cambia: l'accompagnatore lo conta la scheda servizio."}});
+                        "tutti i tratti della persona {giorni}. Il posto non cambia: l'accompagnatore lo conta la scheda servizio.",
+                  // K-038: la scheda B della catena, sui tratti della persona (dal trasbordo al centro all'andata, dal centro al trasbordo al
+                  // ritorno).
+                  chi + "la scheda persona vuole l'accompagnatore, e la scheda B {scheda_b} della catena del legame sulla scheda {scheda_servizio} "
+                        "non ha l'accompagnatore a bordo su tutti i tratti della persona {giorni}. Il posto non cambia: l'accompagnatore lo conta "
+                        "la scheda servizio."}});
     // K-035, punto 0: un testo per verso (all'andata la casa viene prima del luogo della persona, al ritorno dopo); la ricerca era gia' giusta.
     const std::string stessa_casa = ": forse e' la stessa casa con due codici. Se e' cosi', scrivere la casa della persona con il codice della scheda "
                                     "(kzero casa-persona), poi kzero proponi-legami. Il programma non unisce mai da solo.";
@@ -871,6 +905,24 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
                   "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} al ritorno con l'ora della scheda servizio {scheda_servizio} del legame "
                   "diversa dall'orario della ditta" + ora_quando + ": al passaggio {luogo} ({volta}a volta), dove la persona sale, la scheda dice "
                   "{ora_scheda}, l'orario della ditta e' {orario_ditta}." + ora_rimedio}});
+    // K-038: la catena A -> B. K-CTR-246: la scheda B passa dal trasbordo prima della A (all'andata parte prima che A arrivi, al ritorno arriva
+    // dopo che A e' partita); le ore uguali vanno bene (nessun margine, D1 dell'arbitro). Un avviso per scheda persona, scheda A, scheda B,
+    // passaggio della A al trasbordo e coppia di ore, come K-CTR-245. K-CTR-247: la catena scritta su un trasbordo autorizzato solo a voce (senza
+    // il completamento lo dice K-CTR-241 varianti 2 e 3), tutti i giorni in cui il legame vale al trasbordo.
+    const std::string catena_rimedio = " La persona non fa in tempo a cambiare mezzo: completare il legame con un'altra scheda B (kzero proponi-legami, "
+                                       "poi kzero lega-persona) o chiedere un'altra ora al committente.";
+    c.push_back({Check::LinkChainBBeforeA, "K-CTR-246", A, N, "Scheda B della catena prima della scheda A",
+                 {"Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} all'andata con la scheda B {scheda_b} che parte dal trasbordo prima che "
+                  "arrivi la scheda A {scheda_servizio}" + ora_quando + ": al passaggio {luogo} ({volta}a volta) la scheda A arriva alle {ora_a}, "
+                  "la scheda B parte alle {ora_b}." + catena_rimedio,
+                  "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} al ritorno con la scheda B {scheda_b} che arriva al trasbordo dopo che e' "
+                  "partita la scheda A {scheda_servizio}" + ora_quando + ": al passaggio {luogo} ({volta}a volta) la scheda B arriva alle {ora_b}, "
+                  "la scheda A parte alle {ora_a}." + catena_rimedio}});
+    c.push_back({Check::LinkChainVerbal, "K-CTR-247", A, N, "Catena su un trasbordo autorizzato solo a voce",
+                 {chi + "all'andata il legame sulla scheda {scheda_servizio} finisce al punto di trasbordo {luogo} e la catena e' scritta, ma il "
+                        "trasbordo e' autorizzato solo a voce: manca il documento, {giorni}. Farsi dare il documento del trasbordo.",
+                  chi + "al ritorno il legame sulla scheda {scheda_servizio} comincia al punto di trasbordo {luogo} e la catena e' scritta, ma il "
+                        "trasbordo e' autorizzato solo a voce: manca il documento, {giorni}. Farsi dare il documento del trasbordo."}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,

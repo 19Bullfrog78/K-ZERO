@@ -579,3 +579,253 @@ TEST(Catena, LeRigheConLaCoda) {
     EXPECT_TRUE(contiene(e, "scheda b:")) << e;
 }
 
+
+// =====================================================================================================================================
+// Punto 2: i controlli della catena (kzero controlla), nei giorni in cui il legame vale e la persona viaggia con noi (o da decidere).
+// =====================================================================================================================================
+
+namespace {
+// Il caso del supervisore: SP-000010 (andata) con la B 4000962 il lunedi' e il giovedi' (attesa 4 minuti) e la 4000964 il mercoledi' (08:15,
+// prima della A, 08:21); SP-000011 (ritorno) con la 4000968 il lunedi' e il giovedi' (attesa 10) e la 4000969 il mercoledi' (arriva al
+// trasbordo alle 16:45, dopo la partenza della A alle 16:40).
+PacchettoInMemoria il_caso_del_supervisore() {
+    PacchettoInMemoria m = lega(base(), "SP-000010", "2026-09-14",
+                                {ca::con_b(ca::kA, "lunedi, giovedi", kB962), ca::con_b(ca::kA, "mercoledi", "SCH-4000964-1 / L-TRASB-PONTE -> L-CENTRO")});
+    return lega(m, "SP-000011", "2026-09-14",
+                {ca::con_b(ca::kAR, "lunedi, giovedi", kB968), ca::con_b(ca::kAR, "mercoledi", "SCH-4000969-1 / L-CENTRO -> L-TRASB-PONTE")});
+}
+// I problemi della catena di una scheda persona (codice e variante).
+std::vector<std::string> codici_di(const PacchettoInMemoria& m, const std::string& scheda) {
+    std::vector<std::string> out;
+    for (const std::string& x : problemi(m, {Check::LinkNotValid, Check::LinkPassageChanged, Check::LinkToComplete, Check::LinkEscortMissing,
+                                             Check::LinkTwoLinks, Check::LinkChainBBeforeA, Check::LinkChainVerbal}))
+        if (contiene(x, "Scheda persona " + scheda + " ") || contiene(x, "Scheda persona " + scheda + ":")) out.push_back(x.substr(0, x.find(':')));
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+// La scheda persona SP-000010 con la catena su una B sola, tutti i giorni.
+PacchettoInMemoria con_la_b(const std::string& b, const PacchettoInMemoria& m = base()) { return lega(m, "SP-000010", "2026-09-14", {ca::con_b(ca::kA, "", b)}); }
+// Cambia la regola della catena di SP-000010 nel file (un file scritto a mano).
+PacchettoInMemoria cambia_la_b(const PacchettoInMemoria& m, const std::function<void(JsonDati&)>& f) {
+    return cambia(m, "schede_persona.json", [&](JsonDati& d) {
+        for (JsonDati& l : d.at("legami"))
+            if (l.at("scheda") == "SP-000010") f(l["storia"].back()["regole"][0]["scheda_b"]);
+    });
+}
+}  // namespace
+
+// K-CTR-246: la B prima della A, una per scheda persona, scheda A, scheda B, passaggio della A al trasbordo e coppia di ore, con i viaggi, il
+// primo giorno e i giorni della settimana; all'andata (0) e al ritorno (1). Con la catena K-CTR-241 non c'e' piu'. Sabotaggi: la B prima della
+// A accettata in silenzio (andata, ritorno); le due ore confrontate al contrario; 241 con la catena completa.
+TEST(Catena, LaBPrimaDellaA) {
+    const PacchettoInMemoria m = il_caso_del_supervisore();
+    const std::vector<std::string> v = problemi(m, {Check::LinkChainBBeforeA});
+    EXPECT_EQ(v.size(), 2u) << tutti(v);
+    EXPECT_TRUE(uno_con(v, "K-CTR-246 v0: Scheda persona SP-000010: 34 viaggi all'andata con la scheda B SCH-4000964-1 che parte dal trasbordo prima "
+                           "che arrivi la scheda A SCH-4000961-1 (il primo il 2026-09-16; giorni: mercoledi): al passaggio L-TRASB-PONTE (1a volta) la "
+                           "scheda A arriva alle 08:21, la scheda B parte alle 08:15. La persona non fa in tempo a cambiare mezzo"))
+        << tutti(v);
+    EXPECT_TRUE(uno_con(v, "K-CTR-246 v1: Scheda persona SP-000011: 34 viaggi al ritorno con la scheda B SCH-4000969-1 che arriva al trasbordo dopo "
+                           "che e' partita la scheda A SCH-4000967-1 (il primo il 2026-09-16; giorni: mercoledi): al passaggio L-TRASB-PONTE (1a volta) "
+                           "la scheda B arriva alle 16:45, la scheda A parte alle 16:40."))
+        << tutti(v);
+    for (const char* s : {"SP-000010", "SP-000011"}) EXPECT_FALSE(uno_con(problemi(m, {Check::LinkToComplete}), std::string("Scheda persona ") + s)) << s;
+    // Le ore uguali vanno bene (D1: nessun margine): la 4000964 alle 08:21.
+    const PacchettoInMemoria n = cambia(m, "schede_servizi.json", [](JsonDati& d) {
+        for (JsonDati& s : d.at("schede"))
+            if (s.at("codice") == "SCH-4000964-1") s["versioni"][0]["scheda"]["fermate"][0]["orario"] = "08:21";
+    });
+    EXPECT_EQ(giorno(pacchetto(n), "SP-000010", "2026-09-16").wait, 0);
+    EXPECT_FALSE(uno_con(problemi(n, {Check::LinkChainBBeforeA}), "SP-000010")) << tutti(problemi(n, {Check::LinkChainBBeforeA}));
+}
+
+// K-CTR-241 solo senza il completamento scritto; con la catena completa (la B che vale o l'altra ditta) niente 241; con la B che non vale un
+// giorno solo l'avviso della B (mai 241 insieme). Sabotaggi: 241 con la catena completa o con l'altra ditta; 241 insieme all'avviso della B.
+TEST(Catena, DaCompletareSoloSenzaCompletamento) {
+    EXPECT_TRUE(uno_con(problemi(con_le_a(base()), {Check::LinkToComplete}), "K-CTR-241 v0: Scheda persona SP-000010"));
+    EXPECT_TRUE(uno_con(problemi(con_le_a(base()), {Check::LinkToComplete}),
+                        "Completarlo con la scheda B o con un'altra ditta (kzero proponi-legami, poi kzero conferma-legami, o kzero lega-persona con "
+                        "la coda \"/ scheda b\" o \"/ altra ditta\")"));
+    // (K-CTR-238 variante 0: la scheda A non gira in qualche giorno di vacanza della scuola in cui il centro e' aperto, sempre.)
+    const std::vector<std::string> solo_a = {"K-CTR-238 v0"};
+    EXPECT_EQ(codici_di(con_la_b(kB962), "SP-000010"), solo_a);
+    EXPECT_EQ(codici_di(lega(base(), "SP-000010", "2026-09-14", {ca::kA + " / altra ditta: BETA"}), "SP-000010"), solo_a);
+    // La 4000963 non gira il giovedi': il giovedi' K-CTR-238 variante 8, mai 241.
+    const PacchettoInMemoria m = con_la_b("SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO");
+    EXPECT_EQ(codici_di(m, "SP-000010"), (std::vector<std::string>{"K-CTR-238 v0", "K-CTR-238 v8"}));
+    EXPECT_TRUE(uno_con(problemi(m, {Check::LinkNotValid}),
+                        "K-CTR-238 v8: Scheda persona SP-000010 (persona PT-000007): la scheda B SCH-4000963-1 della catena del legame sulla scheda "
+                        "SCH-4000961-1 (versione 1 della scheda B) non gira in 36 giorni"))
+        << tutti(problemi(m, {Check::LinkNotValid}));
+    const LinkDay gi = giorno(pacchetto(m), "SP-000010", "2026-09-17");
+    EXPECT_TRUE(gi.valid);   // la persona e' contata sulla A fino al trasbordo
+    EXPECT_FALSE(gi.valid_b);
+    EXPECT_EQ(gi.b.fault, LinkFault::NotRunning);
+}
+
+// La parte B che non vale, un motivo per prova (K-CTR-238 varianti 9, 10, 12, 14; K-CTR-239 varianti 3, 4, 5). Sabotaggi: la parte B che non
+// vale senza avviso (uno per motivo).
+TEST(Catena, LaParteBCheNonVale) {
+    const PacchettoInMemoria m = con_la_b(kB962);
+    const auto una = [](const PacchettoInMemoria& n, const std::string& atteso, LinkFault f, const char* d = "2026-09-14") {
+        EXPECT_EQ(giorno(pacchetto(n), "SP-000010", d).b.fault, f) << atteso;
+        EXPECT_TRUE(uno_con(problemi(n, {Check::LinkNotValid, Check::LinkPassageChanged}), atteso))
+            << atteso << "\n" << tutti(problemi(n, {Check::LinkNotValid, Check::LinkPassageChanged}));
+        EXPECT_FALSE(uno_con(problemi(n, {Check::LinkToComplete}), "SP-000010")) << atteso;
+    };
+    // 9: nessuna versione in vigore (la versione della 4000962 finisce il 2026-12-31).
+    una(cambia(m, "schede_servizi.json", [](JsonDati& d) {
+            for (JsonDati& s : d.at("schede"))
+                if (s.at("codice") == "SCH-4000962-1") s["versioni"][0]["al"] = "2026-12-31";
+        }),
+        "K-CTR-238 v9: Scheda persona SP-000010 (persona PT-000007): la scheda B SCH-4000962-1 della catena del legame sulla scheda SCH-4000961-1 non "
+        "ha una versione in vigore in ",
+        LinkFault::NoVersion, "2027-01-11");
+    // 10: l'ID non e' nel registro.
+    una(cambia_la_b(m, [](JsonDati& b) { b["scheda_servizio"] = "8e3b1d20-28bb-4c5f-9d00-000000009999"; }),
+        "K-CTR-238 v10: Scheda persona SP-000010 (persona PT-000007): la catena del legame sulla scheda SCH-4000961-1 e' sulla scheda B con l'ID "
+        "\"8e3b1d20-28bb-4c5f-9d00-000000009999\", che non e' nel registro delle schede (forse tolta), in 105 giorni",
+        LinkFault::NotInRegister);
+    // 12: il luogo della scheda persona cambiato (dal 2027-02-01 la persona va all'infanzia; la B scende ancora al centro).
+    Parametri pc = le::par();
+    pc.scheda = "SP-000010";
+    pc.dal = g("2027-02-01");
+    una(le::passo(m, "cambia-scheda-persona", pc, {"arrivo: L-INFANZIA"}).m,
+        "K-CTR-238 v12: Scheda persona SP-000010 (persona PT-000007): la scheda B SCH-4000962-1 della catena del legame sulla scheda SCH-4000961-1 "
+        "passa da L-CENTRO, che non e' il punto di trasbordo della scheda A o non e' piu' il luogo della scheda persona,",
+        LinkFault::PlaceChanged, "2027-02-01");
+    // 14: la B ora di un altro committente (il registro riletto con un altro contratto).
+    una(di_un_altro(m, "SCH-4000962-1", "COM-VF", "CT-COMUNE"),
+        "K-CTR-238 v14: Scheda persona SP-000010 (persona PT-000007): la scheda B SCH-4000962-1 della catena del legame sulla scheda SCH-4000961-1 e' "
+        "di un altro committente o di un contratto di un'altra azienda rispetto alla scheda persona, in 105 giorni",
+        LinkFault::OtherClientOrCompany);
+    // 239 v3: la volta che non c'e' (la B passa dal Ponte una volta sola).
+    una(cambia_la_b(m, [](JsonDati& b) { b["sale"]["volta"] = 2; }),
+        "K-CTR-239 v3: Scheda persona SP-000010 (persona PT-000007): la scheda B SCH-4000962-1 della catena del legame sulla scheda SCH-4000961-1 "
+        "passa da L-TRASB-PONTE (2a volta), confermata sulla versione 1, che passa da li' 1 volta; la versione 1 ci passa 1 volta",
+        LinkFault::PassageCount);
+    // 239 v4: la versione confermata che non c'e' piu'.
+    una(cambia_la_b(m, [](JsonDati& b) { b["versione"] = 7; }),
+        "K-CTR-239 v4: Scheda persona SP-000010 (persona PT-000007): la catena del legame sulla scheda SCH-4000961-1 e' stata confermata sulla "
+        "versione 7 della scheda B SCH-4000962-1, che non c'e' piu' (tolta)",
+        LinkFault::ConfirmedGone);
+    // 239 v5: la salita dopo la discesa.
+    una(cambia_la_b(m, [](JsonDati& b) { std::swap(b["sale"], b["scende"]); }),
+        "K-CTR-239 v5: Scheda persona SP-000010 (persona PT-000007): nella versione 1 della scheda B SCH-4000962-1 della catena del legame sulla "
+        "scheda SCH-4000961-1 la salita non viene prima della discesa",
+        LinkFault::BoardAfterAlight);
+}
+
+// La parte B su una scheda della ditta (K-029): la 4000962 sostituita dalla sua copia accettata dal 25/11 (K-CTR-238 variante 11); la catena
+// sulla copia e, dal giorno in cui vale di nuovo la scheda del committente, la variante 13. Sabotaggi: la B sostituita o fuori dai conti
+// senza avviso.
+TEST(Catena, LaParteBSuUnaSchedaDellaDitta) {
+    namespace di = kzero::prove::ditta;
+    PacchettoInMemoria m = con_la_b(kB962);
+    Parametri p = di::par("proposta del 20/11 (prova)", "2026-11-20");
+    p.contratto = "CT-SCU";
+    p.copia = "SCH-4000962-1";
+    m = di::passo(m, "nuova-scheda-ditta", p, {"nome: Ponte, copia"}).m;
+    Parametri q = di::par("proposta del 20/11 (prova)", "2026-11-20");
+    q.scheda = "SD-000001";
+    q.committente = "SCH-4000962-1";
+    m = di::passo(m, "lega-scheda-ditta", q).m;
+    m = di::stato(m, "SD-000001", "mandata", "2026-11-21");
+    m = di::stato(m, "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    EXPECT_TRUE(giorno(pacchetto(m), "SP-000010", "2026-11-23").valid_b);
+    EXPECT_EQ(giorno(pacchetto(m), "SP-000010", "2026-11-25").b.fault, LinkFault::Replaced);
+    EXPECT_TRUE(uno_con(problemi(m, {Check::LinkNotValid}),
+                        "K-CTR-238 v11: Scheda persona SP-000010 (persona PT-000007): la scheda B SCH-4000962-1 della catena del legame sulla scheda "
+                        "SCH-4000961-1 e' sostituita dalla scheda della ditta SD-000001 in "))
+        << tutti(problemi(m, {Check::LinkNotValid}));
+    // La catena sulla copia dal 25/11; dal 11/01 vale di nuovo la scheda del committente (una versione nuova, kzero quale-vale).
+    m = lega(m, "SP-000010", "2026-11-25", {ca::con_b(ca::kA, "", "SD-000001 / L-TRASB-PONTE -> L-CENTRO")});
+    EXPECT_TRUE(giorno(pacchetto(m), "SP-000010", "2026-11-25").valid_b);
+    m = ca::con_la_versione_nuova_962(m, "2027-01-08", "2027-01-11");
+    Parametri qv = di::par("telefonata del consorzio (prova)", "2027-01-08");
+    qv.scheda = "SD-000001";
+    qv.committente = "SCH-4000962-1";
+    qv.dal = g("2027-01-11");
+    m = di::passo(m, "quale-vale", qv, {"vale: committente"}).m;
+    EXPECT_EQ(giorno(pacchetto(m), "SP-000010", "2027-01-11").b.fault, LinkFault::CompanyCardOut);
+    EXPECT_TRUE(uno_con(problemi(m, {Check::LinkNotValid}),
+                        "K-CTR-238 v13: Scheda persona SP-000010 (persona PT-000007): la scheda della ditta SD-000001, scheda B della catena del legame "
+                        "sulla scheda SCH-4000961-1, e' fuori dai conti in "))
+        << tutti(problemi(m, {Check::LinkNotValid}));
+}
+
+// D2 dell'arbitro: nei giorni da decidere tacciono le varianti di giorno della B (8, 9, 11, 12, 13), nei giorni bloccati la 12 (il luogo non si
+// controlla); le altre restano. Sabotaggi: la variante 8 nei giorni da decidere; la variante 12 nei giorni bloccati; la 10 taciuta.
+TEST(Catena, LaParteBNeiGiorniDaDecidereEBloccati) {
+    Parametri pd = le::par();
+    pd.scheda = "SP-000010";
+    pd.dal = g("2026-09-14");
+    const PacchettoInMemoria m = le::passo(con_la_b("SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO"), "cambia-scheda-persona", pd, {"fa: da decidere"}).m;
+    EXPECT_TRUE(giorno(pacchetto(m), "SP-000010", "2026-09-17").undecided);
+    EXPECT_EQ(codici_di(m, "SP-000010"), std::vector<std::string>{});   // da decidere: niente 238 v0 della A ne' v8 della B
+    const PacchettoInMemoria n = cambia_la_b(m, [](JsonDati& b) { b["scheda_servizio"] = "8e3b1d20-28bb-4c5f-9d00-000000009999"; });
+    EXPECT_EQ(codici_di(n, "SP-000010"), std::vector<std::string>{"K-CTR-238 v10"});
+    // Bloccato: senza casa (K-CTR-230); la B che scende al centro mentre la persona va all'infanzia non si controlla.
+    Parametri pc = le::par();
+    pc.persona = "PT-000007";
+    pc.dal = g("2026-09-14");
+    PacchettoInMemoria b = le::passo(con_la_b(kB962), "casa-persona", pc, {"casa: nessuna"}).m;
+    Parametri pv = le::par();
+    pv.scheda = "SP-000010";
+    pv.dal = g("2027-02-01");
+    b = le::passo(b, "cambia-scheda-persona", pv, {"arrivo: L-INFANZIA"}).m;
+    const LinkDay x = giorno(pacchetto(b), "SP-000010", "2027-02-01");
+    EXPECT_TRUE(x.blocked);
+    EXPECT_TRUE(x.valid_b);
+    EXPECT_FALSE(uno_con(problemi(b, {Check::LinkNotValid}), "K-CTR-238 v12")) << tutti(problemi(b, {Check::LinkNotValid}));
+}
+
+// La voce (trasbordo autorizzato solo a voce, Croce): senza il completamento K-CTR-241 variante 2; con la catena completa K-CTR-247, in tutti i
+// giorni in cui il legame vale al trasbordo, anche quando la B non vale (mai perso, mai due volte). Sabotaggi: la voce persa con la catena
+// completa; la voce persa con la B che non vale; 241 e 247 insieme.
+TEST(Catena, LaVoceConLaCatena) {
+    const PacchettoInMemoria a = lega(base(), "SP-000012", "2026-09-14", {"regola: SCH-4000970-1 / PAP-353 -> L-TRASB-CROCE"});
+    // (K-CTR-238 variante 0: la scheda A non gira in qualche giorno di vacanza della scuola in cui il centro e' aperto, sempre.)
+    EXPECT_EQ(codici_di(a, "SP-000012"), (std::vector<std::string>{"K-CTR-238 v0", "K-CTR-241 v2"}));
+    const PacchettoInMemoria m = lega(base(), "SP-000012", "2026-09-14",
+                                      {"regola: SCH-4000970-1 / PAP-353 -> L-TRASB-CROCE / scheda b: SCH-4000971-1 / L-TRASB-CROCE -> PAP-354"});
+    EXPECT_EQ(codici_di(m, "SP-000012"), (std::vector<std::string>{"K-CTR-238 v0", "K-CTR-247 v0"}));
+    EXPECT_TRUE(uno_con(problemi(m, {Check::LinkChainVerbal}),
+                        "K-CTR-247 v0: Scheda persona SP-000012 (persona PT-000008): all'andata il legame sulla scheda SCH-4000970-1 finisce al punto "
+                        "di trasbordo L-TRASB-CROCE e la catena e' scritta, ma il trasbordo e' autorizzato solo a voce: manca il documento, in 105 "
+                        "giorni"))
+        << tutti(problemi(m, {Check::LinkChainVerbal}));
+    // La B che non vale (un altro committente): la voce resta, con l'avviso della B.
+    EXPECT_EQ(codici_di(di_un_altro(m, "SCH-4000971-1", "COM-VF", "CT-COMUNE"), "SP-000012"),
+              (std::vector<std::string>{"K-CTR-238 v0", "K-CTR-238 v14", "K-CTR-247 v0"}));
+    // L'altra ditta: la voce resta.
+    EXPECT_EQ(codici_di(lega(base(), "SP-000012", "2026-09-14", {"regola: SCH-4000970-1 / PAP-353 -> L-TRASB-CROCE / altra ditta"}), "SP-000012"),
+              (std::vector<std::string>{"K-CTR-238 v0", "K-CTR-247 v0"}));
+}
+
+// K-CTR-242 variante 1: la scheda persona vuole l'accompagnatore e la scheda B non l'ha sui tratti della persona (le schede del K-038 non hanno
+// l'accompagnatore). Sabotaggio: K-CTR-242 che non guarda la B.
+TEST(Catena, AccompagnatoreSullaB) {
+    Parametri pc = le::par();
+    pc.scheda = "SP-000010";
+    pc.dal = g("2026-09-14");
+    const PacchettoInMemoria m = le::passo(con_la_b(kB962), "cambia-scheda-persona", pc, {"accompagnatore: si"}).m;
+    const std::vector<std::string> v = problemi(m, {Check::LinkEscortMissing});
+    EXPECT_TRUE(uno_con(v, "K-CTR-242 v0: Scheda persona SP-000010")) << tutti(v);
+    EXPECT_TRUE(uno_con(v, "K-CTR-242 v1: Scheda persona SP-000010 (persona PT-000007): la scheda persona vuole l'accompagnatore, e la scheda B "
+                           "SCH-4000962-1 della catena del legame sulla scheda SCH-4000961-1 non ha l'accompagnatore a bordo su tutti i tratti della "
+                           "persona in 105 giorni"))
+        << tutti(v);
+}
+
+// K-CTR-244: due catene con la stessa A e un'altra B (o B e altra ditta) sono legami diversi; due catene uguali no. Due schede persona della
+// stessa persona (PT-000007) per l'andata. Sabotaggio: K-CTR-244 che non vede due B diverse.
+TEST(Catena, DueCateneDiverse) {
+    PacchettoInMemoria m = le::scheda_nuova(base(), "PT-000007", "", "andata", "casa", "L-CENTRO", "08:45");   // SP-000013
+    m = lega(m, "SP-000010", "2026-09-14", {ca::con_b(ca::kA, "", kB962)});
+    const auto con = [&](const std::string& riga) { return problemi(lega(m, "SP-000013", "2026-09-14", {riga}), {Check::LinkTwoLinks}); };
+    EXPECT_EQ(con(ca::con_b(ca::kA, "", kB962)).size(), 0u);
+    EXPECT_TRUE(uno_con(con(ca::con_b(ca::kA, "", "SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO")), "schede persona SP-000010, SP-000013"));
+    EXPECT_TRUE(uno_con(con(ca::kA + " / altra ditta"), "schede persona SP-000010, SP-000013"));
+}

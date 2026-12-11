@@ -54,6 +54,27 @@ inline PacchettoInMemoria base() {
     return le::casa(m, "PT-000008", "PAP-353");
 }
 
+// Una versione nuova della 4000962 (due alunni salgono al Ponte), letta il "presa" e scelta dal "dal" (K-029: per kzero quale-vale).
+inline PacchettoInMemoria con_la_versione_nuova_962(const PacchettoInMemoria& m, const char* presa, const char* dal) {
+    schede::Fogli f = fogli_k038("");
+    for (auto& x : f.schede)
+        if (x.at(0) == "4000962 / 1") x.at(13) = "#2";
+    for (auto& x : f.fermate)
+        if (x.at(0) == "4000962 / 1" && x.at(1) == "08:25") x.at(4) = "#2";
+    for (auto& x : f.fermate)
+        if (x.at(0) == "4000962 / 1" && x.at(1) == "08:50") x.at(5) = "#2";
+    const kzero::api::Lettura l = persone::lettura(m);
+    const Index idx(l.pacchetto);
+    const CardProfile* pr = idx.card_profile("PS-CVA");
+    const CardsRead r = read_cards(CardTables{schede::tabella(f.schede), schede::tabella(f.fermate), schede::tabella(f.date), {}}, *pr, idx, false);
+    DateChoices scelte;
+    scelte.by_nr[card_nr_key("4000962 / 1", *pr)] = DateChoice{DateChoice::Kind::Date, *day_from_text(dal)};
+    const CardsMerge x = merge_cards(l.pacchetto, *pr, "CT-SCU", *day_from_text(presa), "schede di dopo (prova)", scelte, r);
+    namespace sc = kzero::api::schede;
+    return ditta::da_lettura(
+        sc::con_conti(sc::con_documenti(l, sc::documenti_dopo(l, x.cards, l.pacchetto.removed_cards, x.added, x.removed, x.cuts, x.new_homes))));
+}
+
 // Le righe dei legami del caso del supervisore (andata e ritorno di PT-000007).
 inline const std::string kA = "regola: SCH-4000961-1 / PAP-352 -> L-TRASB-PONTE";
 inline const std::string kAR = "regola: SCH-4000967-1 / L-TRASB-PONTE -> PAP-352";

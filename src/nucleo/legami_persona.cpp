@@ -1248,6 +1248,19 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
     }
 }
 
+namespace {
+
+// K-038: il completamento scritto della regola in una chiave (K-CTR-244): vuota senza completamento.
+std::string catena_della_regola(const PersonLinkRule& r) {
+    if (r.other_company) return "altra ditta:" + r.other_company->company.value_or("");
+    if (!r.part_b) return std::string();
+    const LinkPartB& b = *r.part_b;
+    return "scheda b:" + b.card_id + "/" + b.board.place + "/" + std::to_string(b.board.occurrence) + "->" + b.alight.place + "/" +
+           std::to_string(b.alight.occurrence);
+}
+
+}  // namespace
+
 void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, const std::string& only_card,
                             std::vector<Problem>& out) {
     if (!p.has_person_cards) return;
@@ -1267,6 +1280,7 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
         const PersonLinkRule* rule;
         Code service;
         std::size_t from, to;
+        std::string chain;   // K-038: il completamento scritto (due catene con la stessa A e un'altra B, o B e altra ditta, sono legami diversi)
     };
     std::map<std::tuple<Code, Day, Direction>, std::vector<Valido>> validi;
     // K-CTR-243: la proposta (senza candidati) per scheda persona, versione, giorno della settimana, casa e versioni in vigore delle schede.
@@ -1278,6 +1292,14 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
         const PersonCard& c = *cp;
         const Code chi = person_now(p, c.person);
         const Param sp = text_param("scheda", c.code), pp = text_param("persona", chi);
+        // K-CTR-246: la scheda B prima della A, per scheda A, scheda B, passaggio della A al trasbordo e coppia di ore (come K-CTR-245).
+        using ChiavePrima = std::tuple<Code, Code, Code, int, Minutes, Minutes>;
+        struct Prima {
+            TripCount n;
+            Source src;
+            bool andata = true;
+        };
+        std::map<ChiavePrima, Prima> prima;
         for (Day d = periodo.from; d <= periodo.to; ++d) {
             const LinkDay ld = person_link_day(p, idx, cal, c, d);
             if (!ld.ours) continue;
@@ -1346,10 +1368,61 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
             if (!ld.valid) continue;
             const bool andata = ld.version->content.direction == Direction::Outbound;
             const Param scp = ref_param("scheda_servizio", Element::ServiceCard, ld.card->code);
-            // K-CTR-241: da completare (fino a, o da, un punto di trasbordo), +2 se autorizzato solo a voce.
-            if (ld.transfer)
-                add(Check::LinkToComplete, (andata ? 0 : 1) + (ld.verbal ? 2 : 0), r.src,
-                    {sp, pp, scp, text_param("luogo", andata ? r.alight.place : r.board.place), days_param("giorni", d)});
+            // K-CTR-241: da completare (fino a, o da, un punto di trasbordo), +2 se autorizzato solo a voce; solo senza il completamento scritto
+            // (K-038). Con il completamento il trasbordo a voce e' K-CTR-247, in tutti i giorni in cui il legame vale al trasbordo (anche con la
+            // parte B che non vale o prima della A: mai perso, mai due volte).
+            if (ld.transfer) {
+                const Param luogo = text_param("luogo", andata ? r.alight.place : r.board.place);
+                if (!r.completed())
+                    add(Check::LinkToComplete, (andata ? 0 : 1) + (ld.verbal ? 2 : 0), r.src, {sp, pp, scp, luogo, days_param("giorni", d)});
+                else if (ld.verbal)
+                    add(Check::LinkChainVerbal, andata ? 0 : 1, r.src, {sp, pp, scp, luogo, days_param("giorni", d)});
+            }
+            // K-038: la parte B che non vale quel giorno (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5), con gli stessi silenzi della A
+            // (D2 dell'arbitro): nei giorni da decidere le varianti di giorno, nei giorni bloccati il luogo (che li' non si controlla). La persona
+            // resta contata sulla A fino al trasbordo.
+            if (ld.chain == LinkChain::PartB && !ld.valid_b) {
+                const LinkCardDay& b = ld.b;
+                const bool zitto = (ld.undecided && link_fault_of_day(b.fault)) ||
+                                   (ld.blocked && (b.fault == LinkFault::HomeChanged || b.fault == LinkFault::PlaceChanged));
+                if (!zitto) {
+                    const LinkPartB& pb = *r.part_b;
+                    std::vector<Param> par = {sp, pp, scp};
+                    if (b.card) par.push_back(ref_param("scheda_b", Element::ServiceCard, b.card->code));
+                    else par.push_back(text_param("scheda_b", pb.card_id));
+                    switch (b.fault) {
+                        case LinkFault::NotRunning:
+                        case LinkFault::BoardAfterAlight: par.push_back(number_param("versione", b.card_version->number)); break;
+                        case LinkFault::Replaced: par.push_back(ref_param("ditta", Element::ServiceCard, b.replaced_by->code)); break;
+                        case LinkFault::CompanyCardOut: par.push_back(text_param("committente", b.client_card)); break;
+                        case LinkFault::HomeChanged:
+                        case LinkFault::PlaceChanged: par.push_back(text_param("luogo", b.place)); break;
+                        case LinkFault::PassageCount:
+                            par.push_back(text_param("luogo", b.place));
+                            par.push_back(number_param("volta", b.occurrence));
+                            par.push_back(number_param("confermata", pb.version));
+                            par.push_back(number_param("volte_prima", b.count_confirmed));
+                            par.push_back(number_param("versione", b.card_version->number));
+                            par.push_back(number_param("volte", b.count_now));
+                            break;
+                        case LinkFault::ConfirmedGone:
+                            par.push_back(number_param("confermata", pb.version));
+                            par.push_back(number_param("versione", b.card_version->number));
+                            break;
+                        default: break;
+                    }
+                    par.push_back(days_param("giorni", d));
+                    add(link_fault_check(b.fault), link_fault_b_variant(b.fault), r.src, std::move(par));
+                }
+            }
+            // K-CTR-246: la scheda B passa dal trasbordo prima della A (le ore uguali vanno bene).
+            if (ld.valid_b && ld.wait < 0) {
+                const LinkPassage& x = andata ? r.alight : r.board;
+                Prima& k = prima[ChiavePrima{ld.card->code, ld.b.card->code, x.place, x.occurrence, ld.time_a, ld.time_b_transfer}];
+                if (!k.n.trips) k.src = r.src;
+                k.andata = andata;
+                k.n.add(d);
+            }
             // K-CTR-242 (particolare): la scheda persona vuole l'accompagnatore e la scheda servizio non l'ha sui tratti della persona. Solo con il
             // dato noto (vuoto a chi non puo' leggerlo).
             if (ld.version->content.escort == true) {
@@ -1358,8 +1431,30 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
                 bool manca = false;
                 for (std::size_t i = ld.board_row; i < ld.alight_row && i < g->second.escort.size(); ++i) manca = manca || !g->second.escort[i];
                 if (manca) add(Check::LinkEscortMissing, 0, r.src, {sp, pp, scp, days_param("giorni", d)});
+                // K-038: anche sulla scheda B della catena, sui tratti della persona (variante 1).
+                if (ld.valid_b) {
+                    auto h = giri.find(ld.b.card_version);
+                    if (h == giri.end()) h = giri.emplace(ld.b.card_version, card_giri(ld.b.card_version->card, idx)).first;
+                    bool manca_b = false;
+                    for (std::size_t i = ld.b.board_row; i < ld.b.alight_row && i < h->second.escort.size(); ++i)
+                        manca_b = manca_b || !h->second.escort[i];
+                    if (manca_b)
+                        add(Check::LinkEscortMissing, 1, r.src,
+                            {sp, pp, scp, ref_param("scheda_b", Element::ServiceCard, ld.b.card->code), days_param("giorni", d)});
+                }
             }
-            validi[{chi, d, ld.version->content.direction}].push_back(Valido{&c, &r, ld.card->code, ld.board_row, ld.alight_row});
+            validi[{chi, d, ld.version->content.direction}].push_back(
+                Valido{&c, &r, ld.card->code, ld.board_row, ld.alight_row, catena_della_regola(r)});
+        }
+        for (const auto& [k, x] : prima) {
+            std::vector<Param> v{text_param("scheda", c.code), ref_param("scheda_servizio", Element::ServiceCard, std::get<0>(k)),
+                                 ref_param("scheda_b", Element::ServiceCard, std::get<1>(k))};
+            for (Param& y : x.n.params()) v.push_back(std::move(y));
+            v.push_back(text_param("luogo", std::get<2>(k)));
+            v.push_back(number_param("volta", std::get<3>(k)));
+            v.push_back(time_param("ora_a", std::get<4>(k)));
+            v.push_back(time_param("ora_b", std::get<5>(k)));
+            add(Check::LinkChainBBeforeA, x.andata ? 0 : 1, x.src, std::move(v));
         }
     }
     // K-CTR-244: la stessa persona con due legami validi diversi nello stesso giorno e verso (es. due schede persona di persone unite).
@@ -1367,7 +1462,8 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
     for (const auto& [k, v] : validi) {
         bool diversi = false;
         for (std::size_t i = 1; i < v.size(); ++i)
-            diversi = diversi || std::tie(v[i].service, v[i].from, v[i].to) != std::tie(v[0].service, v[0].from, v[0].to);
+            diversi = diversi ||
+                      std::tie(v[i].service, v[i].from, v[i].to, v[i].chain) != std::tie(v[0].service, v[0].from, v[0].to, v[0].chain);
         if (!diversi) continue;
         std::set<Code> sp;
         for (const Valido& x : v) sp.insert(x.card->code);
