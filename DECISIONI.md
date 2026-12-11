@@ -988,3 +988,34 @@ Formato: data - decisione - perche'.
   posizione e' la regola del legame, come K-CTR-219 variante 2. Il messaggio dice il passaggio con i codici, come K-CTR-239 e 241 (il luogo
   della scheda persona e' un codice comune). Solo in `kzero controlla`: `kzero confronta-schede` e i posti non cambiano. Perche': se una delle
   due ore cambia nel periodo, un avviso solo direbbe un'ora sbagliata per una parte dei viaggi.
+- 2026-12-11 - K-037 - **Il visto sull'ora** (punto 2 del mandato, P2): una persona ha guardato la differenza tra l'ora della scheda servizio
+  del legame e l'orario della ditta e va bene cosi'. Il visto e' per un giorno della settimana, da un `dal`, e scrive quello che la persona ha
+  visto (scheda servizio con l'ID, mai la versione; passaggio; le due ore), preso dal primo giorno valido da `--dal`. Spegne soltanto K-CTR-245
+  e solo per gli stessi valori. Una regola sola nel nucleo (`time_seen_states`), usata da `kzero controlla`, `kzero legami-persona` e dal
+  comando. Perche': un visto che spegne anche K-CTR-219 o 220 nasconderebbe un'ora fuori dall'orario del centro o fuori dalla regola, che
+  sono altri fatti (la finestra), e un visto senza i valori visti varrebbe anche per una differenza che nessuno ha guardato.
+- 2026-12-11 - K-037 - **Finisce al primo cambio e non rivive** (mandato, P2): il visto finisce il primo giorno valido (da `dal` in poi, anche
+  prima del periodo del pacchetto) con un esito diverso da "diversa con gli stessi valori": un'altra scheda servizio, passaggio, ora della
+  scheda o orario della ditta, l'orario tornato provvisorio, ore uguali, non controllabile. Un visto finito non torna se i valori tornano: ci
+  vuole un visto nuovo. I giorni senza legame valido (un'altra ditta, sospensione, la scheda servizio che non gira) si saltano: non chiudono e
+  non coprono (P5). Un visto con un `dal` piu' recente dello stesso giorno della settimana chiude quello di prima; tolto con `--togli`, quello
+  di prima torna se non era finito. Perche': la persona ha visto una differenza precisa; una differenza nuova (anche uguale a una vecchia dopo
+  un cambio) deve tornare davanti a qualcuno, e cercare solo nel periodo del pacchetto farebbe dipendere la fine dal periodo scelto.
+- 2026-12-11 - K-037 - **La scheda servizio tolta** (D1 = A): un visto la cui scheda servizio non e' piu' nel registro (il pacchetto intero) e'
+  finito, senza data ("la scheda servizio non e' piu' nel registro"); non e' K-CTR-214. Il limite, accettato: se la stessa scheda (lo stesso
+  ID) viene rimessa nel registro, il visto torna, perche' il programma non tiene una storia delle schede tolte e rimesse. Perche': togliere una
+  scheda servizio e' un'operazione normale e non deve rendere il pacchetto "incoerente".
+- 2026-12-11 - K-037 - **`--togli` cancella il visto e il motivo** (mandato): il visto tolto non resta scritto (a differenza delle voci dei
+  legami, che restano con "tolta"), e il suo motivo se ne va anche dalla cassaforte. Perche': il motivo e' un dato particolare (puo' dire la
+  salute) e un visto tolto non serve piu' a niente: conservare il minimo dei dati personali (CLAUDE.md, sicurezza). Il registro degli accessi
+  dice comunque che un visto e' stato scritto e tolto (l'azione, mai il motivo).
+- 2026-12-11 - K-037 - **K-CTR-214 varianti 16 e 17** (D2 = A): la 16 (comune) per un altro visto con lo stesso giorno e lo stesso `dal`, la
+  volta 0, l'ora della scheda uguale all'orario della ditta; forma sbagliata e campi mancanti li ferma lo schema. La 17 (particolare) per il
+  motivo che manca o e' vuoto (anche solo spazi), soltanto per chi puo' leggere il motivo: senza i dati particolari il motivo e' "non noto" e
+  la 17 non nasce, cosi' da fuori non si vede (P8). Lo schema lascia il motivo facoltativo e senza lunghezza minima proprio per dare la 17
+  invece di fermare tutto il file. Con un pacchetto in chiaro senza `--includi-dati-particolari` la 17 si conta soltanto, come la 13.
+- 2026-12-11 - K-037 - **Le uscite del visto**: `kzero legami-persona` (versione 3) dice per ogni periodo l'esito "ora" e se un visto lo tace,
+  e per ogni scheda persona i visti con lo stato; `kzero orario-visto` (scheda_persona versione 5) il visto scritto o tolto, il suo stato e
+  quello del visto di prima. Il motivo solo con i dati particolari; senza, "motivo riservato" sempre nella stessa forma. I periodi si
+  spezzano solo su dati comuni (P9). Codici: K-CTR-214 varianti 16 e 17, K-ERR-075; schede_persona versione 5 (le versioni 1 ... 4 si
+  leggono ancora), scheda_persona 5 e legami_persona 3 (le 4 e 2 tra quelle non piu' prodotte).

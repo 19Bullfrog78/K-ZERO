@@ -69,7 +69,10 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
   `luoghi.json` (l'indirizzo nella sezione dei legati); nell'elenco gli indirizzi si vedono solo con tutti e due i permessi, il documento
   della famiglia solo con i dati particolari. Dal K-034 anche `kzero conferma-legami` e `kzero lega-persona` (i legami con le schede
   servizio, dati comuni), con la stessa scrittura e gli stessi permessi; `kzero proponi-legami` e `kzero legami-persona` leggono soltanto,
-  uguali per ogni utente.
+  uguali per ogni utente. Dal K-037 anche `kzero orario-visto` (il visto sull'ora: tutto comune tranne il motivo, particolare, che va nella
+  sezione dei particolari), con la stessa scrittura e gli stessi permessi; `--togli` toglie il visto e il suo motivo anche dalla cassaforte
+  (non resta scritto, DECISIONI.md); `kzero legami-persona` mostra il motivo solo con i dati particolari (senza, "motivo riservato" sempre
+  nella stessa forma); il registro degli accessi scrive l'azione, mai il motivo.
 - **Utenti**: `kzero aggiungi-utente`, `kzero togli-utente`, `kzero password` (la propria, o una nuova per un altro con
   `--per-utente`); **conservazione**: `kzero conservazione`; **cancellazione**: `kzero cancella`; **vedere**:
   `kzero cassaforte` (utenti, permessi, conteggi) e `kzero registro`.
@@ -147,7 +150,9 @@ Una regola sola, ricavata dalle marcature degli schemi (`x-kzero-classe`, src/ap
   `CaseEPuntiNellaCassaforte`, controlla che nei file normali non resti nessun indirizzo ne' documento); dal K-034 i **legami** con le
   schede servizio sono comuni e restano nel file normale, ma l'**indirizzo dei luoghi privati porta a porta usati da un legame** (anche
   nelle voci tolte e sostituite) sta sempre tra i **legati** (`LegameSensibile`, cambio 10 dell'arbitro), anche dopo che il punto e' stato
-  tolto (una prova, `LegamiNellaCassaforte`, con `porta_a_porta_sensibile` acceso e spento);
+  tolto (una prova, `LegamiNellaCassaforte`, con `porta_a_porta_sensibile` acceso e spento); dal K-037 i **visti sull'ora** sono comuni e
+  restano nel file normale, tranne il **motivo**, particolare, nella sezione dei particolari (una prova, `VistiNellaCassaforte`: nel file
+  normale nessun motivo; chi apre solo i dati personali non lo riceve; dopo `--togli` non resta nemmeno nella cassaforte);
 - per la stessa ragione **un campo personale dentro un dato particolare** va tra i legati (regola ricavata dagli schemi, K-011
   aggiunta 2): oggi motivo e chi della dichiarazione del modo delle corse (dato particolare). Chi ha solo i particolari
   riceve la dichiarazione senza motivo e chi; chi ha solo i personali non la riceve. Un elemento marcato intero non puo'
