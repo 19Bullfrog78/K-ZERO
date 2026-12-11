@@ -103,6 +103,13 @@ std::string tutti(const std::vector<std::string>& v) {
     return t;
 }
 
+// Quanti problemi di "o" contengono tutti i testi "x" (l'ordine dei problemi non conta).
+std::size_t con(const std::vector<std::string>& o, std::initializer_list<const char*> x) {
+    return static_cast<std::size_t>(std::count_if(o.begin(), o.end(), [&](const std::string& t) {
+        return std::all_of(x.begin(), x.end(), [&](const char* y) { return contiene(t, y); });
+    }));
+}
+
 // Gli stati dei visti della scheda persona (nucleo: time_seen_states, la regola sola).
 std::vector<TimeSeenState> stati(const Package& p, const char* scheda) {
     const Index idx(p);
@@ -125,22 +132,42 @@ std::string stato(const Package& p, const char* scheda, std::size_t i = 0) {
 }
 std::string esito_n(LinkTimeOutcome o) { return "(esito " + std::to_string(static_cast<int>(o)) + ")"; }
 
+// Una lettura nuova del file del committente "f" (le schede del K-035, cambiate dalla prova), presa in carico il giorno "presa": le schede "nr"
+// (cambiate o nuove) valgono dal giorno "dal", le altre sono uguali.
+PacchettoInMemoria rileggi(const PacchettoInMemoria& m, const sk::Fogli& f, const char* presa, const char* dal,
+                           const std::vector<std::string>& nr = {"4000951 / 1"}) {
+    const Lettura l = le::lettura(m);
+    const Index idx(l.pacchetto);
+    const CardProfile* pr = idx.card_profile("PS-CVA");
+    const CardsRead r = read_cards(CardTables{sk::tabella(f.schede), sk::tabella(f.fermate), sk::tabella(f.date), {}}, *pr, idx, false);
+    for (const CardRead& c : r.cards)
+        if (c.fault) throw std::logic_error("scheda di prova che non si legge: " + c.nr + " (variante " + std::to_string(static_cast<int>(*c.fault)) + ")");
+    DateChoices scelte;
+    for (const std::string& x : nr) scelte.by_nr[card_nr_key(x, *pr)] = DateChoice{DateChoice::Kind::Date, *day_from_text(dal)};
+    const CardsMerge x = merge_cards(l.pacchetto, *pr, "CT-SCU", *day_from_text(presa), "schede di dopo (prova)", scelte, r);
+    namespace sc = kzero::api::schede;
+    return kzero::prove::ditta::da_lettura(
+        sc::con_conti(sc::con_documenti(l, sc::documenti_dopo(l, x.cards, l.pacchetto.removed_cards, x.added, x.removed, x.cuts, x.new_homes))));
+}
+
 // Una versione nuova della 4000951 del committente con l'arrivo a La Quercia all'ora "ora", che vale dal giorno "dal" (presa in carico
 // "presa"): il passaggio resta lo stesso (L-QUERCIA, 1a volta), cambia l'ora della scheda.
 PacchettoInMemoria scheda_alle(const PacchettoInMemoria& m, const char* ora, const char* presa, const char* dal) {
     sk::Fogli f = fs35::fogli_k035();
     for (auto& x : f.fermate)
         if (x.at(0) == "4000951 / 1" && x.at(1) == "09:05") x.at(1) = ora;
-    const Lettura l = le::lettura(m);
-    const Index idx(l.pacchetto);
-    const CardProfile* pr = idx.card_profile("PS-CVA");
-    const CardsRead r = read_cards(CardTables{sk::tabella(f.schede), sk::tabella(f.fermate), sk::tabella(f.date), {}}, *pr, idx, false);
-    DateChoices scelte;
-    scelte.by_nr[card_nr_key("4000951 / 1", *pr)] = DateChoice{DateChoice::Kind::Date, *day_from_text(dal)};
-    const CardsMerge x = merge_cards(l.pacchetto, *pr, "CT-SCU", *day_from_text(presa), "schede di dopo (prova)", scelte, r);
-    namespace sc = kzero::api::schede;
-    return kzero::prove::ditta::da_lettura(
-        sc::con_conti(sc::con_documenti(l, sc::documenti_dopo(l, x.cards, l.pacchetto.removed_cards, x.added, x.removed, x.cuts, x.new_homes))));
+    return rileggi(m, f, presa, dal);
+}
+
+// Le righe della 4000951 nei fogli "f" sostituite: la riga della scheda cambiata da "scheda" e le fermate "fermate" (al posto delle sue).
+void cambia_4000951(sk::Fogli& f, const std::function<void(std::vector<std::string>&)>& scheda, const std::vector<std::vector<std::string>>& fermate) {
+    for (auto& x : f.schede)
+        if (x.at(0) == "4000951 / 1") scheda(x);
+    sk::Righe altre;
+    for (const auto& x : f.fermate)
+        if (x.at(0) != "4000951 / 1") altre.push_back(x);
+    for (const auto& x : fermate) altre.push_back(x);
+    f.fermate = altre;
 }
 
 // L'elenco visti_ora della scheda persona nel file (vuoto se non c'e').
@@ -315,6 +342,107 @@ TEST(VistoOra, IlVistoDopoChiudeETogliendoloTornaQuelloDiPrima) {
     bool lunedi = false;
     for (const std::string& x : o) lunedi = lunedi || (contiene(x, "09:05") && contiene(x, "giorni: lunedi, mercoledi, giovedi)"));
     EXPECT_TRUE(lunedi) << tutti(o);
+}
+
+// --- K-038, punto 0: il visto finisce se cambia la scheda o il passaggio, e il visto piu' recente vale dal suo dal ---------------------
+
+// a) Il legame passa dal 2026-11-02 a un'altra scheda servizio, la 4000958 (nuova, le stesse ore della 4000951: PAP-361 08:40 -> La Quercia
+// 09:05), con lo stesso passaggio (L-QUERCIA, 1a volta): il visto del lunedi' finisce il 2026-11-02 e K-CTR-245 torna il lunedi' da li', sulla
+// scheda nuova. Sabotaggio: il confronto del visto senza la scheda servizio (time_seen_matches).
+TEST(VistoOra, FinisceSeIlLegameCambiaScheda) {
+    PacchettoInMemoria m = visto(diversa(), "SP-000010", "lunedi", "2026-09-14");
+    sk::Fogli f = fs35::fogli_k035();
+    const auto riga = [](const sk::Righe& r) {
+        for (const auto& x : r)
+            if (x.at(0) == "4000951 / 1") return x;
+        throw std::logic_error("4000951 che non c'e'");
+    };
+    std::vector<std::string> nuova = riga(f.schede);
+    nuova.at(0) = "4000958 / 1";
+    nuova.at(1) = "8e3b1d20-28bb-4c5f-9d00-000000000958";
+    f.schede.push_back(nuova);
+    for (const auto& x : sk::Righe(f.fermate))
+        if (x.at(0) == "4000951 / 1") {
+            std::vector<std::string> y = x;
+            y.at(0) = "4000958 / 1";
+            f.fermate.push_back(y);
+        }
+    m = rileggi(m, f, "2026-10-30", "2026-11-02", {"4000958 / 1"});
+    m = le::lega(m, "SP-000010", "2026-11-02", {"regola: SCH-4000958-1 / PAP-361 -> L-QUERCIA"});
+    EXPECT_EQ(stato(pacchetto(m), "SP-000010"), "lunedi 2026-09-14: finito 2026-11-02 " + esito_n(LinkTimeOutcome::Different));
+    const std::vector<std::string> o = problemi(m, kOra, "SP-000010");
+    ASSERT_EQ(o.size(), 2u) << tutti(o);
+    EXPECT_EQ(con(o, {"SCH-4000951-1", "giorni: mercoledi, giovedi)", "il primo il 2026-09-16"}), 1u) << tutti(o);
+    EXPECT_EQ(con(o, {"SCH-4000958-1", "giorni: lunedi, mercoledi, giovedi)", "il primo il 2026-11-02"}), 1u) << tutti(o);
+}
+
+// b) La stessa scheda servizio (4000951) e le stesse ore (09:05 e 09:00), ma un altro passaggio dal 2026-11-02: il visto del lunedi' finisce
+// il 2026-11-02. (b1) Un'altra volta: la versione nuova passa due volte da La Quercia (08:35 e 09:05), il legame nuovo scende alla 2a volta.
+// (b2) Un altro luogo: la scheda persona va al Centro diurno Il Faro (L-CENTRO) e la versione nuova della 4000951 pure, alle 09:05.
+// Sabotaggi: il confronto del visto senza la volta; senza il luogo (time_seen_matches).
+TEST(VistoOra, FinisceSeCambiaLaVoltaDelPassaggio) {
+    PacchettoInMemoria m = visto(diversa(), "SP-000010", "lunedi", "2026-09-14");
+    sk::Fogli f = fs35::fogli_k035();
+    cambia_4000951(f,
+                   [](std::vector<std::string>& x) {
+                       x.at(13) = "#2";
+                       x.at(17) = "9,0";
+                       x.at(18) = "5,0";
+                   },
+                   {{"4000951 / 1", "08:20", "", "PAP-365", "#1", "", "", "4,0", ""},
+                    {"4000951 / 1", "08:35", "Centro diurno La Quercia", "", "", "#1", "3,0", "", ""},
+                    {"4000951 / 1", "08:40", "", "PAP-361", "#1", "", "", "1,0", ""},
+                    {"4000951 / 1", "09:05", "Centro diurno La Quercia", "", "", "#1", "6,0", "", ""}});
+    m = rileggi(m, f, "2026-10-30", "2026-11-02");
+    m = le::lega(m, "SP-000010", "2026-11-02", {"regola: SCH-4000951-1 / PAP-361 / 1 -> L-QUERCIA / 2"});
+    EXPECT_EQ(stato(pacchetto(m), "SP-000010"), "lunedi 2026-09-14: finito 2026-11-02 " + esito_n(LinkTimeOutcome::Different));
+    const std::vector<std::string> o = problemi(m, kOra, "SP-000010");
+    ASSERT_EQ(o.size(), 2u) << tutti(o);
+    EXPECT_EQ(con(o, {"L-QUERCIA (1a volta)", "giorni: mercoledi, giovedi)", "il primo il 2026-09-16"}), 1u) << tutti(o);
+    EXPECT_EQ(con(o, {"L-QUERCIA (2a volta)", "giorni: lunedi, mercoledi, giovedi)", "il primo il 2026-11-02"}), 1u) << tutti(o);
+}
+TEST(VistoOra, FinisceSeCambiaIlLuogoDelPassaggio) {
+    PacchettoInMemoria m = visto(diversa(), "SP-000010", "lunedi", "2026-09-14");
+    Parametri p = le::par();
+    p.scheda = "SP-000010";
+    p.dal = g("2026-11-02");
+    m = le::passo(m, "cambia-scheda-persona", p, {"arrivo: L-CENTRO"}).m;
+    sk::Fogli f = fs35::fogli_k035();
+    cambia_4000951(f, [](std::vector<std::string>& x) { x.at(3) = "Centro diurno Il Faro"; },
+                   {{"4000951 / 1", "08:40", "", "PAP-361", "#1", "", "", "4,0", ""},
+                    {"4000951 / 1", "09:05", "Centro diurno Il Faro", "", "", "#1", "6,0", "", ""}});
+    m = rileggi(m, f, "2026-10-30", "2026-11-02");
+    m = le::lega(m, "SP-000010", "2026-11-02", {"regola: SCH-4000951-1 / PAP-361 -> L-CENTRO"});
+    EXPECT_EQ(stato(pacchetto(m), "SP-000010"), "lunedi 2026-09-14: finito 2026-11-02 " + esito_n(LinkTimeOutcome::Different));
+    const std::vector<std::string> o = problemi(m, kOra, "SP-000010");
+    ASSERT_EQ(o.size(), 2u) << tutti(o);
+    EXPECT_EQ(con(o, {"L-QUERCIA (1a volta)", "giorni: mercoledi, giovedi)", "il primo il 2026-09-16"}), 1u) << tutti(o);
+    EXPECT_EQ(con(o, {"L-CENTRO (1a volta)", "giorni: lunedi, mercoledi, giovedi)", "il primo il 2026-11-02"}), 1u) << tutti(o);
+}
+
+// c) Due visti dello stesso giorno della settimana: dal dal del piu' recente K-CTR-245 tace grazie a quello. Con gli stessi valori (visti dal
+// 2026-09-14 e dal 2026-11-02: il primo e' chiuso dal secondo) il lunedi' non ha mai l'avviso; con valori diversi (la 4000951 alle 09:10 dal
+// 2026-11-02: il primo visto e' chiuso dal secondo, dal 2026-11-02, sulla coppia 09:10/09:00) il lunedi' non ha l'avviso ne' prima ne'
+// dopo. Sabotaggio: il visto del giorno scelto tra i due prendendo il piu' vecchio (time_seen_on).
+TEST(VistoOra, DueVistiDelloStessoGiornoValeIlPiuRecente) {
+    PacchettoInMemoria m = visto(diversa(), "SP-000010", "lunedi", "2026-09-14");
+    m = visto(m, "SP-000010", "lunedi", "2026-11-02");
+    EXPECT_EQ(stato(pacchetto(m), "SP-000010", 0), "lunedi 2026-09-14: chiuso 2026-11-02");
+    EXPECT_EQ(stato(pacchetto(m), "SP-000010", 1), "lunedi 2026-11-02: vale");
+    std::vector<std::string> o = problemi(m, kOra, "SP-000010");
+    ASSERT_EQ(o.size(), 1u) << tutti(o);
+    EXPECT_TRUE(contiene(o[0], "giorni: mercoledi, giovedi)")) << o[0];
+    // Valori diversi.
+    PacchettoInMemoria d = visto(diversa(), "SP-000010", "lunedi", "2026-09-14");
+    d = scheda_alle(d, "09:10", "2026-10-30", "2026-11-02");
+    d = visto(d, "SP-000010", "lunedi", "2026-11-02");
+    EXPECT_EQ(stato(pacchetto(d), "SP-000010", 0), "lunedi 2026-09-14: chiuso 2026-11-02");   // il primo cambio cade dal dal del secondo
+    EXPECT_EQ(stato(pacchetto(d), "SP-000010", 1), "lunedi 2026-11-02: vale");
+    EXPECT_EQ(visti_nel_file(d, "SP-000010")[1].at("ora_scheda"), "09:10");
+    o = problemi(d, kOra, "SP-000010");
+    ASSERT_EQ(o.size(), 2u) << tutti(o);
+    EXPECT_EQ(con(o, {"la scheda dice 09:05", "giorni: mercoledi, giovedi)", "il primo il 2026-09-16"}), 1u) << tutti(o);
+    EXPECT_EQ(con(o, {"la scheda dice 09:10", "giorni: mercoledi, giovedi)", "il primo il 2026-11-04"}), 1u) << tutti(o);
 }
 
 // D1 dell'arbitro: un visto la cui scheda servizio non e' piu' nel registro e' finito, senza data; non e' K-CTR-214. Il limite: rimessa la
