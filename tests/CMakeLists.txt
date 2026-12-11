@@ -143,6 +143,12 @@ target_link_libraries(test_visto_ora PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_visto_ora PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_visto_ora PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_visto_ora PROPERTIES LABELS sicurezza)
+# K-038: la catena A -> B dei legami (la scheda B o un'altra ditta al punto di trasbordo; tests/esempi/k038-catena).
+add_executable(test_catena test_catena.cpp)
+target_link_libraries(test_catena PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_catena PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_catena PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_catena PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -3445,6 +3451,24 @@ add_test(NAME programma.visto_ora_differenza
          COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK037=${KZERO_K037} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k037-differenza
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/differenza_k037.cmake)
 set_tests_properties(programma.visto_ora_differenza PROPERTIES FIXTURES_REQUIRED k037 LABELS "programma;sicurezza")
+
+# --- La catena A -> B dei legami (K-038): la base del K-034 con le schede di tests/esempi/k038-catena lette con il programma
+# (tests/programma/prepara_k038.cmake): "base" (le schede persona SP-000010, SP-000011 e SP-000012, nessun legame), "da_completare" (i legami fino
+# al trasbordo) e "catena" (le catene: la scheda B, l'altra ditta, la B fino a un luogo privato). Dati inventati.
+set(KZERO_K038 ${CMAKE_CURRENT_BINARY_DIR}/k038)
+add_test(NAME catena.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK034=${KZERO_K034}
+                 -DCATENA=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k038-catena -DUSCITA=${KZERO_K038}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k038.cmake)
+set_tests_properties(catena.prepara PROPERTIES FIXTURES_SETUP k038 FIXTURES_REQUIRED k034 LABELS programma)
+function(kzero_k038 nome base)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${KZERO_K038}/${base} INGRESSO "${PW_K028}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k038)
+endfunction()
+set(K038_RIF --riferimento "telefonata del 12/9 (prova)" --data 2026-09-12)
+set(K038_NOMI "Moro" "Neri" "Via dei Gelsi")
 
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo

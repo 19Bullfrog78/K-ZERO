@@ -543,7 +543,7 @@ TEST(CasaPunto, E1_luogo_tolto_quando_nessuno_lo_usa) {
     Parametri j = togli_punto("PU-000002");
     j.formato = Formato::Json;
     const JsonDati u = JsonDati::parse(pe::passo(m, "punto-persona", j).uscita);
-    EXPECT_EQ(u.at("schema_versione"), 5);
+    EXPECT_EQ(u.at("schema_versione"), 6);
     EXPECT_EQ(u.at("luogo").at("codice"), "PP-05");
     EXPECT_EQ(u.at("luogo").at("tolto"), true);
     EXPECT_EQ(u.at("luogo").at("indirizzo"), nullptr);
