@@ -1039,6 +1039,8 @@ TEST(Api, classi_marcate_negli_schemi) {
         "schede_persona/deroghe/*/data",
         "schede_persona/deroghe/*/riferimento",
         "schede_persona/deroghe/*/utente",
+        // K-037: il motivo del visto sull'ora (puo' dire la salute); il resto del visto e' comune.
+        "schede_persona/schede/*/visti_ora/*/motivo",
     };
     EXPECT_EQ(particolari, attesi);
 }

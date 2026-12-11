@@ -138,6 +138,11 @@ target_link_libraries(test_ora_diversa PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_ora_diversa PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_ora_diversa PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_ora_diversa PROPERTIES LABELS sicurezza)
+add_executable(test_visto_ora test_visto_ora.cpp)
+target_link_libraries(test_visto_ora PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_visto_ora PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_visto_ora PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_visto_ora PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -3303,7 +3308,7 @@ kzero_k035(finestre_scheda_esiti legato USCITA 0 FORMATO testo
            NON_CONTIENE "Errore" ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-14)
 kzero_k035(finestre_scheda_legami_json derogato USCITA 0 FORMATO json SCHEMA legami_persona
-           CONTIENE "\"schema_versione\": 2" "\"deroga\": \"copre\"" "\"deroga\": \"scaduta\"" "\"deroga\": \"nessuna\"" "\"esito\": \"fuori_orario_centro\""
+           CONTIENE "\"schema_versione\": 3" "\"deroga\": \"copre\"" "\"deroga\": \"scaduta\"" "\"deroga\": \"nessuna\"" "\"esito\": \"fuori_orario_centro\""
                     "\"esito\": \"uguale\"" "\"esito\": \"dentro\"" "\"perche\": \"ritorno_orario_fisso\"" "\"di\": \"ditta\""
            NON_CONTIENE ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --formato json --includi-dati-particolari)

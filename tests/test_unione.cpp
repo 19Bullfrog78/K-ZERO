@@ -39,6 +39,7 @@
 #include "persone_prove.hpp"
 #include "finestre_prove.hpp"
 #include "legami_prove.hpp"
+#include "finestre_scheda_prove.hpp"
 
 using namespace kzero::api;
 using kzero::Check;
@@ -1026,6 +1027,74 @@ TEST(Unione, DerogheNellaCassaforte) {
     }
 }
 
+// K-037: i visti sull'ora nella cassaforte. Il motivo e' particolare (puo' dire la salute): sta nella cassaforte, mai nel file normale; il
+// resto del visto (giorno, dal, scheda servizio, passaggio, ore, data, riferimento, utente) e' comune e resta nel file normale. Chi apre solo i
+// dati personali non riceve il motivo (non noto: mai la variante 17 di K-CTR-214); chi apre i particolari si'. Con --togli il motivo se ne va
+// anche dalla cassaforte. Sabotaggi: il motivo comune nello schema; --togli che lascia il motivo.
+TEST(Unione, VistiNellaCassaforte) {
+    namespace le = kzero::prove::legami;
+    namespace fs35 = kzero::prove::finestre_scheda;
+    const auto passo = [](const le::PacchettoInMemoria& m, const char* comando, const char* righe, bool togli) {
+        Parametri p = le::par();
+        p.scheda = "SP-000010";
+        if (std::string(comando) == "orario-visto") {
+            p.giorno = "lunedi";
+            p.togli = togli;
+        }
+        p.dal = kzero::day_from_text("2026-09-14");
+        return le::passo(m, comando, p, righe ? std::vector<std::string>{righe} : std::vector<std::string>{}).m;
+    };
+    le::PacchettoInMemoria m = passo(fs35::legato(), "orario-persona", "tutti: confermato", false);
+    m = passo(m, "orario-visto", "motivo: la famiglia preferisce cosi' (inventato)", false);
+    const auto chiuso = [](const le::PacchettoInMemoria& x) {
+        InMemoria chiaro;
+        chiaro.file = x.file;
+        return chiudi(chiaro);
+    };
+    const auto voci_dei_visti = [](const Chiuso& z) {
+        std::set<std::string> out;
+        for (const Voce& v : z.voci) {
+            if (v.file != "schede_persona.json") continue;
+            bool visto = false;
+            for (const auto& x : v.percorso) visto = visto || (x.is_string() && x.get<std::string>() == "visti_ora");
+            if (visto)
+                out.insert((v.campo.empty() ? std::string("(elemento)") : v.campo) +
+                           (v.legato ? " legato" : v.classe == Classe::Particolare ? " particolare" : " personale"));
+        }
+        return out;
+    };
+    const Chiuso z = chiuso(m);
+    EXPECT_EQ(voci_dei_visti(z), (std::set<std::string>{"motivo particolare"}));
+    const std::string normale = z.normali.file.at("schede_persona.json");
+    EXPECT_EQ(normale.find("preferisce"), std::string::npos);
+    EXPECT_NE(normale.find("\"visti_ora\""), std::string::npos);
+    for (const auto& [v, atteso] : std::vector<std::pair<Visibilita, std::string>>{
+             {Visibilita{true, true}, "lunedi 09:05/09:00 la famiglia preferisce cosi' (inventato)"},
+             {Visibilita{false, true}, "lunedi 09:05/09:00 la famiglia preferisce cosi' (inventato)"},
+             {Visibilita{true, false}, "lunedi 09:05/09:00 (non noto)"},
+             {Visibilita{false, false}, "lunedi 09:05/09:00 (non noto)"}}) {
+        const ValoriCassaforte x = valori(z, v);
+        const Lettura lv = leggi_pacchetto(z.normali, &x);
+        ASSERT_TRUE(lv.forma_valida()) << elenco_problemi(lv.problemi);
+        std::string visti;
+        for (const kzero::PersonCard& c : lv.pacchetto.person_cards)
+            for (const kzero::PersonTimeSeen& s : c.times_seen)
+                visti += std::string(kzero::person_weekday_name(s.day)) + " " + kzero::text_from_minutes(s.card_time) + "/" +
+                         kzero::text_from_minutes(s.company_time) + " " +
+                         (!s.reason_known ? std::string("(non noto)") : s.reason ? *s.reason : std::string("(manca)"));
+        EXPECT_EQ(visti, atteso);
+        // Il motivo non noto non e' mai un motivo mancante (K-CTR-214 variante 17).
+        std::vector<kzero::Problem> pr;
+        kzero::check_person_links(lv.pacchetto, kzero::Index(lv.pacchetto), pr);
+        for (const kzero::Problem& q : pr) EXPECT_FALSE(q.check == kzero::Check::PersonCardsInvalid && q.variant == 17);
+    }
+    // --togli: il visto e il suo motivo se ne vanno, anche dalla cassaforte.
+    const Chiuso t = chiuso(passo(m, "orario-visto", nullptr, true));
+    EXPECT_TRUE(voci_dei_visti(t).empty());
+    EXPECT_EQ(t.normali.file.at("schede_persona.json").find("visti_ora"), std::string::npos);
+    for (const Voce& v : t.voci) EXPECT_EQ(v.valore.dump().find("preferisce"), std::string::npos) << v.campo;
+}
+
 // K-033 (P15 dell'arbitro): nella cassaforte gli indirizzi delle case e dei punti in un luogo privato (nome, via, civico, frazione, comune,
 // cap, coordinate in luoghi.json) stanno tra i legati anche senza luoghi sensibili; i codici (le case e i punti in schede_persona.json) sono
 // comuni; il documento di un punto e' particolare e chi l'ha autorizzato, personale dentro un dato particolare, tra i legati. Nei file normali
@@ -1633,6 +1702,19 @@ TEST(Unione, OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve) {
             }
         EXPECT_TRUE(trovato);
         pacchetti.push_back({"k033-casa", pacchetto_k033()});
+    }
+    {
+        // K-037: il pacchetto del K-035 con l'orario della ditta confermato e un visto sull'ora (il motivo, particolare).
+        namespace le = kzero::prove::legami;
+        namespace fs35 = kzero::prove::finestre_scheda;
+        Parametri c = le::par();
+        c.scheda = "SP-000010";
+        c.dal = kzero::day_from_text("2026-09-14");
+        le::PacchettoInMemoria m = le::passo(fs35::legato(), "orario-persona", c, {"tutti: confermato"}).m;
+        c.giorno = "lunedi";
+        InMemoria k037;
+        k037.file = le::passo(m, "orario-visto", c, {"motivo: motivo di prova"}).m.file;
+        pacchetti.push_back({"k037-visto", k037});
     }
     for (const PacchettoDiProva& p : pacchetti)
         for (const auto& [file, testo] : p.chiaro.file) {

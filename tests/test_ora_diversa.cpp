@@ -148,8 +148,8 @@ TEST(OraDiversa, ConLOrarioProvvisorioNessunAvviso) {
               "K-CTR-245 v0 schede_persona.json /legami/0/storia/0/regole/0: Scheda persona SP-000010: 105 viaggi all'andata con l'ora della "
               "scheda servizio SCH-4000951-1 del legame diversa dall'orario della ditta (il primo il 2026-09-14; giorni: lunedi, mercoledi, "
               "giovedi): al passaggio L-QUERCIA (1a volta), dove la persona scende, la scheda dice 09:05, l'orario della ditta e' 09:00. "
-              "Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente o legare un'altra scheda (kzero "
-              "proponi-legami).");
+              "Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente, legare un'altra scheda (kzero "
+              "proponi-legami) o, se va bene cosi', dare il visto sull'ora (kzero orario-visto: vale fino al primo cambio).");
 }
 
 // L'orario cambiato dalla ditta e' della ditta come quello confermato: SP-000010 cambiato alle 09:10 (la scheda 09:05) da' l'avviso; un minuto
@@ -181,8 +181,8 @@ TEST(OraDiversa, AlRitornoLaRigaDoveLaPersonaSale) {
               "K-CTR-245 v1 schede_persona.json /legami/1/storia/0/regole/0: Scheda persona SP-000011: 105 viaggi al ritorno con l'ora della "
               "scheda servizio SCH-4000955-1 del legame diversa dall'orario della ditta (il primo il 2026-09-14; giorni: lunedi, mercoledi, "
               "giovedi): al passaggio L-QUERCIA (1a volta), dove la persona sale, la scheda dice 16:00, l'orario della ditta e' 16:15. "
-              "Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente o legare un'altra scheda (kzero "
-              "proponi-legami).");
+              "Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente, legare un'altra scheda (kzero "
+              "proponi-legami) o, se va bene cosi', dare il visto sull'ora (kzero orario-visto: vale fino al primo cambio).");
 }
 
 // Un avviso per coppia di ore (D4 dell'arbitro): SP-000010 alle 09:10 dal 2026-09-14 e alle 09:15 dal 2027-01-11 (stessa scheda servizio,
