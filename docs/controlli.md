@@ -842,6 +842,19 @@ K-CTR-238 varianti 4 e 5.
 - **K-CTR-244** (avviso): la stessa persona (anche persone unite) con due legami validi diversi nello stesso giorno e verso: da decidere.
   Nei posti la persona e' contata una volta, sui tratti di tutti e due (il numero piu' prudente).
 
+**L'ora della scheda servizio del legame e l'orario della ditta (K-037).** Nei giorni in cui il legame conta (anche quelli da decidere), l'ora
+della scheda servizio (all'andata l'ora della riga dove la persona scende, al ritorno quella dove sale, la stessa del K-035) si confronta con
+l'orario della ditta sulla scheda persona (confermato o cambiato), senza tolleranza: un minuto e' diverso. L'esito di ogni giorno e' il primo
+che vale, in quest'ordine: da completare (K-CTR-241) e riga in un altro luogo o luogo non riconosciuto (non controllabili), orario provvisorio
+del committente (nessun confronto: l'orario della ditta non c'e'), ore uguali, ritorno con l'orario fisso (non controllabile: l'ora della riga
+e' quando arriva il mezzo), ore diverse. I non controllabili non danno avvisi: il perche' lo mostra `kzero legami-persona`. Nei casi di
+K-CTR-225 (la finestra non si controlla) le due ore si confrontano lo stesso. L'esito viene solo dalle due ore e dai non controllabili, mai
+dalle deroghe, dal bordo duro o dalla regola: un'ora prima dell'apertura da' insieme K-CTR-245 e K-CTR-219 variante 2, e nessuno dei due
+spegne l'altro. Con due legami validi lo stesso giorno (K-CTR-244) ogni scheda persona si confronta con la sua ora.
+- **K-CTR-245** (avviso): l'ora della scheda servizio del legame e' diversa dall'orario della ditta: andata (0) o ritorno (1). Un avviso per
+  scheda persona, scheda servizio, passaggio (luogo e volta) e coppia di ore (l'ora della scheda e l'orario della ditta), con quanti viaggi,
+  il primo giorno e i giorni della settimana; la posizione e' la regola del legame. Solo in `kzero controlla`.
+
 ## Elenco completo
 
 Questo elenco deve coincidere con `kzero descrivi`: una prova automatica
@@ -1094,3 +1107,4 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-242 | avviso | Accompagnatore mancante sulla scheda del legame | (K-034) La scheda persona vuole l'accompagnatore e la scheda servizio non l'ha su tutti i tratti della persona. Dato particolare. | Chiedere al committente l'accompagnatore, o legare la persona a un'altra scheda. |
 | K-CTR-243 | avviso | Forse la stessa casa con due codici | (K-034) Nessun candidato, ma una scheda passa da un luogo privato di nessuno e poi dal luogo della persona (andata), o dal luogo della persona e poi da quel luogo privato (ritorno). | Se e' la stessa casa, `kzero casa-persona` con il codice della scheda, poi `kzero proponi-legami`. |
 | K-CTR-244 | avviso | Due legami diversi per la stessa persona | (K-034) La stessa persona (anche unita) ha due legami validi diversi nello stesso giorno e verso. | Togliere il legame sbagliato (`kzero lega-persona --togli`). |
+| K-CTR-245 | avviso | Ora della scheda servizio diversa dall'orario della ditta | (K-037) Nei giorni in cui il legame conta, l'ora della scheda servizio (andata: dove la persona scende; ritorno: dove sale) e' diversa dall'orario della ditta (confermato o cambiato) sulla scheda persona (+1 ritorno). | Scegliere l'orario della ditta (`kzero orario-persona`), chiedere un'altra ora al committente o legare un'altra scheda. |

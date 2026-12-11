@@ -967,3 +967,24 @@ Formato: data - decisione - perche'.
 - 2026-12-10 - K-036 - **Annullare i giri vecchi solo sulle proposte**: nel Controllo un invio nuovo sulla stessa proposta annulla i lavori in
   corso dell'invio vecchio; su main ogni giro ha un gruppo suo e non si annulla mai; il controllo dei nomi non si annulla (riparte anche al
   cambio del titolo e deve dare l'esito su ogni testo). Il lavoro finale "sanitizer" di un giro annullato e' rosso, mai saltato.
+- 2026-12-11 - K-037 - **L'ora diversa** (punto 1 del mandato, P1): nei giorni in cui il legame vale (nostra ditta o da decidere) l'ora della
+  scheda servizio (la stessa del K-035: all'andata la riga dove la persona scende, al ritorno quella dove sale) si confronta con l'orario della
+  ditta sulla scheda persona (confermato o cambiato), senza tolleranza. Una regola sola nel nucleo (`link_time_outcome`), che legge del
+  K-035 soltanto l'ora della scheda, l'orario della persona, se e' della ditta e tre esiti (da completare, luogo diverso, ritorno con l'orario
+  fisso); la usano `kzero controlla` e, dal punto 2, `kzero legami-persona` e il visto sull'ora. Perche': la ditta ha scelto un orario e il
+  mezzo arriva a un'altra ora; chi organizza deve saperlo anche quando tutte e due le ore sono dentro la finestra del centro.
+- 2026-12-11 - K-037 - **L'ordine degli esiti "ora"** (D3 = A), il primo che vale: da completare; luogo diverso; orario provvisorio; uguale;
+  ritorno con l'orario fisso; diversa (K-CTR-245). Con l'orario provvisorio non si confronta niente, nemmeno se le ore sono uguali: l'orario
+  della ditta non c'e', e l'ora provvisoria e quella della scheda le scrive lo stesso committente (il K-035 la controlla gia' con la finestra).
+  "Luogo diverso" viene prima di tutto come nel K-035: un'ora in un altro luogo non e' l'ora al centro. Il ritorno con l'orario fisso viene
+  dopo "uguale" come nel K-035 (F2).
+- 2026-12-11 - K-037 - **Mai dalle deroghe, dal bordo duro o dalla regola** (mandato, P1): l'esito "ora" non legge gli esiti del K-035 che
+  dipendono dalle deroghe (coperto, scaduta) ne' il bordo duro o la regola; nei casi di K-CTR-225 (finestra non controllabile) le due ore si
+  confrontano lo stesso. Un'ora prima dell'apertura da' insieme K-CTR-245 e K-CTR-219 variante 2: sono due fatti diversi e nessuno spegne
+  l'altro. Perche': K-CTR-245 e' comune e deve essere uguale per chi vede le deroghe e per chi non le vede; una deroga dice che un orario e'
+  ammesso, non che la scheda e la ditta dicono la stessa ora.
+- 2026-12-11 - K-037 - **Un avviso per coppia di ore** (D4 = A): K-CTR-245 e' uno per scheda persona, scheda servizio, passaggio (luogo e
+  volta) e coppia di ore (l'ora della scheda, l'orario della ditta), con i viaggi contati, il primo giorno e i giorni della settimana; la
+  posizione e' la regola del legame, come K-CTR-219 variante 2. Il messaggio dice il passaggio con i codici, come K-CTR-239 e 241 (il luogo
+  della scheda persona e' un codice comune). Solo in `kzero controlla`: `kzero confronta-schede` e i posti non cambiano. Perche': se una delle
+  due ore cambia nel periodo, un avviso solo direbbe un'ora sbagliata per una parte dei viaggi.

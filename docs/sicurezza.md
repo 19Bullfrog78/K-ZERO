@@ -567,6 +567,12 @@ non ha una password; non protegge da tutto. Detto onestamente:
   vede in `kzero controlla` il **numero** dei problemi riservati e i totali, che cambiano con la deroga (con la deroga a meta' periodo
   K-CTR-220 diventa due problemi, la variante 2 prima e la 3 dopo). E' accettato: quell'utente puo' gia' vedere la deroga con il parametro.
   Per l'utente della cassaforte **senza** il permesso la prova resta stretta (gli stessi numeri con e senza deroga).
+- **L'ora diversa** (K-037). K-CTR-245 (l'ora della scheda servizio del legame diversa dall'orario della ditta) e' **comune**: dice la scheda
+  persona, la scheda servizio, il passaggio (codici del luogo e volta), le due ore e i giorni, tutti dati comuni gia' visibili nel K-035. Viene
+  **solo dalle due ore** e dai casi non controllabili, mai dalle deroghe, dal bordo duro o dalla regola: e' uguale per ogni utente, con e
+  senza deroghe (prova OraDiversa.LaDerogaNonCambiaLAvviso). **Rischio che resta**: come K-CTR-239 e 241 del K-034, il messaggio mette il
+  luogo della scheda persona (di solito il centro) accanto al codice della scheda persona; il luogo della scheda persona e' gia' un codice
+  comune nei dati.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

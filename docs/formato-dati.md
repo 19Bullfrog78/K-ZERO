@@ -2355,6 +2355,22 @@ un mandato rendera' facoltativa l'ora della riga, il controllo dira' "non contro
 la deroga "riservata", sempre nella stessa forma, i periodi di `kzero legami-persona` **non si spezzano mai** all'inizio o alla fine di una
 deroga e K-CTR-220 varianti 2 e 3 si contano soltanto. Una prova per differenza lo controlla (docs/sicurezza.md).
 
+**L'ora diversa (K-037).** Nei giorni in cui il legame vale (nostra ditta o da decidere; con due legami validi lo stesso giorno ognuno con la
+sua ora) l'ora della scheda servizio (la stessa di sopra) si confronta con l'**orario della ditta** sulla scheda persona, cioe' l'orario
+confermato o cambiato dalla ditta quel giorno. **Nessuna tolleranza**: un minuto e' diverso. L'esito "ora", per giorno, e' il primo che vale in
+quest'ordine (D3 dell'arbitro, DECISIONI.md):
+1. **da completare** (non controllabile): il legame finisce o comincia a un punto di trasbordo;
+2. **luogo diverso** (non controllabile): la riga non e' nel luogo che conta, o quel luogo non e' riconosciuto;
+3. **orario provvisorio**: quel giorno l'orario della persona e' quello provvisorio del committente; nessun confronto, anche con le ore uguali;
+4. **uguale**: l'ora della scheda e' l'orario della ditta;
+5. **ritorno con l'orario fisso** (non controllabile): l'ora della riga e' quando arriva il mezzo, non quando la persona esce;
+6. **diversa**: avviso K-CTR-245 (comune; variante 0 all'andata, 1 al ritorno).
+
+L'esito viene **soltanto dalle due ore** e dai casi non controllabili qui sopra: mai dalle deroghe, dal bordo duro o dalla regola. Nei casi di
+K-CTR-225 (la finestra non si controlla) le due ore si confrontano lo stesso; un'ora prima dell'apertura da' K-CTR-245 e K-CTR-219 variante 2
+insieme. K-CTR-245 e' uno per scheda persona, scheda servizio, passaggio (luogo e volta) e coppia di ore, con i viaggi contati, il primo
+giorno e i giorni della settimana; il posto e' la regola del legame. Solo in `kzero controlla`.
+
 **La regola per il calcolo** (scritta qui per il calcolo dei giri; oggi la seguono i controlli e i comandi):
 - il calcolo usa un orario **solo se e' dentro la regola** (accordi, orari autorizzati e bordo della ditta compresi) **o dentro una deroga
   valida** quel giorno;

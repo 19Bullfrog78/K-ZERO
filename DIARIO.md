@@ -1448,13 +1448,24 @@
   volta ciascuno, letti dal valore del parametro (non dal numero delle prove: i nomi /0 ... /7 contano le istanze, non dicono quale pezzo
   gira). Prima, con il Range da 0 a 6 invece che da 0 a 7, il pezzo 7 non girava e nessuna prova lo diceva (sabotaggio V6 dell'arbitro).
   **Sabotaggi** (ognuno ricompilato e provato da solo, tutti e due presi): `Range(0, kPezziNonVerificati - 1)` (il pezzo 7 manca per i tre
-  tipi); `Values(0, 1, 2, 3, 4, 5, 6, 6)` (otto prove con i nomi di sempre, ma il pezzo 7 manca e il 6 gira due volte). Punti 1 e 2 dopo le
-  risposte dell'arbitro alle domande (K-037-domande-per-l-arbitro.md, consegnato al supervisore).
+  tipi); `Values(0, 1, 2, 3, 4, 5, 6, 6)` (otto prove con i nomi di sempre, ma il pezzo 7 manca e il 6 gira due volte). Proposta n. 38.
+  Risposte dell'arbitro alle domande (K-037-domande-per-l-arbitro.md): piano accettato (P1-P13), D1-D4 tutte A, con le precisazioni su P5,
+  P8 e P9. **Punto 1, l'ora diversa (K-CTR-245)**: nel nucleo la regola sola `link_time_outcome` (legami_persona: legge del K-035 solo l'ora
+  della scheda, l'orario della persona, se e' della ditta e tre esiti) e `link_time_passage` (il passaggio dell'ora: all'andata dove la persona
+  scende, al ritorno dove sale); esiti nell'ordine da completare, luogo diverso, orario provvisorio, uguale, ritorno con l'orario fisso, diversa.
+  K-CTR-245 (comune, avviso; 0 andata, 1 ritorno) in `check_link_windows`, uno per scheda persona, scheda servizio, passaggio e coppia di ore,
+  accanto a K-CTR-219 variante 2 e 220 (nessuno spegne l'altro). Catalogo, docs/controlli.md, docs/formato-dati.md ("L'ora diversa"),
+  docs/sicurezza.md, DECISIONI.md. **Prove**: tests/test_ora_diversa.cpp, 11 prove sul pacchetto del K-035 (gli orari della ditta scritti con
+  kzero orario-persona), e il catalogo a 245. **Sabotaggi** (14, ognuno ricompilato e provato da solo, tutti presi; l'elenco variante -> prova
+  nel resoconto): l'avviso con l'orario provvisorio; nessun avviso con l'orario cambiato; un minuto ignorato; il legame da completare
+  controllato; il ritorno a orario fisso controllato; due schede persona lo stesso giorno, una sola controllata; un giorno in cui il legame non
+  vale controllato; un caso di K-CTR-225 non confrontato; K-CTR-245 che cambia con una deroga; "uguale" prima di "provvisorio"; "uguale" prima
+  di "luogo diverso"; K-CTR-245 taciuto quando c'e' K-CTR-219; un avviso solo per scheda servizio; al ritorno la riga dove la persona scende.
 
 ## Bug e limiti noti
-- (K-035) L'avviso "ora diversa" (l'ora della scheda servizio diversa dall'orario della persona) e il "visto" di chi ha guardato la
-  differenza non ci sono: vengono con il K-037. Oggi `kzero legami-persona` mostra le due ore e l'esito della finestra, e `kzero controlla`
-  avvisa solo se l'ora della scheda e' fuori dall'orario del centro (K-CTR-219 variante 2) o dalla regola (K-CTR-220 varianti 2 e 3).
+- (K-035, K-037) L'avviso "ora diversa" c'e' dal K-037 (K-CTR-245, punto 1); il "visto sull'ora" di chi ha guardato la differenza viene
+  con il punto 2 del K-037. Fino ad allora K-CTR-245 non si puo' far tacere, e `kzero legami-persona` mostra le due ore e l'esito della
+  finestra, non ancora l'esito "ora".
 - (K-035) Al ritorno dalle terapie (orario fisso) l'ora della riga della scheda e' quando arriva il mezzo, non quando la persona esce: la
   finestra e' "non controllabile" (ritorno con l'orario fisso); "il mezzo sul posto non dopo la fine della seduta" resta scritta e non
   controllata, come nel K-032.
