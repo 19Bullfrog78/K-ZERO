@@ -739,6 +739,25 @@ LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& 
     return esito(LinkWindowOutcome::Uncheckable);
 }
 
+// --- K-037: l'ora della scheda servizio del legame e l'orario della ditta ------------------------------------------------------------
+
+LinkTimeOutcome link_time_outcome(const LinkWindow& w) {
+    // a) e b) Non controllabile: da completare (l'ora al centro non e' sulla scheda) o luogo diverso (la riga non e' al centro).
+    if (w.outcome == LinkWindowOutcome::None) return LinkTimeOutcome::None;
+    if (w.outcome == LinkWindowOutcome::ToComplete) return LinkTimeOutcome::ToComplete;
+    if (w.outcome == LinkWindowOutcome::OtherPlace) return LinkTimeOutcome::OtherPlace;
+    // c) L'orario della persona quel giorno non e' della ditta: nessun confronto (D3 dell'arbitro: prima di "uguale").
+    if (!w.company_time || !w.person_time || !w.card_time) return LinkTimeOutcome::Provisional;
+    // d) Le due ore, senza tolleranza.
+    if (*w.card_time == *w.person_time) return LinkTimeOutcome::Same;
+    // e) Ritorno con l'orario fisso: l'ora della riga e' quando arriva il mezzo, non quando la persona parte.
+    if (w.outcome == LinkWindowOutcome::FixedReturn) return LinkTimeOutcome::FixedReturn;
+    // f) Tutti gli altri esiti (fuori dal bordo duro, dentro, coperto, fuori dalla regola, finestra non controllabile): diversa.
+    return LinkTimeOutcome::Different;
+}
+
+const LinkPassage& link_time_passage(const PersonLinkRule& r, Direction d) { return d == Direction::Outbound ? r.alight : r.board; }
+
 void check_link_windows(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, std::vector<Problem>& out) {
     if (!p.has_person_cards || p.person_links.empty()) return;
     std::vector<const PersonCard*> ordine;
@@ -753,9 +772,13 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
             n.add(d);
         }
     };
+    // K-037: l'ora diversa, per passaggio (luogo e volta) e coppia di ore (l'ora della scheda, l'orario della ditta).
+    using ChiaveOra = std::tuple<Code, int, Minutes, Minutes>;
     struct Conti {
         Conto duro, fuori, scaduta;   // K-CTR-219 v2, 220 v2, 220 v3
         Day fine = 0;                 // 220 v3: la fine della deroga finita piu' recente
+        std::map<ChiaveOra, Conto> ora;   // K-CTR-245
+        bool andata = true;
     };
     for (const PersonCard* cp : ordine) {
         const PersonCard& c = *cp;
@@ -765,6 +788,14 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
             const LinkDay ld = person_link_day(p, idx, cal, c, d);
             if (!ld.valid) continue;
             const LinkWindow lw = link_window_on(p, idx, c, ld, d);
+            // K-037: dalle due ore soltanto (mai dagli esiti delle deroghe), prima e indipendente dagli esiti del K-035.
+            if (link_time_outcome(lw) == LinkTimeOutcome::Different) {
+                const Direction verso = ld.version->content.direction;
+                const LinkPassage& x = link_time_passage(*ld.rule, verso);
+                Conti& k = per_scheda[ld.card->code];
+                k.andata = verso == Direction::Outbound;
+                k.ora[ChiaveOra{x.place, x.occurrence, *lw.card_time, *lw.person_time}].add(d, ld.rule->src);
+            }
             if (lw.outcome != LinkWindowOutcome::OutsideHard && lw.outcome != LinkWindowOutcome::OutsideRule) continue;
             Conti& k = per_scheda[ld.card->code];
             if (lw.outcome == LinkWindowOutcome::OutsideHard) {
@@ -790,6 +821,14 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
                 std::vector<Param> v = par(k.scaduta.n);
                 v.push_back(date_param("fine", k.fine));
                 out.push_back(Problem{Check::WindowCompanyOutsideRule, 3, k.scaduta.src, std::move(v)});
+            }
+            for (const auto& o : k.ora) {
+                std::vector<Param> v = par(o.second.n);
+                v.push_back(text_param("luogo", std::get<0>(o.first)));
+                v.push_back(number_param("volta", std::get<1>(o.first)));
+                v.push_back(time_param("ora_scheda", std::get<2>(o.first)));
+                v.push_back(time_param("orario_ditta", std::get<3>(o.first)));
+                out.push_back(Problem{Check::LinkTimeDifferent, k.andata ? 0 : 1, o.second.src, std::move(v)});
             }
         }
     }

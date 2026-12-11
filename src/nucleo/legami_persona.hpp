@@ -253,12 +253,33 @@ struct LinkWindow {
 // deroghe chiede i dati particolari).
 LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& c, const LinkDay& ld, Day d);
 
+// --- K-037: l'ora della scheda servizio del legame e l'orario della ditta ("ora diversa") ------------------------------------------
+
+// L'esito "ora" di un giorno, nell'ordine (vale il primo; DECISIONI.md, K-037): da completare, luogo diverso, orario provvisorio, uguale,
+// ritorno con l'orario fisso, diversa (K-CTR-245). Solo dalle due ore e dagli esiti che non dipendono dalle deroghe; i casi di K-CTR-225, il
+// bordo duro, la regola e le deroghe non entrano: li' si confrontano le due ore e basta. Nessuna tolleranza: un minuto e' diverso.
+enum class LinkTimeOutcome {
+    None,          // il legame non conta quel giorno: nessun esito
+    ToComplete,    // non controllabile: da completare (fino a, o da, un punto di trasbordo): l'ora al centro non e' sulla scheda
+    OtherPlace,    // non controllabile: la riga non e' nel luogo che conta della scheda persona, o quel luogo non e' riconosciuto
+    Provisional,   // l'orario della persona quel giorno non e' della ditta (provvisorio del committente): nessun confronto
+    Same,          // l'ora della scheda e' l'orario della ditta
+    FixedReturn,   // non controllabile: ritorno con l'orario fisso (l'ora della riga e' quando arriva il mezzo)
+    Different,     // l'ora della scheda e' diversa dall'orario della ditta: K-CTR-245
+};
+// Una sola regola per kzero controlla, kzero legami-persona e il visto sull'ora: mai due conti diversi. Legge di w soltanto l'esito (per da
+// completare, luogo diverso e ritorno con l'orario fisso), l'ora della scheda, l'orario della persona e se e' della ditta.
+LinkTimeOutcome link_time_outcome(const LinkWindow& w);
+// Il passaggio da cui viene l'ora della scheda: all'andata dove la persona scende, al ritorno dove sale.
+const LinkPassage& link_time_passage(const PersonLinkRule& r, Direction d);
+
 // --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------------
 // K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 244 e (K-035) K-CTR-219 variante 2 e K-CTR-220
 // varianti 2 e 3.
 void check_person_links(const Package& p, const Index& idx, std::vector<Problem>& out);
 // K-035: K-CTR-219 variante 2 e K-CTR-220 varianti 2 e 3 nei giorni di range, per scheda persona e scheda servizio. Solo in kzero controlla:
-// kzero confronta-schede e i posti non cambiano (D3 dell'arbitro).
+// kzero confronta-schede e i posti non cambiano (D3 dell'arbitro). K-037: K-CTR-245 (variante 0 andata, 1 ritorno) per scheda persona, scheda
+// servizio, passaggio e coppia di ore (D4 dell'arbitro), indipendente dagli altri: nessuno spegne l'altro.
 void check_link_windows(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range, std::vector<Problem>& out);
 // K-CTR-238 ... 244 nei giorni di range (anche per kzero confronta-schede). only_card (codice o ID): solo i problemi dei legami su quella
 // scheda (238, 239, 241, 242); vuoto = tutti.

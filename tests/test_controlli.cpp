@@ -1035,5 +1035,7 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::LinkEscortMissing).codice, "K-CTR-242");
     EXPECT_EQ(api::definizione_controllo(Check::LinkMaybeSameHome).codice, "K-CTR-243");
     EXPECT_EQ(api::definizione_controllo(Check::LinkTwoLinks).codice, "K-CTR-244");
-    EXPECT_EQ(api::catalogo_controlli().size(), 244u);
+    // K-037: l'ora della scheda servizio del legame diversa dall'orario della ditta.
+    EXPECT_EQ(api::definizione_controllo(Check::LinkTimeDifferent).codice, "K-CTR-245");
+    EXPECT_EQ(api::catalogo_controlli().size(), 245u);
 }

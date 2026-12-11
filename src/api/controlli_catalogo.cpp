@@ -854,6 +854,18 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
                  {"La persona {persona} ha due legami validi diversi ({verso}, schede persona {schede}) {giorni}: da decidere, il programma "
                   "non sceglie (nei posti la persona e' contata una volta, sui tratti di tutti e due). Togliere il legame sbagliato (kzero "
                   "lega-persona --togli)."}});
+    // K-037: l'ora della scheda servizio del legame diversa dall'orario della ditta (confermato o cambiato). Comune: le due ore, il passaggio e i
+    // giorni; mai dalle deroghe. Un avviso per scheda persona, scheda servizio, passaggio e coppia di ore (D4 dell'arbitro).
+    const std::string ora_quando = " (il primo il {primo}; giorni: {giorni})";
+    const std::string ora_rimedio = " Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente o legare un'altra "
+                                    "scheda (kzero proponi-legami).";
+    c.push_back({Check::LinkTimeDifferent, "K-CTR-245", A, N, "Ora della scheda servizio diversa dall'orario della ditta",
+                 {"Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} all'andata con l'ora della scheda servizio {scheda_servizio} del legame "
+                  "diversa dall'orario della ditta" + ora_quando + ": al passaggio {luogo} ({volta}a volta), dove la persona scende, la scheda dice "
+                  "{ora_scheda}, l'orario della ditta e' {orario_ditta}." + ora_rimedio,
+                  "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} al ritorno con l'ora della scheda servizio {scheda_servizio} del legame "
+                  "diversa dall'orario della ditta" + ora_quando + ": al passaggio {luogo} ({volta}a volta), dove la persona sale, la scheda dice "
+                  "{ora_scheda}, l'orario della ditta e' {orario_ditta}." + ora_rimedio}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
