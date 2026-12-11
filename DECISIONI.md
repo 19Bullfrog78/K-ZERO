@@ -1019,3 +1019,34 @@ Formato: data - decisione - perche'.
   quello del visto di prima. Il motivo solo con i dati particolari; senza, "motivo riservato" sempre nella stessa forma. I periodi si
   spezzano solo su dati comuni (P9). Codici: K-CTR-214 varianti 16 e 17, K-ERR-075; schede_persona versione 5 (le versioni 1 ... 4 si
   leggono ancora), scheda_persona 5 e legami_persona 3 (le 4 e 2 tra quelle non piu' prodotte).
+- 2026-12-11 - K-038 - **La catena A -> B nella regola del legame** (mandato, D1-D8 dell'arbitro): un legame da completare (la scheda A finisce
+  all'andata, o comincia al ritorno, a un punto di trasbordo autorizzato) si completa nella sua regola, con la scheda B oppure con un'altra
+  ditta, mai in una voce a parte. La voce resta quella che c'era: storia, sostituzioni, `--togli` e `--fino-al` valgono per la catena come per
+  la A. Perche': la catena e' un pezzo dello stesso viaggio, non un legame in piu'; una voce a parte potrebbe cambiare da sola e lasciare una
+  meta' di viaggio senza l'altra.
+- 2026-12-11 - K-038 - **La scheda B ha le stesse regole della A** (mandato): nel registro, dello stesso committente e della stessa azienda del
+  contratto della scheda persona, versione in vigore, gira quel giorno, non sostituita ne' fuori dai conti, gli stessi passaggi della versione
+  confermata, la salita prima della discesa, mai riagganciata da sola. Una scheda di un'altra azienda (anche di un'altra ditta dello stesso
+  pacchetto) non e' mai una scheda B: e' "altra ditta". Perche': la persona e' nostra fino al trasbordo; quello che fa un'altra azienda non lo
+  controlliamo e non lo contiamo, e un controllo diverso per la B renderebbe la catena meno sicura della A.
+- 2026-12-11 - K-038 - **"Altra ditta" anche per una ditta dello stesso pacchetto** (mandato): l'azienda e' facoltativa, si sceglie solo tra
+  quelle di aziende.json e mai quella del contratto della scheda persona. Perche': chi riceve la persona al trasbordo spesso non si sa, e il
+  programma non deve inventarlo; quando si sa, e' un codice controllato.
+- 2026-12-11 - K-038 - **La B alla stessa ora della A va bene** (D1 = A): all'andata la B che parte alla stessa ora in cui arriva la A (al
+  ritorno la A che parte quando arriva la B) non da' K-CTR-246; nessun margine nel programma. Il rischio accettato: una riga della scheda ha
+  un'ora sola, non e' il tempo vero a terra, quindi A alle 08:21 e B alle 08:21 non danno nessun avviso; `kzero legami-persona` mostra
+  "attesa 0 minuti". Un limite all'attesa (minimo e massimo) e' un dato dell'azienda e verra' con il K-039.
+- 2026-12-11 - K-038 - **La voce resta** (mandato): con il completamento K-CTR-241 non esce piu'; se il trasbordo e' autorizzato solo a voce
+  lo dice K-CTR-247, in tutti i giorni in cui il legame vale al trasbordo (anche quelli in cui la parte B non vale), mai insieme a K-CTR-241 e
+  mai persa. Perche': il documento del trasbordo manca comunque, catena o no.
+- 2026-12-11 - K-038 - **I luoghi privati della parte B sono legati** (mandato): come quelli della A, in tutta la storia (voci tolte e
+  sostituite comprese), per sempre. Perche': un luogo privato porta a porta usato da un legame dice dove va una persona con bisogni speciali.
+- 2026-12-11 - K-038 - **Le corse dei turni non cambiano** (mandato): la catena dice su quali schede viaggia la persona; i turni e le corse
+  della ditta restano come sono, e posti e confronto contano la persona sulla A fino al (o dal) trasbordo, non sulla B (K-040). Le finestre e
+  l'ora diversa con la catena sono "non controllabile" (K-039: finestre, ora e attesa sulla B).
+- 2026-12-11 - K-038 - **K-CTR-244 guarda anche la catena**: due legami validi della stessa persona nello stesso giorno e verso, con la stessa
+  A ma con un'altra B, la B e l'altra ditta, due altre ditte diverse (anche una con l'azienda e una senza), o una catena scritta e una no,
+  sono diversi. Perche': dicono due viaggi diversi dopo il trasbordo, e il programma non sceglie quale vale.
+- 2026-12-11 - K-038 - **La coda delle righe** (P2 dell'arbitro): nelle righe di `kzero lega-persona` e `kzero conferma-legami` il
+  completamento e' una coda dopo i giorni che comincia con "/" e una parola chiave ("scheda b:" o "altra ditta"), non con ";", perche' il ";"
+  puo' stare nell'ID di una scheda del committente.

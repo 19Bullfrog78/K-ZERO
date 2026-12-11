@@ -589,6 +589,15 @@ non ha una password; non protegge da tutto. Detto onestamente:
   all'inizio di una deroga ne mostra la data a chi non ha i dati particolari. Il programma non lo impedisce (non sceglie lui il `dal` e non
   confronta il visto con le deroghe, che non devono contare); il consiglio e' scrivere come `dal` il primo giorno con l'ora diversa (quello
   che il comando dice quando rifiuta un `--dal` senza l'ora diversa); (2) chi scrive il motivo puo' metterci un dato sulla salute: e' per questo che il motivo e' particolare.
+- **La catena A -> B** (K-038). Il completamento del legame (la scheda B, o un'altra ditta con l'azienda) e' **comune** come il legame:
+  codici, versioni, passaggi, ore e l'attesa in minuti; K-CTR-246 e 247 sono comuni; K-CTR-242 variante 1 (l'accompagnatore sulla scheda B)
+  resta particolare e senza i dati particolari si conta soltanto. **I luoghi privati della parte B sono legati** come quelli della A (in tutta
+  la storia, voci tolte e sostituite comprese, per sempre: la stessa regola `LegameSensibile`): es. un centro privato porta a porta dove la
+  scheda B porta la persona si vede solo con i dati personali e particolari insieme; con i soli dati personali e' riservato (prova
+  Catena.CentroPrivatoDellaParteBLegato). **Rischio che resta** (come D4 del K-034, accettato): con il legame chi ha i soli dati comuni sa che
+  la persona di una scheda persona viaggia anche sulla scheda B, quindi intuisce che anche quella scheda porta una persona con bisogni
+  speciali; non e' certo ed e' la stessa intuizione gia' accettata per la scheda A. Il nome dell'altra ditta non c'e': solo il codice
+  dell'azienda, e soltanto se scritto.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 
