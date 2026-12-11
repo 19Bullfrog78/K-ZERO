@@ -153,7 +153,8 @@ TEST(Catena, IlCasoDelSupervisore) {
     EXPECT_EQ(ri_me.time_b_transfer, 16 * 60 + 45);
     EXPECT_EQ(ri_me.wait, -5);
     // Senza il completamento: nessuna catena (da completare).
-    const LinkDay solo_a = giorno(pacchetto(con_le_a(base())), "SP-000010", "2026-09-14");
+    const Package pa = pacchetto(con_le_a(base()));
+    const LinkDay solo_a = giorno(pa, "SP-000010", "2026-09-14");
     EXPECT_TRUE(solo_a.transfer);
     EXPECT_EQ(solo_a.chain, LinkChain::None);
     EXPECT_FALSE(solo_a.chain_complete());
@@ -405,7 +406,8 @@ TEST(Catena, ConfermaCompleta) {
     const PacchettoInMemoria corta = le::passo(m, "lega-persona", f).m;
     Parametri c2 = le::par_legame("", "2026-11-02", "2026-10-30");
     const auto y = le::passo(corta, "conferma-legami", c2, {righe.front()});
-    const PersonLinks* l = person_links_of(pacchetto(y.m), "SP-000010");
+    const Package py = pacchetto(y.m);   // il pacchetto resta vivo finche' si usa il puntatore dentro di lui
+    const PersonLinks* l = person_links_of(py, "SP-000010");
     ASSERT_TRUE(l);
     EXPECT_EQ(l->history.back().from, g("2026-11-02"));
     EXPECT_EQ(l->history.back().to, std::optional<Day>(g("2027-01-29")));
@@ -658,7 +660,8 @@ TEST(Catena, DaCompletareSoloSenzaCompletamento) {
                         "K-CTR-238 v8: Scheda persona SP-000010 (persona PT-000007): la scheda B SCH-4000963-1 della catena del legame sulla scheda "
                         "SCH-4000961-1 (versione 1 della scheda B) non gira in 36 giorni"))
         << tutti(problemi(m, {Check::LinkNotValid}));
-    const LinkDay gi = giorno(pacchetto(m), "SP-000010", "2026-09-17");
+    const Package pm = pacchetto(m);
+    const LinkDay gi = giorno(pm, "SP-000010", "2026-09-17");
     EXPECT_TRUE(gi.valid);   // la persona e' contata sulla A fino al trasbordo
     EXPECT_FALSE(gi.valid_b);
     EXPECT_EQ(gi.b.fault, LinkFault::NotRunning);
@@ -775,7 +778,8 @@ TEST(Catena, LaParteBNeiGiorniDaDecidereEBloccati) {
     pv.scheda = "SP-000010";
     pv.dal = g("2027-02-01");
     b = le::passo(b, "cambia-scheda-persona", pv, {"arrivo: L-INFANZIA"}).m;
-    const LinkDay x = giorno(pacchetto(b), "SP-000010", "2027-02-01");
+    const Package pb = pacchetto(b);
+    const LinkDay x = giorno(pb, "SP-000010", "2027-02-01");
     EXPECT_TRUE(x.blocked);
     EXPECT_TRUE(x.valid_b);
     EXPECT_FALSE(uno_con(problemi(b, {Check::LinkNotValid}), "K-CTR-238 v12")) << tutti(problemi(b, {Check::LinkNotValid}));

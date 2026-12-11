@@ -1578,7 +1578,10 @@
   hanno trovato un mio errore del punto 1: la tabella dei testi liberi in docs/controlli.md non aveva
   `legami[].storia[].regole[].scheda_b.scheda_servizio` (l'ID della scheda B e' un testo libero come quello della A ed entra nell'avviso sui
   nomi liberi); la prova TestiLiberi.TabellaDeiCampiNeiDocumenti, che non avevo fatto girare, lo ha visto. Aggiunto. Tutte le prove: 1838,
-  verdi.
+  verdi. Il sanitizer di GitHub ha trovato un errore in una mia prova del punto 1 (Catena.ConfermaCompleta): un puntatore alla voce del
+  legame preso dentro un pacchetto temporaneo, gia' distrutto alla riga dopo (lettura di memoria liberata; il programma non c'entra).
+  Corretto tenendo il pacchetto in una variabile; lo stesso in altre tre prove che oggi leggevano solo valori, perche' una modifica futura
+  non inciampi nello stesso errore.
 
 ## Bug e limiti noti
 - (K-038) La catena A -> B c'e', ma sulla scheda B le finestre del centro, l'ora diversa e i limiti dell'attesa (minimo e massimo) non si
