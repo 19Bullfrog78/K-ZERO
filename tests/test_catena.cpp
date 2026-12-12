@@ -1121,3 +1121,495 @@ TEST(Catena, DueCateneSullaStessaBADueVolte) {
     EXPECT_TRUE(uno_con(v, "K-CTR-244")) << tutti(v);
     EXPECT_TRUE(uno_con(v, "schede persona SP-000010, SP-000013")) << tutti(v);
 }
+
+// =====================================================================================================================================
+// K-039, punto 1: le finestre del centro, l'ora diversa e il visto sull'ora sulla scheda B della catena. Nei giorni con la catena sulla
+// scheda B che vale (e la persona con la nostra ditta o "da decidere") l'ora al centro e' quella della riga della scheda B nel luogo che
+// conta: all'andata dove la persona scende dalla B, al ritorno dove sale. Una sola strada (kzero::link_time_card) per le finestre, l'ora
+// diversa, il visto, kzero orario-visto e kzero legami-persona. I cambi d'orario del centro Il Faro solo qui (P9: le prove del K-038 restano
+// sui loro dati).
+// =====================================================================================================================================
+
+namespace {
+
+// Il centro Il Faro (SC-CENTRO) nella copia del K-039: apre alle "inizio", chiude alle "fine", "arrivo entro" (vuoto: nessuno), il tipo.
+PacchettoInMemoria centro(const PacchettoInMemoria& m, const char* inizio, const char* fine, const char* entro = "", const char* tipo = "diurno") {
+    return cambia(m, "scuole.json", [&](JsonDati& d) {
+        for (JsonDati& s : d.at("scuole"))
+            if (s.at("codice") == "SC-CENTRO") {
+                JsonDati& o = s["orari"][0];
+                o["inizio"] = inizio;
+                o["fine"] = fine;
+                if (*entro) o["arrivo_entro"] = entro;
+                else o.erase("arrivo_entro");
+                s["tipo_centro"]["valore"] = tipo;
+            }
+    });
+}
+// L'orario della ditta di una scheda persona, dal "dal" (kzero orario-persona).
+PacchettoInMemoria orario(const PacchettoInMemoria& m, const char* scheda, const std::vector<std::string>& righe, const char* dal = "2026-09-14") {
+    Parametri p = le::par();
+    p.scheda = scheda;
+    p.dal = day_from_text(dal);
+    return le::passo(m, "orario-persona", p, righe).m;
+}
+// La catena sulla B tutti i giorni: SP-000010 (andata) con la 4000962 al centro alle 08:50, SP-000011 (ritorno) con la 4000968 dal centro
+// alle 16:10, sulla base "m".
+PacchettoInMemoria catene(const PacchettoInMemoria& m) {
+    return lega(lega(m, "SP-000010", "2026-09-14", {ca::con_b(ca::kA, "", kB962)}), "SP-000011", "2026-09-14", {ca::con_b(ca::kAR, "", kB968)});
+}
+// Il caso del supervisore sulla copia del K-039: il centro dalle 08:30 alle 16:15 (senza "arrivo entro": all'andata la regola e' dalle 08:30
+// alle 09:00, al ritorno dalle 15:45 alle 16:15), le catene e l'orario della ditta confermato (08:45 e 16:00): la B arriva alle 08:50 e parte
+// alle 16:10, dentro la regola e diverse dall'orario della ditta.
+const PacchettoInMemoria& orari39() {
+    static const PacchettoInMemoria m = [] {
+        PacchettoInMemoria x = catene(centro(base39(), "08:30", "16:15"));
+        x = orario(x, "SP-000010", {"tutti: confermato"});
+        return orario(x, "SP-000011", {"tutti: confermato"});
+    }();
+    return m;
+}
+const std::initializer_list<Check> kOra = {Check::LinkTimeDifferent};
+const std::initializer_list<Check> kFinestre = {Check::WindowOutsideHard, Check::WindowCompanyOutsideRule};
+// I problemi di quei controlli di una scheda persona.
+std::vector<std::string> della(const std::vector<std::string>& v, const std::string& scheda) {
+    std::vector<std::string> out;
+    for (const std::string& x : v)
+        if (contiene(x, "Scheda persona " + scheda + ":") || contiene(x, "Scheda persona " + scheda + " ")) out.push_back(x);
+    return out;
+}
+// La finestra e l'ora di un giorno (nucleo).
+LinkWindow finestra_del_giorno(const Package& p, const char* scheda, const char* d) {
+    const Index idx(p);
+    for (const PersonCard& c : p.person_cards)
+        if (c.code == scheda) return link_window_on(p, idx, c, giorno(p, scheda, d), g(d));
+    throw std::logic_error(std::string("scheda persona che non c'e': ") + scheda);
+}
+// La scheda dell'ora di un giorno (nucleo: kzero::link_time_card).
+struct OraDelGiorno {
+    std::string scheda, luogo, riga;
+    int volta = 0;
+    bool b = false;
+};
+std::optional<OraDelGiorno> ora_del_giorno(const PacchettoInMemoria& m, const char* scheda, const char* d) {
+    const Package p = pacchetto(m);
+    const std::optional<LinkTimeCard> x = link_time_card(giorno(p, scheda, d));
+    if (!x) return std::nullopt;
+    const CardStop& s = x->card_version->card.stops[x->row];
+    return OraDelGiorno{x->card->code, x->passage.place, s.place + " " + text_from_minutes(s.time), x->passage.occurrence, x->part_b};
+}
+// kzero orario-visto.
+Parametri par_visto(const char* scheda, const char* giorno_settimana, const char* dal, bool togliere = false) {
+    Parametri p = le::par();
+    p.scheda = scheda;
+    p.giorno = giorno_settimana;
+    p.dal = day_from_text(dal);
+    p.togli = togliere;
+    return p;
+}
+const char* kMotivo = "motivo: la famiglia preferisce cosi' (inventato)";
+PacchettoInMemoria visto(const PacchettoInMemoria& m, const char* scheda, const char* giorno_settimana, const char* dal) {
+    return le::passo(m, "orario-visto", par_visto(scheda, giorno_settimana, dal), {kMotivo}).m;
+}
+std::string errore_visto(const PacchettoInMemoria& m, const char* scheda, const char* giorno_settimana, const char* dal) {
+    return le::errore(m, "orario-visto", par_visto(scheda, giorno_settimana, dal), {kMotivo});
+}
+// Lo stato dei visti (nucleo: time_seen_states), in una riga: "lunedi 2026-09-14: vale", "finito 2026-11-02 (esito n)", "chiuso ...".
+std::string stato_visto(const PacchettoInMemoria& m, const char* scheda, std::size_t i = 0) {
+    const Package p = pacchetto(m);
+    const Index idx(p);
+    const PointsCalendar cal(p, idx);
+    for (const PersonCard& c : p.person_cards) {
+        if (c.code != scheda) continue;
+        const std::vector<TimeSeenState> v = time_seen_states(p, idx, cal, c);
+        if (i >= v.size()) return "(nessun visto)";
+        const TimeSeenState& x = v[i];
+        std::string t = std::string(person_weekday_name(x.seen->day)) + " " + text_from_day(x.seen->from) + ": ";
+        if (x.end == TimeSeenEnd::CardGone) return t + "scheda tolta";
+        if (x.end_day) return t + "finito " + text_from_day(*x.end_day) + " (esito " + std::to_string(static_cast<int>(x.end_outcome)) + ")";
+        if (x.closed_from) return t + "chiuso " + text_from_day(*x.closed_from);
+        return t + "vale";
+    }
+    throw std::logic_error(std::string("scheda persona che non c'e': ") + scheda);
+}
+std::string esito_n(LinkTimeOutcome o) { return "(esito " + std::to_string(static_cast<int>(o)) + ")"; }
+// L'elenco visti_ora della scheda persona nel file.
+JsonDati visti_nel_file(const PacchettoInMemoria& m, const char* scheda) {
+    const JsonDati d = JsonDati::parse(m.file.at("schede_persona.json"));
+    for (const JsonDati& c : d.at("schede"))
+        if (c.at("codice") == scheda) return c.contains("visti_ora") ? c.at("visti_ora") : JsonDati::array();
+    return JsonDati::array();
+}
+// Quanti problemi di "o" contengono tutti i testi "x".
+std::size_t con(const std::vector<std::string>& o, std::initializer_list<const char*> x) {
+    return static_cast<std::size_t>(std::count_if(o.begin(), o.end(), [&](const std::string& t) {
+        return std::all_of(x.begin(), x.end(), [&](const char* y) { return contiene(t, y); });
+    }));
+}
+// Una versione nuova della 4000962 del committente con le fermate "fermate" (e la scuola dell'intestazione "scuola", se scritta), letta il
+// "presa" e scelta dal "dal" (come ca::con_la_versione_nuova_962).
+PacchettoInMemoria con_la_962(const PacchettoInMemoria& m, const std::vector<std::vector<std::string>>& fermate, const char* presa, const char* dal,
+                              const char* scuola = "") {
+    kzero::prove::schede::Fogli f = ca::fogli_k038("");
+    for (auto& x : f.schede)
+        if (x.at(0) == "4000962 / 1" && *scuola) x.at(3) = scuola;
+    kzero::prove::schede::Righe altre;
+    for (const auto& x : f.fermate)
+        if (x.at(0) != "4000962 / 1") altre.push_back(x);
+    for (const auto& x : fermate) altre.push_back(x);
+    f.fermate = altre;
+    const Lettura l = kzero::prove::persone::lettura(m);
+    const Index idx(l.pacchetto);
+    const CardProfile* pr = idx.card_profile("PS-CVA");
+    const CardsRead r = read_cards(CardTables{kzero::prove::schede::tabella(f.schede), kzero::prove::schede::tabella(f.fermate), kzero::prove::schede::tabella(f.date), {}}, *pr, idx, false);
+    for (const CardRead& c : r.cards)
+        if (c.fault) throw std::logic_error("scheda di prova che non si legge: " + c.nr + " (variante " + std::to_string(static_cast<int>(*c.fault)) + ")");
+    DateChoices scelte;
+    scelte.by_nr[card_nr_key("4000962 / 1", *pr)] = DateChoice{DateChoice::Kind::Date, *day_from_text(dal)};
+    const CardsMerge x = merge_cards(l.pacchetto, *pr, "CT-SCU", *day_from_text(presa), "schede di dopo (prova)", scelte, r);
+    namespace sc = kzero::api::schede;
+    return kzero::prove::ditta::da_lettura(
+        sc::con_conti(sc::con_documenti(l, sc::documenti_dopo(l, x.cards, l.pacchetto.removed_cards, x.added, x.removed, x.cuts, x.new_homes))));
+}
+
+}  // namespace
+
+// --- La scheda dell'ora (una sola strada) -------------------------------------------------------------------------------------------------
+
+// kzero::link_time_card: con la catena sulla B che vale, la scheda B e la sua riga nel luogo che conta (all'andata dove la persona scende dalla
+// B, al ritorno dove sale); senza il completamento, con l'altra ditta o nei giorni in cui la parte B non vale nessuna scheda (l'ora al centro
+// non e' su una nostra scheda). Sabotaggi: la riga di B al trasbordo (andata; ritorno); la scheda A nei giorni della catena.
+TEST(Catena, LaSchedaDellOra) {
+    const std::optional<OraDelGiorno> a = ora_del_giorno(orari39(), "SP-000010", "2026-09-14");
+    ASSERT_TRUE(a.has_value());
+    EXPECT_EQ(a->scheda, "SCH-4000962-1");
+    EXPECT_EQ(a->luogo, "L-CENTRO");
+    EXPECT_EQ(a->volta, 1);
+    EXPECT_EQ(a->riga, "L-CENTRO 08:50");
+    EXPECT_TRUE(a->b);
+    const std::optional<OraDelGiorno> r = ora_del_giorno(orari39(), "SP-000011", "2026-09-14");
+    ASSERT_TRUE(r.has_value());
+    EXPECT_EQ(r->scheda, "SCH-4000968-1");
+    EXPECT_EQ(r->luogo, "L-CENTRO");
+    EXPECT_EQ(r->riga, "L-CENTRO 16:10");
+    EXPECT_TRUE(r->b);
+    // Nessuna scheda dell'ora: da completare, altra ditta, la parte B che non vale (la 4000963 non gira il giovedi'; il lunedi' si').
+    EXPECT_FALSE(ora_del_giorno(con_le_a(base39()), "SP-000010", "2026-09-14").has_value());
+    EXPECT_FALSE(ora_del_giorno(lega(base39(), "SP-000010", "2026-09-14", {ca::kA + " / altra ditta: BETA"}), "SP-000010", "2026-09-14").has_value());
+    const PacchettoInMemoria n = con_la_b("SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO", base39());
+    EXPECT_FALSE(ora_del_giorno(n, "SP-000010", "2026-09-17").has_value());
+    ASSERT_TRUE(ora_del_giorno(n, "SP-000010", "2026-09-14").has_value());
+    EXPECT_EQ(ora_del_giorno(n, "SP-000010", "2026-09-14")->riga, "L-CENTRO 08:45");
+}
+
+// --- L'ora diversa sulla scheda B (K-CTR-245 varianti 2 e 3) ----------------------------------------------------------------------
+
+// Il caso del supervisore: l'orario della ditta 08:45 e la B al centro alle 08:50: K-CTR-245 variante 2 (andata) sulla scheda B, con la scheda
+// A e la scheda B nel messaggio; al ritorno la B parte alle 16:10, la ditta 16:00: variante 3. Dentro la regola: nessuna finestra. Senza la
+// catena gli avvisi non cambiano di una lettera (le prove del K-037). Sabotaggi: l'ora confrontata con quella della A (al trasbordo); le
+// finestre sulla riga di B al trasbordo (andata; ritorno); K-CTR-245 con il passaggio della A nella chiave o nel messaggio.
+TEST(Catena, OraDiversaSullaSchedaB) {
+    const std::vector<std::string> o = problemi(orari39(), kOra);
+    const std::vector<std::string> a = della(o, "SP-000010");
+    ASSERT_EQ(a.size(), 1u) << tutti(o);
+    EXPECT_EQ(a[0].substr(0, a[0].find(" (il primo")),
+              "K-CTR-245 v2: Scheda persona SP-000010: 105 viaggi all'andata con l'ora della scheda B SCH-4000962-1 della catena con la scheda A "
+              "SCH-4000961-1 diversa dall'orario della ditta")
+        << a[0];
+    EXPECT_TRUE(contiene(a[0], ": al passaggio L-CENTRO (1a volta) della scheda B, dove la persona scende, la scheda B dice 08:50, l'orario della "
+                               "ditta e' 08:45. Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente, "
+                               "completare il legame con un'altra scheda B (kzero proponi-legami) o, se va bene cosi', dare il visto sull'ora "
+                               "(kzero orario-visto: vale fino al primo cambio)."))
+        << a[0];
+    EXPECT_FALSE(contiene(a[0], "L-TRASB-PONTE")) << a[0];
+    const std::vector<std::string> r = della(o, "SP-000011");
+    ASSERT_EQ(r.size(), 1u) << tutti(o);
+    EXPECT_EQ(r[0].substr(0, r[0].find(" (il primo")),
+              "K-CTR-245 v3: Scheda persona SP-000011: 105 viaggi al ritorno con l'ora della scheda B SCH-4000968-1 della catena con la scheda A "
+              "SCH-4000967-1 diversa dall'orario della ditta")
+        << r[0];
+    EXPECT_TRUE(contiene(r[0], ": al passaggio L-CENTRO (1a volta) della scheda B, dove la persona sale, la scheda B dice 16:10, l'orario della "
+                               "ditta e' 16:00."))
+        << r[0];
+    // Dentro la regola del centro: nessun avviso delle finestre, l'esito "dentro" sulla B.
+    EXPECT_TRUE(della(problemi(orari39(), kFinestre), "SP-000010").empty()) << tutti(problemi(orari39(), kFinestre));
+    EXPECT_TRUE(della(problemi(orari39(), kFinestre), "SP-000011").empty()) << tutti(problemi(orari39(), kFinestre));
+    const Package p = pacchetto(orari39());
+    EXPECT_EQ(finestra_del_giorno(p, "SP-000010", "2026-09-14").outcome, LinkWindowOutcome::Inside);
+    EXPECT_EQ(finestra_del_giorno(p, "SP-000011", "2026-09-14").outcome, LinkWindowOutcome::Inside);
+    EXPECT_EQ(link_time_outcome(finestra_del_giorno(p, "SP-000010", "2026-09-14")), LinkTimeOutcome::Different);
+    // I parametri: la scheda B e il passaggio della B.
+    const Lettura l = le::lettura(orari39());
+    int visti = 0;
+    for (const Problem& x : check_package(l.pacchetto)) {
+        if (x.check != Check::LinkTimeDifferent) continue;
+        bool b = false, centro_ = false, ponte = false;
+        for (const Param& q : x.params) {
+            if (q.name == "scheda_b") b = true;
+            if (q.text.find("L-CENTRO") != std::string::npos) centro_ = true;
+            if (q.text.find("L-TRASB-PONTE") != std::string::npos) ponte = true;
+        }
+        if (!b) continue;
+        ++visti;
+        EXPECT_TRUE(centro_);
+        EXPECT_FALSE(ponte);
+    }
+    EXPECT_GT(visti, 0);
+}
+
+// La stessa scheda A con due schede B in giorni diversi: due avvisi (scheda A + scheda B nella chiave), anche con le stesse ore (la 4000962 il
+// lunedi' e il mercoledi', la 4000972 il giovedi': 08:50 tutte e due); con la stessa B tutti i giorni uno solo (OraDiversaSullaSchedaB). Nei
+// giorni con K-CTR-246 (la 4000964 passa dal trasbordo prima della A) le finestre e l'ora sulla B si controllano lo stesso. Sabotaggio: il
+// raggruppamento per la sola scheda A.
+TEST(Catena, DueSchedeBInGiorniDiversi) {
+    PacchettoInMemoria m = lega(orari39(), "SP-000010", "2026-09-14",
+                                {ca::con_b(ca::kA, "lunedi, mercoledi", kB962), ca::con_b(ca::kA, "giovedi", "SCH-4000972-1 / L-TRASB-PONTE -> L-CENTRO")});
+    std::vector<std::string> o = della(problemi(m, kOra), "SP-000010");
+    ASSERT_EQ(o.size(), 2u) << tutti(o);
+    EXPECT_EQ(con(o, {"K-CTR-245 v2", "scheda B SCH-4000962-1", "giorni: lunedi, mercoledi)", "la scheda B dice 08:50"}), 1u) << tutti(o);
+    EXPECT_EQ(con(o, {"K-CTR-245 v2", "scheda B SCH-4000972-1", "giorni: giovedi)", "la scheda B dice 08:50"}), 1u) << tutti(o);
+    // Il mercoledi' la 4000964 (08:15 al trasbordo, prima della A; al centro alle 08:35): K-CTR-246 e l'ora sulla B.
+    m = lega(orari39(), "SP-000010", "2026-09-14",
+             {ca::con_b(ca::kA, "lunedi, giovedi", kB962), ca::con_b(ca::kA, "mercoledi", "SCH-4000964-1 / L-TRASB-PONTE -> L-CENTRO")});
+    o = della(problemi(m, kOra), "SP-000010");
+    ASSERT_EQ(o.size(), 2u) << tutti(o);
+    EXPECT_EQ(con(o, {"scheda B SCH-4000964-1", "giorni: mercoledi)", "la scheda B dice 08:35"}), 1u) << tutti(o);
+    EXPECT_TRUE(uno_con(problemi(m, {Check::LinkChainBBeforeA}), "Scheda persona SP-000010")) << tutti(problemi(m, {Check::LinkChainBBeforeA}));
+}
+
+// Nei giorni "da decidere" l'ora sulla B si conta come sulla A (si'); nei giorni di un'altra ditta e in quelli in cui la parte B non vale no
+// (restano "non controllabile", con il loro perche'). Sabotaggi: l'esito della B nei giorni da decidere contato diversamente dalla A; le
+// finestre controllate con l'altra ditta o con la parte B che non vale.
+TEST(Catena, SoloNeiGiorniInCuiLaBConta) {
+    Parametri p = le::par();
+    p.scheda = "SP-000010";
+    p.dal = g("2027-01-11");
+    const PacchettoInMemoria m = le::passo(orari39(), "chi-fa-viaggio", p, {"lunedi: altra Autolinee Esterne (inventata)", "mercoledi: da decidere"}).m;
+    const std::vector<std::string> o = della(problemi(m, kOra), "SP-000010");
+    ASSERT_EQ(o.size(), 1u) << tutti(o);
+    // 105 viaggi tolti i 20 lunedi' dal 2027-01-11 (un'altra ditta); i mercoledi' da decidere contati.
+    EXPECT_TRUE(contiene(o[0], "K-CTR-245 v2: Scheda persona SP-000010: 85 viaggi all'andata con l'ora della scheda B SCH-4000962-1")) << o[0];
+    const Package k = pacchetto(m);
+    EXPECT_EQ(finestra_del_giorno(k, "SP-000010", "2027-01-11").outcome, LinkWindowOutcome::None);       // un'altra ditta fa il viaggio
+    EXPECT_EQ(finestra_del_giorno(k, "SP-000010", "2027-01-13").outcome, LinkWindowOutcome::Inside);     // da decidere: contato
+    EXPECT_EQ(link_time_outcome(finestra_del_giorno(k, "SP-000010", "2027-01-13")), LinkTimeOutcome::Different);
+    // L'altra ditta al trasbordo e la parte B che non vale: non controllabili, nessun avviso.
+    const PacchettoInMemoria x = orario(lega(centro(base39(), "08:30", "16:15", "08:45"), "SP-000010", "2026-09-14", {ca::kA + " / altra ditta: BETA"}),
+                                        "SP-000010", {"tutti: confermato"});
+    const LinkWindow wx = finestra_del_giorno(pacchetto(x), "SP-000010", "2026-09-14");
+    EXPECT_EQ(wx.outcome, LinkWindowOutcome::ToComplete);
+    EXPECT_EQ(wx.chain, LinkChainReason::OtherCompany);
+    EXPECT_EQ(link_time_outcome(wx), LinkTimeOutcome::OtherCompany);
+    EXPECT_TRUE(della(problemi(x, kOra), "SP-000010").empty());
+    EXPECT_TRUE(della(problemi(x, kFinestre), "SP-000010").empty());
+    // La 4000963 il lunedi' al centro alle 08:45 (sulla B: uguale all'orario della persona); il giovedi' non gira: la parte B non vale.
+    const PacchettoInMemoria n = con_la_b("SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO", centro(base39(), "08:30", "16:15"));
+    const LinkWindow wn = finestra_del_giorno(pacchetto(n), "SP-000010", "2026-09-17");
+    EXPECT_EQ(wn.outcome, LinkWindowOutcome::ToComplete);
+    EXPECT_EQ(wn.chain, LinkChainReason::PartBNotValid);
+    EXPECT_EQ(link_time_outcome(wn), LinkTimeOutcome::PartBNotValid);
+    EXPECT_EQ(finestra_del_giorno(pacchetto(n), "SP-000010", "2026-09-14").outcome, LinkWindowOutcome::Same);
+}
+
+// --- Le finestre sulla scheda B (K-CTR-219 variante 3, K-CTR-220 varianti 4 e 5) ---------------------------------------------------
+
+// Fuori dall'orario del centro sulla B: il centro apre alle 08:55 (la B arriva alle 08:50) e chiude alle 16:05 (la B parte alle 16:10):
+// K-CTR-219 variante 3, all'andata e al ritorno, con la scheda A e la scheda B. Nessuna deroga lo ammette. Sabotaggio: il bordo duro ignorato
+// sulla B; le finestre ancora "non controllabili" con la catena sulla B.
+TEST(Catena, FuoriDallOrarioDelCentroSullaSchedaB) {
+    const PacchettoInMemoria m = catene(centro(base39(), "08:55", "16:05"));
+    const std::vector<std::string> o = problemi(m, {Check::WindowOutsideHard});
+    const std::vector<std::string> a = della(o, "SP-000010");
+    EXPECT_EQ(con(a, {"K-CTR-219 v3: Scheda persona SP-000010: ", " con l'ora della scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 "
+                                                                 "fuori dall'orario del centro",
+                      ": la scheda B arriva (andata) o parte (ritorno) prima dell'apertura o dopo la chiusura. Nessuna deroga lo ammette e il "
+                      "calcolo non usa mai quell'ora: chiedere al committente o completare il legame con un'altra scheda B (kzero proponi-legami)."}),
+              1u)
+        << tutti(o);
+    EXPECT_EQ(con(della(o, "SP-000011"), {"K-CTR-219 v3: Scheda persona SP-000011: ", "scheda B SCH-4000968-1 della catena con la scheda A SCH-4000967-1"}),
+              1u)
+        << tutti(o);
+    EXPECT_EQ(finestra_del_giorno(pacchetto(m), "SP-000010", "2026-09-14").outcome, LinkWindowOutcome::OutsideHard);
+    EXPECT_EQ(finestra_del_giorno(pacchetto(m), "SP-000011", "2026-09-14").outcome, LinkWindowOutcome::OutsideHard);
+}
+
+// Fuori dalla regola sulla B senza deroga (arrivo entro le 08:45, la B alle 08:50): K-CTR-220 variante 4; una deroga del lunedi' dalle 08:46 alle
+// 08:55 la copre (dal 2026-10-05 al 2026-11-30), poi e' scaduta: variante 5 dal 2026-12-07. Sabotaggi: la deroga che non copre la B; la
+// deroga scaduta detta "senza deroga".
+TEST(Catena, FuoriDallaRegolaSullaSchedaB) {
+    const PacchettoInMemoria m = orario(catene(centro(base39(), "08:30", "16:15", "08:45")), "SP-000010", {"tutti: confermato"});
+    std::vector<std::string> o = della(problemi(m, kFinestre), "SP-000010");
+    ASSERT_EQ(o.size(), 1u) << tutti(o);
+    EXPECT_EQ(o[0].substr(0, o[0].find(" (il primo")),
+              "K-CTR-220 v4: Scheda persona SP-000010: 105 viaggi con l'ora della scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 "
+              "fuori dalla regola del centro e senza una deroga")
+        << o[0];
+    EXPECT_TRUE(contiene(o[0], ": serve una deroga (kzero deroga-persona), un'altra ora del committente o un'altra scheda B.")) << o[0];
+    Parametri p = le::par();
+    p.scheda = "SP-000010";
+    p.dal = g("2026-10-05");
+    p.al = g("2026-11-30");
+    const PacchettoInMemoria d = le::passo(m, "deroga-persona", p,
+                                           {"giorni: lunedi", "dalle: 08:46", "alle: 08:55", "motivo: terapia del mattino (inventato)",
+                                            "autorizzata da: responsabile del centro (inventato)"})
+                                     .m;
+    const Package k = pacchetto(d);
+    EXPECT_EQ(finestra_del_giorno(k, "SP-000010", "2026-09-28").outcome, LinkWindowOutcome::OutsideRule);
+    EXPECT_EQ(finestra_del_giorno(k, "SP-000010", "2026-10-05").outcome, LinkWindowOutcome::Derogated);
+    EXPECT_EQ(finestra_del_giorno(k, "SP-000010", "2026-11-30").outcome, LinkWindowOutcome::Derogated);
+    EXPECT_EQ(finestra_del_giorno(k, "SP-000010", "2026-12-07").outcome, LinkWindowOutcome::OutsideRule);
+    o = della(problemi(d, kFinestre), "SP-000010");
+    ASSERT_EQ(o.size(), 2u) << tutti(o);
+    EXPECT_EQ(con(o, {"K-CTR-220 v4: Scheda persona SP-000010: ", "scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1",
+                      "il primo il 2026-09-14"}),
+              1u)
+        << tutti(o);
+    EXPECT_EQ(con(o, {"K-CTR-220 v5: Scheda persona SP-000010: ", "con l'ora della scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 "
+                                                                 "fuori dalla regola del centro dopo la fine della sua deroga, scaduta il 2026-11-30",
+                      "il primo il 2026-12-07", "giorni: lunedi)", ": rinnovare la deroga (kzero deroga-persona) o chiedere un'altra ora."}),
+              1u)
+        << tutti(o);
+}
+
+// Il ritorno al centro di terapie (orario fisso): l'ora della B e' quando arriva il mezzo, non quando la persona parte: "non controllabile"
+// (ritorno con l'orario fisso), nessun avviso, anche con l'ora diversa. Come sulla A (K-035).
+TEST(Catena, RitornoConLOrarioFissoSullaSchedaB) {
+    const PacchettoInMemoria m = orario(catene(centro(base39(), "08:30", "16:15", "", "terapie")), "SP-000011", {"tutti: confermato"});
+    const LinkWindow w = finestra_del_giorno(pacchetto(m), "SP-000011", "2026-09-14");
+    EXPECT_EQ(w.outcome, LinkWindowOutcome::FixedReturn);
+    EXPECT_EQ(link_time_outcome(w), LinkTimeOutcome::FixedReturn);
+    EXPECT_TRUE(della(problemi(m, kOra), "SP-000011").empty()) << tutti(problemi(m, kOra));
+    EXPECT_TRUE(della(problemi(m, kFinestre), "SP-000011").empty()) << tutti(problemi(m, kFinestre));
+}
+
+// --- Il visto sull'ora sulla scheda B ---------------------------------------------------------------------------------------------------
+
+// kzero orario-visto con la catena sulla B: scrive la scheda B, il suo passaggio al centro e le sue ore (non la A ne' il trasbordo), e il visto
+// spegne K-CTR-245 il lunedi' (restano il mercoledi' e il giovedi'). Il visto vale finche' niente cambia. Sabotaggi: orario-visto che scrive
+// la A o il suo passaggio; il visto che guarda ancora la A; orario-visto che rifiuta la catena sulla B.
+TEST(Catena, IlVistoSullaSchedaB) {
+    const PacchettoInMemoria m = visto(orari39(), "SP-000010", "lunedi", "2026-09-14");
+    const JsonDati v = visti_nel_file(m, "SP-000010");
+    ASSERT_EQ(v.size(), 1u) << v.dump(2);
+    EXPECT_EQ(v[0].at("scheda_servizio"), "8e3b1d20-28bb-4c5f-9d00-000000000962") << v.dump(2);
+    EXPECT_EQ(v[0].at("luogo"), "L-CENTRO");
+    EXPECT_EQ(v[0].at("volta"), 1);
+    EXPECT_EQ(v[0].at("ora_scheda"), "08:50");
+    EXPECT_EQ(v[0].at("orario_ditta"), "08:45");
+    EXPECT_EQ(stato_visto(m, "SP-000010"), "lunedi 2026-09-14: vale");
+    const std::vector<std::string> o = della(problemi(m, kOra), "SP-000010");
+    ASSERT_EQ(o.size(), 1u) << tutti(o);
+    EXPECT_TRUE(contiene(o[0], "giorni: mercoledi, giovedi)")) << o[0];
+    // Al ritorno lo stesso, sulla 4000968 al centro.
+    const PacchettoInMemoria r = visto(orari39(), "SP-000011", "giovedi", "2026-09-14");
+    EXPECT_EQ(visti_nel_file(r, "SP-000011")[0].at("scheda_servizio"), "8e3b1d20-28bb-4c5f-9d00-000000000968");
+    EXPECT_EQ(visti_nel_file(r, "SP-000011")[0].at("ora_scheda"), "16:10");
+    EXPECT_TRUE(contiene(della(problemi(r, kOra), "SP-000011").at(0), "giorni: lunedi, mercoledi)"));
+}
+
+// Il visto sulla B finisce quando la B cambia, anche con le stesse ore: un'altra scheda B (la 4000972, 08:50); un'altra volta del passaggio al
+// centro (una versione nuova della 4000962 che passa due volte dal centro: la 2a alle 08:50); un altro luogo (la scheda persona va alla scuola
+// dell'infanzia, la 4000962 anche, alle 08:50). Finisce con l'esito "diversa" e K-CTR-245 torna dal giorno del cambio. Sabotaggi: il visto che
+// non finisce quando cambia la scheda B; la volta; il luogo.
+TEST(Catena, IlVistoFinisceSeCambiaLaB) {
+    const PacchettoInMemoria m = visto(orari39(), "SP-000010", "lunedi", "2026-09-14");
+    // a) Un'altra scheda B, con le stesse ore.
+    const PacchettoInMemoria s = lega(m, "SP-000010", "2026-11-02", {ca::con_b(ca::kA, "", "SCH-4000972-1 / L-TRASB-PONTE -> L-CENTRO")});
+    EXPECT_EQ(stato_visto(s, "SP-000010"), "lunedi 2026-09-14: finito 2026-11-02 " + esito_n(LinkTimeOutcome::Different));
+    std::vector<std::string> o = della(problemi(s, kOra), "SP-000010");
+    EXPECT_EQ(con(o, {"scheda B SCH-4000972-1", "giorni: lunedi, mercoledi, giovedi)", "il primo il 2026-11-02"}), 1u) << tutti(o);
+    // b) Un'altra volta del passaggio al centro (la 4000962 dal 2026-11-02: Ponte 08:25, centro 08:30, Croce 08:40, centro 08:50).
+    PacchettoInMemoria v = con_la_962(m,
+                                      {{"4000962 / 1", "08:25", "Ponte di Sorgenta, piazzale", "", "#1", "", "", "3,0", ""},
+                                       {"4000962 / 1", "08:30", "Centro diurno Il Faro", "", "", "", "", "", ""},
+                                       {"4000962 / 1", "08:40", "Croce di Pradello, parcheggio", "", "", "", "", "", ""},
+                                       {"4000962 / 1", "08:50", "Centro diurno Il Faro", "", "", "#1", "6,0", "", ""}},
+                                      "2026-10-30", "2026-11-02");
+    v = lega(v, "SP-000010", "2026-11-02", {ca::con_b(ca::kA, "", "SCH-4000962-1 / L-TRASB-PONTE -> L-CENTRO / 2")});
+    ASSERT_TRUE(ora_del_giorno(v, "SP-000010", "2026-11-02").has_value());
+    EXPECT_EQ(ora_del_giorno(v, "SP-000010", "2026-11-02")->volta, 2);
+    EXPECT_EQ(ora_del_giorno(v, "SP-000010", "2026-11-02")->riga, "L-CENTRO 08:50");
+    EXPECT_EQ(stato_visto(v, "SP-000010"), "lunedi 2026-09-14: finito 2026-11-02 " + esito_n(LinkTimeOutcome::Different));
+    o = della(problemi(v, kOra), "SP-000010");
+    EXPECT_EQ(con(o, {"L-CENTRO (2a volta)", "giorni: lunedi, mercoledi, giovedi)", "il primo il 2026-11-02"}), 1u) << tutti(o);
+    // c) Un altro luogo: dal 2026-11-02 la scheda persona va alla scuola dell'infanzia (L-INFANZIA), la 4000962 anche, alle 08:50.
+    Parametri p = le::par();
+    p.scheda = "SP-000010";
+    p.dal = g("2026-11-02");
+    PacchettoInMemoria l = le::passo(m, "cambia-scheda-persona", p, {"arrivo: L-INFANZIA"}).m;
+    l = con_la_962(l,
+                   {{"4000962 / 1", "08:25", "Ponte di Sorgenta, piazzale", "", "#1", "", "", "3,0", ""},
+                    {"4000962 / 1", "08:50", "Scuola infanzia Lagobello", "", "", "#1", "6,0", "", ""}},
+                   "2026-10-30", "2026-11-02", "Scuola infanzia Lagobello");
+    l = lega(l, "SP-000010", "2026-11-02", {ca::con_b(ca::kA, "", "SCH-4000962-1 / L-TRASB-PONTE -> L-INFANZIA")});
+    ASSERT_TRUE(ora_del_giorno(l, "SP-000010", "2026-11-02").has_value());
+    EXPECT_EQ(ora_del_giorno(l, "SP-000010", "2026-11-02")->riga, "L-INFANZIA 08:50");
+    EXPECT_EQ(stato_visto(l, "SP-000010"), "lunedi 2026-09-14: finito 2026-11-02 " + esito_n(LinkTimeOutcome::Different));
+}
+
+// Un visto con le ore della scheda A (scritto prima della catena o a mano: la A al trasbordo alle 08:21) non vale per la B: finisce il primo
+// giorno della catena, e K-CTR-245 resta su tutti i giorni. Sabotaggio: il visto sulla A che vale per la B.
+TEST(Catena, IlVistoSullaANonValePerLaB) {
+    const PacchettoInMemoria m = cambia(visto(orari39(), "SP-000010", "lunedi", "2026-09-14"), "schede_persona.json", [](JsonDati& d) {
+        for (JsonDati& c : d.at("schede"))
+            if (c.at("codice") == "SP-000010") {
+                JsonDati& v = c.at("visti_ora")[0];
+                v["scheda_servizio"] = "8e3b1d20-28bb-4c5f-9d00-000000000961";
+                v["luogo"] = "L-TRASB-PONTE";
+                v["ora_scheda"] = "08:21";
+            }
+    });
+    EXPECT_EQ(stato_visto(m, "SP-000010"), "lunedi 2026-09-14: finito 2026-09-14 " + esito_n(LinkTimeOutcome::Different));
+    const std::vector<std::string> o = della(problemi(m, kOra), "SP-000010");
+    ASSERT_EQ(o.size(), 1u) << tutti(o);
+    EXPECT_TRUE(contiene(o[0], "giorni: lunedi, mercoledi, giovedi)")) << o[0];
+}
+
+// D2 dell'arbitro: un giorno in cui la parte B non vale (un'interruzione della sola 4000972 il lunedi' 2026-10-19) si salta: non chiude e
+// non copre il visto, come un giorno in cui il legame non vale; "altra ditta" resta un cambio che chiude. Sabotaggi: il giorno della parte B
+// che non vale che chiude il visto; l'altra ditta che non lo chiude.
+TEST(Catena, IlGiornoDellaParteBCheNonValeSiSalta) {
+    const auto righe = [](const std::string& file) {
+        return kzero::prove::schede::righe_tsv(kzero::prove::elenco_a_mano::leggi_testo(ca::kCartella39 + "/" + file));
+    };
+    kzero::prove::schede::Fogli f{righe("schede.tsv"), righe("fermate.tsv"), righe("date.tsv"), {{"Nr", "Dal", "Al"}, {"4000972 / 1", "19/10/2026", "19/10/2026"}}};
+    for (auto& x : f.schede)
+        if (x.at(0) == "4000972 / 1") x.at(16) = "#169";
+    PacchettoInMemoria m = kzero::prove::posti::con_tutte_le_schede(base(), f, "2026-09-10");
+    m = orario(lega(centro(m, "08:30", "16:15"), "SP-000010", "2026-09-14", {ca::con_b(ca::kA, "", "SCH-4000972-1 / L-TRASB-PONTE -> L-CENTRO")}),
+               "SP-000010", {"tutti: confermato"});
+    ASSERT_FALSE(ora_del_giorno(m, "SP-000010", "2026-10-19").has_value());   // la parte B non vale
+    ASSERT_TRUE(giorno(pacchetto(m), "SP-000010", "2026-10-19").valid);
+    const PacchettoInMemoria v = visto(m, "SP-000010", "lunedi", "2026-09-14");
+    EXPECT_EQ(stato_visto(v, "SP-000010"), "lunedi 2026-09-14: vale");
+    const std::vector<std::string> o = della(problemi(v, kOra), "SP-000010");
+    ASSERT_EQ(o.size(), 1u) << tutti(o);
+    EXPECT_TRUE(contiene(o[0], "giorni: mercoledi, giovedi)")) << o[0];
+    // L'altra ditta dal 2026-10-19 (il lunedi') chiude il visto.
+    Parametri p = le::par();
+    p.scheda = "SP-000010";
+    p.dal = g("2026-10-19");
+    const PacchettoInMemoria a = lega(v, "SP-000010", "2026-10-19", {ca::kA + " / altra ditta: BETA"});
+    EXPECT_EQ(stato_visto(a, "SP-000010"), "lunedi 2026-09-14: finito 2026-10-19 " + esito_n(LinkTimeOutcome::OtherCompany));
+}
+
+// kzero orario-visto accetta i giorni con la catena sulla B che vale solo se l'ora e' diversa; rifiuta (K-ERR-075) l'altra ditta e la parte B
+// che non vale (le prove del K-038 qui sopra, Catena.IlVistoSullOraConLaCatena) e l'ora uguale. Sabotaggi: orario-visto che rifiuta la catena
+// sulla B; che accetta l'altra ditta.
+TEST(Catena, OrarioVistoSullaSchedaB) {
+    const auto x = le::passo(orari39(), "orario-visto", par_visto("SP-000010", "mercoledi", "2026-09-14"), {kMotivo});
+    EXPECT_TRUE(contiene(x.uscita, "SCH-4000962-1 (la scheda B della catena)")) << x.uscita;
+    EXPECT_TRUE(contiene(x.uscita, "L-CENTRO (1a volta)")) << x.uscita;
+    EXPECT_FALSE(contiene(x.uscita, "L-TRASB-PONTE")) << x.uscita;
+    // L'ora uguale: la 4000963 al centro alle 08:45 il lunedi' (la persona 08:45).
+    const PacchettoInMemoria u = orario(con_la_b("SCH-4000963-1 / L-TRASB-PONTE -> L-CENTRO", centro(base39(), "08:30", "16:15")), "SP-000010",
+                                        {"tutti: confermato"});
+    EXPECT_TRUE(contiene(errore_visto(u, "SP-000010", "lunedi", "2026-09-14"), "K-ERR-075: Il primo giorno valido da --dal, il 2026-09-14, non ha "
+                                                                               "l'ora diversa: l'ora della scheda (08:45) e' uguale all'orario della "
+                                                                               "ditta."))
+        << errore_visto(u, "SP-000010", "lunedi", "2026-09-14");
+    EXPECT_TRUE(contiene(errore_visto(u, "SP-000010", "giovedi", "2026-09-14"), "la parte B della catena non vale quel giorno"));
+    const PacchettoInMemoria a = orario(lega(centro(base39(), "08:30", "16:15"), "SP-000010", "2026-09-14", {ca::kA + " / altra ditta: BETA"}),
+                                        "SP-000010", {"tutti: confermato"});
+    EXPECT_TRUE(contiene(errore_visto(a, "SP-000010", "lunedi", "2026-09-14"), "la persona prosegue con un'altra ditta"));
+}
