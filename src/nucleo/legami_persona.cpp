@@ -1000,6 +1000,29 @@ std::vector<LinkRuleDays> link_entry_days(const Package& p, const Index& idx, co
 
 // --- K-035: la finestra del centro sull'ora della scheda servizio del legame -------------------------------------------------------
 
+std::optional<LinkTimeCard> link_time_card(const LinkDay& ld) {
+    if (!ld.valid || !ld.rule || !ld.version) return std::nullopt;
+    const bool andata = ld.version->content.direction == Direction::Outbound;
+    LinkTimeCard out;
+    if (!ld.transfer) {
+        out.card = ld.card;
+        out.card_version = ld.card_version;
+        out.row = andata ? ld.alight_row : ld.board_row;
+        out.card_id = ld.rule->card_id;
+        out.passage = andata ? ld.rule->alight : ld.rule->board;
+        return out;
+    }
+    // K-039: la catena con la scheda B che vale: l'ora al centro e' sulla B (andata: dove la persona scende da B; ritorno: dove sale su B).
+    if (ld.chain != LinkChain::PartB || !ld.valid_b || !ld.rule->part_b) return std::nullopt;
+    out.card = ld.b.card;
+    out.card_version = ld.b.card_version;
+    out.row = andata ? ld.b.alight_row : ld.b.board_row;
+    out.card_id = ld.rule->part_b->card_id;
+    out.passage = andata ? ld.rule->part_b->alight : ld.rule->part_b->board;
+    out.part_b = true;
+    return out;
+}
+
 LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& c, const LinkDay& ld, Day d) {
     LinkWindow out;
     if (!ld.valid) return out;
@@ -1011,16 +1034,18 @@ LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& 
         out.person_time = ora_della_persona(*t);
         out.company_time = t->state != PersonTimeState::Provisional && t->company_time.has_value();
     }
-    // a) Da completare: il legame finisce (andata) o comincia (ritorno) a un punto di trasbordo; l'ora al centro non e' sulla scheda A.
-    if (ld.transfer) {
-        // K-038: con il completamento scritto, il perche' (sempre non controllabile: le finestre e l'ora sulla scheda B sono del K-039).
+    // a) Da completare: il legame finisce (andata) o comincia (ritorno) a un punto di trasbordo e l'ora al centro non e' su una nostra scheda:
+    // nessun completamento, l'altra ditta (K-038) o la parte B che non vale quel giorno. Con la scheda B che vale, l'ora e' quella della B
+    // (K-039): da qui in poi le stesse regole, nello stesso ordine, sulla riga della scheda dell'ora.
+    const std::optional<LinkTimeCard> ora = link_time_card(ld);
+    if (!ora) {
         if (ld.chain == LinkChain::OtherCompany) out.chain = LinkChainReason::OtherCompany;
-        else if (ld.chain == LinkChain::PartB) out.chain = ld.valid_b ? LinkChainReason::Chain : LinkChainReason::PartBNotValid;
+        else if (ld.chain == LinkChain::PartB) out.chain = LinkChainReason::PartBNotValid;
         return esito(LinkWindowOutcome::ToComplete);
     }
     const bool andata = ld.version->content.direction == Direction::Outbound;
-    const Card& k = ld.card_version->card;
-    const std::size_t riga = andata ? ld.alight_row : ld.board_row;
+    const Card& k = ora->card_version->card;
+    const std::size_t riga = ora->row;
     out.card_time = k.stops[riga].time;
     // d) Luogo diverso: la riga non e' nel luogo che conta della scheda persona (solo nei giorni bloccati, dove il luogo non si controlla), o
     // quel luogo non e' riconosciuto: la sua ora non e' quella al centro, anche se fosse uguale all'orario della persona (prima di "uguale").
@@ -1057,7 +1082,6 @@ LinkTimeOutcome link_time_outcome(const LinkWindow& w) {
     if (w.outcome == LinkWindowOutcome::None) return LinkTimeOutcome::None;
     if (w.outcome == LinkWindowOutcome::ToComplete) {
         switch (w.chain) {
-            case LinkChainReason::Chain: return LinkTimeOutcome::Chain;
             case LinkChainReason::OtherCompany: return LinkTimeOutcome::OtherCompany;
             case LinkChainReason::PartBNotValid: return LinkTimeOutcome::PartBNotValid;
             case LinkChainReason::None: break;
@@ -1074,8 +1098,6 @@ LinkTimeOutcome link_time_outcome(const LinkWindow& w) {
     // f) Tutti gli altri esiti (fuori dal bordo duro, dentro, coperto, fuori dalla regola, finestra non controllabile): diversa.
     return LinkTimeOutcome::Different;
 }
-
-const LinkPassage& link_time_passage(const PersonLinkRule& r, Direction d) { return d == Direction::Outbound ? r.alight : r.board; }
 
 // --- K-037: il visto sull'ora ----------------------------------------------------------------------------------------------------
 
@@ -1110,9 +1132,9 @@ void giorni_del_legame(const Package& p, const Index& idx, const PointsCalendar&
 }  // namespace
 
 bool time_seen_matches(const PersonTimeSeen& s, const LinkDay& ld, const LinkWindow& lw) {
-    if (!ld.valid || !ld.rule || !ld.version || link_time_outcome(lw) != LinkTimeOutcome::Different) return false;
-    const LinkPassage& x = link_time_passage(*ld.rule, ld.version->content.direction);
-    return ld.rule->card_id == s.card_id && x.place == s.place && x.occurrence == s.occurrence && *lw.card_time == s.card_time &&
+    if (link_time_outcome(lw) != LinkTimeOutcome::Different) return false;
+    const std::optional<LinkTimeCard> x = link_time_card(ld);
+    return x && x->card_id == s.card_id && x->passage.place == s.place && x->passage.occurrence == s.occurrence && *lw.card_time == s.card_time &&
            *lw.person_time == s.company_time;
 }
 
@@ -1138,6 +1160,8 @@ std::vector<TimeSeenState> time_seen_states(const Package& p, const Index& idx, 
         // Fino al giorno prima della voce dopo: da li' vale quella, e la fine di questa non conta piu'.
         const Day fine = st.closed_from ? *st.closed_from - 1 : ultimo;
         giorni_del_legame(p, idx, cal, c, s.day, s.from, fine, [&](const LinkTimeDay& g) {
+            // D2 del K-039: un giorno in cui la parte B della catena non vale si salta (non chiude e non copre), come un giorno senza legame.
+            if (g.ld.chain == LinkChain::PartB && !g.ld.valid_b) return true;
             if (time_seen_matches(s, g.ld, g.lw)) return true;
             st.end = TimeSeenEnd::Changed;
             st.end_day = g.day;
@@ -1200,31 +1224,34 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
     // K-037: l'ora diversa, per passaggio (luogo e volta) e coppia di ore (l'ora della scheda, l'orario della ditta).
     using ChiaveOra = std::tuple<Code, int, Minutes, Minutes>;
     struct Conti {
-        Conto duro, fuori, scaduta;   // K-CTR-219 v2, 220 v2, 220 v3
-        Day fine = 0;                 // 220 v3: la fine della deroga finita piu' recente
-        std::map<ChiaveOra, Conto> ora;   // K-CTR-245
+        Conto duro, fuori, scaduta;   // K-CTR-219 v2, 220 v2, 220 v3 (con la catena sulla B: 219 v3, 220 v4, 220 v5)
+        Day fine = 0;                 // 220 v3 (v5): la fine della deroga finita piu' recente
+        std::map<ChiaveOra, Conto> ora;   // K-CTR-245 (con la catena sulla B: varianti 2 e 3)
         bool andata = true;
     };
     for (const PersonCard* cp : ordine) {
         const PersonCard& c = *cp;
         if (!person_links_of(p, c.code)) continue;
-        std::map<Code, Conti> per_scheda;   // per scheda servizio (codice del registro)
+        // Per scheda A e scheda B della catena (vuota: senza catena), codici del registro (K-039, P3: come K-CTR-246): la stessa A con due B
+        // diverse da' due avvisi, anche con le stesse ore e lo stesso passaggio.
+        std::map<std::pair<Code, Code>, Conti> per_scheda;
         const std::vector<TimeSeenState> visti = time_seen_states(p, idx, cal, c);   // K-037: i visti sull'ora
         for (Day d = periodo.from; d <= periodo.to; ++d) {
             const LinkDay ld = person_link_day(p, idx, cal, c, d);
             if (!ld.valid) continue;
             const LinkWindow lw = link_window_on(p, idx, c, ld, d);
+            const std::optional<LinkTimeCard> ora = link_time_card(ld);
+            if (!ora) continue;   // da completare, altra ditta, parte B che non vale: nessun esito che dia questi avvisi
+            const std::pair<Code, Code> chiave{ld.card->code, ora->part_b ? ora->card->code : Code()};
             // K-037: dalle due ore soltanto (mai dagli esiti delle deroghe), prima e indipendente dagli esiti del K-035. Il visto sull'ora spegne
-            // soltanto questo avviso.
+            // soltanto questo avviso. Il passaggio e' quello della scheda dell'ora (con la catena: della B, al centro).
             if (link_time_outcome(lw) == LinkTimeOutcome::Different && !time_seen_silences(visti, ld, lw, d)) {
-                const Direction verso = ld.version->content.direction;
-                const LinkPassage& x = link_time_passage(*ld.rule, verso);
-                Conti& k = per_scheda[ld.card->code];
-                k.andata = verso == Direction::Outbound;
-                k.ora[ChiaveOra{x.place, x.occurrence, *lw.card_time, *lw.person_time}].add(d, ld.rule->src);
+                Conti& k = per_scheda[chiave];
+                k.andata = ld.version->content.direction == Direction::Outbound;
+                k.ora[ChiaveOra{ora->passage.place, ora->passage.occurrence, *lw.card_time, *lw.person_time}].add(d, ld.rule->src);
             }
             if (lw.outcome != LinkWindowOutcome::OutsideHard && lw.outcome != LinkWindowOutcome::OutsideRule) continue;
-            Conti& k = per_scheda[ld.card->code];
+            Conti& k = per_scheda[chiave];
             if (lw.outcome == LinkWindowOutcome::OutsideHard) {
                 k.duro.add(d, ld.rule->src);
             } else if (lw.derogation) {
@@ -1235,19 +1262,22 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
             }
         }
         for (const auto& voce : per_scheda) {
-            const Code& scheda = voce.first;   // un nome vero, non un legame strutturato: la lambda sotto lo usa (C++17)
+            const Code& scheda = voce.first.first;   // nomi veri, non un legame strutturato: la lambda sotto li usa (C++17)
+            const Code& scheda_b = voce.first.second;
+            const bool b = !scheda_b.empty();   // K-039: l'ora e' della scheda B della catena (varianti con la scheda B)
             const Conti& k = voce.second;
             const auto par = [&](const TripCount& n) {
                 std::vector<Param> v{text_param("scheda", c.code), ref_param("scheda_servizio", Element::ServiceCard, scheda)};
+                if (b) v.push_back(ref_param("scheda_b", Element::ServiceCard, scheda_b));
                 for (Param& x : n.params()) v.push_back(std::move(x));
                 return v;
             };
-            if (k.duro.n.trips) out.push_back(Problem{Check::WindowOutsideHard, 2, k.duro.src, par(k.duro.n)});
-            if (k.fuori.n.trips) out.push_back(Problem{Check::WindowCompanyOutsideRule, 2, k.fuori.src, par(k.fuori.n)});
+            if (k.duro.n.trips) out.push_back(Problem{Check::WindowOutsideHard, b ? 3 : 2, k.duro.src, par(k.duro.n)});
+            if (k.fuori.n.trips) out.push_back(Problem{Check::WindowCompanyOutsideRule, b ? 4 : 2, k.fuori.src, par(k.fuori.n)});
             if (k.scaduta.n.trips) {
                 std::vector<Param> v = par(k.scaduta.n);
                 v.push_back(date_param("fine", k.fine));
-                out.push_back(Problem{Check::WindowCompanyOutsideRule, 3, k.scaduta.src, std::move(v)});
+                out.push_back(Problem{Check::WindowCompanyOutsideRule, b ? 5 : 3, k.scaduta.src, std::move(v)});
             }
             for (const auto& o : k.ora) {
                 std::vector<Param> v = par(o.second.n);
@@ -1255,7 +1285,7 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
                 v.push_back(number_param("volta", std::get<1>(o.first)));
                 v.push_back(time_param("ora_scheda", std::get<2>(o.first)));
                 v.push_back(time_param("orario_ditta", std::get<3>(o.first)));
-                out.push_back(Problem{Check::LinkTimeDifferent, k.andata ? 0 : 1, o.second.src, std::move(v)});
+                out.push_back(Problem{Check::LinkTimeDifferent, (k.andata ? 0 : 1) + (b ? 2 : 0), o.second.src, std::move(v)});
             }
         }
     }
