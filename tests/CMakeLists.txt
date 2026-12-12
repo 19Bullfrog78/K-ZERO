@@ -3556,6 +3556,88 @@ kzero_k038(catena_visto_rifiuto_altra_ditta catena USCITA 2 FORMATO testo ERRORE
            ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000011 --giorno lunedi --dal 2026-09-14 ${K038_RIF} --scrivi @PACCHETTO@)
 
 
+# --- Le finestre, l'ora diversa e il visto sulla scheda B della catena (K-039): la base del K-038 con le schede di tests/esempi/k039-orari-b
+# lette con il programma e il centro Il Faro dalle 08:30 alle 16:15 (solo in queste copie; tests/programma/prepara_k039.cmake): "ora" (le
+# catene sulla B e l'orario della ditta confermato), "visto" (il visto del lunedi' sulla B), "legato" (arrivo entro le 08:45) e "derogato"
+# (la deroga, poi scaduta). Dati inventati.
+set(KZERO_K039 ${CMAKE_CURRENT_BINARY_DIR}/k039)
+add_test(NAME orari_b.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK038=${KZERO_K038}
+                 -DORARI=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k039-orari-b -DUSCITA=${KZERO_K039}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k039.cmake)
+set_tests_properties(orari_b.prepara PROPERTIES FIXTURES_SETUP k039 FIXTURES_REQUIRED k038 LABELS programma)
+function(kzero_k039 nome base)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${KZERO_K039}/${base} INGRESSO "${PW_K028}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k039)
+endfunction()
+set(K039_B972 "regola: SCH-4000961-1 / PAP-352 -> L-TRASB-PONTE / scheda b: SCH-4000972-1 / L-TRASB-PONTE -> L-CENTRO")
+# Il caso del supervisore: l'orario della ditta 08:45, la scheda B al centro alle 08:50: K-CTR-245 variante 2 sulla scheda B (con la scheda A);
+# al ritorno la variante 3 (16:10 e 16:00). Dentro la regola: nessuna finestra. Sabotaggi (tests/test_catena.cpp): l'ora della A; il passaggio
+# della A al trasbordo nella chiave o nel messaggio.
+kzero_k039(orari_b_controlla ora USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-245 (schede_persona.json, /legami/0/storia/0/regole/0): Scheda persona SP-000010: 105 viaggi all'andata con l'ora della scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 diversa dall'orario della ditta (il primo il 2026-09-14; giorni: lunedi, mercoledi, giovedi): al passaggio L-CENTRO (1a volta) della scheda B, dove la persona scende, la scheda B dice 08:50, l'orario della ditta e' 08:45."
+                    "Scheda persona SP-000011: 105 viaggi al ritorno con l'ora della scheda B SCH-4000968-1 della catena con la scheda A SCH-4000967-1 diversa dall'orario della ditta (il primo il 2026-09-14; giorni: lunedi, mercoledi, giovedi): al passaggio L-CENTRO (1a volta) della scheda B, dove la persona sale, la scheda B dice 16:10, l'orario della ditta e' 16:00."
+           NON_CONTIENE "Scheda persona SP-000010: 105 viaggi con l'ora" "L-TRASB-PONTE (1a volta) della scheda B" ${K038_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+# kzero legami-persona (versione 5) sulla copia "ora": la finestra e l'ora sulla scheda B, testo e JSON ("sulla_scheda_b"). Sabotaggio: le
+# finestre ancora "non controllabili" con la catena sulla B.
+kzero_k039(orari_b_legami ora USCITA 0 FORMATO testo
+           CONTIENE "finestra sull'ora della scheda B SCH-4000962-1 al passaggio L-CENTRO (1a volta) 08:50 (orario della persona 08:45, della ditta): dentro la finestra."
+                    "ora della scheda B SCH-4000962-1 al passaggio L-CENTRO (1a volta) e orario della ditta: diversi, la scheda dice 08:50, la ditta 08:45 (avviso K-CTR-245)."
+                    "ora della scheda B SCH-4000968-1 al passaggio L-CENTRO (1a volta) e orario della ditta: diversi, la scheda dice 16:10, la ditta 16:00 (avviso K-CTR-245)."
+           NON_CONTIENE "Errore" "non controllabile" ${K038_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20)
+kzero_k039(orari_b_legami_json ora USCITA 0 FORMATO json SCHEMA legami_persona
+           CONTIENE "\"schema_versione\": 5" "\"sulla_scheda_b\": true" "\"esito\": \"diversa\"" "\"controllo\": \"K-CTR-245\""
+           NON_CONTIENE "\"sulla_scheda_b\": false" ${K038_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20 --formato json)
+# kzero orario-visto con la catena sulla B: scrive la scheda B e il suo passaggio al centro (testo e JSON, scheda_persona versione 7). Sabotaggi:
+# orario-visto che rifiuta la catena sulla B; che scrive la A o il suo passaggio.
+kzero_k039(orari_b_visto ora USCITA 0 FORMATO testo
+           RIGHE "motivo: la famiglia preferisce cosi' (inventato)"
+           CONTIENE "Visto sull'ora scritto per la scheda persona SP-000010, lunedi dal 2026-09-14: scheda servizio SCH-4000962-1 (la scheda B della catena), passaggio L-CENTRO (1a volta), la scheda dice 08:50, l'orario della ditta e' 08:45 (dal primo giorno valido, il 2026-09-14)."
+           NON_CONTIENE "Errore" "L-TRASB-PONTE (1a volta), la scheda dice" ${K038_NOMI}
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000010 --giorno lunedi --dal 2026-09-14 ${K038_RIF} --scrivi @PACCHETTO@)
+kzero_k039(orari_b_visto_json ora USCITA 0 FORMATO json SCHEMA scheda_persona
+           RIGHE "motivo: la famiglia preferisce cosi' (inventato)"
+           CONTIENE "\"schema_versione\": 7" "\"scheda_servizio\": \"SCH-4000968-1\"" "\"sulla_scheda_b\": true" "\"luogo\": \"L-CENTRO\"" "\"ora_scheda\": \"16:10\"" "\"orario_ditta\": \"16:00\""
+           ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000011 --giorno lunedi --dal 2026-09-14 ${K038_RIF} --scrivi @PACCHETTO@ --formato json)
+# Il visto spegne K-CTR-245 il lunedi' (restano il mercoledi' e il giovedi'); la scheda B cambia (dal 2026-11-02 la SCH-4000972-1, le stesse
+# ore): il visto finisce e l'avviso torna dal 2026-11-02. Sabotaggi: il visto che guarda ancora la A; che non finisce quando cambia la B.
+kzero_k039(orari_b_visto_tace visto USCITA 0 FORMATO testo
+           CONTIENE "Scheda persona SP-000010: 70 viaggi all'andata con l'ora della scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 diversa dall'orario della ditta (il primo il 2026-09-16; giorni: mercoledi, giovedi)"
+           NON_CONTIENE "Scheda persona SP-000010: 105 viaggi all'andata" ${K038_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+kzero_k039(orari_b_visto_finisce visto USCITA 0 FORMATO testo
+           PREPARA lega-persona @PACCHETTO@ --scheda SP-000010 --dal 2026-11-02 ${K038_RIF} --scrivi @PACCHETTO@ --utente TITOLARE --password-da-ingresso
+           PREPARA_INGRESSO "${PW_K028}" "${K039_B972}"
+           CONTIENE "lunedi dal 2026-09-14: scheda servizio SCH-4000962-1, passaggio L-CENTRO (1a volta), la scheda 08:50, la ditta 08:45"
+                    "finito il 2026-11-02 (primo cambio: l'ora e' diversa con altri valori: scheda servizio, passaggio o ore; non torna piu', anche se i valori tornano)."
+           NON_CONTIENE "Errore" ${K038_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --scheda SP-000010 --dal 2026-10-26 --al 2026-11-08)
+# Fuori dall'orario del centro sulla B (il centro apre alle 08:55): K-CTR-219 variante 3. Sabotaggio: il bordo duro ignorato sulla B.
+kzero_k039(orari_b_fuori_orario ora USCITA 0 FORMATO testo
+           MODIFICA IMPOSTA scuole.json /scuole/4/orari/0/inizio "\"08:55\""
+           CONTIENE "Scheda persona SP-000010: 105 viaggi con l'ora della scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 fuori dall'orario del centro (il primo il 2026-09-14; giorni: lunedi, mercoledi, giovedi): la scheda B arriva (andata) o parte (ritorno) prima dell'apertura o dopo la chiusura."
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+# Fuori dalla regola sulla B (arrivo entro le 08:45) e la deroga dal 2026-10-05 al 2026-11-30, poi scaduta: K-CTR-220 varianti 4 e 5, con i
+# dati particolari. Sabotaggi: la deroga che non copre la B; la deroga scaduta detta "senza deroga".
+kzero_k039(orari_b_deroga derogato USCITA 0 FORMATO testo
+           CONTIENE "Scheda persona SP-000010: 73 viaggi con l'ora della scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 fuori dalla regola del centro e senza una deroga (il primo il 2026-09-14; giorni: lunedi, mercoledi, giovedi)"
+                    "Scheda persona SP-000010: 23 viaggi con l'ora della scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 fuori dalla regola del centro dopo la fine della sua deroga, scaduta il 2026-11-30 (il primo il 2026-12-07; giorni: lunedi)"
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# La prova per differenza (tests/programma/differenza_k035.cmake, come nel K-035): "legato" e "derogato" letti da ogni utente; la deroga copre
+# l'ora della scheda B. Senza i dati particolari kzero legami-persona e' identico con e senza la deroga e la deroga non si vede.
+add_test(NAME programma.orari_b_differenza
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK035=${KZERO_K039} -DNOME=K-039 -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k039-differenza
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/differenza_k035.cmake)
+set_tests_properties(programma.orari_b_differenza PROPERTIES FIXTURES_REQUIRED k039 LABELS "programma;sicurezza")
+
+
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"
              ARGOMENTI controlla @PACCHETTO@)

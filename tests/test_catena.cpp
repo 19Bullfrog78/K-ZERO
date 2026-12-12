@@ -1433,6 +1433,18 @@ TEST(Catena, FuoriDallOrarioDelCentroSullaSchedaB) {
     EXPECT_EQ(finestra_del_giorno(pacchetto(m), "SP-000011", "2026-09-14").outcome, LinkWindowOutcome::OutsideHard);
 }
 
+// K-CTR-219 variante 0 accanto alla catena: l'orario della ditta confermato alle 08:45, poi il centro apre alle 08:50. L'orario della ditta e'
+// fuori dall'orario del centro (variante 0, l'avviso di sempre, K-032); la scheda B arriva alle 08:50, all'apertura: e' dentro, nessuna
+// variante 3. Le due ore si controllano ognuna per conto suo. Sabotaggio: l'orario della ditta controllato senza il bordo duro.
+TEST(Catena, LOrarioDellaDittaFuoriConLaSchedaBDentro) {
+    const PacchettoInMemoria m = centro(orari39(), "08:50", "16:15");
+    const std::vector<std::string> o = della(problemi(m, {Check::WindowOutsideHard}), "SP-000010");
+    ASSERT_EQ(o.size(), 1u) << tutti(o);
+    EXPECT_EQ(con(o, {"K-CTR-219 v0: Scheda persona SP-000010: ", " della ditta con l'orario fuori dall'orario del centro"}), 1u) << tutti(o);
+    EXPECT_NE(finestra_del_giorno(pacchetto(m), "SP-000010", "2026-09-14").outcome, LinkWindowOutcome::OutsideHard);
+    EXPECT_TRUE(della(problemi(m, {Check::WindowOutsideHard}), "SP-000011").empty());
+}
+
 // Fuori dalla regola sulla B senza deroga (arrivo entro le 08:45, la B alle 08:50): K-CTR-220 variante 4; una deroga del lunedi' dalle 08:46 alle
 // 08:55 la copre (dal 2026-10-05 al 2026-11-30), poi e' scaduta: variante 5 dal 2026-12-07. Sabotaggi: la deroga che non copre la B; la
 // deroga scaduta detta "senza deroga".

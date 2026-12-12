@@ -9,8 +9,13 @@
 # - con i dati particolari (il titolare, ENTRAMBI e PARTICOLARI con --includi-dati-particolari): kzero legami-persona uguale per tutti, e
 #   diverso da quello senza (la deroga si vede); in kzero controlla gli avvisi delle finestre (K-CTR-219 ... 222) uguali per tutti.
 # Ogni comando gira su una copia nuova (aprire la cassaforte scrive il registro degli accessi). Dati inventati.
-# Uso: cmake -DKZERO=<kzero> -DK035=<cartella preparata dal K-035> -DUSCITA=<cartella di lavoro> -P differenza_k035.cmake
+# Dal K-039 la stessa prova sulle copie del K-039 (tests/programma/prepara_k039.cmake: la deroga copre l'ora della scheda B della catena), con
+# -DK035=<cartella preparata dal K-039> e -DNOME=K-039 (il nome nei messaggi; senza: K-035).
+# Uso: cmake -DKZERO=<kzero> -DK035=<cartella preparata dal K-035> -DUSCITA=<cartella di lavoro> [-DNOME=K-039] -P differenza_k035.cmake
 cmake_minimum_required(VERSION 3.25)
+if(NOT DEFINED NOME)
+  set(NOME "K-035")
+endif()
 file(REMOVE_RECURSE "${USCITA}")
 file(MAKE_DIRECTORY "${USCITA}")
 set(PW_TITOLARE "una frase lunga per i posti di prova")
@@ -173,6 +178,6 @@ foreach(formato testo json)
 endforeach()
 file(REMOVE "${USCITA}/ingresso")
 if(NOT errori STREQUAL "")
-  message(FATAL_ERROR "Prova per differenza del K-035:\n${errori}")
+  message(FATAL_ERROR "Prova per differenza del ${NOME}:\n${errori}")
 endif()
-message(STATUS "Prova per differenza del K-035: ${n} uscite del programma confrontate")
+message(STATUS "Prova per differenza del ${NOME}: ${n} uscite del programma confrontate")
