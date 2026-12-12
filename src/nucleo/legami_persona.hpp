@@ -314,12 +314,25 @@ enum class LinkWindowOutcome {
     OutsideRule,   // fuori dalla regola senza deroga: K-CTR-220 variante 2; dopo la fine di una deroga (derogation): variante 3
 };
 // K-038: perche' un giorno da completare con il completamento scritto non si controlla (finestre K-035 e ora diversa K-037; mai "dentro").
+// Dal K-039 la catena con la scheda B che vale si controlla sulla B (link_time_card): restano non controllabili soltanto questi.
 enum class LinkChainReason {
     None,           // nessun completamento: da completare
-    Chain,          // la catena con la scheda B che vale: l'ora al centro e' sulla scheda B (le finestre e l'ora sulla B: K-039)
     OtherCompany,   // la persona prosegue (andata) o arriva (ritorno) con un'altra ditta
     PartBNotValid,  // la parte B non vale quel giorno (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5)
 };
+// K-039: la scheda e il passaggio dell'ora del giorno (una sola strada: le finestre, l'ora diversa e la sua chiave, il visto, kzero
+// orario-visto e kzero legami-persona). Senza trasbordo la scheda A del legame, con la catena sulla scheda B che vale la scheda B; il passaggio
+// e' dove la persona scende all'andata, dove sale al ritorno.
+struct LinkTimeCard {
+    const ServiceCard* card = nullptr;           // la scheda del registro
+    const CardVersion* card_version = nullptr;   // la versione in vigore quel giorno
+    std::size_t row = 0;                         // la riga del passaggio nella versione in vigore
+    std::string card_id;                         // l'ID della scheda come lo scrive il legame (il visto lo scrive cosi')
+    LinkPassage passage;                         // il passaggio come lo scrive il legame (luogo e volta)
+    bool part_b = false;                         // e' la scheda B della catena
+};
+// Nessun valore: il legame non vale quel giorno, e' da completare, la persona prosegue (arriva) con un'altra ditta, la parte B non vale.
+std::optional<LinkTimeCard> link_time_card(const LinkDay& ld);
 struct LinkWindow {
     LinkWindowOutcome outcome = LinkWindowOutcome::None;
     std::optional<Minutes> card_time;     // l'ora della riga della scheda servizio (andata: dove la persona scende; ritorno: dove sale);
@@ -328,8 +341,8 @@ struct LinkWindow {
     bool company_time = false;            // l'orario della persona e' quello della ditta (confermato o cambiato); se no il provvisorio
     WindowUncheckable window_uncheckable = WindowUncheckable::None;   // Uncheckable: la variante di K-CTR-225
     const PersonDerogation* derogation = nullptr;   // Derogated: la deroga che copre; OutsideRule: la deroga finita prima (variante 3)
-    // K-038, ToComplete: con il completamento scritto, perche' non si controlla (la catena: l'ora al centro e' sulla scheda B; l'altra ditta;
-    // la parte B che non vale quel giorno). None: nessun completamento (da completare).
+    // K-038, ToComplete: con il completamento scritto, perche' non si controlla (l'altra ditta; la parte B che non vale quel giorno). None:
+    // nessun completamento (da completare). Con la scheda B che vale l'esito e' quello della riga di B (K-039, link_time_card).
     LinkChainReason chain = LinkChainReason::None;
 };
 // L'esito del giorno d per il legame del giorno ld della scheda persona c (ld da person_link_day dello stesso giorno). Una sola regola per
@@ -350,26 +363,25 @@ enum class LinkTimeOutcome {
     Same,          // l'ora della scheda e' l'orario della ditta
     FixedReturn,   // non controllabile: ritorno con l'orario fisso (l'ora della riga e' quando arriva il mezzo)
     Different,     // l'ora della scheda e' diversa dall'orario della ditta: K-CTR-245
-    // K-038: non controllabili, al posto di ToComplete quando il completamento e' scritto (LinkWindow::chain).
-    Chain,          // la catena: l'ora al centro e' sulla scheda B
+    // K-038: non controllabili, al posto di ToComplete quando il completamento e' scritto (LinkWindow::chain). Dal K-039 la catena con la scheda
+    // B che vale ha gli esiti della riga di B.
     OtherCompany,   // prosegue con un'altra ditta (andata), arriva da un'altra ditta (ritorno)
     PartBNotValid,  // la parte B non vale quel giorno
 };
 // Una sola regola per kzero controlla, kzero legami-persona e il visto sull'ora: mai due conti diversi. Legge di w soltanto l'esito (per da
 // completare, luogo diverso e ritorno con l'orario fisso), l'ora della scheda, l'orario della persona e se e' della ditta.
 LinkTimeOutcome link_time_outcome(const LinkWindow& w);
-// Il passaggio da cui viene l'ora della scheda: all'andata dove la persona scende, al ritorno dove sale.
-const LinkPassage& link_time_passage(const PersonLinkRule& r, Direction d);
 
 // --- K-037: il visto sull'ora ----------------------------------------------------------------------------------------------------
 
 // Il giorno d (ld e lw di quel giorno) ha l'ora diversa con gli stessi valori della voce s: il legame vale, l'esito "ora" e' diversa, e sono
-// uguali la scheda servizio (come la scrive il legame, senza la versione), il passaggio (luogo e volta), l'ora della scheda e l'orario della
-// ditta.
+// uguali la scheda dell'ora (link_time_card: come la scrive il legame, senza la versione; con la catena la scheda B), il suo passaggio (luogo e
+// volta), l'ora della scheda e l'orario della ditta. La voce non dice se la scheda era la A o la B (D4 dell'arbitro del K-039).
 bool time_seen_matches(const PersonTimeSeen& s, const LinkDay& ld, const LinkWindow& lw);
 // Come finisce una voce (DECISIONI.md, K-037). Al primo cambio: il primo giorno di quel giorno della settimana, dal suo dal, in cui il legame
 // vale e non ha l'ora diversa con gli stessi valori (anche prima del periodo del pacchetto); da li' non vale piu', anche se i valori tornano.
-// I giorni senza legame valido si saltano: non chiudono e non coprono. Una voce dello stesso giorno della settimana con un dal piu' recente la
+// I giorni senza legame valido si saltano: non chiudono e non coprono; cosi' anche i giorni in cui la parte B della catena non vale (D2 del K-039).
+// L'altra ditta e' un cambio: chiude. Una voce dello stesso giorno della settimana con un dal piu' recente la
 // chiude dal suo dal (togliendo quella, la voce di prima torna, ma solo se non era gia' finita). Una scheda servizio che non e' piu' nel
 // registro (il pacchetto intero) la fa finire senza data (D1 dell'arbitro): non e' un errore.
 enum class TimeSeenEnd { None, Changed, CardGone };

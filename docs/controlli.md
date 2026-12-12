@@ -183,7 +183,7 @@ comunque la regola qui sopra):
 | K-CTR-211 | particolare | tutti i casi | che una persona delle schede persona abbia un'eccezione alla consegna (dice che non puo' scendere da sola; K-031) |
 | K-CTR-214 | particolare | alcuni casi | che una scheda persona abbia una deroga alla finestra del centro (variante 10: la deroga cambiata a mano non torna; K-032); che un punto per scendere fuori casa non abbia il documento, o che un'eccezione alla consegna rimandi a un punto (variante 13; K-033); che il motivo di un visto sull'ora manchi o sia vuoto (variante 17; K-037) |
 | K-CTR-215 | personale | tutti i casi | che il nome scritto nel file del committente sia diverso da quello della persona, e quale persona (il codice PT; K-031) |
-| K-CTR-220 | particolare | tutti i casi | che un orario della ditta, o l'ora della scheda servizio del legame (K-035), fuori dalla regola del centro non abbia una deroga, o l'abbia avuta (deroga scaduta): la sua assenza direbbe che c'e' una deroga (K-032) |
+| K-CTR-220 | particolare | tutti i casi | che un orario della ditta, o l'ora della scheda servizio del legame (K-035; con la catena, della scheda B: K-039), fuori dalla regola del centro non abbia una deroga, o l'abbia avuta (deroga scaduta): la sua assenza direbbe che c'e' una deroga (K-032) |
 | K-CTR-222 | particolare | tutti i casi | che una scheda persona abbia una deroga alla finestra del centro, con il suo periodo (K-032) |
 | K-CTR-232 | personale | tutti i casi | che l'indirizzo scritto sulla scheda sia diverso da quello della casa della persona, e quale casa (il codice; K-033) |
 | K-CTR-233 | particolare | tutti i casi | che una persona salga fuori casa senza il documento della famiglia (la sua assenza direbbe che c'e'; K-033) |
@@ -742,11 +742,13 @@ schede. I viaggi si contano nei giorni del periodo del pacchetto, solo i nostri 
 quanti, il primo giorno e i giorni della settimana.
 - **K-CTR-219** (avviso): un orario fuori dall'orario del centro (il bordo duro, dall'apertura alla chiusura, per i due versi): della ditta
   (0) o provvisorio del committente (1, anche nella lettura delle schede); dal K-035 l'ora della scheda servizio del legame (2, per scheda
-  persona e scheda servizio, sotto). Nessuna deroga lo ammette; il calcolo non lo usa mai;
+  persona e scheda servizio, sotto); dal K-039 con la catena l'ora della scheda B (3, per scheda persona, scheda A e scheda B). Nessuna
+  deroga lo ammette; il calcolo non lo usa mai;
 - **K-CTR-220** (avviso, rivela un dato particolare): un orario della ditta (confermato o cambiato) fuori dalla regola o dal bordo della
   ditta, senza deroga (0) o dopo la fine della sua deroga (1, deroga scaduta); dal K-035 l'ora della scheda servizio del legame fuori dalla
-  regola (senza il bordo della ditta), senza deroga (2) o dopo la fine della sua deroga (3). Richiede i dati particolari (senza, non
-  verificato): il fatto che manchi direbbe che c'e' una deroga;
+  regola (senza il bordo della ditta), senza deroga (2) o dopo la fine della sua deroga (3); dal K-039 con la catena l'ora della scheda B,
+  senza deroga (4) o dopo la fine della sua deroga (5). Richiede i dati particolari (senza, non verificato): il fatto che manchi direbbe che
+  c'e' una deroga;
 - **K-CTR-221** (avviso): un orario provvisorio del committente fuori dalla regola (anche nella lettura). Non guarda le deroghe: e' un
   "orario da confermare", che il calcolo non usa finche' la ditta non sceglie un orario o non c'e' una deroga;
 - **K-CTR-222** (avviso, rivela un dato particolare): una deroga che non serve, perche' nei viaggi del periodo i suoi orari sono gia'
@@ -781,6 +783,14 @@ riga non e' nel luogo che conta, al ritorno con l'orario fisso (terapie: l'ora d
 K-CTR-225; l'esito giorno per giorno, anche "non controllabile" con il perche', lo mostra `kzero legami-persona`. Gli avvisi (K-CTR-219
 variante 2, K-CTR-220 varianti 2 e 3) sono per scheda persona e scheda servizio, con quanti viaggi, il primo giorno e i giorni della
 settimana; la posizione e' la regola del legame. Solo in `kzero controlla`: il confronto delle schede e i posti non cambiano.
+
+**Sulla scheda B della catena (K-039).** Con la catena sulla scheda B che vale quel giorno (la persona con la nostra ditta o da decidere),
+l'ora che si controlla e' quella della riga della scheda B nel luogo che conta: all'andata dove la persona scende dalla B, al ritorno dove
+sale sulla B; mai la riga della B al trasbordo, mai l'ora della A. Le regole e l'ordine degli esiti sono quelli di sopra; la scheda e il
+passaggio dell'ora vengono da una sola strada (docs/formato-dati.md, "Sulla scheda B della catena"). Gli avvisi hanno varianti loro, con
+la scheda B nei parametri (`scheda_b`) e nel messaggio: K-CTR-219 variante 3, K-CTR-220 varianti 4 e 5; sono uno per scheda persona, scheda
+A e scheda B (la stessa A con due B in giorni diversi: due avvisi). Senza la catena gli avvisi non cambiano. Restano non controllabili,
+senza avvisi, l'altra ditta (l'ora al centro non e' sulle nostre schede) e i giorni in cui la parte B non vale. K-CTR-225 non cambia.
 
 ## Casa e punto della persona (K-033)
 
@@ -864,22 +874,24 @@ del committente (nessun confronto: l'orario della ditta non c'e'), ore uguali, r
 e' quando arriva il mezzo), ore diverse. I non controllabili non danno avvisi: il perche' lo mostra `kzero legami-persona`. Nei casi di
 K-CTR-225 (la finestra non si controlla) le due ore si confrontano lo stesso. L'esito viene solo dalle due ore e dai non controllabili, mai
 dalle deroghe, dal bordo duro o dalla regola: un'ora prima dell'apertura da' insieme K-CTR-245 e K-CTR-219 variante 2, e nessuno dei due
-spegne l'altro. Con due legami validi lo stesso giorno (K-CTR-244) ogni scheda persona si confronta con la sua ora.
-- **K-CTR-245** (avviso): l'ora della scheda servizio del legame e' diversa dall'orario della ditta: andata (0) o ritorno (1). Un avviso per
-  scheda persona, scheda servizio, passaggio (luogo e volta) e coppia di ore (l'ora della scheda e l'orario della ditta), con quanti viaggi,
-  il primo giorno e i giorni della settimana; la posizione e' la regola del legame. Solo in `kzero controlla`. Il visto sull'ora (`kzero
-  orario-visto`, docs/formato-dati.md "Il visto sull'ora") lo spegne nei giorni in cui vale e solo per gli stessi valori; non spegne nient'altro
-  (K-CTR-219 e 220 restano) e finisce al primo cambio.
+spegne l'altro. Con due legami validi lo stesso giorno (K-CTR-244) ogni scheda persona si confronta con la sua ora. Dal K-039, con la catena
+sulla scheda B che vale, l'ora e' quella della scheda B al centro (sopra, "Sulla scheda B della catena").
+- **K-CTR-245** (avviso): l'ora della scheda servizio del legame e' diversa dall'orario della ditta: andata (0) o ritorno (1); dal K-039 con
+  la catena l'ora della scheda B al centro, andata (2) o ritorno (3), con la scheda B nei parametri (`scheda_b`) e il passaggio della B. Un
+  avviso per scheda persona, scheda servizio (con la catena: scheda A e scheda B), passaggio (luogo e volta) e coppia di ore (l'ora della
+  scheda e l'orario della ditta), con quanti viaggi, il primo giorno e i giorni della settimana; la posizione e' la regola del legame. Solo
+  in `kzero controlla`. Il visto sull'ora (`kzero orario-visto`, docs/formato-dati.md "Il visto sull'ora") lo spegne nei giorni in cui vale e
+  solo per gli stessi valori; non spegne nient'altro (K-CTR-219 e 220 restano) e finisce al primo cambio.
 
 **La catena A -> B (K-038).** Un legame da completare (la scheda A finisce all'andata, o comincia al ritorno, a un punto di trasbordo
 autorizzato) si completa nella sua regola con la scheda B (stesse regole della A, compresi lo stesso committente e la stessa azienda del
 contratto della scheda persona) o con un'altra ditta (docs/formato-dati.md, "La catena A -> B"). I controlli guardano i giorni in cui il
 legame vale e la persona viaggia con la nostra ditta (o da decidere): la parte B si controlla solo in quei giorni. La parte B che non vale un
 giorno lo dice K-CTR-238 varianti 8 ... 14 o K-CTR-239 varianti 3 ... 5, con la scheda B nel messaggio; nei giorni da decidere tacciono le
-varianti di giorno (come per la A) e nei giorni bloccati la 12. Quel giorno la persona resta contata sulla A fino al (o dal) trasbordo. Le
-finestre del centro (K-035) e l'ora diversa (K-037) con la catena sono "non controllabile" (l'ora al centro e' sulla scheda B, o non e' sulle
-nostre schede con l'altra ditta, o non si sa se la parte B non vale): nessun avviso, il perche' lo mostra `kzero legami-persona`, e `kzero
-orario-visto` rifiuta (K-ERR-075). I limiti dell'attesa, le finestre e l'ora sulla scheda B verranno con il K-039.
+varianti di giorno (come per la A) e nei giorni bloccati la 12. Quel giorno la persona resta contata sulla A fino al (o dal) trasbordo. Dal
+K-039 le finestre del centro (K-035), l'ora diversa e il visto sull'ora (K-037) con la scheda B che vale sono sulla scheda B (sopra); con
+l'altra ditta o la parte B che non vale sono "non controllabile": nessun avviso, il perche' lo mostra `kzero legami-persona`, e `kzero
+orario-visto` rifiuta (K-ERR-075). Il limite dell'attesa al trasbordo verra' con il K-041.
 - **K-CTR-246** (avviso): la scheda B passa dal trasbordo prima della A: all'andata (0) parte prima che arrivi la A, al ritorno (1) arriva
   dopo che la A e' partita. Le ore uguali vanno bene (nessun margine: una riga della scheda ha un'ora sola, non e' il tempo vero a terra). Un
   avviso per scheda persona, scheda A, scheda B, passaggio della A al trasbordo e coppia di ore, con quanti viaggi, il primo giorno e i giorni
@@ -1115,8 +1127,8 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-216 | avviso | Modifica a mano e file del committente | (K-031) Il file e' uguale a quello di prima di una modifica a mano, che resta (0), oppure il committente ha cambiato la scheda dopo la modifica a mano e vale il file (1). | Controllare la scheda. |
 | K-CTR-217 | avviso | Scelta su un viaggio che la scheda non ha piu' | (K-031) Una scelta sull'orario (0) o su chi fa (1) riguarda un giorno che la versione in vigore non ha piu'. | Togliere la scelta (`--togli`) o scegliere di nuovo. |
 | K-CTR-218 | errore | Profilo delle schede persona che non torna | (K-031) Un profilo di `profili_schede_persona.json` c'e' due volte, il committente o un'azienda della tabella delle ditte non c'e', lo stesso giorno e' scritto due volte o due colonne hanno lo stesso titolo. | Correggere il profilo. |
-| K-CTR-219 | avviso | Orario fuori dall'orario del centro | (K-032) Un orario della ditta, o uno provvisorio del committente, e' fuori dall'orario della scuola o del centro (il bordo duro); dal K-035 anche l'ora della scheda servizio del legame (2). | Scegliere un altro orario (`kzero orario-persona`), chiedere al committente o legare la persona a un'altra scheda: nessuna deroga lo ammette. |
-| K-CTR-220 | avviso | Orario della ditta o della scheda legata fuori dalla regola, senza deroga | (K-032) Un orario della ditta e' fuori dalla regola del centro (o dal bordo della ditta) senza una deroga, o dopo la fine della deroga; dal K-035 anche l'ora della scheda servizio del legame (2 e 3, senza il bordo della ditta). Dato particolare. | Scrivere o rinnovare la deroga (`kzero deroga-persona`), scegliere un altro orario o chiedere un'altra ora al committente. |
+| K-CTR-219 | avviso | Orario fuori dall'orario del centro | (K-032) Un orario della ditta, o uno provvisorio del committente, e' fuori dall'orario della scuola o del centro (il bordo duro); dal K-035 anche l'ora della scheda servizio del legame (2); dal K-039 con la catena l'ora della scheda B (3). | Scegliere un altro orario (`kzero orario-persona`), chiedere al committente o legare la persona a un'altra scheda: nessuna deroga lo ammette. |
+| K-CTR-220 | avviso | Orario della ditta o della scheda legata fuori dalla regola, senza deroga | (K-032) Un orario della ditta e' fuori dalla regola del centro (o dal bordo della ditta) senza una deroga, o dopo la fine della deroga; dal K-035 anche l'ora della scheda servizio del legame (2 e 3, senza il bordo della ditta); dal K-039 con la catena l'ora della scheda B (4 e 5). Dato particolare. | Scrivere o rinnovare la deroga (`kzero deroga-persona`), scegliere un altro orario o chiedere un'altra ora al committente. |
 | K-CTR-221 | avviso | Orario provvisorio del committente fuori dalla regola | (K-032) L'orario del committente, ancora provvisorio, e' fuori dalla regola: e' un orario da confermare. | Scegliere un orario (`kzero orario-persona`) o scrivere una deroga. |
 | K-CTR-222 | avviso | Deroga che non serve o che esce dall'orario del centro | (K-032) Una deroga non serve in nessun viaggio del periodo, o esce dall'orario del centro in qualche giorno. Dato particolare. | Togliere la deroga (`kzero deroga-persona --togli`) o scriverne una nuova. |
 | K-CTR-223 | errore | Bordo della ditta che non torna | (K-032) Il bordo della ditta e' piu' largo della regola, non ha la sua forma, e' su una scuola o e' scritto due volte. | Correggere `aziende.json`. |
@@ -1141,6 +1153,6 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-242 | avviso | Accompagnatore mancante sulla scheda del legame | (K-034) La scheda persona vuole l'accompagnatore e la scheda servizio non l'ha su tutti i tratti della persona (+1 la scheda B della catena, K-038). Dato particolare. | Chiedere al committente l'accompagnatore, o legare la persona a un'altra scheda. |
 | K-CTR-243 | avviso | Forse la stessa casa con due codici | (K-034) Nessun candidato, ma una scheda passa da un luogo privato di nessuno e poi dal luogo della persona (andata), o dal luogo della persona e poi da quel luogo privato (ritorno). | Se e' la stessa casa, `kzero casa-persona` con il codice della scheda, poi `kzero proponi-legami`. |
 | K-CTR-244 | avviso | Due legami diversi per la stessa persona | (K-034) La stessa persona (anche unita) ha due legami validi diversi nello stesso giorno e verso. | Togliere il legame sbagliato (`kzero lega-persona --togli`). |
-| K-CTR-245 | avviso | Ora della scheda servizio diversa dall'orario della ditta | (K-037) Nei giorni in cui il legame conta, l'ora della scheda servizio (andata: dove la persona scende; ritorno: dove sale) e' diversa dall'orario della ditta (confermato o cambiato) sulla scheda persona (+1 ritorno). | Scegliere l'orario della ditta (`kzero orario-persona`), chiedere un'altra ora al committente, legare un'altra scheda (`kzero proponi-legami`) o, se va bene cosi', dare il visto sull'ora (`kzero orario-visto`: vale fino al primo cambio). |
+| K-CTR-245 | avviso | Ora della scheda servizio diversa dall'orario della ditta | (K-037) Nei giorni in cui il legame conta, l'ora della scheda servizio (andata: dove la persona scende; ritorno: dove sale) e' diversa dall'orario della ditta (confermato o cambiato) sulla scheda persona (+1 ritorno); dal K-039 con la catena l'ora della scheda B al centro (2 e 3). | Scegliere l'orario della ditta (`kzero orario-persona`), chiedere un'altra ora al committente, legare un'altra scheda (`kzero proponi-legami`) o, se va bene cosi', dare il visto sull'ora (`kzero orario-visto`: vale fino al primo cambio). |
 | K-CTR-246 | avviso | Scheda B della catena prima della scheda A | (K-038) La scheda B passa dal trasbordo prima della A: all'andata parte prima che arrivi la A, al ritorno (+1) arriva dopo che la A e' partita. Le ore uguali vanno bene. | Completare il legame con un'altra scheda B (`kzero proponi-legami`, poi `kzero lega-persona`) o chiedere un'altra ora al committente. |
 | K-CTR-247 | avviso | Catena su un trasbordo autorizzato solo a voce | (K-038) La catena e' scritta, ma il trasbordo e' autorizzato solo a voce (+1 ritorno). | Farsi dare il documento del trasbordo. |

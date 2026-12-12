@@ -668,7 +668,8 @@ void aggiungi_schede_persona(std::vector<DefinizioneControllo>& c) {
 // scheda non sta mai accanto alla sua scuola o al suo centro (il legame direbbe la disabilita'); i controlli per scuola o centro non dicono
 // la scheda. Il fatto che un orario della ditta sia fuori dalla regola senza deroga (220) e le deroghe (222) sono dati particolari: senza i
 // dati particolari si contano soltanto (D9). Dal K-035 anche l'ora della scheda servizio del legame: K-CTR-219 variante 2 (comune) e K-CTR-220
-// varianti 2 e 3 (particolari come la 0 e la 1); il messaggio dice la scheda persona e la scheda servizio, mai il centro.
+// varianti 2 e 3 (particolari come la 0 e la 1); il messaggio dice la scheda persona e la scheda servizio, mai il centro. Dal K-039, con la
+// catena, l'ora della scheda B: K-CTR-219 variante 3 e K-CTR-220 varianti 4 e 5, con la scheda A e la scheda B.
 void aggiungi_finestre(std::vector<DefinizioneControllo>& c) {
     const Livello E = Livello::Errore, A = Livello::Avviso;
     const Classe N = Classe::Comune, PA = Classe::Particolare;
@@ -683,7 +684,13 @@ void aggiungi_finestre(std::vector<DefinizioneControllo>& c) {
                   // K-035: l'ora della scheda servizio del legame (la riga dove la persona scende all'andata, dove sale al ritorno).
                   "Scheda persona {scheda}: " + viaggi + " con l'ora della scheda servizio {scheda_servizio} del legame fuori dall'orario del centro" +
                       quando + ": il mezzo arriva (andata) o parte (ritorno) prima dell'apertura o dopo la chiusura. Nessuna deroga lo ammette e "
-                      "il calcolo non usa mai quell'ora: chiedere al committente o legare la persona a un'altra scheda (kzero proponi-legami)."}});
+                      "il calcolo non usa mai quell'ora: chiedere al committente o legare la persona a un'altra scheda (kzero proponi-legami).",
+                  // K-039: con la catena l'ora al centro e' della scheda B (la riga dove la persona scende da B all'andata, dove sale su B al
+                  // ritorno).
+                  "Scheda persona {scheda}: " + viaggi + " con l'ora della scheda B {scheda_b} della catena con la scheda A {scheda_servizio} fuori "
+                      "dall'orario del centro" + quando + ": la scheda B arriva (andata) o parte (ritorno) prima dell'apertura o dopo la chiusura. "
+                      "Nessuna deroga lo ammette e il calcolo non usa mai quell'ora: chiedere al committente o completare il legame con un'altra "
+                      "scheda B (kzero proponi-legami)."}});
     c.push_back({Check::WindowCompanyOutsideRule, "K-CTR-220", A, PA, "Orario della ditta o della scheda legata fuori dalla regola, senza deroga",
                  {"Scheda persona {scheda}: " + viaggi + " della ditta con l'orario fuori dalla regola del centro (o dal bordo della ditta) e "
                       "senza una deroga" + quando + ": serve una deroga (kzero deroga-persona) o un altro orario (kzero orario-persona).",
@@ -695,7 +702,14 @@ void aggiungi_finestre(std::vector<DefinizioneControllo>& c) {
                       "scheda.",
                   "Scheda persona {scheda}: " + viaggi + " con l'ora della scheda servizio {scheda_servizio} del legame fuori dalla regola del "
                       "centro dopo la fine della sua deroga, scaduta il {fine}" + quando + ": rinnovare la deroga (kzero deroga-persona) o "
-                      "chiedere un'altra ora."}});
+                      "chiedere un'altra ora.",
+                  // K-039: con la catena, l'ora della scheda B (particolari come le altre: le deroghe decidono).
+                  "Scheda persona {scheda}: " + viaggi + " con l'ora della scheda B {scheda_b} della catena con la scheda A {scheda_servizio} fuori "
+                      "dalla regola del centro e senza una deroga" + quando + ": serve una deroga (kzero deroga-persona), un'altra ora del "
+                      "committente o un'altra scheda B.",
+                  "Scheda persona {scheda}: " + viaggi + " con l'ora della scheda B {scheda_b} della catena con la scheda A {scheda_servizio} fuori "
+                      "dalla regola del centro dopo la fine della sua deroga, scaduta il {fine}" + quando + ": rinnovare la deroga (kzero "
+                      "deroga-persona) o chiedere un'altra ora."}});
     c.push_back({Check::WindowClientOutsideRule, "K-CTR-221", A, N, "Orario provvisorio del committente fuori dalla regola",
                  {"Scheda persona {scheda}: " + viaggi + " con l'orario provvisorio del committente fuori dalla regola del centro" + quando +
                   ": e' un orario da confermare. Il calcolo non lo usa finche' la ditta non sceglie un orario (kzero orario-persona) o non "
@@ -898,13 +912,23 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
     const std::string ora_rimedio = " Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente, legare un'altra "
                                     "scheda (kzero proponi-legami) o, se va bene cosi', dare il visto sull'ora (kzero orario-visto: vale fino al "
                                     "primo cambio).";
+    const std::string ora_rimedio_b = " Scegliere l'orario della ditta (kzero orario-persona), chiedere un'altra ora al committente, completare il "
+                                      "legame con un'altra scheda B (kzero proponi-legami) o, se va bene cosi', dare il visto sull'ora (kzero "
+                                      "orario-visto: vale fino al primo cambio).";
     c.push_back({Check::LinkTimeDifferent, "K-CTR-245", A, N, "Ora della scheda servizio diversa dall'orario della ditta",
                  {"Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} all'andata con l'ora della scheda servizio {scheda_servizio} del legame "
                   "diversa dall'orario della ditta" + ora_quando + ": al passaggio {luogo} ({volta}a volta), dove la persona scende, la scheda dice "
                   "{ora_scheda}, l'orario della ditta e' {orario_ditta}." + ora_rimedio,
                   "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} al ritorno con l'ora della scheda servizio {scheda_servizio} del legame "
                   "diversa dall'orario della ditta" + ora_quando + ": al passaggio {luogo} ({volta}a volta), dove la persona sale, la scheda dice "
-                  "{ora_scheda}, l'orario della ditta e' {orario_ditta}." + ora_rimedio}});
+                  "{ora_scheda}, l'orario della ditta e' {orario_ditta}." + ora_rimedio,
+                  // K-039: con la catena, l'ora della scheda B al centro (varianti 2 andata e 3 ritorno).
+                  "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} all'andata con l'ora della scheda B {scheda_b} della catena con la scheda A "
+                  "{scheda_servizio} diversa dall'orario della ditta" + ora_quando + ": al passaggio {luogo} ({volta}a volta) della scheda B, dove la "
+                  "persona scende, la scheda B dice {ora_scheda}, l'orario della ditta e' {orario_ditta}." + ora_rimedio_b,
+                  "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} al ritorno con l'ora della scheda B {scheda_b} della catena con la scheda A "
+                  "{scheda_servizio} diversa dall'orario della ditta" + ora_quando + ": al passaggio {luogo} ({volta}a volta) della scheda B, dove la "
+                  "persona sale, la scheda B dice {ora_scheda}, l'orario della ditta e' {orario_ditta}." + ora_rimedio_b}});
     // K-038: la catena A -> B. K-CTR-246: la scheda B passa dal trasbordo prima della A (all'andata parte prima che A arrivi, al ritorno arriva
     // dopo che A e' partita); le ore uguali vanno bene (nessun margine, D1 dell'arbitro). Un avviso per scheda persona, scheda A, scheda B,
     // passaggio della A al trasbordo e coppia di ore, come K-CTR-245. K-CTR-247: la catena scritta su un trasbordo autorizzato solo a voce (senza

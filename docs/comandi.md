@@ -146,6 +146,13 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   K-CTR-242 variante 1, K-CTR-246 (la B prima della A) e K-CTR-247 (catena su un trasbordo a voce). Prove con dati inventati:
   tests/esempi/k038-catena (sopra la base del K-034), tests/catena_prove.hpp, tests/test_catena.cpp e le prove `catena_*` sul programma
   (tests/programma/prepara_k038.cmake).
+- Orari sulla scheda B (K-039, docs/formato-dati.md "Sulla scheda B della catena"): con la catena sulla scheda B che vale, `kzero controlla`
+  controlla le finestre del centro e l'ora diversa sulla riga della scheda B al centro (K-CTR-219 variante 3, K-CTR-220 varianti 4 e 5,
+  K-CTR-245 varianti 2 e 3, con la scheda B nei parametri); `kzero orario-visto` scrive il visto sulla scheda B (rifiuta l'altra ditta e la
+  parte B che non vale) e `kzero legami-persona` mostra l'esito con `sulla_scheda_b`. Prove con dati inventati: tests/esempi/k039-orari-b
+  (schede B in piu' sopra il pacchetto del K-038), tests/test_catena.cpp, le prove `orari_b_*` sul programma
+  (tests/programma/prepara_k039.cmake) e la prova per differenza obbligatoria con ogni utente della cassaforte
+  (tests/programma/differenza_k035.cmake con il nome K-039).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):

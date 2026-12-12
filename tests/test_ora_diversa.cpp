@@ -121,13 +121,27 @@ TEST(OraDiversa, LaRegolaSoloDalleDueOre) {
         EXPECT_EQ(w(o, h905, h904, true), LinkTimeOutcome::Different) << static_cast<int>(o);   // un minuto: nessuna tolleranza
         EXPECT_EQ(w(o, h905, h905, true), LinkTimeOutcome::Same) << static_cast<int>(o);
     }
-    // Il passaggio da cui viene l'ora: all'andata dove la persona scende, al ritorno dove sale.
-    PersonLinkRule r;
-    r.board = LinkPassage{"PAP-361", 1};
-    r.alight = LinkPassage{"L-QUERCIA", 2};
-    EXPECT_EQ(link_time_passage(r, Direction::Outbound).place, "L-QUERCIA");
-    EXPECT_EQ(link_time_passage(r, Direction::Outbound).occurrence, 2);
-    EXPECT_EQ(link_time_passage(r, Direction::Return).place, "PAP-361");
+    // La scheda e il passaggio da cui viene l'ora (K-039: kzero::link_time_card, una sola strada): all'andata dove la persona scende, al
+    // ritorno dove sale (la scheda B della catena: tests/test_catena.cpp, Catena.LaSchedaDellOra).
+    const Package p = pacchetto(legato());
+    const Index idx(p);
+    const PointsCalendar cal(p, idx);
+    const auto scheda_dell_ora = [&](const char* scheda) {
+        for (const PersonCard& c : p.person_cards)
+            if (c.code == scheda) return link_time_card(person_link_day(p, idx, cal, c, g("2026-09-14")));
+        return std::optional<LinkTimeCard>();
+    };
+    const std::optional<LinkTimeCard> a = scheda_dell_ora("SP-000010");   // andata: SCH-4000951-1 da PAP-361 a L-QUERCIA
+    ASSERT_TRUE(a.has_value());
+    EXPECT_EQ(a->card->code, "SCH-4000951-1");
+    EXPECT_EQ(a->passage.place, "L-QUERCIA");
+    EXPECT_EQ(a->passage.occurrence, 1);
+    EXPECT_EQ(a->card_version->card.stops[a->row].place, "L-QUERCIA");
+    EXPECT_FALSE(a->part_b);
+    const std::optional<LinkTimeCard> r = scheda_dell_ora("SP-000011");   // ritorno: SCH-4000955-1 da L-QUERCIA a PAP-361
+    ASSERT_TRUE(r.has_value());
+    EXPECT_EQ(r->passage.place, "L-QUERCIA");
+    EXPECT_EQ(r->card_version->card.stops[r->row].place, "L-QUERCIA");
 }
 
 // --- L'avviso -------------------------------------------------------------------------------------------------------------------------
