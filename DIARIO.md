@@ -1623,38 +1623,44 @@
   catena, con il motivo "l'ora e' diversa con altri valori" (non piu' "catena"): va dato di nuovo, sulla B, con `kzero orario-visto`. Posti e
   confronto non cambiano (K-042), la riservatezza dei luoghi neanche (K-040). Prove nuove in tests/test_catena.cpp (LaSchedaDellOra,
   OraDiversaSullaSchedaB, DueSchedeBInGiorniDiversi, SoloNeiGiorniInCuiLaBConta, FuoriDallOrarioDelCentroSullaSchedaB,
-  LOrarioDellaDittaFuoriConLaSchedaBDentro, FuoriDallaRegolaSullaSchedaB, RitornoConLOrarioFissoSullaSchedaB, IlVistoSullaSchedaB,
-  IlVistoFinisceSeCambiaLaB, IlVistoSullaANonValePerLaB, IlGiornoDellaParteBCheNonValeSiSalta, OrarioVistoSullaSchedaB) e sul programma
-  (tests/programma/ prepara_k039.cmake: le copie "ora", "visto", "legato" e "derogato", con il centro Il Faro dalle 08:30 alle 16:15 solo
-  li', P9; le prove `programma.orari_b_*` e la prova per differenza `programma.orari_b_differenza`, con tests/programma/differenza_k035.cmake
-  che prende il nome della prova). Le prove del K-038 che aspettavano "catena" ora aspettano l'esito sulla B. **Sabotaggi** del punto 1
-  (ognuno ricompilato e provato da solo, poi il file rimesso com'era; tutti presi): 1) le finestre ancora "non controllabili" con la catena
-  sulla B -> LegamiPersonaConLaCatena, IlVistoSullOraConLaCatena, OraDiversaSullaSchedaB, DueSchedeBInGiorniDiversi,
-  SoloNeiGiorniInCuiLaBConta, FuoriDallOrarioDelCentroSullaSchedaB, FuoriDallaRegolaSullaSchedaB, RitornoConLOrarioFissoSullaSchedaB e le
-  prove del visto; 2) all'andata la riga della B al trasbordo invece che al centro -> LaSchedaDellOra, OraDiversaSullaSchedaB,
-  FuoriDallOrarioDelCentroSullaSchedaB, FuoriDallaRegolaSullaSchedaB e altre nove; 3) lo stesso al ritorno -> LaSchedaDellOra,
-  OraDiversaSullaSchedaB, FuoriDallOrarioDelCentroSullaSchedaB, RitornoConLOrarioFissoSullaSchedaB, IlVistoSullaSchedaB; 4) l'ora diversa con
-  l'ora della A -> OraDiversaSullaSchedaB, DueSchedeBInGiorniDiversi, SoloNeiGiorniInCuiLaBConta, IlVistoSullaSchedaB,
-  OrarioVistoSullaSchedaB e altre due; 5) il visto che guarda ancora la A -> IlVistoSullaSchedaB, IlVistoFinisceSeCambiaLaB,
-  IlGiornoDellaParteBCheNonValeSiSalta; 6) `kzero orario-visto` che scrive la scheda A -> IlVistoSullaSchedaB, IlVistoFinisceSeCambiaLaB,
-  IlGiornoDellaParteBCheNonValeSiSalta, OrarioVistoSullaSchedaB; 7) che scrive il passaggio della A -> le stesse quattro; 8) K-CTR-245 con il
-  passaggio della A nella chiave e nel messaggio -> OraDiversaSullaSchedaB, IlVistoFinisceSeCambiaLaB, OrarioVistoSullaSchedaB; 9) il
-  raggruppamento per sola A -> DueSchedeBInGiorniDiversi, OraDiversaSullaSchedaB, FuoriDallOrarioDelCentroSullaSchedaB,
-  IlVistoFinisceSeCambiaLaB; 10, 11, 12) il visto che non finisce quando cambia la scheda B, la volta o il luogo -> IlVistoFinisceSeCambiaLaB
-  (ognuno da solo); 13) il visto sulla A che vale per la B -> IlVistoSullaANonValePerLaB; 14) le finestre controllate con l'altra ditta ->
-  LegamiPersonaConLAltraDitta, SoloNeiGiorniInCuiLaBConta, IlGiornoDellaParteBCheNonValeSiSalta, OrarioVistoSullaSchedaB,
-  IlVistoSullOraConLaCatena; 15) con la parte B che non vale -> LegamiPersonaLaParteBCheNonVale, SoloNeiGiorniInCuiLaBConta,
-  OrarioVistoSullaSchedaB, IlVistoSullOraConLaCatena; 16) `kzero orario-visto` che rifiuta la catena sulla B -> OrarioVistoSullaSchedaB,
-  IlVistoSullaSchedaB e altre tre; 17) che accetta l'altra ditta -> OrarioVistoSullaSchedaB, IlVistoSullOraConLaCatena; 18) il bordo duro
-  ignorato sulla B -> FuoriDallOrarioDelCentroSullaSchedaB, LegamiPersonaConLaCatena; 19) la deroga che non copre la B ->
-  FuoriDallaRegolaSullaSchedaB; 20) i giorni "da decidere" sulla B contati diversamente dalla A -> SoloNeiGiorniInCuiLaBConta; 21) (D2) il
-  giorno della parte B che non vale che chiude il visto -> IlGiornoDellaParteBCheNonValeSiSalta; 22) (D2) l'altra ditta che non chiude ->
-  IlGiornoDellaParteBCheNonValeSiSalta; 23) le varianti senza la scheda B (219 v2, 220 v2 e v3, 245 v0 e v1) usate anche con la catena ->
-  OraDiversaSullaSchedaB, DueSchedeBInGiorniDiversi, SoloNeiGiorniInCuiLaBConta, FuoriDallOrarioDelCentroSullaSchedaB,
-  FuoriDallaRegolaSullaSchedaB, IlVistoFinisceSeCambiaLaB; 24) K-CTR-219 variante 0 (l'orario della ditta fuori dall'orario del centro)
-  taciuta -> LOrarioDellaDittaFuoriConLaSchedaBDentro (la prova aggiunta perche' la variante 0 non aveva una prova che la facesse comparire);
-  25) la deroga sulla B mostrata senza i dati particolari in `kzero legami-persona` -> programma.orari_b_differenza ("con e senza la deroga"
-  diversi). Prove da 1842 a 1868.
+  LOrarioDellaDittaFuoriConLaSchedaBDentro, LOrarioDellaDittaELaSchedaBFuoriDallaRegola, LuogoDiversoSullaSchedaBNeiGiorniBloccati,
+  FuoriDallaRegolaSullaSchedaB, RitornoConLOrarioFissoSullaSchedaB, IlVistoSullaSchedaB, IlVistoFinisceSeCambiaLaB,
+  IlVistoSullaANonValePerLaB, IlGiornoDellaParteBCheNonValeSiSalta, OrarioVistoSullaSchedaB) e sul programma (tests/programma/
+  prepara_k039.cmake: le copie "ora", "visto", "legato" e "derogato", con il centro Il Faro dalle 08:30 alle 16:15 solo li', P9; le prove
+  `programma.orari_b_*` e la prova per differenza `programma.orari_b_differenza`, con tests/programma/differenza_k035.cmake che prende il
+  nome della prova). Le prove del K-038 che aspettavano "catena" ora aspettano l'esito sulla B. **Sabotaggi** del punto 1 (ognuno ricompilato
+  e provato da solo, poi il file rimesso com'era; tutti presi): 1) le finestre ancora "non controllabili" con la catena sulla B ->
+  LegamiPersonaConLaCatena, IlVistoSullOraConLaCatena, OraDiversaSullaSchedaB, DueSchedeBInGiorniDiversi, SoloNeiGiorniInCuiLaBConta,
+  FuoriDallOrarioDelCentroSullaSchedaB, FuoriDallaRegolaSullaSchedaB, RitornoConLOrarioFissoSullaSchedaB e le prove del visto; 2) all'andata
+  la riga della B al trasbordo invece che al centro -> LaSchedaDellOra, OraDiversaSullaSchedaB, FuoriDallOrarioDelCentroSullaSchedaB,
+  FuoriDallaRegolaSullaSchedaB e altre nove; 3) lo stesso al ritorno -> LaSchedaDellOra, OraDiversaSullaSchedaB,
+  FuoriDallOrarioDelCentroSullaSchedaB, RitornoConLOrarioFissoSullaSchedaB, IlVistoSullaSchedaB; 4) l'ora diversa con l'ora della A ->
+  OraDiversaSullaSchedaB, DueSchedeBInGiorniDiversi, SoloNeiGiorniInCuiLaBConta, IlVistoSullaSchedaB, OrarioVistoSullaSchedaB e altre due; 5)
+  il visto che guarda ancora la A -> IlVistoSullaSchedaB, IlVistoFinisceSeCambiaLaB, IlGiornoDellaParteBCheNonValeSiSalta; 6) `kzero
+  orario-visto` che scrive la scheda A -> IlVistoSullaSchedaB, IlVistoFinisceSeCambiaLaB, IlGiornoDellaParteBCheNonValeSiSalta,
+  OrarioVistoSullaSchedaB; 7) che scrive il passaggio della A -> le stesse quattro; 8) K-CTR-245 con il passaggio della A nella chiave e nel
+  messaggio -> OraDiversaSullaSchedaB, IlVistoFinisceSeCambiaLaB, OrarioVistoSullaSchedaB; 9) il raggruppamento per sola A ->
+  DueSchedeBInGiorniDiversi, OraDiversaSullaSchedaB, FuoriDallOrarioDelCentroSullaSchedaB, IlVistoFinisceSeCambiaLaB; 10, 11, 12) il visto
+  che non finisce quando cambia la scheda B, la volta o il luogo -> IlVistoFinisceSeCambiaLaB (ognuno da solo); 13) il visto sulla A che vale
+  per la B -> IlVistoSullaANonValePerLaB; 14) le finestre controllate con l'altra ditta -> LegamiPersonaConLAltraDitta,
+  SoloNeiGiorniInCuiLaBConta, IlGiornoDellaParteBCheNonValeSiSalta, OrarioVistoSullaSchedaB, IlVistoSullOraConLaCatena; 15) con la parte B
+  che non vale -> LegamiPersonaLaParteBCheNonVale, SoloNeiGiorniInCuiLaBConta, OrarioVistoSullaSchedaB, IlVistoSullOraConLaCatena; 16) `kzero
+  orario-visto` che rifiuta la catena sulla B -> OrarioVistoSullaSchedaB, IlVistoSullaSchedaB e altre tre; 17) che accetta l'altra ditta ->
+  OrarioVistoSullaSchedaB, IlVistoSullOraConLaCatena; 18) il bordo duro ignorato sulla B -> FuoriDallOrarioDelCentroSullaSchedaB,
+  LegamiPersonaConLaCatena; 19) la deroga che non copre la B -> FuoriDallaRegolaSullaSchedaB; 20) i giorni "da decidere" sulla B contati
+  diversamente dalla A -> SoloNeiGiorniInCuiLaBConta; 21) (D2) il giorno della parte B che non vale che chiude il visto ->
+  IlGiornoDellaParteBCheNonValeSiSalta; 22) (D2) l'altra ditta che non chiude -> IlGiornoDellaParteBCheNonValeSiSalta; 23) le varianti senza
+  la scheda B (219 v2, 220 v2 e v3, 245 v0 e v1) usate anche con la catena -> OraDiversaSullaSchedaB, DueSchedeBInGiorniDiversi,
+  SoloNeiGiorniInCuiLaBConta, FuoriDallOrarioDelCentroSullaSchedaB, FuoriDallaRegolaSullaSchedaB, IlVistoFinisceSeCambiaLaB; 24) K-CTR-219
+  variante 0 (l'orario della ditta fuori dall'orario del centro) taciuta -> LOrarioDellaDittaFuoriConLaSchedaBDentro (la prova aggiunta
+  perche' la variante 0 non aveva una prova che la facesse comparire); 25) la deroga sulla B mostrata senza i dati particolari in `kzero
+  legami-persona` -> programma.orari_b_differenza ("con e senza la deroga" diversi); 26) K-CTR-220 variante 0 (l'orario della ditta fuori
+  dalla regola, senza deroga) taciuta -> LOrarioDellaDittaELaSchedaBFuoriDallaRegola (aggiunta per la stessa ragione della 24); 27) il luogo
+  che conta non guardato sulla scheda B (P2) -> LuogoDiversoSullaSchedaBNeiGiorniBloccati (solo lei: la lacuna era vera). Un mio errore preso
+  dal controllo GitHub (compila-e-prova e sanitizer, parte 2, sui commit del punto 1): la prova
+  CasaPunto.E1_luogo_tolto_quando_nessuno_lo_usa (tests/test_casa_punto.cpp) aspettava ancora scheda_persona versione 6, fuori dall'area che
+  avevo fatto girare in locale; corretta (versione 7), e da li' in poi, prima di ogni invio che tocca il programma, tutte le prove in locale.
+  Prove da 1842 a 1870.
 
 ## Bug e limiti noti
 - (K-038) La catena A -> B c'e', ma sulla scheda B le finestre del centro, l'ora diversa e i limiti dell'attesa (minimo e massimo) non si

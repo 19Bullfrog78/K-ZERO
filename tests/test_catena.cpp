@@ -1445,6 +1445,42 @@ TEST(Catena, LOrarioDellaDittaFuoriConLaSchedaBDentro) {
     EXPECT_TRUE(della(problemi(m, {Check::WindowOutsideHard}), "SP-000011").empty());
 }
 
+// K-CTR-220 variante 0 accanto alla catena: l'orario della ditta confermato alle 08:45, poi il centro vuole l'arrivo entro le 08:40. Fuori
+// dalla regola senza deroga sono sia l'orario della ditta (variante 0, l'avviso di sempre, K-032) sia l'ora della scheda B, le 08:50
+// (variante 4): due avvisi, ognuno con la sua ora. Sabotaggio: la variante 0 taciuta.
+TEST(Catena, LOrarioDellaDittaELaSchedaBFuoriDallaRegola) {
+    const PacchettoInMemoria m = centro(orari39(), "08:30", "16:15", "08:40");
+    const std::vector<std::string> o = della(problemi(m, {Check::WindowCompanyOutsideRule}), "SP-000010");
+    ASSERT_EQ(o.size(), 2u) << tutti(o);
+    EXPECT_EQ(con(o, {"K-CTR-220 v0: Scheda persona SP-000010: ", " della ditta con l'orario fuori dalla regola del centro (o dal bordo della ditta) e "
+                                                                  "senza una deroga"}),
+              1u)
+        << tutti(o);
+    EXPECT_EQ(con(o, {"K-CTR-220 v4: Scheda persona SP-000010: ", "scheda B SCH-4000962-1 della catena con la scheda A SCH-4000961-1 fuori dalla "
+                                                                  "regola del centro e senza una deroga"}),
+              1u)
+        << tutti(o);
+}
+
+// P2 dell'arbitro: nei giorni bloccati (qui l'arrivo di SP-000010 scritto come testo: il luogo della persona non si controlla, il legame e la
+// catena contano) la riga della scheda B non e' nel luogo che conta: "luogo diverso", non controllabile e senza avvisi, come per la A (prova
+// FinestreScheda.NonControllabileConIlPerche). Sabotaggio: il luogo che conta non guardato sulla scheda B.
+TEST(Catena, LuogoDiversoSullaSchedaBNeiGiorniBloccati) {
+    const PacchettoInMemoria d = cambia(orari39(), "schede_persona.json", [](JsonDati& x) {
+        for (JsonDati& s : x.at("schede"))
+            if (s.at("codice") == "SP-000010") s["versioni"][0]["scheda"]["arrivo"] = JsonDati{{"tipo", "testo"}, {"testo", "Laboratorio (inventato)"}};
+    });
+    const std::optional<OraDelGiorno> o = ora_del_giorno(d, "SP-000010", "2026-09-14");
+    ASSERT_TRUE(o.has_value());   // la catena sulla B vale: l'ora e' quella della riga della B al centro
+    EXPECT_TRUE(o->b);
+    EXPECT_EQ(o->riga, "L-CENTRO 08:50");
+    const LinkWindow w = finestra_del_giorno(pacchetto(d), "SP-000010", "2026-09-14");
+    EXPECT_EQ(w.outcome, LinkWindowOutcome::OtherPlace);
+    EXPECT_EQ(link_time_outcome(w), LinkTimeOutcome::OtherPlace);
+    EXPECT_TRUE(della(problemi(d, kOra), "SP-000010").empty()) << tutti(problemi(d, kOra));
+    for (const std::string& x : della(problemi(d, kFinestre), "SP-000010")) EXPECT_FALSE(contiene(x, "scheda B")) << x;
+}
+
 // Fuori dalla regola sulla B senza deroga (arrivo entro le 08:45, la B alle 08:50): K-CTR-220 variante 4; una deroga del lunedi' dalle 08:46 alle
 // 08:55 la copre (dal 2026-10-05 al 2026-11-30), poi e' scaduta: variante 5 dal 2026-12-07. Sabotaggi: la deroga che non copre la B; la
 // deroga scaduta detta "senza deroga".
