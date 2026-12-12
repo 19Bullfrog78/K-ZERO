@@ -1005,3 +1005,110 @@ TEST(Catena, IlVistoSullOraConLaCatena) {
                          "Il primo giorno valido da --dal, il 2026-09-17, non ha l'ora diversa: la parte B della catena non vale quel giorno: l'ora al "
                          "centro non si sa."));
 }
+
+// --- K-039: le prove che mancavano al K-038 (il codice era giusto) -------------------------------------------------------------------------
+
+namespace {
+// La base con le schede del K-039 (tests/esempi/k039-orari-b, tests/catena_prove.hpp).
+const PacchettoInMemoria& base39() {
+    static const PacchettoInMemoria m = ca::con_le_schede_k039(base());
+    return m;
+}
+}  // namespace
+
+// Al ritorno la scheda B SALE al luogo privato porta a porta PAP-354 (il centro della persona PT-000008), usato soltanto dalla parte B: con la
+// catena il luogo e' legato e il suo indirizzo va nella sezione dei legati della cassaforte (porta a porta non sensibile, nessun luogo
+// sensibile: si vede solo cio' che lega il legame). Senza la catena (solo la A, da Croce a casa) no. La prova del K-038
+// (CentroPrivatoDellaParteBLegato) guarda solo dove la B scende all'andata. Sabotaggio: della parte B legato solo il luogo dove scende.
+TEST(Catena, LuogoPrivatoDoveSaleLaParteBLegato) {
+    const PacchettoInMemoria spento = le::scheda_nuova(porta_a_porta_spento(base39()), "PT-000008", "", "ritorno", "PAP-354", "casa", "16:00");   // SP-000013
+    const PacchettoInMemoria solo_a = lega(spento, "SP-000013", "2026-09-14", {"regola: SCH-4000977-1 / L-TRASB-CROCE -> PAP-353"});
+    EXPECT_FALSE(legato(solo_a, "PAP-354"));
+    EXPECT_EQ(sezione_dell_indirizzo(solo_a, "Via dei Gelsi"), "personali");
+    const PacchettoInMemoria catena = lega(
+        solo_a, "SP-000013", "2026-09-14", {"regola: SCH-4000977-1 / L-TRASB-CROCE -> PAP-353 / scheda b: SCH-4000976-1 / PAP-354 -> L-TRASB-CROCE"});
+    const Package pc = pacchetto(catena);   // il pacchetto resta vivo finche' si usano i puntatori del giorno
+    const LinkDay ld = giorno(pc, "SP-000013", "2026-09-14");
+    EXPECT_TRUE(ld.chain_complete());
+    EXPECT_TRUE(ld.valid_b);
+    EXPECT_EQ(ld.wait, 5);   // la B arriva a Croce alle 16:10, la A parte alle 16:15
+    EXPECT_TRUE(legato(catena, "PAP-354"));
+    EXPECT_EQ(sezione_dell_indirizzo(catena, "Via dei Gelsi"), "legati");
+    EXPECT_FALSE(legato(catena, "L-TRASB-CROCE"));   // una fermata pubblica resta comune
+    EXPECT_FALSE(legato(catena, "L-CENTRO"));
+}
+
+// La proposta offre la scheda B che passa dal trasbordo alla STESSA ora della A (attesa 0, nessun margine: D1 del K-038), prima delle altre
+// (in ordine di attesa): all'andata la 4000973 al Ponte alle 08:21, come la A; al ritorno la 4000974 al Ponte alle 16:40, quando parte la A.
+// Sabotaggi: all'andata la B alla stessa ora della A scartata (confronto stretto); lo stesso al ritorno.
+TEST(Catena, LaPropostaConAttesaZero) {
+    const PacchettoInMemoria m = con_le_a(base39());
+    const JsonDati x = proposta_di(m, "2026-09-14", "SP-000010");
+    ASSERT_FALSE(x.is_null());
+    EXPECT_EQ(schede_b(x, "lunedi"), (std::vector<std::string>{"SCH-4000973-1", "SCH-4000962-1", "SCH-4000972-1", "SCH-4000963-1", "SCH-4000975-1"}));
+    EXPECT_EQ(schede_b(x, "giovedi"), (std::vector<std::string>{"SCH-4000973-1", "SCH-4000962-1", "SCH-4000972-1", "SCH-4000975-1"}));
+    const JsonDati& a = x.at("giorni").at(0).at("catena");
+    EXPECT_EQ(a.at("ora_a"), "08:21");
+    EXPECT_EQ(a.at("schede_b").at(0).at("ora_trasbordo"), "08:21");
+    EXPECT_EQ(a.at("schede_b").at(0).at("ora_centro"), "08:48");
+    EXPECT_EQ(a.at("schede_b").at(0).at("attesa_minuti"), 0);
+    const JsonDati y = proposta_di(m, "2026-09-14", "SP-000011");
+    ASSERT_FALSE(y.is_null());
+    for (const char* d : {"lunedi", "mercoledi", "giovedi"})
+        EXPECT_EQ(schede_b(y, d), (std::vector<std::string>{"SCH-4000974-1", "SCH-4000968-1"})) << d;
+    const JsonDati& r = y.at("giorni").at(0).at("catena");
+    EXPECT_EQ(r.at("ora_a"), "16:40");
+    EXPECT_EQ(r.at("schede_b").at(0).at("ora_trasbordo"), "16:40");
+    EXPECT_EQ(r.at("schede_b").at(0).at("ora_centro"), "16:15");
+    EXPECT_EQ(r.at("schede_b").at(0).at("attesa_minuti"), 0);
+    // La B con attesa 0 si conferma.
+    const auto ok = le::passo(m, "conferma-legami", le::par_legame("", "2026-09-14"),
+                              {"SP-000010: SCH-4000961-1 / PAP-352 / 1 -> L-TRASB-PONTE / 1 / giovedi / scheda b: SCH-4000973-1 / L-TRASB-PONTE / 1 -> "
+                               "L-CENTRO / 1",
+                               "SP-000011: SCH-4000967-1 / L-TRASB-PONTE / 1 -> PAP-352 / 1 / giovedi / scheda b: SCH-4000974-1 / L-CENTRO / 1 -> "
+                               "L-TRASB-PONTE / 1"});
+    const Package p = pacchetto(ok.m);
+    EXPECT_EQ(giorno(p, "SP-000010", "2026-09-17").wait, 0);
+    EXPECT_EQ(giorno(p, "SP-000011", "2026-09-17").wait, 0);
+}
+
+// La conferma rifiuta la riga con la scheda B che sale a un'altra volta del trasbordo: la 4000975 passa due volte dal Ponte (08:10 e 08:30);
+// candidata e' solo la 2a volta (la 1a e' prima della A, 08:21). La proposta la offre con la 2a volta; la riga con la 1a volta e' rifiutata
+// (K-ERR-074, niente cambia), quella con la 2a si conferma. Sabotaggio: la candidata riconosciuta dal solo luogo, senza la volta.
+TEST(Catena, ConfermaRifiutaLAltraVoltaDelTrasbordo) {
+    const PacchettoInMemoria m = con_le_a(base39());
+    const JsonDati x = proposta_di(m, "2026-09-14", "SP-000010");
+    ASSERT_FALSE(x.is_null());
+    int viste = 0;
+    for (const JsonDati& b : x.at("giorni").at(0).at("catena").at("schede_b"))
+        if (b.at("scheda") == "SCH-4000975-1") {
+            ++viste;
+            EXPECT_EQ(b.at("sale").at("volta"), 2);
+            EXPECT_EQ(b.at("ora_trasbordo"), "08:30");
+        }
+    EXPECT_EQ(viste, 1);
+    const std::string riga = "SP-000010: SCH-4000961-1 / PAP-352 / 1 -> L-TRASB-PONTE / 1 / giovedi / scheda b: SCH-4000975-1 / L-TRASB-PONTE / ";
+    const std::string e = le::errore(m, "conferma-legami", le::par_legame("", "2026-09-14"), {riga + "1 -> L-CENTRO / 1"});
+    EXPECT_TRUE(contiene(e, "K-ERR-074: ")) << e;
+    EXPECT_TRUE(contiene(e, "la scheda B SCH-4000975-1 L-TRASB-PONTE -> L-CENTRO non e' una candidata")) << e;
+    const auto ok = le::passo(m, "conferma-legami", le::par_legame("", "2026-09-14"), {riga + "2 -> L-CENTRO / 1"});
+    const Package p = pacchetto(ok.m);   // il pacchetto resta vivo finche' si usano i puntatori del giorno
+    const LinkDay ld = giorno(p, "SP-000010", "2026-09-17");
+    ASSERT_EQ(ld.chain, LinkChain::PartB);
+    ASSERT_TRUE(ld.rule && ld.rule->part_b);
+    EXPECT_EQ(ld.rule->part_b->board.occurrence, 2);
+    EXPECT_EQ(ld.wait, 9);
+}
+
+// K-CTR-244 con due catene sulla stessa scheda B che salgono a due volte diverse del trasbordo (la 4000975 al Ponte la 1a e la 2a volta): sono
+// legami diversi. Le stesse volte no. Due schede persona della stessa persona (PT-000007) per l'andata. Sabotaggio: la volta della parte B
+// non guardata nel confronto.
+TEST(Catena, DueCateneSullaStessaBADueVolte) {
+    PacchettoInMemoria m = le::scheda_nuova(base39(), "PT-000007", "", "andata", "casa", "L-CENTRO", "08:45");   // SP-000013
+    m = lega(m, "SP-000010", "2026-09-14", {ca::con_b(ca::kA, "", "SCH-4000975-1 / L-TRASB-PONTE / 2 -> L-CENTRO")});
+    const auto con = [&](const std::string& riga) { return problemi(lega(m, "SP-000013", "2026-09-14", {riga}), {Check::LinkTwoLinks}); };
+    EXPECT_EQ(con(ca::con_b(ca::kA, "", "SCH-4000975-1 / L-TRASB-PONTE / 2 -> L-CENTRO")).size(), 0u);
+    const std::vector<std::string> v = con(ca::con_b(ca::kA, "", "SCH-4000975-1 / L-TRASB-PONTE / 1 -> L-CENTRO"));
+    EXPECT_TRUE(uno_con(v, "K-CTR-244")) << tutti(v);
+    EXPECT_TRUE(uno_con(v, "schede persona SP-000010, SP-000013")) << tutti(v);
+}

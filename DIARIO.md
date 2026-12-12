@@ -1582,6 +1582,24 @@
   legame preso dentro un pacchetto temporaneo, gia' distrutto alla riga dopo (lettura di memoria liberata; il programma non c'entra).
   Corretto tenendo il pacchetto in una variabile; lo stesso in altre tre prove che oggi leggevano solo valori, perche' una modifica futura
   non inciampi nello stesso errore.
+- **2026-12-12 - K-039 - Finestre, ora diversa e visto sulla scheda B** (ramo claude/modest-fermat-ufxhl5, proposta "K-039: orari sulla
+  scheda B"). Prima del codice le domande e le proposte per l'arbitro (K-039-domande-per-l-arbitro.md: F1-F6, P1-P9, D1-D4, idee I1-I2).
+  **Punto 0** (prove mancanti del K-038, il programma non cambia): un pacchetto inventato in piu', tests/esempi/k039-orari-b (schede 4000972
+  ... 4000977, caricate da `ca::con_le_schede_k039` in tests/catena_prove.hpp: le prove del K-038 restano sui loro dati), e quattro prove nuove
+  in tests/test_catena.cpp: `Catena.LuogoPrivatoDoveSaleLaParteBLegato` (al ritorno la scheda B 4000976 SALE al luogo privato porta a porta
+  PAP-354, usato soltanto dalla parte B: con la catena e' legato e il suo indirizzo va nei legati della cassaforte; senza no; porta a porta
+  non sensibile e nessun luogo sensibile), `Catena.LaPropostaConAttesaZero` (la 4000973 al Ponte alle 08:21 come la A dell'andata, la 4000974
+  alle 16:40 come la A del ritorno: proposte per prime, con attesa 0, e confermate), `Catena.ConfermaRifiutaLAltraVoltaDelTrasbordo` (la
+  4000975 passa due volte dal Ponte, alle 08:10 e alle 08:30: la proposta offre solo la 2a volta; la riga con la 1a e' rifiutata con
+  K-ERR-074, quella con la 2a si conferma), `Catena.DueCateneSullaStessaBADueVolte` (K-CTR-244 con due catene sulla 4000975 che salgono alla
+  1a e alla 2a volta del Ponte; con la stessa volta nessun avviso). **Sabotaggi** (ognuno ricompilato e provato da solo, poi il file rimesso
+  com'era; tutti presi, ognuno solo dalla sua prova nuova, le prove del K-038 restano verdi): della parte B legato solo il luogo dove scende ->
+  LuogoPrivatoDoveSaleLaParteBLegato (CentroPrivatoDellaParteBLegato verde: e' la lacuna che il mandato indicava); la B alla stessa ora della
+  A scartata all'andata (confronto stretto) -> LaPropostaConAttesaZero; lo stesso al ritorno -> LaPropostaConAttesaZero; la candidata della
+  conferma riconosciuta dal solo luogo, senza la volta -> ConfermaRifiutaLAltraVoltaDelTrasbordo; la volta della parte B non guardata nella
+  chiave di K-CTR-244 -> DueCateneSullaStessaBADueVolte (DueCateneDiverse verde). Un mio errore preso dalla prova stessa, prima del
+  sanitizer: il giorno del legame letto da un pacchetto temporaneo (lo stesso errore del K-038); corretto tenendo il pacchetto in una
+  variabile. Prove da 1838 a 1842.
 
 ## Bug e limiti noti
 - (K-038) La catena A -> B c'e', ma sulla scheda B le finestre del centro, l'ora diversa e i limiti dell'attesa (minimo e massimo) non si

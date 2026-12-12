@@ -54,6 +54,22 @@ inline PacchettoInMemoria base() {
     return le::casa(m, "PT-000008", "PAP-353");
 }
 
+// Le schede del K-039 (tests/esempi/k039-orari-b; contratto CT-SCU, presa in carico 2026-09-10, dal 14/09/2026, calendario SCOLASTICO, da
+// lunedi' a venerdi'):
+// - 4000972/1: L-TRASB-PONTE 08:25 -> L-CENTRO 08:50 (le ore della 4000962, un'altra scheda);
+// - 4000973/1: L-TRASB-PONTE 08:21 -> L-CENTRO 08:48 (al trasbordo alla stessa ora della A 4000961: attesa 0);
+// - 4000974/1: L-CENTRO 16:15 -> L-TRASB-PONTE 16:40 (al trasbordo alla stessa ora della A del ritorno 4000967: attesa 0);
+// - 4000975/1: L-TRASB-PONTE 08:10 -> L-TRASB-CROCE 08:15 -> L-TRASB-PONTE 08:30 -> L-CENTRO 08:55 (passa due volte dal Ponte: la 1a prima
+//   della A, la 2a dopo);
+// - 4000976/1 ritorno: L-CENTRO 15:50 -> il luogo privato porta a porta PAP-354 16:00 -> L-TRASB-CROCE 16:10;
+// - 4000977/1 ritorno: L-TRASB-CROCE 16:15 -> casa PAP-353 16:30.
+inline const std::string kCartella39 = KZERO_CARTELLA_PROVE "/esempi/k039-orari-b";
+
+inline PacchettoInMemoria con_le_schede_k039(const PacchettoInMemoria& m) {
+    const auto righe = [](const std::string& file) { return schede::righe_tsv(elenco_a_mano::leggi_testo(kCartella39 + "/" + file)); };
+    return posti::con_tutte_le_schede(m, {righe("schede.tsv"), righe("fermate.tsv"), righe("date.tsv"), {}}, "2026-09-10");
+}
+
 // Una versione nuova della 4000962 (due alunni salgono al Ponte), letta il "presa" e scelta dal "dal" (K-029: per kzero quale-vale).
 inline PacchettoInMemoria con_la_versione_nuova_962(const PacchettoInMemoria& m, const char* presa, const char* dal) {
     schede::Fogli f = fogli_k038("");
