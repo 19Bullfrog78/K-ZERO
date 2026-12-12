@@ -1050,3 +1050,39 @@ Formato: data - decisione - perche'.
 - 2026-12-11 - K-038 - **La coda delle righe** (P2 dell'arbitro): nelle righe di `kzero lega-persona` e `kzero conferma-legami` il
   completamento e' una coda dopo i giorni che comincia con "/" e una parola chiave ("scheda b:" o "altra ditta"), non con ";", perche' il ";"
   puo' stare nell'ID di una scheda del committente.
+- 2026-12-12 - K-039 - **Finestre e ora sulla scheda B** (mandato, punto 1): con la catena sulla scheda B che vale quel giorno (la persona con
+  la nostra ditta o da decidere) le finestre del centro (K-035), l'ora diversa e il visto sull'ora (K-037) guardano la riga della scheda B nel
+  luogo che conta: all'andata dove la persona scende dalla B, al ritorno dove sale sulla B; mai la riga della B al trasbordo, mai l'ora della
+  A. La scheda e il passaggio dell'ora vengono da una sola strada (`link_time_card` nel nucleo, P1 dell'arbitro: ha preso il posto di tutti
+  gli usi di `link_time_passage`), usata dalle finestre, dall'ora diversa, dal visto, da `kzero orario-visto` e da `kzero legami-persona`.
+  Regole e ordine degli esiti sono quelli della A, anche "luogo diverso" se la riga della B non e' nel luogo che conta (P2). Restano "non
+  controllabile" l'altra ditta (l'ora al centro non e' sulle nostre schede) e i giorni in cui la parte B non vale. Perche': l'ora che conta per
+  il centro e' quella del mezzo che ci arriva (o che ne parte); due strade per A e B potrebbero dividersi e dare a un controllo una scheda e a
+  un altro un'altra.
+- 2026-12-12 - K-039 - **Varianti nuove per la scheda B** (D1 = A): K-CTR-219 variante 3 (comune), K-CTR-220 varianti 4 e 5 (particolari),
+  K-CTR-245 varianti 2 e 3, con la scheda B nei parametri (`scheda_b`) e nel messaggio; gli avvisi senza catena non cambiano. I messaggi dicono
+  "l'ora della scheda B ... della catena con la scheda A ...", non "dopo la scheda A" (la proposta P4 del piano): al ritorno la persona sale
+  prima sulla B e poi sulla A, e "dopo" sarebbe falso. Perche': chi legge l'avviso deve sapere su quale scheda cambiare l'ora, e chi ha gia'
+  regole o filtri sulle varianti di prima non le vede cambiare di significato.
+- 2026-12-12 - K-039 - **Un avviso per scheda A e scheda B** (mandato): K-CTR-219, 220 e 245 con la catena sono uno per scheda persona, scheda A
+  e scheda B (come K-CTR-246); la stessa A con due B in giorni diversi da' due avvisi, anche con le stesse ore. Perche': sono due schede da
+  correggere, forse con due committenti da sentire; contarle insieme nasconderebbe quale.
+- 2026-12-12 - K-039 - **Il visto sulla scheda B** (mandato): con la catena sulla B che vale, `kzero orario-visto` scrive la scheda B, il suo
+  passaggio al centro e le ore della B (la stessa strada dell'avviso) e rifiuta (K-ERR-075) l'altra ditta e la parte B che non vale. Il visto
+  e' agganciato a quello che scrive: finisce se cambia la scheda B, la volta o il luogo, anche con le stesse ore; un visto scritto con le ore
+  della A non vale per la B. Un visto scritto prima del K-039 che arriva a un giorno con la catena finiva li' come "non controllabile";
+  ora finisce lo stesso giorno, ma con il motivo del cambio sulla B (altri valori, o le ore uguali), salvo il caso del limite qui sotto
+  (DIARIO.md). Perche': il visto dice che una persona ha guardato quell'ora su quella scheda; su un'altra scheda non l'ha
+  guardata.
+- 2026-12-12 - K-039 - **Il giorno della parte B che non vale si salta** (D2 = A): un giorno in cui la parte B non vale non chiude il visto e
+  non e' coperto, come un giorno in cui il legame non vale; "altra ditta" resta un cambio che lo chiude. Perche': la parte B che non vale e'
+  un buco di un giorno (un'interruzione, una versione che manca) che ha gia' il suo avviso; l'altra ditta e' un viaggio diverso, e un visto
+  che sopravvive a un viaggio diverso direbbe una cosa non vista.
+- 2026-12-12 - K-039 - **Il limite del visto** (D4 = A, accettato): il visto parla dell'ora al centro sulla scheda di quell'ora. Un cambio
+  della sola scheda A (con la B uguale) non lo chiude, e la stessa scheda allo stesso passaggio con le stesse ore e' lo stesso visto, che sia
+  A o B (es. una persona prima legata direttamente a una scheda e poi in catena con la stessa scheda come B). Il rischio accettato: chi ha dato
+  il visto non ha guardato la nuova A; ma l'ora che il visto copre e' la stessa, e la A ha i suoi controlli (K-CTR-246 e 247).
+- 2026-12-12 - K-039 - **Le uscite** (D3 = A): `kzero legami-persona` passa alla versione 5 di legami_persona e i comandi che scrivono alla
+  versione 7 di scheda_persona, con `sulla_scheda_b` nell'esito e nel visto; il perche' `catena` non c'e' piu'. Le versioni 4 e 6 tra quelle
+  non piu' prodotte, con `catena` ancora ammesso. Posti e confronto con la persona sulla B restano per il K-042 (prima detto K-040), i luoghi
+  delle schede utente nella cassaforte per il K-040, l'attesa massima al trasbordo per il K-041 (prima detto K-039).

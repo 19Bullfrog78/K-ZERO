@@ -1661,13 +1661,27 @@
   CasaPunto.E1_luogo_tolto_quando_nessuno_lo_usa (tests/test_casa_punto.cpp) aspettava ancora scheda_persona versione 6, fuori dall'area che
   avevo fatto girare in locale; corretta (versione 7), e da li' in poi, prima di ogni invio che tocca il programma, tutte le prove in locale.
   Prove da 1842 a 1870.
+  **Punto 2** (documenti): docs/formato-dati.md (gli esiti della finestra e dell'ora con la catena, il paragrafo "Sulla scheda B della
+  catena", il visto con D2 e D4, la catena, le uscite legami_persona versione 5 e scheda_persona versione 7, K-042 per posti e confronto),
+  docs/controlli.md (K-CTR-219 variante 3, K-CTR-220 varianti 4 e 5, K-CTR-245 varianti 2 e 3, il paragrafo "Sulla scheda B della catena",
+  l'elenco completo), docs/errori.md (K-ERR-075 con la catena), docs/comandi.md ("Orari sulla scheda B"), DECISIONI.md (sette voci K-039),
+  docs/sicurezza.md (le uscite con le deroghe ci sono ora anche con la catena: la prova per differenza `programma.orari_b_differenza`, nessun
+  rischio nuovo) e i limiti qui sotto (chiuso: finestre e ora sulla B; restano K-040, K-041, K-042, la durata a bordo, K-CTR-214 con la B
+  uguale alla A, il limite D4 del visto). I mandati dopo: i luoghi delle schede utente nella cassaforte K-040, l'attesa massima al trasbordo
+  K-041 (prima detta K-039), posti e confronto con la persona sulla B K-042 (prima detto K-040).
 
 ## Bug e limiti noti
-- (K-038) La catena A -> B c'e', ma sulla scheda B le finestre del centro, l'ora diversa e i limiti dell'attesa (minimo e massimo) non si
-  controllano ancora: con la catena sono "non controllabile" (K-039). L'attesa si mostra (`kzero legami-persona`) senza nessun limite.
+- (K-039) Chiuso: con la catena sulla scheda B che vale, le finestre del centro, l'ora diversa e il visto sull'ora si controllano sulla
+  scheda B. Restano "non controllabile" l'altra ditta e i giorni in cui la parte B non vale.
+- (K-038, resta) I limiti dell'attesa al trasbordo (minimo e massimo) non si controllano (K-041): l'attesa si mostra (`kzero legami-persona`)
+  senza nessun limite.
+- (K-039) Luoghi delle schede utente nella cassaforte: K-040.
+- (K-039) K-CTR-214 non vede una catena scritta a mano nel file con la scheda B uguale alla A (i comandi la rifiutano: K-ERR della riga).
+- (K-039, D4 dell'arbitro, accettato) Il visto sull'ora parla dell'ora al centro sulla scheda di quell'ora: un cambio della sola scheda A (con
+  la B uguale) non lo chiude, e la stessa scheda allo stesso passaggio con le stesse ore e' lo stesso visto, che sia A o B.
 - (K-038) Rischio accettato (D1 dell'arbitro): nessun margine al trasbordo. A che arriva alle 08:21 e B che parte alle 08:21 non danno
   nessun avviso (una riga della scheda ha un'ora sola, non e' il tempo vero a terra); `kzero legami-persona` mostra "attesa 0 minuti".
-- (K-038) Posti e confronto non cambiano (K-040): la persona della catena e' contata sulla scheda A fino al (o dal) trasbordo, non sulla
+- (K-038) Posti e confronto non cambiano (K-042, prima detto K-040): la persona della catena e' contata sulla scheda A fino al (o dal) trasbordo, non sulla
   scheda B; sulla B l'avviso K-CTR-182 resta al punto di trasbordo. K-CTR-176 (coincidenza a voce delle schede) e K-CTR-200 (coincidenza
   nei posti) guardano ancora gli utenti dell'elenco e i numeri delle schede, non le persone legate con la catena (idea I4).
 - (K-038) La durata a bordo di tutta la catena (A, attesa, B) non si controlla: nessun dato dice un massimo (un mandato dopo).
@@ -1691,7 +1705,7 @@
   controllata, come nel K-032.
 - (K-035) Coincidenze: un legame che finisce (andata) o comincia (ritorno) a un punto di trasbordo e' "da completare" e la sua finestra "non
   controllabile": l'ora al centro e' sulla scheda B, che si potra' controllare solo con il legame A -> B (un mandato dopo). Dal K-038 il legame
-  A -> B c'e'; la finestra sulla B resta "non controllabile" fino al K-039.
+  A -> B c'e'; dal K-039 la finestra sulla B si controlla (chiuso).
 - (K-035) L'ora mancante (D1 dell'arbitro): oggi ogni riga di una scheda servizio ha la sua ora (la lettura la vuole), quindi il caso non
   esiste e non ha una prova. Se un mandato rendera' facoltativa l'ora della riga, il controllo dira' "non controllabile: ora mancante", mai
   "dentro" e mai un avviso.

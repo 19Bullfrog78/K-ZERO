@@ -598,6 +598,15 @@ non ha una password; non protegge da tutto. Detto onestamente:
   la persona di una scheda persona viaggia anche sulla scheda B, quindi intuisce che anche quella scheda porta una persona con bisogni
   speciali; non e' certo ed e' la stessa intuizione gia' accettata per la scheda A. Il nome dell'altra ditta non c'e': solo il codice
   dell'azienda, e soltanto se scritto.
+- **Gli orari sulla scheda B** (K-039). Con la catena sulla scheda B che vale, le finestre del centro, l'ora diversa e il visto sull'ora
+  guardano la riga della scheda B al centro: **le uscite con le deroghe ora ci sono anche con la catena** (prima erano "non controllabile"),
+  con le stesse regole del K-035 e del K-037, nello stesso codice delle uscite dei legami. "Fuori dalla regola", "fuori
+  dall'orario del centro" (K-CTR-219 variante 3) e l'ora diversa (K-CTR-245 varianti 2 e 3) sono comuni; la deroga, le sue date e K-CTR-220
+  varianti 4 e 5 sono particolari e senza i dati particolari si contano soltanto; la deroga e' "riservata" sempre nella stessa forma e i
+  periodi non si spezzano mai alla deroga. Una **prova per differenza sul programma** (`programma.orari_b_differenza`, lo stesso
+  tests/programma/differenza_k035.cmake, obbligatoria) legge due pacchetti chiusi uguali tranne una deroga sulle ore della scheda B, con
+  ogni utente della cassaforte. **Rischi che restano**: quelli del K-035 (la scelta del calcolo e, per chi ha il permesso ma non il
+  parametro, il conto dei problemi riservati), nessuno nuovo; la scheda B nei messaggi e' un codice comune, come la A.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

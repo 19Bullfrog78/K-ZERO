@@ -2335,21 +2335,35 @@ orari autorizzati, le deroghe, il calendario), con queste differenze:
   (DECISIONI.md).
 
 L'**esito**, per giorno, e' il primo che vale in quest'ordine (D4 dell'arbitro):
-1. **da completare**: il legame finisce (andata) o comincia (ritorno) a un punto di trasbordo; l'ora al centro non e' sulla scheda;
+1. **da completare**: il legame finisce (andata) o comincia (ritorno) a un punto di trasbordo e l'ora al centro non e' su una nostra scheda:
+   nessun completamento, un'altra ditta o la parte B della catena che non vale quel giorno (con la scheda B che vale l'ora e' sulla B: sotto,
+   "Sulla scheda B della catena");
 2. **luogo diverso**: la riga del legame non e' nel luogo che conta della scheda persona;
 3. **uguale** all'orario della persona;
 4. **ritorno con l'orario fisso** (es. le terapie): l'ora della riga e' quando arriva il mezzo, non quando la persona esce (la regola "il
    mezzo sul posto non dopo la fine della seduta" non si controlla ancora);
 5. **finestra non controllabile**: i casi di K-CTR-225 (luogo non riconosciuto, piu' scuole o centri, piu' orari, nessun orario), con l'avviso
    che c'e' gia';
-6. **fuori dal bordo duro**: avviso K-CTR-219 variante 2, comune; nessuna deroga lo ammette;
+6. **fuori dal bordo duro**: avviso K-CTR-219 variante 2 (3 sulla scheda B della catena), comune; nessuna deroga lo ammette;
 7. **dentro la regola**;
 8. **coperto da una deroga** valida quel giorno;
-9. **fuori dalla regola**: senza deroga (K-CTR-220 variante 2) o dopo la fine della deroga che lo copriva (variante 3, con la data della
-   fine).
+9. **fuori dalla regola**: senza deroga (K-CTR-220 variante 2; 4 sulla scheda B) o dopo la fine della deroga che lo copriva (variante 3; 5
+   sulla scheda B; con la data della fine).
 
 I casi 1, 2, 4 e 5 sono "**non controllabile**" con il perche': mai "dentro", mai un avviso falso. Gli avvisi sono uno per scheda persona e
-scheda servizio, con il numero dei viaggi, il primo e i giorni della settimana; il posto e' la regola del legame.
+scheda servizio (con la catena: scheda A e scheda B), con il numero dei viaggi, il primo e i giorni della settimana; il posto e' la regola del
+legame.
+
+**Sulla scheda B della catena (K-039).** Nei giorni con la catena sulla scheda B che vale (la persona con la nostra ditta o "da decidere")
+l'ora al centro e' quella della **riga della scheda B nel luogo che conta**: all'andata dove la persona **scende dalla B**, al ritorno dove
+**sale sulla B** (mai la riga della B al trasbordo, mai l'ora della A). Le regole e l'ordine degli esiti sono gli stessi (bordo duro, regola,
+deroghe, ritorno con l'orario fisso; "luogo diverso" se la riga della B non e' nel luogo che conta, come per la A), con una sola strada per la scheda e il passaggio dell'ora
+(`link_time_card` nel nucleo: la usano le finestre, l'ora diversa, il visto, `kzero orario-visto` e `kzero legami-persona`). Gli avvisi hanno
+varianti loro, con la scheda B nei parametri e nel messaggio: K-CTR-219 variante 3, K-CTR-220 varianti 4 e 5, K-CTR-245 varianti 2 e 3; senza
+catena non cambiano. Sono uno per **scheda A e scheda B** (come K-CTR-246): la stessa A con due B in giorni diversi da' due avvisi, anche con
+le stesse ore. Restano "non controllabile" l'**altra ditta** (l'ora al centro non e' sulle nostre schede) e la **parte B che non vale** quel
+giorno. K-CTR-225, 246 e 247 non cambiano; nei giorni con K-CTR-246 (la B passa dal trasbordo prima della A) le finestre sulla B si
+controllano lo stesso.
 
 **L'ora mancante** (D1 dell'arbitro): oggi ogni riga di una scheda servizio ha la sua ora (la lettura la vuole), quindi il caso non esiste. Se
 un mandato rendera' facoltativa l'ora della riga, il controllo dira' "non controllabile: ora mancante", mai "dentro" e mai un avviso.
@@ -2363,26 +2377,30 @@ deroga e K-CTR-220 varianti 2 e 3 si contano soltanto. Una prova per differenza 
 sua ora) l'ora della scheda servizio (la stessa di sopra) si confronta con l'**orario della ditta** sulla scheda persona, cioe' l'orario
 confermato o cambiato dalla ditta quel giorno. **Nessuna tolleranza**: un minuto e' diverso. L'esito "ora", per giorno, e' il primo che vale in
 quest'ordine (D3 dell'arbitro, DECISIONI.md):
-1. **da completare** (non controllabile): il legame finisce o comincia a un punto di trasbordo;
+1. **da completare** (non controllabile): il legame finisce o comincia a un punto di trasbordo e l'ora al centro non e' su una nostra scheda
+   (nessun completamento, un'altra ditta, la parte B che non vale quel giorno; con la scheda B che vale l'ora e' quella della B, K-039);
 2. **luogo diverso** (non controllabile): la riga non e' nel luogo che conta, o quel luogo non e' riconosciuto;
 3. **orario provvisorio**: quel giorno l'orario della persona e' quello provvisorio del committente; nessun confronto, anche con le ore uguali;
 4. **uguale**: l'ora della scheda e' l'orario della ditta;
 5. **ritorno con l'orario fisso** (non controllabile): l'ora della riga e' quando arriva il mezzo, non quando la persona esce;
-6. **diversa**: avviso K-CTR-245 (comune; variante 0 all'andata, 1 al ritorno).
+6. **diversa**: avviso K-CTR-245 (comune; variante 0 all'andata, 1 al ritorno; 2 e 3 sulla scheda B della catena).
 
-L'esito viene **soltanto dalle due ore** e dai casi non controllabili qui sopra: mai dalle deroghe, dal bordo duro o dalla regola. Nei casi di
-K-CTR-225 (la finestra non si controlla) le due ore si confrontano lo stesso; un'ora prima dell'apertura da' K-CTR-245 e K-CTR-219 variante 2
-insieme. K-CTR-245 e' uno per scheda persona, scheda servizio, passaggio (luogo e volta) e coppia di ore, con i viaggi contati, il primo
-giorno e i giorni della settimana; il posto e' la regola del legame. Solo in `kzero controlla`. Il visto sull'ora (sotto) la spegne.
+L'esito viene **soltanto dalle due ore** e dai casi non controllabili qui sopra: mai dalle deroghe, dal bordo duro o dalla regola. Nei casi
+di K-CTR-225 (la finestra non si controlla) le due ore si confrontano lo stesso; un'ora prima dell'apertura da' K-CTR-245 e K-CTR-219
+variante 2 insieme. K-CTR-245 e' uno per scheda persona, scheda servizio (con la catena: scheda A e scheda B), passaggio (luogo e volta: con
+la catena quello della B al centro) e coppia di ore, con i viaggi contati, il primo giorno e i giorni della settimana; il posto e' la regola
+del legame. Solo in `kzero controlla`. Il visto sull'ora (sotto) la spegne.
 
 **Il visto sull'ora (K-037).** Una persona ha guardato la differenza e va bene cosi': `kzero orario-visto <cartella> --scheda SP --giorno
-lunedi --dal AAAA-MM-GG --riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <cartella>]`, con il **motivo** dall'ingresso standard
-("motivo: ...", obbligatorio). Il visto e' per **un giorno della settimana**, da `dal`, e scrive quello che la persona ha visto: la scheda
-servizio del legame (l'ID, mai la versione), il passaggio (luogo e volta), l'ora della scheda e l'orario della ditta, presi dal **primo giorno
-valido** da `--dal` (di quel giorno della settimana, in cui il legame vale: nostra ditta o da decidere). Il comando rifiuta (K-ERR-075): nessun
-giorno valido; il primo giorno valido senza l'ora diversa (il messaggio dice il primo giorno che ce l'ha, se c'e'); il motivo vuoto; un altro
-visto con lo stesso giorno e lo stesso `dal`. Un'ora fuori dal bordo duro non si rifiuta: il messaggio dice che K-CTR-219 resta. Le regole
-(una sola, `time_seen_states` nel nucleo):
+lunedi --dal AAAA-MM-GG --riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <cartella>]`, con il **motivo** dall'ingresso
+standard ("motivo: ...", obbligatorio). Il visto e' per **un giorno della settimana**, da `dal`, e scrive quello che la persona ha visto: la
+scheda servizio del legame (l'ID, mai la versione), il passaggio (luogo e volta), l'ora della scheda e l'orario della ditta, presi dal
+**primo giorno valido** da `--dal` (di quel giorno della settimana, in cui il legame vale: nostra ditta o da decidere). Con la catena sulla
+scheda B che vale (K-039) scrive la **scheda B** e il suo passaggio al centro, con le ore della B: la stessa strada dell'avviso. Il comando
+rifiuta (K-ERR-075): nessun giorno valido; il primo giorno valido senza l'ora diversa (il messaggio dice il primo giorno che ce l'ha, se
+c'e'; con la catena anche l'altra ditta e la parte B che non vale quel giorno); il motivo vuoto; un altro visto con lo stesso giorno e lo
+stesso `dal`. Un'ora fuori dal bordo duro non si rifiuta: il messaggio dice che K-CTR-219 resta. Le regole (una sola, `time_seen_states` nel
+nucleo):
 - **spegne soltanto K-CTR-245**, nei giorni in cui vale e solo per gli stessi valori (scheda servizio, passaggio, le due ore); K-CTR-219,
   K-CTR-220 e gli altri controlli restano;
 - vale **fino al primo cambio**: il primo giorno valido di quel giorno della settimana, da `dal` in poi, con un esito diverso da "diversa" con
@@ -2390,7 +2408,12 @@ visto con lo stesso giorno e lo stesso `dal`. Un'ora fuori dal bordo duro non si
   provvisorio, uguale, non controllabile) lo **finisce**. Il primo cambio si cerca **anche prima del periodo del pacchetto**. Un visto finito
   **non rivive**, anche se i valori tornano: serve un visto nuovo;
 - i **giorni senza legame valido si saltano** (P5 dell'arbitro): un giorno fatto da un'altra ditta, sospeso o in cui la scheda servizio non
-  gira non chiude il visto e non e' coperto;
+  gira non chiude il visto e non e' coperto. Dal K-039 (D2 dell'arbitro) si salta anche un giorno in cui la **parte B** della catena non vale
+  (non chiude e non copre); la catena con un'**altra ditta** al trasbordo invece e' un cambio che lo finisce;
+- con la catena il visto e' **agganciato alla scheda B** e al suo passaggio al centro (K-039): finisce se cambia la scheda B, la volta o il
+  luogo, anche con le stesse ore; un visto con le ore della scheda A non vale per la B (finisce il primo giorno della catena). Il limite
+  accettato (D4 dell'arbitro, DECISIONI.md): il visto parla dell'ora al centro sulla scheda di quell'ora; un cambio della sola scheda A non
+  lo chiude, e la stessa scheda allo stesso passaggio con le stesse ore e' lo stesso visto, che sia A o B;
 - un visto con un `dal` piu' recente dello stesso giorno della settimana **chiude** quello di prima dal suo `dal`; tolto con `--togli`, quello
   di prima torna, se non era gia' finito;
 - se la scheda servizio non e' piu' nel registro (il pacchetto intero), il visto e' **finito, senza data** ("la scheda servizio non e' piu'
@@ -2461,7 +2484,7 @@ punto, cercando il suo codice in **tutti** i file del pacchetto (ogni valore ugu
 punti, consegne, sospensioni, punti degli utenti, passeggeri e fermate dei servizi, schede, codici esterni, legami):
 - **nessuno lo usa piu'**: il luogo se ne va con il punto, da `luoghi.json` e con il suo indirizzo dalla cassaforte; l'uscita lo dice
   (`luogo.tolto`, dal K-034 nella [scheda_persona versione 4](schema/scheda_persona.v4.schema.json), oggi nella
-  [versione 6](schema/scheda_persona.v6.schema.json));
+  [versione 7](schema/scheda_persona.v7.schema.json));
 - **qualcuno lo usa** e il luogo resta legato grazie a un altro dato (la casa o il punto di un'altra persona, o il porta a porta sensibile):
   il luogo resta;
 - **qualcuno lo usa** e il luogo resterebbe senza legame (es. una consegna o la riga di un servizio): il comando rifiuta (K-ERR-073) e dice
@@ -2581,8 +2604,9 @@ l'altra ditta uguale alla nostra azienda o che non c'e', un completamento su una
 Nei giorni in cui il legame vale e la persona viaggia con la nostra ditta (o da decidere) la parte B si controlla giorno per giorno: se non
 vale (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5, con la scheda B nel messaggio) la persona resta contata sulla A fino al (o dal)
 trasbordo. Una B che passa dal trasbordo prima della A: K-CTR-246. Una catena su un trasbordo autorizzato solo a voce: K-CTR-247 (K-CTR-241
-solo senza il completamento). Le finestre (K-035) e l'ora diversa (K-037) con la catena sono "non controllabile" (perche': `catena`,
-`altra_ditta`, `parte_b_non_vale`) e `kzero orario-visto` rifiuta (K-ERR-075). **Posti e confronto non cambiano** (K-040): la persona e'
+solo senza il completamento). Dal K-039, con la scheda B che vale, le finestre (K-035), l'ora diversa e il visto sull'ora (K-037) sono **sulla
+scheda B** (sopra, "Sulla scheda B della catena"); con l'altra ditta o la parte B che non vale restano "non controllabile" (perche':
+`altra_ditta`, `parte_b_non_vale`) e `kzero orario-visto` rifiuta (K-ERR-075). **Posti e confronto non cambiano** (K-042): la persona e'
 contata sulla A fino al (o dal) trasbordo, non sulla B. I **luoghi privati della parte B** (in tutta la storia) sono legati come quelli della
 A. `kzero legami-persona` mostra la catena per giorno e periodo: la A con la sua ora al trasbordo; la B con le ore al trasbordo e al centro e
 l'**attesa** in minuti (andata: la B meno la A; ritorno: la A meno la B; nessun limite, negativa quando la B passa prima della A), oppure
@@ -2591,14 +2615,15 @@ l'**attesa** in minuti (andata: la B meno la A; ritorno: la A meno la B; nessun 
 
 **Un limite noto** (DIARIO.md): un alunno dell'elenco che e' anche una persona legata si conta due volte, finche' un mandato non dira' come
 riconoscere la stessa persona tra l'elenco e le schede persona; sulla scheda B di una coincidenza l'avviso K-CTR-182 resta al punto di
-trasbordo e la persona della catena non e' contata sulla B (K-040).
+trasbordo e la persona della catena non e' contata sulla B (K-042).
 
 Uscite: [proposte_legami versione 2](schema/proposte_legami.v2.schema.json) (`kzero proponi-legami`; dal K-038 le schede B dei legami da
-completare; la versione 1 tra quelle non piu' prodotte), [legami_persona versione 4](schema/legami_persona.v4.schema.json) (`kzero
-legami-persona`; dal K-038 la catena; dal K-037 l'esito "ora" e i visti sull'ora; le versioni 3, 2 e 1 tra quelle non piu' prodotte),
-[scheda_persona versione 6](schema/scheda_persona.v6.schema.json) (i comandi che scrivono, anche `kzero conferma-legami`, `kzero lega-persona`
-con la catena e, dal K-037, `kzero orario-visto` con il visto scritto o tolto e il suo stato; le versioni 5 e 4 tra quelle non piu'
-prodotte); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
+completare; la versione 1 tra quelle non piu' prodotte), [legami_persona versione 5](schema/legami_persona.v5.schema.json) (`kzero
+legami-persona`; dal K-039 la finestra e l'ora sulla scheda B, con `sulla_scheda_b`, e il perche' `catena` non c'e' piu'; dal K-038 la catena;
+dal K-037 l'esito "ora" e i visti sull'ora; le versioni 4, 3, 2 e 1 tra quelle non piu' prodotte, con `catena` ancora ammesso nella 4),
+[scheda_persona versione 7](schema/scheda_persona.v7.schema.json) (i comandi che scrivono, anche `kzero conferma-legami`, `kzero lega-persona`
+con la catena e, dal K-037, `kzero orario-visto` con il visto scritto o tolto e il suo stato; dal K-039 `sulla_scheda_b` nel visto; le versioni
+6, 5 e 4 tra quelle non piu' prodotte, con `catena` ancora ammesso nella 6); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
 [confronto_schede versione 3](schema/confronto_schede.v3.schema.json) (le persone legate; le versioni 2 tra quelle non piu' prodotte).
 
 ## Ricerca dei luoghi per nome o codice esterno
