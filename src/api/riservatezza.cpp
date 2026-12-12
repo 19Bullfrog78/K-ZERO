@@ -164,9 +164,7 @@ LegameSensibile::LegameSensibile(const kzero::Index* indice) {
     // K-034 (cambio 10 dell'arbitro): un luogo privato porta a porta usato da un legame (tutta la storia: le voci sostituite e tolte comprese,
     // che non spariscono mai) e' legato come le case e i punti delle persone, per sempre. Cosi' il punto di una persona usato da un legame si
     // puo' togliere (punto-persona --togli) e il suo luogo resta legato. Solo i luoghi privati: una fermata pubblica resta comune.
-    std::set<kzero::Code> porta_a_porta_privati;
-    for (const kzero::Place& l : p.places)
-        if (l.is_private && l.type == kzero::PlaceType::DoorToDoor) porta_a_porta_privati.insert(l.code);
+    const std::set<kzero::Code> porta_a_porta_privati = kzero::private_door_to_door(p);
     // K-038: anche i luoghi della parte B della catena (scheda_b: sale e scende), allo stesso modo.
     for (const kzero::PersonLinks& l : p.person_links)
         for (const kzero::PersonLinkEntry& e : l.history)
@@ -177,6 +175,14 @@ LegameSensibile::LegameSensibile(const kzero::Index* indice) {
                     for (const kzero::Code& c : {r.part_b->board.place, r.part_b->alight.place})
                         if (porta_a_porta_privati.count(c)) case_.insert(c);
             }
+    // K-040: un luogo privato porta a porta che e' la partenza o l'arrivo (di tipo luogo) di una versione presente di una scheda utente
+    // (ogni versione di ogni scheda, non solo l'ultima) e' legato come le case e i punti delle persone: con il nome della persona direbbe dove
+    // va una persona disabile. Prima dell'uscita qui sotto e con il giro finale, come le case del K-033. Solo i luoghi privati porta a porta:
+    // un luogo pubblico e un ricovero restano come sono.
+    for (const kzero::PersonCard& sc : p.person_cards)
+        for (const kzero::PersonCardVersion& v : sc.versions)
+            for (const kzero::PersonSide* lato : {&v.content.departure, &v.content.arrival})
+                if (lato->kind == kzero::PersonSideKind::Place && porta_a_porta_privati.count(lato->place)) case_.insert(lato->place);
 
     if (sensibili.empty() && !(tutto_il_porta_a_porta && !porta_a_porta.empty()) && case_.empty()) return;
     const auto sensibile = [&](const kzero::Code& c) { return sensibili.count(c) > 0; };

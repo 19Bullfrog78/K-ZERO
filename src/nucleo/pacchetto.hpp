@@ -3,6 +3,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -150,5 +151,9 @@ struct OnBoardAfter {
     std::map<Code, int> by_group;      // in ordine di codice
 };
 std::vector<OnBoardAfter> on_board(const Trip& t, const Index& index);
+
+// K-040: i codici dei luoghi privati porta a porta del pacchetto (luoghi_privati di tipo porta_a_porta). Mai un luogo pubblico, mai un
+// ricovero. E' la sola definizione di "luogo privato porta a porta" che la riservatezza usa per i luoghi delle schede utente e dei legami.
+std::set<Code> private_door_to_door(const Package& p);
 
 }  // namespace kzero
