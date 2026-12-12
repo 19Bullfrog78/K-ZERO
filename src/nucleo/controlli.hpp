@@ -163,6 +163,9 @@ enum class Check {
     LinkMaybeSameHome,         // forse la stessa casa con due codici (K-CTR-243)
     LinkTwoLinks,              // due legami validi diversi della stessa persona nello stesso giorno e verso: da decidere (K-CTR-244)
     LinkTimeDifferent,         // l'ora della scheda servizio del legame diversa dall'orario della ditta (K-CTR-245, K-037)
+    // La catena A -> B dei legami (K-038).
+    LinkChainBBeforeA,         // la scheda B passa dal trasbordo prima della scheda A (K-CTR-246)
+    LinkChainVerbal,           // catena scritta su un trasbordo autorizzato solo a voce: manca il documento (K-CTR-247)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

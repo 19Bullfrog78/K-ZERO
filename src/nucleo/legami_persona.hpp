@@ -88,6 +88,27 @@ Check link_fault_check(LinkFault f);
 int link_fault_variant(LinkFault f);
 // Le varianti "di giorno" (238: 0, 1, 3, 4, 5, 6): tacciono nei giorni in cui chi fa il viaggio e' da decidere.
 bool link_fault_of_day(LinkFault f);
+// K-038: le varianti della parte B della catena (stesso controllo di link_fault_check): 238 8 non gira, 9 nessuna versione, 10 non nel
+// registro, 11 sostituita, 12 non passa dal luogo della scheda persona o dal trasbordo di A, 13 scheda della ditta fuori dai conti, 14 altro
+// committente o azienda; 239 3 volte diverse, 4 versione confermata sparita, 5 salita non prima della discesa. Le varianti di giorno sono le
+// stesse di link_fault_of_day (8, 9, 11, 12, 13).
+int link_fault_b_variant(LinkFault f);
+
+// La scheda di una parte del legame in un giorno (A o B): la stessa regola per tutte e due, nello stesso ordine (registro, committente e
+// azienda, versione, gira, sostituita o fuori dai conti, versione confermata, volte, salita prima della discesa).
+struct LinkCardDay {
+    LinkFault fault = LinkFault::None;
+    const ServiceCard* card = nullptr;
+    const CardVersion* card_version = nullptr;   // la versione in vigore
+    std::size_t board_row = 0, alight_row = 0;   // senza fault: le righe dei due passaggi nella versione in vigore
+    const ServiceCard* replaced_by = nullptr;    // Replaced: la scheda della ditta
+    std::string client_card;                     // CompanyCardOut: il codice (o l'ID) della scheda del committente che vale
+    Code place;                                  // PassageCount, PlaceChanged: il luogo
+    int count_confirmed = 0, count_now = 0;      // PassageCount: le volte nella versione confermata e in quella in vigore
+    int occurrence = 0;                          // PassageCount: la volta
+};
+// K-038: la catena nel giorno (solo se il legame vale, e' da completare e la regola ha il completamento scritto).
+enum class LinkChain { None, PartB, OtherCompany };
 
 struct LinkDay {
     const PersonCardVersion* version = nullptr;   // la versione della scheda persona, se la persona viaggia quel giorno con noi
@@ -111,6 +132,17 @@ struct LinkDay {
     Code place;                                  // PassageCount: il luogo; HomeChanged, PlaceChanged: il luogo del legame che non torna
     int count_confirmed = 0, count_now = 0;      // PassageCount: le volte nella versione confermata e in quella in vigore
     int occurrence = 0;                          // PassageCount: la volta della regola
+    // K-038: la catena (valid e transfer, con il completamento scritto nella regola). La persona e' contata su A fino al trasbordo (posti e
+    // confronto non cambiano: K-040).
+    LinkChain chain = LinkChain::None;
+    LinkCardDay b;                               // PartB: la parte B (fault None: vale)
+    bool valid_b = false;                        // PartB: la parte B vale quel giorno
+    Minutes time_a = 0;                          // chain: l'ora di A al trasbordo (la riga dove scende all'andata, dove sale al ritorno)
+    Minutes time_b_transfer = 0, time_b_center = 0;   // valid_b: le ore di B al trasbordo e al luogo della scheda persona
+    // valid_b: l'attesa in minuti (andata: B al trasbordo meno A; ritorno: A meno B al trasbordo); negativa = B passa prima di A (K-CTR-246).
+    // Una riga della scheda ha un'ora sola: non e' il tempo vero a terra.
+    int wait = 0;
+    bool chain_complete() const { return chain == LinkChain::OtherCompany || (chain == LinkChain::PartB && valid_b); }
 };
 LinkDay person_link_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Day d);
 
@@ -126,6 +158,11 @@ struct LinkRuleDays {
     int not_valid = 0;                // i giorni in cui la persona viaggia con noi e il legame non conta
     std::optional<Day> first_fault_day;
     LinkDay first_fault;              // il primo di quei giorni (i puntatori valgono finche' vale p)
+    // K-038: con il completamento scritto, dei giorni validi e da completare: con la catena che vale (B valida, o l'altra ditta), con B che
+    // non vale, con B che passa prima di A (K-CTR-246, contati anche tra quelli che valgono).
+    int chain_valid = 0, chain_b_not_valid = 0, chain_b_before = 0;
+    std::optional<Day> first_chain_valid, first_b_fault_day;
+    LinkDay first_b_fault;            // il primo giorno con B che non vale
 };
 std::vector<LinkRuleDays> link_entry_days(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Day from);
 
@@ -151,6 +188,18 @@ struct LinkCandidate {
         return card == o.card && board_row == o.board_row && alight_row == o.alight_row;
     }
 };
+// K-038: una scheda B candidata per completare una regola (la catena A -> B): all'andata passa dal trasbordo di A all'ora di A o dopo e poi dal
+// luogo della scheda persona; al ritorno passa dal luogo della scheda persona e poi dal trasbordo di A all'ora di A o prima. Mai una B che
+// passa prima di A, mai una B che passa dal centro prima del trasbordo (andata) o dopo (ritorno).
+struct LinkChainCandidate {
+    const ServiceCard* card = nullptr;
+    const CardVersion* version = nullptr;
+    LinkPassage board, alight;
+    std::size_t board_row = 0, alight_row = 0;
+    Minutes time_transfer = 0, time_center = 0;   // le ore di B al trasbordo e al luogo della scheda persona
+    int wait = 0;                                 // l'attesa in minuti (0 o piu')
+    std::optional<Minutes> distance;              // la distanza dall'orario della persona al centro (nessuna: senza orario)
+};
 // Perche' un giorno della settimana non ha proposta (oltre ai candidati che mancano).
 enum class LinkBlock { None, NoHome, Undecided, TextSide };
 // Forse la stessa casa con due codici (K-CTR-243): una scheda che passa da un luogo privato porta a porta che non e' la casa ne' il punto di
@@ -171,6 +220,14 @@ struct LinkDayProposal {
     bool home_is_home = false;                // il lato della casa e' la casa (non un punto)
     std::vector<LinkCandidate> candidates;    // in ordine: per distanza, poi quelli senza ora; poi scheda e righe
     std::vector<LinkSameHome> same_home;      // senza candidati: forse la stessa casa con due codici
+    // K-038: la proposta del completamento (LinkProposal::to_complete). La regola da completare quel giorno della settimana (day: il primo
+    // giorno dal --dal in cui il legame vale ed e' da completare), l'ora di A al trasbordo, il trasbordo, le schede B in ordine: attesa piu'
+    // corta, poi vicinanza all'orario della persona al centro (senza orario dopo), poi codice della scheda e righe. Nessuna esclusa.
+    const PersonLinkRule* chain_rule = nullptr;
+    Minutes time_a = 0;
+    Code transfer_place;
+    bool verbal = false;                      // il trasbordo e' autorizzato solo a voce
+    std::vector<LinkChainCandidate> chain;
 };
 enum class LinkProposalReason { None, NoVersion, NoOurTrips };
 struct LinkProposal {
@@ -179,6 +236,10 @@ struct LinkProposal {
     Code person;
     LinkProposalReason reason = LinkProposalReason::None;
     bool has_link = false;                    // ha gia' una voce con regole il --dal (si propone solo con "tutti")
+    // K-038: la voce in vigore il --dal ha una regola da completare (la scheda A finisce, o comincia, a un punto di trasbordo autorizzato, nessun
+    // completamento scritto) che vale in qualche giorno: si propone anche senza "tutti", e la proposta e' il completamento (D5). Le regole
+    // pronte (ready) sono quelle della voce con la scheda B (i giorni con una B sola).
+    bool to_complete = false;
     std::vector<LinkDayProposal> days;        // i giorni della settimana della versione in cui la persona viaggia con noi (o da decidere)
     std::vector<PersonLinkRule> ready;        // le regole pronte: i giorni con un candidato solo (i giorni sempre scritti)
 };
@@ -198,6 +259,12 @@ LinkDayProposal link_day_proposal(const Package& p, const Index& idx, const Poin
 // La scheda e' il codice del registro o l'ID (o il codice di una scheda della ditta); i luoghi i codici; i giorni nomi della settimana
 // separati da virgole.
 enum class LinkLinesMode { Link, Confirm };
+// K-038: la parte B scritta nella coda "/ scheda b: <scheda> / <luogo> [/ volta] -> <luogo> [/ volta]" (senza giorni: quelli della regola).
+struct LinkLinePartB {
+    std::string card;            // codice o ID della scheda servizio, com'e' scritto
+    LinkPassage board, alight;
+    bool board_occurrence = false, alight_occurrence = false;
+};
 struct LinkLine {
     Code person_card;            // conferma: la scheda persona
     std::string card;            // codice o ID della scheda servizio, com'e' scritto
@@ -205,6 +272,13 @@ struct LinkLine {
     bool board_occurrence = false, alight_occurrence = false;   // la volta e' scritta
     std::optional<Weekdays> days;
     int line = 0;                // da 1
+    // K-038: il completamento, in una coda dopo la parte A che comincia (dopo una "/") con "scheda b:" o "altra ditta" ("altra ditta: AZ-1").
+    // Si cerca dopo la prima "/": l'ID della scheda A, un testo libero, sta prima; gli altri pezzi della parte A sono codici, volte e giorni.
+    std::optional<LinkLinePartB> part_b;
+    bool other_company = false;
+    std::optional<Code> company;
+    bool both = false;           // scheda b e altra ditta insieme (il comando rifiuta: K-ERR-074)
+    bool completed() const { return part_b.has_value() || other_company; }
 };
 enum class LinkLinesFault {
     None,
@@ -239,6 +313,13 @@ enum class LinkWindowOutcome {
     Derogated,     // fuori dalla regola, coperto da una deroga valida quel giorno (dato particolare)
     OutsideRule,   // fuori dalla regola senza deroga: K-CTR-220 variante 2; dopo la fine di una deroga (derogation): variante 3
 };
+// K-038: perche' un giorno da completare con il completamento scritto non si controlla (finestre K-035 e ora diversa K-037; mai "dentro").
+enum class LinkChainReason {
+    None,           // nessun completamento: da completare
+    Chain,          // la catena con la scheda B che vale: l'ora al centro e' sulla scheda B (le finestre e l'ora sulla B: K-039)
+    OtherCompany,   // la persona prosegue (andata) o arriva (ritorno) con un'altra ditta
+    PartBNotValid,  // la parte B non vale quel giorno (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5)
+};
 struct LinkWindow {
     LinkWindowOutcome outcome = LinkWindowOutcome::None;
     std::optional<Minutes> card_time;     // l'ora della riga della scheda servizio (andata: dove la persona scende; ritorno: dove sale);
@@ -247,6 +328,9 @@ struct LinkWindow {
     bool company_time = false;            // l'orario della persona e' quello della ditta (confermato o cambiato); se no il provvisorio
     WindowUncheckable window_uncheckable = WindowUncheckable::None;   // Uncheckable: la variante di K-CTR-225
     const PersonDerogation* derogation = nullptr;   // Derogated: la deroga che copre; OutsideRule: la deroga finita prima (variante 3)
+    // K-038, ToComplete: con il completamento scritto, perche' non si controlla (la catena: l'ora al centro e' sulla scheda B; l'altra ditta;
+    // la parte B che non vale quel giorno). None: nessun completamento (da completare).
+    LinkChainReason chain = LinkChainReason::None;
 };
 // L'esito del giorno d per il legame del giorno ld della scheda persona c (ld da person_link_day dello stesso giorno). Una sola regola per
 // kzero controlla e kzero legami-persona: mai due conti diversi. Le deroghe che l'utente non puo' leggere non contano (chi giudica con le
@@ -266,6 +350,10 @@ enum class LinkTimeOutcome {
     Same,          // l'ora della scheda e' l'orario della ditta
     FixedReturn,   // non controllabile: ritorno con l'orario fisso (l'ora della riga e' quando arriva il mezzo)
     Different,     // l'ora della scheda e' diversa dall'orario della ditta: K-CTR-245
+    // K-038: non controllabili, al posto di ToComplete quando il completamento e' scritto (LinkWindow::chain).
+    Chain,          // la catena: l'ora al centro e' sulla scheda B
+    OtherCompany,   // prosegue con un'altra ditta (andata), arriva da un'altra ditta (ritorno)
+    PartBNotValid,  // la parte B non vale quel giorno
 };
 // Una sola regola per kzero controlla, kzero legami-persona e il visto sull'ora: mai due conti diversi. Legge di w soltanto l'esito (per da
 // completare, luogo diverso e ritorno con l'orario fisso), l'ora della scheda, l'orario della persona e se e' della ditta.

@@ -101,6 +101,24 @@ int link_fault_variant(LinkFault f) {
     return 0;
 }
 
+int link_fault_b_variant(LinkFault f) {
+    switch (f) {
+        case LinkFault::None: return 0;
+        case LinkFault::NotRunning: return 8;
+        case LinkFault::NoVersion: return 9;
+        case LinkFault::NotInRegister: return 10;
+        case LinkFault::Replaced: return 11;
+        case LinkFault::HomeChanged:
+        case LinkFault::PlaceChanged: return 12;
+        case LinkFault::CompanyCardOut: return 13;
+        case LinkFault::OtherClientOrCompany: return 14;
+        case LinkFault::PassageCount: return 3;
+        case LinkFault::ConfirmedGone: return 4;
+        case LinkFault::BoardAfterAlight: return 5;
+    }
+    return 0;
+}
+
 bool link_fault_of_day(LinkFault f) {
     switch (f) {
         case LinkFault::NotRunning:
@@ -155,6 +173,86 @@ Lati lati(const Package& p, const PersonCard& c, const PersonCardVersion& v, Day
     return out;
 }
 
+// La scheda di una parte del legame (A o B) nel giorno d: nel registro, stesso committente e stessa azienda (ogni giorno: anche un registro
+// riletto con un altro contratto), versione in vigore, gira (prima sostituita o fuori dai conti, poi "non gira", come nel K-027), la versione
+// confermata, gli stessi passaggi (lo stesso numero di volte del luogo; mai riagganciati), la salita prima della discesa.
+LinkFault controlla_scheda(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, const std::string& card_id, int version,
+                           const LinkPassage& board, const LinkPassage& alight, Day d, LinkCardDay& out) {
+    const auto guasto = [&](LinkFault f) {
+        out.fault = f;
+        return f;
+    };
+    const ServiceCard* s = card_by_id(p, card_id);
+    if (!s) return guasto(LinkFault::NotInRegister);
+    out.card = s;
+    if (!stessi_committente_e_azienda(*s, c, idx)) return guasto(LinkFault::OtherClientOrCompany);
+    const CardVersion* sv = card_version_on(*s, d);
+    if (!sv) return guasto(LinkFault::NoVersion);
+    out.card_version = sv;
+    if (!cal.runs(*sv, d)) {
+        if (!s->company()) {
+            if (const ServiceCard* x = cal.counting().replaced_by(*s, d)) {
+                out.replaced_by = x;
+                return guasto(LinkFault::Replaced);
+            }
+        } else if (const CompanyCardWhich* w = cal.counting().out_by_choice(*s, d)) {
+            const ServiceCard* k = cal.counting().client_card(w->card_id);
+            out.client_card = k ? k->code : w->card_id;
+            return guasto(LinkFault::CompanyCardOut);
+        }
+        return guasto(LinkFault::NotRunning);
+    }
+    const CardVersion* confermata = card_version_number(*s, version);
+    if (!confermata) return guasto(LinkFault::ConfirmedGone);
+    for (const LinkPassage* q : {&board, &alight}) {
+        const int prima = card_place_count(confermata->card, q->place), ora = card_place_count(sv->card, q->place);
+        if (prima != ora || q->occurrence < 1 || q->occurrence > ora) {
+            out.place = q->place;
+            out.count_confirmed = prima;
+            out.count_now = ora;
+            out.occurrence = q->occurrence;
+            return guasto(LinkFault::PassageCount);
+        }
+    }
+    const std::size_t sale = *card_passage(sv->card, board.place, board.occurrence);
+    const std::size_t scende = *card_passage(sv->card, alight.place, alight.occurrence);
+    if (sale >= scende) return guasto(LinkFault::BoardAfterAlight);
+    out.board_row = sale;
+    out.alight_row = scende;
+    return LinkFault::None;
+}
+
+// K-038: la catena nel giorno d (il legame A vale ed e' al trasbordo). L'altra ditta: niente da controllare (consegna o riceve all'ora di A).
+// La parte B: la regola sola di controlla_scheda, poi i luoghi (salvo nei giorni bloccati, come per A): all'andata sale al trasbordo dove A
+// finisce e scende al luogo della scheda persona; al ritorno sale al luogo della scheda persona e scende al trasbordo dove A comincia.
+void parte_b(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, const Lati& l, const PersonLinkRule& r, LinkDay& out,
+             Day d) {
+    const Card& ka = out.card_version->card;
+    out.time_a = ka.stops[l.andata ? out.alight_row : out.board_row].time;
+    if (r.other_company) {
+        out.chain = LinkChain::OtherCompany;
+        return;
+    }
+    out.chain = LinkChain::PartB;
+    const LinkPartB& b = *r.part_b;
+    if (controlla_scheda(p, idx, cal, c, b.card_id, b.version, b.board, b.alight, d, out.b) != LinkFault::None) return;
+    if (!out.blocked) {
+        const Code& trasbordo = l.andata ? r.alight.place : r.board.place;
+        const Code& b_trasbordo = l.andata ? b.board.place : b.alight.place;
+        const Code& b_centro = l.andata ? b.alight.place : b.board.place;
+        if (b_trasbordo != trasbordo || b_centro != l.centro.place) {
+            out.b.place = b_trasbordo != trasbordo ? b_trasbordo : b_centro;
+            out.b.fault = LinkFault::PlaceChanged;
+            return;
+        }
+    }
+    const Card& kb = out.b.card_version->card;
+    out.valid_b = true;
+    out.time_b_transfer = kb.stops[l.andata ? out.b.board_row : out.b.alight_row].time;
+    out.time_b_center = kb.stops[l.andata ? out.b.alight_row : out.b.board_row].time;
+    out.wait = l.andata ? out.time_b_transfer - out.time_a : out.time_a - out.time_b_transfer;
+}
+
 }  // namespace
 
 LinkDay person_link_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Day d) {
@@ -182,45 +280,24 @@ LinkDay person_link_day(const Package& p, const Index& idx, const PointsCalendar
         out.fault = f;
         return out;
     };
-    const ServiceCard* s = card_by_id(p, r.card_id);
-    if (!s) return guasto(LinkFault::NotInRegister);
-    out.card = s;
-    // Stesso committente e stessa azienda, ogni giorno (cambio 3 dell'arbitro: anche un registro riletto con un altro contratto).
-    if (!stessi_committente_e_azienda(*s, c, idx)) return guasto(LinkFault::OtherClientOrCompany);
-    const CardVersion* sv = card_version_on(*s, d);
-    if (!sv) return guasto(LinkFault::NoVersion);
-    out.card_version = sv;
-    // "La scheda gira" come nel K-027 (PointsCalendar::runs, con le interruzioni del K-023), nello stesso ordine: prima sostituita o fuori
-    // dai conti, poi "non gira".
-    if (!cal.runs(*sv, d)) {
-        if (!s->company()) {
-            if (const ServiceCard* x = cal.counting().replaced_by(*s, d)) {
-                out.replaced_by = x;
-                return guasto(LinkFault::Replaced);
-            }
-        } else if (const CompanyCardWhich* w = cal.counting().out_by_choice(*s, d)) {
-            const ServiceCard* k = cal.counting().client_card(w->card_id);
-            out.client_card = k ? k->code : w->card_id;
-            return guasto(LinkFault::CompanyCardOut);
-        }
-        return guasto(LinkFault::NotRunning);
+    // La scheda A: la regola sola di controlla_scheda (la stessa della parte B), nello stesso ordine di sempre.
+    LinkCardDay a;
+    if (controlla_scheda(p, idx, cal, c, r.card_id, r.version, r.board, r.alight, d, a) != LinkFault::None) {
+        out.card = a.card;
+        out.card_version = a.card_version;
+        out.replaced_by = a.replaced_by;
+        out.client_card = a.client_card;
+        out.place = a.place;
+        out.count_confirmed = a.count_confirmed;
+        out.count_now = a.count_now;
+        out.occurrence = a.occurrence;
+        return guasto(a.fault);
     }
-    // I passaggi: gli stessi solo se il luogo c'e' lo stesso numero di volte della versione confermata; mai riagganciati.
-    const CardVersion* confermata = card_version_number(*s, r.version);
-    if (!confermata) return guasto(LinkFault::ConfirmedGone);
-    for (const LinkPassage* q : {&r.board, &r.alight}) {
-        const int prima = card_place_count(confermata->card, q->place), ora = card_place_count(sv->card, q->place);
-        if (prima != ora || q->occurrence < 1 || q->occurrence > ora) {
-            out.place = q->place;
-            out.count_confirmed = prima;
-            out.count_now = ora;
-            out.occurrence = q->occurrence;
-            return guasto(LinkFault::PassageCount);
-        }
-    }
-    const std::size_t sale = *card_passage(sv->card, r.board.place, r.board.occurrence);
-    const std::size_t scende = *card_passage(sv->card, r.alight.place, r.alight.occurrence);
-    if (sale >= scende) return guasto(LinkFault::BoardAfterAlight);
+    out.card = a.card;
+    out.card_version = a.card_version;
+    const CardVersion* sv = a.card_version;
+    const std::size_t sale = a.board_row;
+    const std::size_t scende = a.alight_row;
     out.board_row = sale;
     out.alight_row = scende;
     // Il luogo della persona: il lato della casa (la casa o il punto del giorno, o il luogo della versione) e quello del centro (il luogo
@@ -252,6 +329,7 @@ LinkDay person_link_day(const Package& p, const Index& idx, const PointsCalendar
         out.verbal = a_voce;
     }
     out.valid = true;
+    if (out.transfer && r.completed()) parte_b(p, idx, cal, c, l, r, out, d);
     return out;
 }
 
@@ -429,6 +507,82 @@ LinkDayProposal link_day_proposal(const Package& p, const Index& idx, const Poin
     return out;
 }
 
+namespace {
+
+// K-038: la proposta del completamento per il giorno della settimana w, nel giorno d in cui il legame vale ed e' da completare (ld).
+LinkDayProposal proposta_catena(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, const PersonCardVersion& v, Weekday w,
+                                Day d, const LinkDay& ld) {
+    LinkDayProposal out;
+    out.weekday = w;
+    out.day = d;
+    if (const std::optional<PersonTripDay> t = person_trip(p, idx, c, d)) {
+        out.undecided = t->who.who == TripWho::Undecided;
+        out.person_time = ora_della_persona(*t);
+    }
+    const Lati l = lati(p, c, v, d);
+    const PersonLinkRule& r = *ld.rule;
+    out.chain_rule = &r;
+    out.home_place = l.casa.place;
+    out.center_place = l.centro.place;
+    out.home_is_home = l.casa.kind == PersonStopKind::Home;
+    out.transfer_place = l.andata ? r.alight.place : r.board.place;
+    out.verbal = ld.verbal;
+    out.time_a = ld.card_version->card.stops[l.andata ? ld.alight_row : ld.board_row].time;
+    if (ld.blocked) {
+        // Il luogo della scheda persona non si sa (K-CTR-230, 237, 213): nessuna scheda B si puo' cercare.
+        out.block = l.centro.kind == PersonStopKind::NoHome ? LinkBlock::NoHome : l.centro.kind == PersonStopKind::Undecided ? LinkBlock::Undecided
+                                                                                                                              : LinkBlock::TextSide;
+        if (l.casa.kind == PersonStopKind::NoHome) out.block = LinkBlock::NoHome;
+        else if (l.casa.kind == PersonStopKind::Undecided) out.block = LinkBlock::Undecided;
+        return out;
+    }
+    for (const auto& [s, sv] : schede_della_proposta(p, idx, cal, c, w, d)) {
+        if (s->id == r.card_id) continue;   // la scheda B e' un'altra scheda
+        const Card& k = sv->card;
+        for (std::size_t i = 0; i < k.stops.size(); ++i)
+            for (std::size_t j = i + 1; j < k.stops.size(); ++j) {
+                LinkChainCandidate x;
+                if (l.andata) {
+                    if (k.stops[i].place != out.transfer_place || k.stops[j].place != out.center_place || k.stops[i].time < out.time_a) continue;
+                    x.time_transfer = k.stops[i].time;
+                    x.time_center = k.stops[j].time;
+                    x.wait = x.time_transfer - out.time_a;
+                } else {
+                    if (k.stops[i].place != out.center_place || k.stops[j].place != out.transfer_place || k.stops[j].time > out.time_a) continue;
+                    x.time_transfer = k.stops[j].time;
+                    x.time_center = k.stops[i].time;
+                    x.wait = out.time_a - x.time_transfer;
+                }
+                x.card = s;
+                x.version = sv;
+                x.board = LinkPassage{k.stops[i].place, card_occurrence(k, i)};
+                x.alight = LinkPassage{k.stops[j].place, card_occurrence(k, j)};
+                x.board_row = i;
+                x.alight_row = j;
+                if (out.person_time) x.distance = std::abs(x.time_center - *out.person_time);
+                out.chain.push_back(x);
+            }
+    }
+    std::stable_sort(out.chain.begin(), out.chain.end(), [](const LinkChainCandidate& a, const LinkChainCandidate& b) {
+        if (a.wait != b.wait) return a.wait < b.wait;
+        const bool da = a.distance.has_value(), db = b.distance.has_value();
+        if (da != db) return da;
+        if (da && *a.distance != *b.distance) return *a.distance < *b.distance;
+        return std::tie(a.card->code, a.board_row, a.alight_row) < std::tie(b.card->code, b.board_row, b.alight_row);
+    });
+    return out;
+}
+
+// La regola della voce e' da completare: la scheda A finisce (all'andata) o comincia (al ritorno) a un punto di trasbordo autorizzato e nessun
+// completamento e' scritto.
+bool regola_da_completare(const Index& idx, const PersonCard& c, const PersonLinkRule& r) {
+    if (r.completed() || c.versions.empty()) return false;
+    const bool andata = c.versions.front().content.direction == Direction::Outbound;
+    return link_transfer_place(idx, andata ? r.alight.place : r.board.place).has_value();
+}
+
+}  // namespace
+
 std::vector<LinkProposal> propose_links(const Package& p, const Index& idx, Day from, const Code& card_filter, const Code& person_filter, bool all) {
     std::vector<LinkProposal> out;
     if (!p.has_person_cards) return out;
@@ -446,9 +600,57 @@ std::vector<LinkProposal> propose_links(const Package& p, const Index& idx, Day 
         x.card = &c;
         x.person = person_now(p, c.person);
         x.version = person_version_on(c, from);
+        const PersonLinkEntry* voce = nullptr;
         if (const PersonLinks* l = person_links_of(p, c.code)) {
-            const PersonLinkEntry* e = link_entry_on(*l, from);
-            x.has_link = e && !e->rules.empty();
+            voce = link_entry_on(*l, from);
+            x.has_link = voce && !voce->rules.empty();
+        }
+        // K-038: la regola da completare il --dal (si guarda nei giorni sotto: deve valere, ed essere al trasbordo, in qualche giorno).
+        const bool da_completare =
+            x.has_link && x.version && std::any_of(voce->rules.begin(), voce->rules.end(), [&](const PersonLinkRule& r) { return regola_da_completare(idx, c, r); });
+        if (da_completare) {
+            const PersonCardVersion& v = *x.version;
+            const std::optional<Day> fine_voce = link_entry_end(*person_links_of(p, c.code), *voce);
+            for (int i = 0; i < 7; ++i) {
+                const Weekday w = static_cast<Weekday>(i);
+                if (!v.content.has_day(w)) continue;
+                Day day = std::max(from, v.valid.from);
+                while (day <= v.valid.to && weekday_of(day) != w) ++day;
+                const Day fine = fine_voce ? std::min(v.valid.to, *fine_voce) : v.valid.to;
+                for (; day <= fine; day += 7) {
+                    const LinkDay ld = person_link_day(p, idx, cal, c, day);
+                    if (ld.entry != voce || !ld.valid || !ld.transfer || !ld.rule || ld.rule->completed()) continue;
+                    x.days.push_back(proposta_catena(p, idx, cal, c, v, w, day, ld));
+                    break;
+                }
+            }
+            x.to_complete = !x.days.empty();
+            if (x.to_complete) {
+                // Le regole pronte: i giorni con una scheda B sola, uniti per regola e scheda B (i giorni sempre scritti).
+                for (const LinkDayProposal& g : x.days) {
+                    if (g.block != LinkBlock::None || g.chain.size() != 1) continue;
+                    const LinkChainCandidate& k = g.chain.front();
+                    PersonLinkRule* r = nullptr;
+                    for (PersonLinkRule& y : x.ready)
+                        if (y.card_id == g.chain_rule->card_id && y.version == g.chain_rule->version && y.board.place == g.chain_rule->board.place &&
+                            y.board.occurrence == g.chain_rule->board.occurrence && y.alight.place == g.chain_rule->alight.place &&
+                            y.alight.occurrence == g.chain_rule->alight.occurrence && y.part_b->card_id == k.card->id &&
+                            y.part_b->version == k.version->number && y.part_b->board.place == k.board.place &&
+                            y.part_b->board.occurrence == k.board.occurrence && y.part_b->alight.place == k.alight.place &&
+                            y.part_b->alight.occurrence == k.alight.occurrence)
+                            r = &y;
+                    if (!r) {
+                        PersonLinkRule n = *g.chain_rule;
+                        n.days = Weekdays();
+                        n.part_b = LinkPartB{k.card->id, k.version->number, k.board, k.alight};
+                        x.ready.push_back(n);
+                        r = &x.ready.back();
+                    }
+                    r->days->add(g.weekday);
+                }
+                out.push_back(x);
+                continue;
+            }
         }
         if (x.has_link && !all) continue;
         if (!x.version) {
@@ -539,36 +741,88 @@ std::optional<LinkLinesFault> volta(const std::string& t, int& out) {
     return std::nullopt;
 }
 
-// "<scheda> / <luogo> [/ <volta>] -> <luogo> [/ <volta>] [/ <giorni>]"
-std::optional<LinkLinesFault> leggi_regola(const std::string& v, LinkLine& out, bool volte_scritte) {
+// K-038: il pezzo che comincia dopo la "/" in "q" e' l'inizio della coda del completamento ("scheda b: ..." o "altra ditta", "altra ditta: ...").
+enum class Coda { No, PartB, OtherCompany };
+Coda coda_in(const std::string& v, std::size_t q) {
+    const std::size_t fine = v.find('/', q + 1);
+    const std::string pezzo = pulito(v.substr(q + 1, fine == std::string::npos ? std::string::npos : fine - q - 1));
+    const std::size_t due = pezzo.find(':');
+    const std::string parola = normalize_name(pulito(pezzo.substr(0, due)));
+    if (parola == "SCHEDA B" && due != std::string::npos) return Coda::PartB;
+    if (parola == "ALTRA DITTA") return Coda::OtherCompany;
+    return Coda::No;
+}
+// La prima "/" dopo "da" che apre la coda (npos: nessuna).
+std::size_t inizio_coda(const std::string& v, std::size_t da) {
+    for (std::size_t q = v.find('/', da); q != std::string::npos; q = v.find('/', q + 1))
+        if (coda_in(v, q) != Coda::No) return q;
+    return std::string::npos;
+}
+
+// "<scheda> / <luogo> [/ <volta>] -> <luogo> [/ <volta>] [/ <giorni>]" (la parte B senza giorni)
+std::optional<LinkLinesFault> leggi_parte(const std::string& v, std::string& card, LinkPassage& board, LinkPassage& alight, bool& board_occurrence,
+                                          bool& alight_occurrence, std::optional<Weekdays>* days, bool volte_scritte) {
     const std::size_t freccia = v.find("->");
     if (freccia == std::string::npos || v.find("->", freccia + 2) != std::string::npos) return LinkLinesFault::Syntax;
     const std::vector<std::string> sx = dividi(v.substr(0, freccia), '/');
     const std::vector<std::string> dx = dividi(v.substr(freccia + 2), '/');
     if (sx.size() < 2 || sx.size() > 3 || sx[0].empty() || sx[0].size() > 300 || !codice_valido(sx[1])) return LinkLinesFault::Syntax;
-    out.card = sx[0];
-    out.board.place = sx[1];
+    card = sx[0];
+    board.place = sx[1];
     if (sx.size() == 3) {
         if (!cifra(sx[2])) return LinkLinesFault::Syntax;
-        if (const auto f = volta(sx[2], out.board.occurrence)) return f;
-        out.board_occurrence = true;
+        if (const auto f = volta(sx[2], board.occurrence)) return f;
+        board_occurrence = true;
     }
     if (dx.empty() || dx.size() > 3 || !codice_valido(dx[0])) return LinkLinesFault::Syntax;
-    out.alight.place = dx[0];
+    alight.place = dx[0];
     std::size_t i = 1;
     if (i < dx.size() && cifra(dx[i])) {
-        if (const auto f = volta(dx[i], out.alight.occurrence)) return f;
-        out.alight_occurrence = true;
+        if (const auto f = volta(dx[i], alight.occurrence)) return f;
+        alight_occurrence = true;
         ++i;
     }
     if (i < dx.size()) {
-        if (i + 1 != dx.size()) return LinkLinesFault::Syntax;
+        if (!days || i + 1 != dx.size()) return LinkLinesFault::Syntax;
         const std::optional<Weekdays> g = parse_weekdays(dx[i]);
         if (!g) return LinkLinesFault::Day;
-        out.days = *g;
+        *days = *g;
     }
-    if (volte_scritte && (!out.board_occurrence || !out.alight_occurrence)) return LinkLinesFault::Syntax;   // le righe pronte scrivono le volte
+    if (volte_scritte && (!board_occurrence || !alight_occurrence)) return LinkLinesFault::Syntax;   // le righe pronte scrivono le volte
     return std::nullopt;
+}
+
+// La riga di una regola: la parte A, poi (K-038) la coda del completamento.
+std::optional<LinkLinesFault> leggi_regola(const std::string& riga, LinkLine& out, bool volte_scritte) {
+    const std::size_t prima = riga.find('/');
+    const std::size_t q = prima == std::string::npos ? std::string::npos : inizio_coda(riga, prima);
+    if (q != std::string::npos) {
+        const std::string coda = riga.substr(q + 1);
+        // Un'altra coda dopo la prima: scheda b e altra ditta insieme (o due volte la stessa). La parte B, un ID libero, non ha "/".
+        const std::size_t altra = inizio_coda(riga, q + 1);
+        if (altra != std::string::npos) {
+            out.both = true;
+            out.other_company = true;
+        }
+        if (coda_in(riga, q) == Coda::PartB) {
+            LinkLinePartB b;
+            const std::size_t due = coda.find(':');
+            const std::string resto = coda.substr(due + 1, altra == std::string::npos ? std::string::npos : altra - q - due - 2);
+            if (const auto f = leggi_parte(resto, b.card, b.board, b.alight, b.board_occurrence, b.alight_occurrence, nullptr, volte_scritte)) return f;
+            out.part_b = b;
+        } else {
+            out.other_company = true;
+            const std::string pezzo = pulito(coda.substr(0, altra == std::string::npos ? std::string::npos : altra - q - 1));
+            const std::size_t due = pezzo.find(':');
+            if (due != std::string::npos) {
+                const std::string az = pulito(pezzo.substr(due + 1));
+                if (!codice_valido(az)) return LinkLinesFault::Syntax;
+                out.company = az;
+            }
+        }
+    }
+    const std::string v = riga.substr(0, q);
+    return leggi_parte(v, out.card, out.board, out.alight, out.board_occurrence, out.alight_occurrence, &out.days, volte_scritte);
 }
 
 }  // namespace
@@ -619,12 +873,17 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
         out.push_back(Problem{c, variant, where, std::move(params)});
     };
 
-    // K-CTR-214 (15): i legami scritti a mano che non tornano. Ogni causa su una riga sua (docs/controlli.md, cause a-l).
+    // K-CTR-214 (15): i legami scritti a mano che non tornano. Ogni causa su una riga sua (docs/controlli.md, cause a-r).
     std::set<Code> schede;
-    for (const PersonCard& c : p.person_cards) schede.insert(c.code);
+    std::map<Code, const PersonCard*> per_codice;
+    for (const PersonCard& c : p.person_cards) {
+        schede.insert(c.code);
+        per_codice[c.code] = &c;
+    }
     std::set<Code> elenchi;
     for (const PersonLinks& l : p.person_links) {
         bool ok = true;
+        const PersonCard* sp = schede.count(l.card) ? per_codice[l.card] : nullptr;
         ok = ok && schede.count(l.card) > 0;                                   // a. la scheda persona c'e'
         ok = elenchi.insert(l.card).second && ok;                              // b. un elenco solo per scheda persona
         std::set<Day> dal;
@@ -646,6 +905,25 @@ void check_person_links(const Package& p, const Index& idx, std::vector<Problem>
                 for (std::size_t j = 0; j < i; ++j)
                     for (int w = 0; w < 7; ++w)                                // l. due regole della stessa voce con un giorno in comune
                         ok = ok && !(link_rule_covers(e.rules[j], static_cast<Weekday>(w)) && link_rule_covers(r, static_cast<Weekday>(w)));
+                // K-038: il completamento.
+                ok = ok && !(r.part_b && r.other_company);                     // m. scheda B e altra ditta insieme
+                if (r.part_b) {
+                    const LinkPartB& b = *r.part_b;
+                    ok = ok && b.board.occurrence >= 1 && b.alight.occurrence >= 1;   // n. la volta 0 nella parte B
+                    ok = ok && idx.place(b.board.place) && idx.place(b.alight.place);   // o. un luogo della parte B che non c'e'
+                    // r. la parte B non tocca il trasbordo della parte A: all'andata sale dove A scende, al ritorno scende dove A sale (il
+                    //    verso della scheda persona non cambia mai).
+                    if (sp && !sp->versions.empty()) {
+                        const bool andata = sp->versions.front().content.direction == Direction::Outbound;
+                        ok = ok && (andata ? b.board.place == r.alight.place : b.alight.place == r.board.place);
+                    }
+                }
+                if (r.other_company && r.other_company->company) {
+                    const Code& az = *r.other_company->company;
+                    ok = ok && idx.company(az);                                // p. l'azienda dell'altra ditta non c'e' in aziende.json
+                    const Contract* k = sp ? idx.contract(sp->contract.code) : nullptr;
+                    ok = ok && !(k && k->company.code == az);                  // q. l'altra ditta e' l'azienda del contratto della scheda persona
+                }
             }
         }
         if (!ok) add(Check::PersonCardsInvalid, 15, l.src, {text_param("codice", l.card)});
@@ -695,6 +973,20 @@ std::vector<LinkRuleDays> link_entry_days(const Package& p, const Index& idx, co
             ++r.valid;
             if (ld.transfer) ++r.transfer;
             if (!r.first_valid) r.first_valid = d;
+            // K-038: la catena (solo nei giorni da completare con il completamento scritto).
+            if (ld.chain != LinkChain::None) {
+                if (ld.chain_complete()) {
+                    ++r.chain_valid;
+                    if (!r.first_chain_valid) r.first_chain_valid = d;
+                    if (ld.valid_b && ld.wait < 0) ++r.chain_b_before;
+                } else {
+                    ++r.chain_b_not_valid;
+                    if (!r.first_b_fault_day) {
+                        r.first_b_fault_day = d;
+                        r.first_b_fault = ld;
+                    }
+                }
+            }
         } else {
             ++r.not_valid;
             if (!r.first_fault_day) {
@@ -720,7 +1012,12 @@ LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& 
         out.company_time = t->state != PersonTimeState::Provisional && t->company_time.has_value();
     }
     // a) Da completare: il legame finisce (andata) o comincia (ritorno) a un punto di trasbordo; l'ora al centro non e' sulla scheda A.
-    if (ld.transfer) return esito(LinkWindowOutcome::ToComplete);
+    if (ld.transfer) {
+        // K-038: con il completamento scritto, il perche' (sempre non controllabile: le finestre e l'ora sulla scheda B sono del K-039).
+        if (ld.chain == LinkChain::OtherCompany) out.chain = LinkChainReason::OtherCompany;
+        else if (ld.chain == LinkChain::PartB) out.chain = ld.valid_b ? LinkChainReason::Chain : LinkChainReason::PartBNotValid;
+        return esito(LinkWindowOutcome::ToComplete);
+    }
     const bool andata = ld.version->content.direction == Direction::Outbound;
     const Card& k = ld.card_version->card;
     const std::size_t riga = andata ? ld.alight_row : ld.board_row;
@@ -758,7 +1055,15 @@ LinkWindow link_window_on(const Package& p, const Index& idx, const PersonCard& 
 LinkTimeOutcome link_time_outcome(const LinkWindow& w) {
     // a) e b) Non controllabile: da completare (l'ora al centro non e' sulla scheda) o luogo diverso (la riga non e' al centro).
     if (w.outcome == LinkWindowOutcome::None) return LinkTimeOutcome::None;
-    if (w.outcome == LinkWindowOutcome::ToComplete) return LinkTimeOutcome::ToComplete;
+    if (w.outcome == LinkWindowOutcome::ToComplete) {
+        switch (w.chain) {
+            case LinkChainReason::Chain: return LinkTimeOutcome::Chain;
+            case LinkChainReason::OtherCompany: return LinkTimeOutcome::OtherCompany;
+            case LinkChainReason::PartBNotValid: return LinkTimeOutcome::PartBNotValid;
+            case LinkChainReason::None: break;
+        }
+        return LinkTimeOutcome::ToComplete;
+    }
     if (w.outcome == LinkWindowOutcome::OtherPlace) return LinkTimeOutcome::OtherPlace;
     // c) L'orario della persona quel giorno non e' della ditta: nessun confronto (D3 dell'arbitro: prima di "uguale").
     if (!w.company_time || !w.person_time || !w.card_time) return LinkTimeOutcome::Provisional;
@@ -956,6 +1261,19 @@ void check_link_windows(const Package& p, const Index& idx, const PointsCalendar
     }
 }
 
+namespace {
+
+// K-038: il completamento scritto della regola in una chiave (K-CTR-244): vuota senza completamento.
+std::string catena_della_regola(const PersonLinkRule& r) {
+    if (r.other_company) return "altra ditta:" + r.other_company->company.value_or("");
+    if (!r.part_b) return std::string();
+    const LinkPartB& b = *r.part_b;
+    return "scheda b:" + b.card_id + "/" + b.board.place + "/" + std::to_string(b.board.occurrence) + "->" + b.alight.place + "/" +
+           std::to_string(b.alight.occurrence);
+}
+
+}  // namespace
+
 void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, const std::string& only_card,
                             std::vector<Problem>& out) {
     if (!p.has_person_cards) return;
@@ -975,6 +1293,7 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
         const PersonLinkRule* rule;
         Code service;
         std::size_t from, to;
+        std::string chain;   // K-038: il completamento scritto (due catene con la stessa A e un'altra B, o B e altra ditta, sono legami diversi)
     };
     std::map<std::tuple<Code, Day, Direction>, std::vector<Valido>> validi;
     // K-CTR-243: la proposta (senza candidati) per scheda persona, versione, giorno della settimana, casa e versioni in vigore delle schede.
@@ -986,6 +1305,14 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
         const PersonCard& c = *cp;
         const Code chi = person_now(p, c.person);
         const Param sp = text_param("scheda", c.code), pp = text_param("persona", chi);
+        // K-CTR-246: la scheda B prima della A, per scheda A, scheda B, passaggio della A al trasbordo e coppia di ore (come K-CTR-245).
+        using ChiavePrima = std::tuple<Code, Code, Code, int, Minutes, Minutes>;
+        struct Prima {
+            TripCount n;
+            Source src;
+            bool andata = true;
+        };
+        std::map<ChiavePrima, Prima> prima;
         for (Day d = periodo.from; d <= periodo.to; ++d) {
             const LinkDay ld = person_link_day(p, idx, cal, c, d);
             if (!ld.ours) continue;
@@ -1054,10 +1381,61 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
             if (!ld.valid) continue;
             const bool andata = ld.version->content.direction == Direction::Outbound;
             const Param scp = ref_param("scheda_servizio", Element::ServiceCard, ld.card->code);
-            // K-CTR-241: da completare (fino a, o da, un punto di trasbordo), +2 se autorizzato solo a voce.
-            if (ld.transfer)
-                add(Check::LinkToComplete, (andata ? 0 : 1) + (ld.verbal ? 2 : 0), r.src,
-                    {sp, pp, scp, text_param("luogo", andata ? r.alight.place : r.board.place), days_param("giorni", d)});
+            // K-CTR-241: da completare (fino a, o da, un punto di trasbordo), +2 se autorizzato solo a voce; solo senza il completamento scritto
+            // (K-038). Con il completamento il trasbordo a voce e' K-CTR-247, in tutti i giorni in cui il legame vale al trasbordo (anche con la
+            // parte B che non vale o prima della A: mai perso, mai due volte).
+            if (ld.transfer) {
+                const Param luogo = text_param("luogo", andata ? r.alight.place : r.board.place);
+                if (!r.completed())
+                    add(Check::LinkToComplete, (andata ? 0 : 1) + (ld.verbal ? 2 : 0), r.src, {sp, pp, scp, luogo, days_param("giorni", d)});
+                else if (ld.verbal)
+                    add(Check::LinkChainVerbal, andata ? 0 : 1, r.src, {sp, pp, scp, luogo, days_param("giorni", d)});
+            }
+            // K-038: la parte B che non vale quel giorno (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5), con gli stessi silenzi della A
+            // (D2 dell'arbitro): nei giorni da decidere le varianti di giorno, nei giorni bloccati il luogo (che li' non si controlla). La persona
+            // resta contata sulla A fino al trasbordo.
+            if (ld.chain == LinkChain::PartB && !ld.valid_b) {
+                const LinkCardDay& b = ld.b;
+                const bool zitto = (ld.undecided && link_fault_of_day(b.fault)) ||
+                                   (ld.blocked && (b.fault == LinkFault::HomeChanged || b.fault == LinkFault::PlaceChanged));
+                if (!zitto) {
+                    const LinkPartB& pb = *r.part_b;
+                    std::vector<Param> par = {sp, pp, scp};
+                    if (b.card) par.push_back(ref_param("scheda_b", Element::ServiceCard, b.card->code));
+                    else par.push_back(text_param("scheda_b", pb.card_id));
+                    switch (b.fault) {
+                        case LinkFault::NotRunning:
+                        case LinkFault::BoardAfterAlight: par.push_back(number_param("versione", b.card_version->number)); break;
+                        case LinkFault::Replaced: par.push_back(ref_param("ditta", Element::ServiceCard, b.replaced_by->code)); break;
+                        case LinkFault::CompanyCardOut: par.push_back(text_param("committente", b.client_card)); break;
+                        case LinkFault::HomeChanged:
+                        case LinkFault::PlaceChanged: par.push_back(text_param("luogo", b.place)); break;
+                        case LinkFault::PassageCount:
+                            par.push_back(text_param("luogo", b.place));
+                            par.push_back(number_param("volta", b.occurrence));
+                            par.push_back(number_param("confermata", pb.version));
+                            par.push_back(number_param("volte_prima", b.count_confirmed));
+                            par.push_back(number_param("versione", b.card_version->number));
+                            par.push_back(number_param("volte", b.count_now));
+                            break;
+                        case LinkFault::ConfirmedGone:
+                            par.push_back(number_param("confermata", pb.version));
+                            par.push_back(number_param("versione", b.card_version->number));
+                            break;
+                        default: break;
+                    }
+                    par.push_back(days_param("giorni", d));
+                    add(link_fault_check(b.fault), link_fault_b_variant(b.fault), r.src, std::move(par));
+                }
+            }
+            // K-CTR-246: la scheda B passa dal trasbordo prima della A (le ore uguali vanno bene).
+            if (ld.valid_b && ld.wait < 0) {
+                const LinkPassage& x = andata ? r.alight : r.board;
+                Prima& k = prima[ChiavePrima{ld.card->code, ld.b.card->code, x.place, x.occurrence, ld.time_a, ld.time_b_transfer}];
+                if (!k.n.trips) k.src = r.src;
+                k.andata = andata;
+                k.n.add(d);
+            }
             // K-CTR-242 (particolare): la scheda persona vuole l'accompagnatore e la scheda servizio non l'ha sui tratti della persona. Solo con il
             // dato noto (vuoto a chi non puo' leggerlo).
             if (ld.version->content.escort == true) {
@@ -1066,8 +1444,30 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
                 bool manca = false;
                 for (std::size_t i = ld.board_row; i < ld.alight_row && i < g->second.escort.size(); ++i) manca = manca || !g->second.escort[i];
                 if (manca) add(Check::LinkEscortMissing, 0, r.src, {sp, pp, scp, days_param("giorni", d)});
+                // K-038: anche sulla scheda B della catena, sui tratti della persona (variante 1).
+                if (ld.valid_b) {
+                    auto h = giri.find(ld.b.card_version);
+                    if (h == giri.end()) h = giri.emplace(ld.b.card_version, card_giri(ld.b.card_version->card, idx)).first;
+                    bool manca_b = false;
+                    for (std::size_t i = ld.b.board_row; i < ld.b.alight_row && i < h->second.escort.size(); ++i)
+                        manca_b = manca_b || !h->second.escort[i];
+                    if (manca_b)
+                        add(Check::LinkEscortMissing, 1, r.src,
+                            {sp, pp, scp, ref_param("scheda_b", Element::ServiceCard, ld.b.card->code), days_param("giorni", d)});
+                }
             }
-            validi[{chi, d, ld.version->content.direction}].push_back(Valido{&c, &r, ld.card->code, ld.board_row, ld.alight_row});
+            validi[{chi, d, ld.version->content.direction}].push_back(
+                Valido{&c, &r, ld.card->code, ld.board_row, ld.alight_row, catena_della_regola(r)});
+        }
+        for (const auto& [k, x] : prima) {
+            std::vector<Param> v{text_param("scheda", c.code), ref_param("scheda_servizio", Element::ServiceCard, std::get<0>(k)),
+                                 ref_param("scheda_b", Element::ServiceCard, std::get<1>(k))};
+            for (Param& y : x.n.params()) v.push_back(std::move(y));
+            v.push_back(text_param("luogo", std::get<2>(k)));
+            v.push_back(number_param("volta", std::get<3>(k)));
+            v.push_back(time_param("ora_a", std::get<4>(k)));
+            v.push_back(time_param("ora_b", std::get<5>(k)));
+            add(Check::LinkChainBBeforeA, x.andata ? 0 : 1, x.src, std::move(v));
         }
     }
     // K-CTR-244: la stessa persona con due legami validi diversi nello stesso giorno e verso (es. due schede persona di persone unite).
@@ -1075,7 +1475,8 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
     for (const auto& [k, v] : validi) {
         bool diversi = false;
         for (std::size_t i = 1; i < v.size(); ++i)
-            diversi = diversi || std::tie(v[i].service, v[i].from, v[i].to) != std::tie(v[0].service, v[0].from, v[0].to);
+            diversi = diversi ||
+                      std::tie(v[i].service, v[i].from, v[i].to, v[i].chain) != std::tie(v[0].service, v[0].from, v[0].to, v[0].chain);
         if (!diversi) continue;
         std::set<Code> sp;
         for (const Valido& x : v) sp.insert(x.card->code);

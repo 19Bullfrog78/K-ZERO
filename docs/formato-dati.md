@@ -2180,14 +2180,16 @@ ditta scritta, ed e' un'altra azienda del pacchetto o un nome che la tabella non
 (K-031) Le **schede persona**: la domanda di trasporto di una persona, **una scheda per verso** (l'andata e il ritorno hanno Numeri diversi), con
 le sue **versioni**; le **persone**; le **scelte della ditta** (l'orario e chi fa il viaggio), fuori dalle versioni; le **sospensioni**; le
 **eccezioni alla consegna**. Lo scrivono solo i comandi (`kzero leggi-schede-persona` e i comandi a mano, sotto); facoltativo; solo nel livello
-"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v5.schema.json](schema/schede_persona.v5.schema.json) (versione
-attuale, K-037: i `visti_ora` di ogni scheda), [docs/schema/schede_persona.v4.schema.json](schema/schede_persona.v4.schema.json) (versione 4,
+"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v6.schema.json](schema/schede_persona.v6.schema.json) (versione
+attuale, K-038: nelle regole dei `legami` il completamento della catena, `scheda_b` o `altra_ditta`),
+[docs/schema/schede_persona.v5.schema.json](schema/schede_persona.v5.schema.json) (versione 5, ancora letta, K-037: i `visti_ora` di ogni
+scheda; senza catena: lo schema la ferma), [docs/schema/schede_persona.v4.schema.json](schema/schede_persona.v4.schema.json) (versione 4,
 ancora letta, K-034: i `legami` delle schede persona con le schede servizio),
 [docs/schema/schede_persona.v3.schema.json](schema/schede_persona.v3.schema.json) (versione 3, ancora letta, K-033: le `case`, i `punti` fuori
 casa, gli `indirizzi_scritti` e gli `indirizzi_visti`; nelle `consegne` i `giorni`, il `punto` e gli `accorciamenti`),
 [docs/schema/schede_persona.v2.schema.json](schema/schede_persona.v2.schema.json) (versione 2, ancora letta, K-032: le
 `deroghe` alla finestra oraria del centro) e [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json) (versione 1,
-ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 5.
+ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 6.
 
 **Riservatezza (D3 dell'arbitro).** Una scheda persona dice che quella persona ha bisogno di un trasporto speciale, quindi **ogni persona e
 ogni scheda sono legate** (come chi va in un luogo sensibile): il nome, i testi e gli indirizzi dei lati stanno nella sezione dei legati della
@@ -2459,7 +2461,7 @@ punto, cercando il suo codice in **tutti** i file del pacchetto (ogni valore ugu
 punti, consegne, sospensioni, punti degli utenti, passeggeri e fermate dei servizi, schede, codici esterni, legami):
 - **nessuno lo usa piu'**: il luogo se ne va con il punto, da `luoghi.json` e con il suo indirizzo dalla cassaforte; l'uscita lo dice
   (`luogo.tolto`, dal K-034 nella [scheda_persona versione 4](schema/scheda_persona.v4.schema.json), oggi nella
-  [versione 5](schema/scheda_persona.v5.schema.json));
+  [versione 6](schema/scheda_persona.v6.schema.json));
 - **qualcuno lo usa** e il luogo resta legato grazie a un altro dato (la casa o il punto di un'altra persona, o il porta a porta sensibile):
   il luogo resta;
 - **qualcuno lo usa** e il luogo resterebbe senza legame (es. una consegna o la riga di un servizio): il comando rifiuta (K-ERR-073) e dice
@@ -2514,7 +2516,7 @@ una scheda della ditta accettata ne' fuori dai conti (`CardCounting`, K-029); ha
 interruzioni, come i punti del K-027, nello stesso ordine: prima sostituita o fuori dai conti, poi "non gira"); la versione passa dai due
 luoghi lo stesso numero di volte della versione confermata e la salita viene prima della discesa; il luogo dove sale (andata) o scende
 (ritorno) e' ancora la **casa o il punto del giorno** della persona (K-033), l'altro e' ancora il luogo della scheda persona, oppure un **punto
-di trasbordo autorizzato** (il legame e' "da completare", K-CTR-241: il legame A -> B delle coincidenze verra' con un mandato dopo). Se no, il
+di trasbordo autorizzato** (il legame e' "da completare": si completa con la catena, sotto; senza il completamento K-CTR-241). Se no, il
 legame quel giorno **non conta** (K-CTR-238, 239) e resta com'e'. Senza nessuna regola quel giorno: K-CTR-240, solo li'.
 
 **La proposta** (`kzero proponi-legami <cartella> --dal AAAA-MM-GG [--scheda SP | --persona PT] [--tutti]`, legge soltanto): per ogni scheda
@@ -2556,15 +2558,47 @@ in "Finestre dei centri"; la deroga solo con i dati particolari); dal K-037 l'es
 che lo spegne, uguale, provvisorio, non controllabile) e, per ogni scheda persona, i **visti sull'ora** con il loro stato (vale, finito con il
 giorno e il perche', chiuso dal visto dopo, scheda servizio tolta; il motivo solo con i dati particolari).
 
+**La catena A -> B** (K-038). Un legame da completare (la scheda A finisce all'andata, o comincia al ritorno, a un punto di trasbordo
+autorizzato) si completa **nella sua regola**, mai in una voce a parte:
+- con la **scheda B** (`scheda_b`: la scheda, la versione confermata, dove sale e dove scende, come la A): all'andata sale al punto di
+  trasbordo dove la A finisce e scende al luogo della scheda persona; al ritorno sale al luogo della scheda persona e scende al trasbordo
+  dove la A comincia. **Stesse regole della A**: nel registro, dello stesso committente e della stessa azienda del contratto della scheda
+  persona, con una versione in vigore che gira quel giorno, non sostituita ne' fuori dai conti, i passaggi che ci sono lo stesso numero di
+  volte e la salita prima della discesa; mai riagganciata da sola. Una B uguale alla A nell'ora (ore uguali al trasbordo) va bene: nessun
+  margine (D1 dell'arbitro; una riga ha un'ora sola, non e' il tempo vero a terra);
+- con un'**altra ditta** (`altra_ditta`, l'azienda facoltativa: da `aziende.json`, mai quella del contratto della scheda persona, anche se e'
+  un'altra ditta dello stesso pacchetto): all'andata la persona e' consegnata al trasbordo, al ritorno e' ricevuta li'.
+Le due cose mai insieme. Nelle righe di `kzero lega-persona` e `kzero conferma-legami` il completamento e' una **coda** dopo i giorni:
+`/ scheda b: <scheda> / <luogo> [/ volta] -> <luogo> [/ volta]` oppure `/ altra ditta` o `/ altra ditta: <azienda>`. La coda si riconosce
+dalla parola chiave dopo "/" (P2 dell'arbitro: il ";" puo' stare nell'ID di una scheda). La proposta (`kzero proponi-legami`) cerca le schede
+B anche senza `--tutti` per ogni legame da completare il `--dal`, in ordine di attesa al trasbordo (la piu' corta), poi di vicinanza
+all'orario della persona al centro, poi di codice e righe; mai una B che passa dal trasbordo prima della A, mai una B di un altro committente
+o di un'altra azienda; le righe pronte con la coda solo nei giorni con una B sola. `kzero conferma-legami` completa le regole della voce in
+vigore il `--dal` e tiene il resto com'era (anche l'`al`, P12); una voce che conta dopo il `--dal` ferma tutto (K-ERR-074). Rifiuti di
+`kzero lega-persona` (K-ERR-074): una B senza nessun giorno valido (di un altro committente o azienda, al contrario, su un altro trasbordo),
+l'altra ditta uguale alla nostra azienda o che non c'e', un completamento su una regola che non finisce (o comincia) a un trasbordo.
+
+Nei giorni in cui il legame vale e la persona viaggia con la nostra ditta (o da decidere) la parte B si controlla giorno per giorno: se non
+vale (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5, con la scheda B nel messaggio) la persona resta contata sulla A fino al (o dal)
+trasbordo. Una B che passa dal trasbordo prima della A: K-CTR-246. Una catena su un trasbordo autorizzato solo a voce: K-CTR-247 (K-CTR-241
+solo senza il completamento). Le finestre (K-035) e l'ora diversa (K-037) con la catena sono "non controllabile" (perche': `catena`,
+`altra_ditta`, `parte_b_non_vale`) e `kzero orario-visto` rifiuta (K-ERR-075). **Posti e confronto non cambiano** (K-040): la persona e'
+contata sulla A fino al (o dal) trasbordo, non sulla B. I **luoghi privati della parte B** (in tutta la storia) sono legati come quelli della
+A. `kzero legami-persona` mostra la catena per giorno e periodo: la A con la sua ora al trasbordo; la B con le ore al trasbordo e al centro e
+l'**attesa** in minuti (andata: la B meno la A; ritorno: la A meno la B; nessun limite, negativa quando la B passa prima della A), oppure
+"consegnata a" (andata) o "ricevuta da" (ritorno) un'altra ditta, oppure perche' la parte B non vale quel giorno; stati `catena` e
+`altra_ditta` accanto a `vale`, `da_completare`, `non_vale`, `nessun_legame`.
+
 **Un limite noto** (DIARIO.md): un alunno dell'elenco che e' anche una persona legata si conta due volte, finche' un mandato non dira' come
 riconoscere la stessa persona tra l'elenco e le schede persona; sulla scheda B di una coincidenza l'avviso K-CTR-182 resta al punto di
-trasbordo.
+trasbordo e la persona della catena non e' contata sulla B (K-040).
 
-Uscite: [proposte_legami versione 1](schema/proposte_legami.v1.schema.json) (`kzero proponi-legami`), [legami_persona versione
-3](schema/legami_persona.v3.schema.json) (`kzero legami-persona`; dal K-037 l'esito "ora" e i visti sull'ora; la versione 2, K-035, con la
-finestra sull'ora della scheda, e la 1 tra quelle non piu' prodotte), [scheda_persona versione 5](schema/scheda_persona.v5.schema.json) (i comandi
-che scrivono, anche `kzero conferma-legami`, `kzero lega-persona` e, dal K-037, `kzero orario-visto` con il visto scritto o tolto e il suo
-stato; la versione 4 tra quelle non piu' prodotte); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
+Uscite: [proposte_legami versione 2](schema/proposte_legami.v2.schema.json) (`kzero proponi-legami`; dal K-038 le schede B dei legami da
+completare; la versione 1 tra quelle non piu' prodotte), [legami_persona versione 4](schema/legami_persona.v4.schema.json) (`kzero
+legami-persona`; dal K-038 la catena; dal K-037 l'esito "ora" e i visti sull'ora; le versioni 3, 2 e 1 tra quelle non piu' prodotte),
+[scheda_persona versione 6](schema/scheda_persona.v6.schema.json) (i comandi che scrivono, anche `kzero conferma-legami`, `kzero lega-persona`
+con la catena e, dal K-037, `kzero orario-visto` con il visto scritto o tolto e il suo stato; le versioni 5 e 4 tra quelle non piu'
+prodotte); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
 [confronto_schede versione 3](schema/confronto_schede.v3.schema.json) (le persone legate; le versioni 2 tra quelle non piu' prodotte).
 
 ## Ricerca dei luoghi per nome o codice esterno

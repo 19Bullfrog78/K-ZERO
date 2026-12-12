@@ -1660,6 +1660,18 @@ void prova_persone_campi(const std::uint8_t* dati, std::size_t n) {
             if (x.days && x.days->empty()) guasto("regola del legame con i giorni vuoti");
             if ((modo == LModo::Confirm) == x.person_card.empty()) guasto("scheda persona nella riga sbagliata");
             if (modo == LModo::Confirm && (!x.board_occurrence || !x.alight_occurrence)) guasto("riga pronta senza le volte");
+            // K-038: la coda del completamento. La parte B come la A (senza giorni); il codice dell'azienda solo con l'altra ditta; "insieme"
+            // solo con l'altra ditta segnata (il comando rifiuta).
+            if (x.part_b) {
+                const kzero::LinkLinePartB& b = *x.part_b;
+                if (b.card.empty() || b.card.size() > 300 || b.board.place.empty() || b.alight.place.empty()) guasto("parte B senza scheda o luoghi");
+                for (const auto& [scritta, volta] : {std::pair<bool, int>{b.board_occurrence, b.board.occurrence}, {b.alight_occurrence, b.alight.occurrence}})
+                    if (scritta ? (volta < 1 || volta > 99) : volta != 1) guasto("volta della parte B fuori dai limiti");
+                if (modo == LModo::Confirm && (!b.board_occurrence || !b.alight_occurrence)) guasto("riga pronta con la parte B senza le volte");
+            }
+            if (x.company && (!x.other_company || x.company->empty())) guasto("azienda dell'altra ditta senza l'altra ditta");
+            if (x.both && !x.other_company) guasto("scheda b e altra ditta insieme senza l'altra ditta");
+            if (!x.both && x.part_b && x.other_company) guasto("scheda b e altra ditta insieme non segnate");
         }
     }
 }
@@ -1699,6 +1711,11 @@ void scrivi_semi_persone(const std::string& cartella) {
     scrivi("persone-campi", "seme-legame-nessuno", "nessuno\n");
     scrivi("persone-campi", "seme-conferma-legami", "SP-000001: SCH-4000931-1 / PAP-341 / 1 -> L-CENTRO / 1 / lunedi, mercoledi, giovedi\n"
                                                     "SP-000002: SCH-4000932-1 / L-CENTRO / 1 -> PAP-341 / 1\n");
+    // K-038: le righe con il completamento della catena A -> B (dati inventati).
+    scrivi("persone-campi", "seme-legame-catena", "regola: SCH-4000961-1 / PAP-352 -> L-TRASB-PONTE / lunedi, giovedi / scheda b: SCH-4000962-1 / "
+                                                  "L-TRASB-PONTE -> L-CENTRO\nregola: SCH-4000961-1 / PAP-352 -> L-TRASB-PONTE / mercoledi / altra ditta: BETA\n");
+    scrivi("persone-campi", "seme-conferma-catena", "SP-000010: SCH-4000961-1 / PAP-352 / 1 -> L-TRASB-PONTE / 1 / giovedi / scheda b: SCH-4000962-1 / "
+                                                    "L-TRASB-PONTE / 1 -> L-CENTRO / 1\n");
     // K-037: la riga del visto sull'ora (dati inventati).
     scrivi("persone-campi", "seme-visto-ora", "motivo: la famiglia preferisce arrivare dopo (inventato)\n");
     scrivi("persone-campi", "seme-consegna-giorni", "verso: ritorno\nluogo: F-PRADELLO\ngiorni: tutti\ndocumento: modulo di prova\n"

@@ -137,6 +137,15 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   tests/test_ora_diversa.cpp, tests/test_visto_ora.cpp, Unione.VistiNellaCassaforte, le prove `visto_ora_*` sul programma
   (tests/programma/prepara_k037.cmake, sopra la copia "legato" del K-035) e le prove per differenza obbligatorie con ogni utente della cassaforte
   (tests/programma/differenza_k037.cmake).
+- La catena A -> B (K-038, docs/formato-dati.md "La catena A -> B"): un legame da completare si completa con la scheda B o con un'altra ditta.
+  `kzero proponi-legami` cerca le schede B dei legami da completare anche senza `--tutti` (in ordine di attesa al trasbordo, con le righe
+  pronte con la coda); `kzero lega-persona` e `kzero conferma-legami` leggono la coda dopo i giorni: `regola: <scheda A> / <luogo> -> <luogo>
+  [/ giorni] / scheda b: <scheda B> / <luogo> [/ volta] -> <luogo> [/ volta]` oppure `... / altra ditta` o `... / altra ditta: <azienda>`.
+  `kzero legami-persona` mostra la catena per giorno (le ore della A e della B al trasbordo, della B al centro, l'attesa; o "consegnata a" /
+  "ricevuta da" un'altra ditta; o perche' la parte B non vale); `kzero controlla` da' K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5,
+  K-CTR-242 variante 1, K-CTR-246 (la B prima della A) e K-CTR-247 (catena su un trasbordo a voce). Prove con dati inventati:
+  tests/esempi/k038-catena (sopra la base del K-034), tests/catena_prove.hpp, tests/test_catena.cpp e le prove `catena_*` sul programma
+  (tests/programma/prepara_k038.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):

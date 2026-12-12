@@ -230,6 +230,13 @@ JsonDati legami_json(const std::vector<kzero::PersonLinkEntry>& storia) {
             z["versione"] = x.version;
             z["sale"] = passaggio_json(x.board);
             z["scende"] = passaggio_json(x.alight);
+            if (x.part_b)
+                z["scheda_b"] = {{"scheda_servizio", x.part_b->card_id}, {"versione", x.part_b->version}, {"sale", passaggio_json(x.part_b->board)},
+                                 {"scende", passaggio_json(x.part_b->alight)}};
+            if (x.other_company) {
+                z["altra_ditta"] = JsonDati::object();
+                if (x.other_company->company) z["altra_ditta"]["azienda"] = *x.other_company->company;
+            }
             r.push_back(z);
         }
         y["regole"] = r;
@@ -312,7 +319,7 @@ JsonDati contenuto_json(const kzero::PersonCardContent& k) {
 }
 
 JsonDati documento_persone(const Stato& st) {
-    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 5}, {"persone_ultimo_numero", st.persone_ultimo},
+    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 6}, {"persone_ultimo_numero", st.persone_ultimo},
                   {"schede_ultimo_numero", st.schede_ultimo}};
     if (st.punti_ultimo > 0) d["punti_ultimo_numero"] = st.punti_ultimo;
     std::vector<const kzero::TransportedPerson*> persone;
@@ -1263,11 +1270,18 @@ struct GiorniRegola {
     int validi = 0, da_completare = 0, non_validi = 0;
     std::optional<kzero::Day> primo, primo_non_valido;
     std::string perche;   // il motivo del primo giorno non valido (testo comune)
+    // K-038: con il completamento scritto, dei giorni da completare: con la catena che vale, con la scheda B che non vale (il primo e
+    // perche'), con la scheda B che passa prima della A (K-CTR-246).
+    int catena = 0, b_non_valida = 0, b_prima = 0;
+    std::optional<kzero::Day> primo_b_non_valido;
+    std::string perche_b;
 };
 struct RegolaScritta {
     kzero::PersonLinkRule regola;
     kzero::Code scheda_servizio;   // il codice del registro (la regola ha l'ID)
+    kzero::Code scheda_b;          // K-038: il codice della scheda B nel registro (se c'e')
     GiorniRegola giorni;
+    bool come_prima = false;       // K-038: copiata com'era dalla voce in vigore (il completamento con kzero conferma-legami): non si controlla
 };
 struct LegameScritto {
     kzero::Code scheda;            // la scheda persona
@@ -1629,6 +1643,31 @@ std::string perche_non_vale(const kzero::LinkDay& ld) {
     return std::string();
 }
 
+// K-038: perche' la parte B della catena non vale quel giorno (testo comune: solo codici).
+std::string perche_b_non_vale(const kzero::LinkDay& ld) {
+    const kzero::LinkCardDay& b = ld.b;
+    const std::string sb = "la scheda B" + (b.card ? " " + b.card->code : std::string());
+    switch (b.fault) {
+        case kzero::LinkFault::NotInRegister: return "la scheda B non c'e' nel registro delle schede";
+        case kzero::LinkFault::OtherClientOrCompany: return sb + " e' di un altro committente o di un'altra azienda";
+        case kzero::LinkFault::NoVersion: return sb + " non ha una versione in vigore";
+        case kzero::LinkFault::Replaced:
+            return sb + " e' sostituita dalla scheda della ditta " + (b.replaced_by ? b.replaced_by->code : std::string("?"));
+        case kzero::LinkFault::CompanyCardOut: return sb + " (della ditta) non conta: vale la scheda del committente " + b.client_card;
+        case kzero::LinkFault::NotRunning: return sb + " non gira (il calendario della versione o un'interruzione)";
+        case kzero::LinkFault::PassageCount:
+            return "il luogo " + b.place + " c'e' " + std::to_string(b.count_now) + " volte nella versione in vigore della scheda B e " +
+                   std::to_string(b.count_confirmed) + " in quella confermata (la regola dice la volta " + std::to_string(b.occurrence) + ")";
+        case kzero::LinkFault::ConfirmedGone: return "la versione confermata della scheda B non c'e' piu'";
+        case kzero::LinkFault::BoardAfterAlight: return "nella versione in vigore della scheda B la salita non viene prima della discesa";
+        case kzero::LinkFault::HomeChanged:
+        case kzero::LinkFault::PlaceChanged:
+            return "il luogo " + b.place + " della scheda B non e' il punto di trasbordo della scheda A ne' il luogo della scheda persona";
+        case kzero::LinkFault::None: break;
+    }
+    return std::string();
+}
+
 const kzero::ServiceCard* scheda_servizio_di(const kzero::Package& p, const std::string& x) {
     for (const kzero::ServiceCard& s : p.service_cards)
         if (s.code == x || s.id == x) return &s;
@@ -1649,8 +1688,11 @@ kzero::LinkLines righe_dei_legami(const std::vector<std::string>& righe, kzero::
             break;
         case kzero::LinkLinesFault::Syntax:
             m = modo == kzero::LinkLinesMode::Link
-                    ? "la regola non si legge: \"regola: <scheda> / <luogo> [/ <volta>] -> <luogo> [/ <volta>] [/ <giorni>]\" (\"nessuno\" una volta sola)"
-                    : "la riga non si legge: \"SP-000001: <scheda> / <luogo> / <volta> -> <luogo> / <volta> [/ <giorni>]\"";
+                    ? "la regola non si legge: \"regola: <scheda> / <luogo> [/ <volta>] -> <luogo> [/ <volta>] [/ <giorni>]\", con il completamento "
+                      "di un legame da completare in coda (\"/ scheda b: <scheda> / <luogo> [/ <volta>] -> <luogo> [/ <volta>]\" oppure \"/ altra "
+                      "ditta[: <azienda>]\"); \"nessuno\" una volta sola"
+                    : "la riga non si legge: \"SP-000001: <scheda> / <luogo> / <volta> -> <luogo> / <volta> [/ <giorni>]\", con il completamento in "
+                      "coda (\"/ scheda b: <scheda> / <luogo> / <volta> -> <luogo> / <volta>\" oppure \"/ altra ditta[: <azienda>]\")";
             break;
         case kzero::LinkLinesFault::Day: m = "un giorno della settimana che non esiste (lunedi ... domenica, separati da virgole)"; break;
         case kzero::LinkLinesFault::Number: m = "la volta e' un numero da 1 a 99"; break;
@@ -1673,8 +1715,10 @@ void giorni_senza_sovrapposizioni(const std::vector<kzero::PersonLinkRule>& rego
 }
 
 // Scrive la voce nella storia della scheda persona e guarda i suoi giorni: una regola senza nessun giorno valido e' rifiutata (mandato, 1b),
-// con il motivo del primo giorno in cui la persona viaggia con noi e la regola non vale.
-LegameScritto scrivi_voce(Stato& st, const Lettura& vecchia, const kzero::PersonCard& sp, const kzero::PersonLinkEntry& e) {
+// con il motivo del primo giorno in cui la persona viaggia con noi e la regola non vale. K-038: "scritte" (il completamento con kzero
+// conferma-legami) dice quali regole ha scritto l'utente; le altre sono copiate com'erano dalla voce in vigore e non si rifiutano.
+LegameScritto scrivi_voce(Stato& st, const Lettura& vecchia, const kzero::PersonCard& sp, const kzero::PersonLinkEntry& e,
+                          const std::vector<bool>* scritte = nullptr) {
     kzero::PersonLinks* l = nullptr;
     for (kzero::PersonLinks& x : st.legami)
         if (x.card == sp.code) l = &x;
@@ -1706,6 +1750,10 @@ LegameScritto scrivi_voce(Stato& st, const Lettura& vecchia, const kzero::Person
         RegolaScritta w;
         w.regola = r;
         w.scheda_servizio = s ? s->code : r.card_id;
+        if (r.part_b) {
+            const kzero::ServiceCard* b = kzero::card_by_id(p, r.part_b->card_id);
+            w.scheda_b = b ? b->code : r.part_b->card_id;
+        }
         if (i < giorni.size()) {
             const kzero::LinkRuleDays& g = giorni[i];
             w.giorni.validi = g.valid;
@@ -1714,6 +1762,16 @@ LegameScritto scrivi_voce(Stato& st, const Lettura& vecchia, const kzero::Person
             w.giorni.primo = g.first_valid;
             w.giorni.primo_non_valido = g.first_fault_day;
             if (g.first_fault_day) w.giorni.perche = perche_non_vale(g.first_fault);
+            w.giorni.catena = g.chain_valid;
+            w.giorni.b_non_valida = g.chain_b_not_valid;
+            w.giorni.b_prima = g.chain_b_before;
+            w.giorni.primo_b_non_valido = g.first_b_fault_day;
+            if (g.first_b_fault_day) w.giorni.perche_b = perche_b_non_vale(g.first_b_fault);
+        }
+        w.come_prima = scritte && i < scritte->size() && !(*scritte)[i];
+        if (w.come_prima) {
+            out.regole.push_back(w);
+            continue;
         }
         if (w.giorni.validi == 0) {
             const std::string sul = "La regola sulla scheda " + w.scheda_servizio + " (" + r.board.place + " -> " + r.alight.place + ") non ha nessun giorno valido";
@@ -1723,6 +1781,19 @@ LegameScritto scrivi_voce(Stato& st, const Lettura& vecchia, const kzero::Person
             throw ErroreKZero(Errore::LegamePersonaNonAmmesso, sul + ": dal " + kzero::text_from_day(e.from) + " " + sp.code +
                                                             " non viaggia mai con la nostra ditta nei giorni della regola (versioni, calendario del centro, "
                                                             "sospensioni, chi fa il viaggio). Niente e' cambiato.");
+        }
+        // K-038: una catena senza nessun giorno valido e' rifiutata come una regola (D8: B prima di A si scrive, e l'uscita lo dice).
+        if (r.completed() && w.giorni.catena == 0) {
+            const std::string sul = "La catena della regola sulla scheda " + w.scheda_servizio + " (" + r.board.place + " -> " + r.alight.place + ")";
+            if (w.giorni.da_completare == 0)
+                throw ErroreKZero(Errore::LegamePersonaNonAmmesso, sul + " non ha nessun giorno da completare: nei giorni in cui vale la scheda A non " +
+                                                                "arriva (o non parte) a un punto di trasbordo autorizzato, e il completamento non serve. "
+                                                                "Niente e' cambiato.");
+            // Ogni giorno da completare della regola completata ha la catena che vale o la parte B che non vale (link_entry_days): senza
+            // nessuno dei due la regola riletta non e' quella scritta, un errore interno, mai un'uscita fatta su dati sbagliati.
+            if (!w.giorni.primo_b_non_valido) throw std::logic_error("catena riletta diversa da quella scritta (nessun giorno della parte B)");
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, sul + " non ha nessun giorno valido: il " + kzero::text_from_day(*w.giorni.primo_b_non_valido) +
+                                                            " (il primo giorno da completare) " + w.giorni.perche_b + ". Niente e' cambiato.");
         }
         out.regole.push_back(w);
     }
@@ -1781,10 +1852,252 @@ kzero::PersonLinkRule regola_a_mano(const kzero::Package& p, const kzero::Index&
     return r;
 }
 
+// K-038: la catena di una regola scritta (uscita scheda_persona versione 6): il completamento e i giorni da completare con la catena che vale,
+// con la scheda B che non vale (il primo e perche'), con la scheda B prima della A.
+Json catena_scritta_json(const kzero::Package& p, const RegolaScritta& x) {
+    const kzero::PersonLinkRule& r = x.regola;
+    if (!r.completed()) return Json(nullptr);
+    Json j = {{"tipo", r.part_b ? "scheda_b" : "altra_ditta"}};
+    if (r.part_b) {
+        const kzero::ServiceCard* b = kzero::card_by_id(p, r.part_b->card_id);
+        j["scheda_b"] = {{"scheda_servizio", b ? b->code : r.part_b->card_id},
+                         {"id", r.part_b->card_id},
+                         {"versione", r.part_b->version},
+                         {"sale", {{"luogo", r.part_b->board.place}, {"volta", r.part_b->board.occurrence}}},
+                         {"scende", {{"luogo", r.part_b->alight.place}, {"volta", r.part_b->alight.occurrence}}}};
+        j["azienda"] = nullptr;
+    } else {
+        j["scheda_b"] = nullptr;
+        j["azienda"] = r.other_company->company ? Json(*r.other_company->company) : Json(nullptr);
+    }
+    j["giorni_catena"] = x.giorni.catena;
+    j["giorni_b_non_valida"] = x.giorni.b_non_valida;
+    j["primo_giorno_b_non_valida"] = x.giorni.primo_b_non_valido ? Json(kzero::text_from_day(*x.giorni.primo_b_non_valido)) : Json(nullptr);
+    j["perche_b"] = x.giorni.perche_b.empty() ? Json(nullptr) : Json(x.giorni.perche_b);
+    j["giorni_b_prima_di_a"] = x.giorni.b_prima;
+    return j;
+}
+std::string catena_scritta_testo(const RegolaScritta& x) {
+    const kzero::PersonLinkRule& r = x.regola;
+    if (!r.completed()) return std::string();
+    const auto giorni = [](int n) { return std::to_string(n) + (n == 1 ? " giorno" : " giorni"); };
+    std::string t = "    Catena: ";
+    if (r.part_b)
+        t += "poi la scheda B " + x.scheda_b + " (versione " + std::to_string(r.part_b->version) + "), sale a " + r.part_b->board.place + " (" +
+             std::to_string(r.part_b->board.occurrence) + "a volta), scende a " + r.part_b->alight.place + " (" +
+             std::to_string(r.part_b->alight.occurrence) + "a volta)";
+    else
+        t += "un'altra ditta" + (r.other_company->company ? " (" + *r.other_company->company + ")" : std::string()) + " al punto di trasbordo";
+    t += ". Vale " + giorni(x.giorni.catena) + ".";
+    if (x.giorni.b_prima)
+        t += " In " + giorni(x.giorni.b_prima) + " la scheda B passa dal trasbordo prima della scheda A: avviso K-CTR-246 (kzero controlla).";
+    if (x.giorni.b_non_valida)
+        t += " La scheda B non vale in " + giorni(x.giorni.b_non_valida) + " (il primo il " + kzero::text_from_day(*x.giorni.primo_b_non_valido) + ": " +
+             x.giorni.perche_b + "): vedi gli avvisi.";
+    return t + "\n";
+}
+
+// K-038: il completamento scritto nella coda della riga (lega-persona e conferma-legami) per la regola A "r" della scheda persona sp: la scheda
+// B (le stesse regole della A, la versione in vigore il primo giorno della regola dal --dal) o l'altra ditta. Rifiuta subito quello che non va
+// in nessun giorno (K-ERR-074); i giorni li guarda scrivi_voce (nessun giorno con la catena valida: rifiutata).
+void completa_a_mano(const kzero::Package& p, const kzero::Index& idx, const kzero::PersonCard& sp, const kzero::LinkLine& x, kzero::PersonLinkRule& r,
+                     kzero::Day dal) {
+    if (!x.completed()) return;
+    const std::string riga = "Riga " + std::to_string(x.line) + ": ";
+    if (x.both)
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "scheda b e altra ditta insieme: una catena ha un completamento solo (la scheda B, oppure un'altra "
+                                                           "ditta al punto di trasbordo). Niente e' cambiato.");
+    const bool andata = sp.versions.empty() || sp.versions.front().content.direction == kzero::Direction::Outbound;
+    const kzero::Code& trasbordo = andata ? r.alight.place : r.board.place;
+    if (!kzero::link_transfer_place(idx, trasbordo))
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "la regola non e' da completare: la scheda A " + std::string(andata ? "scende a " : "sale a ") +
+                                                           trasbordo + ", che non e' un punto di trasbordo autorizzato. Il completamento (scheda b o "
+                                                           "altra ditta) serve solo a un legame che " +
+                                                           (andata ? "finisce" : "comincia") + " a un punto di trasbordo. Niente e' cambiato.");
+    if (x.other_company) {
+        kzero::LinkOtherCompany o;
+        if (x.company) {
+            if (!idx.company(*x.company))
+                throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "l'azienda " + *x.company + " dell'altra ditta non c'e' in aziende.json (si puo' "
+                                                                   "anche scrivere soltanto \"altra ditta\"). Niente e' cambiato.");
+            const kzero::Contract* k = idx.contract(sp.contract.code);
+            if (k && k->company.code == *x.company)
+                throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "l'azienda " + *x.company + " e' quella del contratto della scheda persona (" +
+                                                                   sp.contract.code + "): non e' un'altra ditta. Se la persona prosegue con una "
+                                                                   "scheda della nostra ditta, si scrive \"scheda b: ...\". Niente e' cambiato.");
+            o.company = *x.company;
+        }
+        r.other_company = o;
+        return;
+    }
+    const kzero::LinkLinePartB& xb = *x.part_b;
+    const kzero::ServiceCard* s = scheda_servizio_di(p, xb.card);
+    if (!s)
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "la scheda B '" + xb.card + "' non c'e' nel registro delle schede (il codice, l'ID del "
+                                                           "committente o il codice di una scheda della ditta). Niente e' cambiato.");
+    if (s->id == r.card_id)
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "la scheda B " + s->code + " e' la stessa scheda A: la catena va su due schede diverse. "
+                                                           "Niente e' cambiato.");
+    if (!kzero::link_same_client_and_company(*s, sp, idx))
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "la scheda B " + s->code + " e' di un altro committente o di un'altra azienda: la scheda B va "
+                                                           "solo su una scheda dello stesso committente e della stessa azienda del contratto della "
+                                                           "scheda persona (" + sp.contract.code + "). Se la persona prosegue con un'altra ditta, si "
+                                                           "scrive \"altra ditta\" (con l'azienda, se si sa). Niente e' cambiato.");
+    const kzero::Code& b_trasbordo = andata ? xb.board.place : xb.alight.place;
+    if (b_trasbordo != trasbordo)
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "la scheda B " + std::string(andata ? "sale a " : "scende a ") + b_trasbordo +
+                                                           ": deve " + (andata ? "salire" : "scendere") + " al punto di trasbordo dove la scheda A " +
+                                                           (andata ? "finisce" : "comincia") + " (" + trasbordo + "). Niente e' cambiato.");
+    kzero::Day fine = dal;
+    for (const kzero::PersonCardVersion& v : sp.versions) fine = std::max(fine, v.valid.to);
+    for (const kzero::CardVersion& v : s->versions) fine = std::max(fine, v.valid.to);
+    const kzero::CardVersion* v = nullptr;
+    kzero::Day giorno = dal;
+    for (kzero::Day d = dal; d <= fine && !v; ++d)
+        if (kzero::link_rule_covers(r, kzero::weekday_of(d)) && (v = kzero::card_version_on(*s, d))) giorno = d;
+    if (!v)
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "la scheda B " + s->code + " non ha una versione in vigore dal " + kzero::text_from_day(dal) +
+                                                           " nei giorni della regola. Niente e' cambiato.");
+    kzero::LinkPartB b;
+    b.card_id = s->id;
+    b.version = v->number;
+    b.board = xb.board;
+    b.alight = xb.alight;
+    const kzero::Card& k = v->card;
+    for (const auto& [q, scritta, nome] : {std::make_tuple(&b.board, xb.board_occurrence, "di salita"), std::make_tuple(&b.alight, xb.alight_occurrence, "di discesa")}) {
+        const int volte = kzero::card_place_count(k, q->place);
+        if (volte == 0)
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "il luogo " + std::string(nome) + " " + q->place + " non c'e' nella versione " +
+                                                               std::to_string(v->number) + " della scheda B " + s->code + ". Niente e' cambiato.");
+        if (!scritta && volte > 1)
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "il luogo " + q->place + " c'e' " + std::to_string(volte) + " volte nella versione " +
+                                                               std::to_string(v->number) + " della scheda B " + s->code + ": scrivi la volta (es. \"" +
+                                                               q->place + " / 2\"). Niente e' cambiato.");
+        if (q->occurrence > volte)
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "il luogo " + q->place + " c'e' " + std::to_string(volte) + (volte == 1 ? " volta" : " volte") +
+                                                               " nella versione " + std::to_string(v->number) + " della scheda B " + s->code +
+                                                               ", non " + std::to_string(q->occurrence) + ". Niente e' cambiato.");
+    }
+    const std::optional<std::size_t> sale = kzero::card_passage(k, b.board.place, b.board.occurrence);
+    const std::optional<std::size_t> scende = kzero::card_passage(k, b.alight.place, b.alight.occurrence);
+    if (!sale || !scende || *sale >= *scende)
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "nella versione " + std::to_string(v->number) + " della scheda B " + s->code + " il passaggio "
+                                                           "di salita (" + b.board.place + ") non viene prima di quello di discesa (" + b.alight.place +
+                                                           "). Niente e' cambiato.");
+    // Il luogo della scheda persona (arrivo all'andata, partenza al ritorno) quel giorno, se si sa: la scheda B deve passarci.
+    if (const kzero::PersonCardVersion* pv = kzero::person_version_on(sp, giorno)) {
+        const kzero::PersonStop centro = kzero::person_stop_on(p, sp.person, *pv, !andata, giorno);
+        const kzero::Code& b_centro = andata ? b.alight.place : b.board.place;
+        if (!centro.place.empty() && centro.place != b_centro)
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga + "la scheda B " + std::string(andata ? "scende a " : "sale a ") + b_centro + ": deve " +
+                                                               (andata ? "scendere" : "salire") + " al luogo della scheda persona (" + centro.place +
+                                                               ", il " + kzero::text_from_day(giorno) + "). Niente e' cambiato.");
+    }
+    r.part_b = b;
+}
+
+// K-038: kzero conferma-legami con le righe del completamento (P12 e la correzione dell'arbitro). La voce nuova dal --dal e' la copia di
+// quella in vigore il --dal (con il suo "al"), con il completamento nei giorni delle righe; le altre regole e gli altri giorni restano come sono.
+// Se dopo il --dal c'e' gia' una voce che conta, niente cambia: completare ora la sostituirebbe senza che l'utente lo voglia. Ogni riga dev'essere
+// ancora una proposta: la parte A uguale a una regola da completare della voce, la scheda B ancora candidata in ogni suo giorno.
+kzero::PersonLinkEntry voce_completata(const kzero::Package& p, const kzero::Index& idx, const kzero::PersonCard& sp, const kzero::LinkProposal& x,
+                                       const std::vector<const kzero::LinkLine*>& righe, kzero::Day dal,
+                                       const std::function<std::string(const kzero::LinkLine&)>& riga, std::vector<bool>& scritte) {
+    const kzero::PersonLinks* l = kzero::person_links_of(p, sp.code);
+    const kzero::PersonLinkEntry* e0 = l ? kzero::link_entry_on(*l, dal) : nullptr;
+    if (!e0 || e0->rules.empty())
+        throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga(*righe.front()) + "il " + kzero::text_from_day(dal) + " la scheda persona non ha un legame da "
+                                                                           "completare (si lega con kzero lega-persona). Niente e' cambiato.");
+    for (const kzero::PersonLinkEntry& y : l->history)
+        if (y.counts() && y.from > dal)
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga(*righe.front()) + "dopo il --dal c'e' gia' la voce del legame del " +
+                                                                               kzero::text_from_day(y.from) + ": completare ora la sostituirebbe. Si completa "
+                                                                               "con --dal " + kzero::text_from_day(y.from) + " (o un giorno dopo), oppure si "
+                                                                               "riscrive il legame con kzero lega-persona. Niente e' cambiato.");
+    kzero::PersonLinkEntry e;
+    e.from = dal;
+    e.to = e0->to;
+    e.origin = kzero::LinkOrigin::Proposal;
+    e.rules = e0->rules;
+    for (kzero::PersonLinkRule& r : e.rules) r.src = kzero::Source{};
+    scritte.assign(e.rules.size(), false);
+    for (const kzero::LinkLine* r : righe) {
+        const kzero::ServiceCard* s = scheda_servizio_di(p, r->card);
+        if (!s)
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga(*r) + "la scheda servizio '" + r->card + "' non c'e' nel registro delle schede. Niente "
+                                                                   "e' cambiato.");
+        std::size_t i = e.rules.size();
+        for (std::size_t j = 0; j < e.rules.size(); ++j)
+            if (e.rules[j].card_id == s->id && stesso_passaggio(e.rules[j].board, r->board) && stesso_passaggio(e.rules[j].alight, r->alight)) i = j;
+        if (i == e.rules.size())
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga(*r) + "la parte A (" + s->code + " " + r->board.place + " -> " + r->alight.place +
+                                                                   ") non e' una regola del legame in vigore il " + kzero::text_from_day(dal) +
+                                                                   ": si completa soltanto la regola che c'e' (kzero proponi-legami di nuovo). Niente e' "
+                                                                   "cambiato.");
+        const kzero::PersonLinkRule regola = e.rules[i];
+        if (regola.completed())
+            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga(*r) + "la regola su " + s->code + " e' gia' completata: per cambiare il completamento si "
+                                                                   "riscrive il legame con kzero lega-persona. Niente e' cambiato.");
+        // I giorni: quelli della riga, tutti nella regola; senza giorni tutti quelli della regola.
+        kzero::Weekdays giorni, resto;
+        for (int g = 0; g < 7; ++g) {
+            const auto w = static_cast<kzero::Weekday>(g);
+            if (!kzero::link_rule_covers(regola, w)) {
+                if (r->days && r->days->has(w))
+                    throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga(*r) + "il " + giorno_testo(w) + " non e' un giorno della regola da completare. "
+                                                                           "Niente e' cambiato.");
+                continue;
+            }
+            if (!r->days || r->days->has(w)) giorni.add(w);
+            else resto.add(w);
+        }
+        kzero::PersonLinkRule completata = regola;
+        if (!resto.empty()) completata.days = giorni;
+        completa_a_mano(p, idx, sp, *r, completata, dal);
+        if (completata.part_b) {
+            // La scheda B ancora candidata in ogni giorno della riga in cui la persona viaggia con noi (la proposta del completamento).
+            for (int g = 0; g < 7; ++g) {
+                const auto w = static_cast<kzero::Weekday>(g);
+                if (!giorni.has(w)) continue;
+                const kzero::LinkDayProposal* d = nullptr;
+                for (const kzero::LinkDayProposal& y : x.days)
+                    if (y.weekday == w && y.chain_rule) d = &y;
+                if (!d) continue;   // quel giorno la regola non e' da completare: lo dicono i giorni della voce (scrivi_voce)
+                bool candidata = false;
+                for (const kzero::LinkChainCandidate& k : d->chain)
+                    candidata = candidata || (k.card->id == completata.part_b->card_id && stesso_passaggio(k.board, completata.part_b->board) &&
+                                              stesso_passaggio(k.alight, completata.part_b->alight));
+                if (!candidata)
+                    throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga(*r) + "il " + giorno_testo(w) + " (dal " + kzero::text_from_day(d->day) + ") la scheda B " +
+                                                                           r->part_b->card + " " + completata.part_b->board.place + " -> " +
+                                                                           completata.part_b->alight.place + " non e' una candidata: non passa dal trasbordo di "
+                                                                           "A all'ora di A o dopo (andata; prima al ritorno) e poi dal luogo della scheda persona, "
+                                                                           "o i dati sono cambiati dopo la proposta (kzero proponi-legami di nuovo). Niente e' "
+                                                                           "cambiato.");
+            }
+        }
+        e.rules[i] = completata;
+        scritte[i] = true;
+        if (!resto.empty()) {
+            kzero::PersonLinkRule altra = regola;
+            altra.days = resto;
+            e.rules.insert(e.rules.begin() + static_cast<std::ptrdiff_t>(i) + 1, altra);
+            scritte.insert(scritte.begin() + static_cast<std::ptrdiff_t>(i) + 1, false);
+        }
+    }
+    giorni_senza_sovrapposizioni(e.rules, sp.code);
+    return e;
+}
+
 // K-037: perche' un giorno non ha l'ora diversa (kzero orario-visto), e come finisce un visto.
-std::string esito_ora_testo(kzero::LinkTimeOutcome o, const kzero::LinkWindow& w) {
+std::string esito_ora_testo(kzero::LinkTimeOutcome o, const kzero::LinkWindow& w, bool andata) {
     switch (o) {
         case kzero::LinkTimeOutcome::ToComplete: return "il legame e' da completare (trasbordo): l'ora al centro non e' sulla scheda";
+        case kzero::LinkTimeOutcome::Chain: return "la catena: l'ora al centro e' sulla scheda B, non si confronta";
+        case kzero::LinkTimeOutcome::OtherCompany:
+            return std::string(andata ? "la persona prosegue con un'altra ditta" : "la persona arriva da un'altra ditta") +
+                   ": l'ora al centro non e' sulle nostre schede";
+        case kzero::LinkTimeOutcome::PartBNotValid: return "la parte B della catena non vale quel giorno: l'ora al centro non si sa";
         case kzero::LinkTimeOutcome::OtherPlace:
             return "la riga della scheda non e' nel luogo che conta della scheda persona (o quel luogo non e' riconosciuto)";
         case kzero::LinkTimeOutcome::Provisional:
@@ -1801,6 +2114,9 @@ std::string esito_ora_testo(kzero::LinkTimeOutcome o, const kzero::LinkWindow& w
 const char* codice_esito_ora(kzero::LinkTimeOutcome o) {
     switch (o) {
         case kzero::LinkTimeOutcome::ToComplete: return "da_completare";
+        case kzero::LinkTimeOutcome::Chain: return "catena";
+        case kzero::LinkTimeOutcome::OtherCompany: return "altra_ditta";
+        case kzero::LinkTimeOutcome::PartBNotValid: return "parte_b_non_vale";
         case kzero::LinkTimeOutcome::OtherPlace: return "luogo_diverso";
         case kzero::LinkTimeOutcome::Provisional: return "provvisorio";
         case kzero::LinkTimeOutcome::Same: return "uguale";
@@ -1844,6 +2160,9 @@ std::string stato_visto_testo(const StatoVisto& s) {
         case kzero::LinkTimeOutcome::Provisional: perche = "l'orario della persona e' provvisorio"; break;
         case kzero::LinkTimeOutcome::Different: perche = "l'ora e' diversa con altri valori: scheda servizio, passaggio o ore"; break;
         case kzero::LinkTimeOutcome::ToComplete: perche = "il legame e' da completare: l'ora non si confronta"; break;
+        case kzero::LinkTimeOutcome::Chain: perche = "la catena: l'ora al centro e' sulla scheda B, non si confronta"; break;
+        case kzero::LinkTimeOutcome::OtherCompany: perche = "un'altra ditta: l'ora al centro non e' sulle nostre schede"; break;
+        case kzero::LinkTimeOutcome::PartBNotValid: perche = "la parte B della catena non vale: l'ora al centro non si sa"; break;
         case kzero::LinkTimeOutcome::OtherPlace: perche = "la riga non e' nel luogo che conta: l'ora non si confronta"; break;
         case kzero::LinkTimeOutcome::FixedReturn: perche = "ritorno con l'orario fisso: l'ora non si confronta"; break;
         case kzero::LinkTimeOutcome::None: break;
@@ -2405,7 +2724,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 const std::optional<kzero::LinkTimeDay> dopo = kzero::first_different_day(p, idx, cal, *k, giorno, g->day + 1);
                 throw ErroreKZero(Errore::VistoOraNonAmmesso,
                                   "Il primo giorno valido da --dal, il " + kzero::text_from_day(g->day) + ", non ha l'ora diversa: " +
-                                      esito_ora_testo(g->outcome, g->lw) + ". " +
+                                      esito_ora_testo(g->outcome, g->lw, g->ld.version->content.direction == kzero::Direction::Outbound) + ". " +
                                       (dopo ? "Il primo " + giorno_testo(giorno) + " con l'ora diversa e' il " + kzero::text_from_day(dopo->day) +
                                                   ": si scrive --dal " + kzero::text_from_day(dopo->day) + "."
                                             : "Da li' in poi nessun " + giorno_testo(giorno) + " della scheda ha l'ora diversa.") +
@@ -2795,7 +3114,10 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             e.origin = kzero::LinkOrigin::Manual;
             e.mark = segno;
             e.user = par.utente;
-            for (const kzero::LinkLine& x : l.rules) e.rules.push_back(regola_a_mano(p, idx, sp, x, *par.dal));
+            for (const kzero::LinkLine& x : l.rules) {
+                e.rules.push_back(regola_a_mano(p, idx, sp, x, *par.dal));
+                completa_a_mano(p, idx, sp, x, e.rules.back(), *par.dal);   // K-038: la catena, se c'e' la coda
+            }
             giorni_senza_sovrapposizioni(e.rules, sp.code);
             u.scheda = sp.code;
             u.persona = sp.person;
@@ -2826,6 +3148,24 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                                                                     " la scheda persona non ha una versione in vigore con viaggi della nostra ditta: non "
                                                                     "e' piu' una proposta (kzero proponi-legami di nuovo). Niente e' cambiato.");
                 const kzero::LinkProposal& x = pr.front();
+                // K-038: le righe con la coda del completamento (scheda b o altra ditta) completano la voce in vigore (P12): tutte o nessuna.
+                const std::vector<const kzero::LinkLine*>& righe_sp = per_scheda[codice];
+                const auto completa = [](const kzero::LinkLine* r) { return r->completed(); };
+                if (std::any_of(righe_sp.begin(), righe_sp.end(), completa)) {
+                    for (const kzero::LinkLine* r : righe_sp)
+                        if (!r->completed())
+                            throw ErroreKZero(Errore::LegamePersonaNonAmmesso, riga(*r) + "per la stessa scheda persona o tutte le righe completano un legame "
+                                                                                   "(\"/ scheda b: ...\" o \"/ altra ditta\") o nessuna: si confermano "
+                                                                                   "in due volte. Niente e' cambiato.");
+                    std::vector<bool> scritte;
+                    kzero::PersonLinkEntry e = voce_completata(p, idx, *sp, x, righe_sp, *par.dal, riga, scritte);
+                    e.mark = segno;
+                    e.user = par.utente;
+                    u.legami.push_back(scrivi_voce(st, vecchia, *sp, e, &scritte));
+                    u.toccati.insert(codice);
+                    u.toccati.insert(sp->person);
+                    continue;
+                }
                 kzero::PersonLinkEntry e;
                 e.from = *par.dal;
                 e.origin = kzero::LinkOrigin::Proposal;
@@ -3249,7 +3589,9 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                                       {"primo_giorno", giorno_o_null(x.giorni.primo)},
                                       {"giorni_non_validi", x.giorni.non_validi},
                                       {"primo_giorno_non_valido", giorno_o_null(x.giorni.primo_non_valido)},
-                                      {"perche", x.giorni.perche.empty() ? Json(nullptr) : Json(x.giorni.perche)}});
+                                      {"perche", x.giorni.perche.empty() ? Json(nullptr) : Json(x.giorni.perche)},
+                                      {"catena", catena_scritta_json(p, x)},
+                                      {"come_prima", x.come_prima}});
                 Json sostituite = Json::array();
                 for (kzero::Day d : w.sostituite) sostituite.push_back(kzero::text_from_day(d));
                 scritte.push_back({{"scheda_persona", w.scheda}, {"dal", kzero::text_from_day(w.dal)}, {"nessuno", w.nessuno}, {"regole", regole},
@@ -3496,11 +3838,13 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                          "a volta), scende a " + r.regola.alight.place + " (" + std::to_string(r.regola.alight.occurrence) + "a volta). Vale " +
                          std::to_string(r.giorni.validi) + (r.giorni.validi == 1 ? " giorno" : " giorni") +
                          (r.giorni.primo ? " (il primo il " + kzero::text_from_day(*r.giorni.primo) + ")" : std::string()) +
-                         (r.giorni.da_completare ? ", di cui " + std::to_string(r.giorni.da_completare) + " da completare (trasbordo)" : std::string()) + ".\n";
+                         (r.giorni.da_completare ? ", di cui " + std::to_string(r.giorni.da_completare) + " da completare (trasbordo)" : std::string()) +
+                         (r.come_prima ? " (com'era: la regola della voce in vigore negli altri giorni, non completata)" : std::string()) + ".\n";
                     if (r.giorni.non_validi)
                         t += "    Non vale in " + std::to_string(r.giorni.non_validi) + (r.giorni.non_validi == 1 ? " giorno" : " giorni") +
                              " in cui la persona viaggia con noi (il primo il " + kzero::text_from_day(*r.giorni.primo_non_valido) + ": " + r.giorni.perche +
                              "): vedi gli avvisi.\n";
+                    t += catena_scritta_testo(r);
                 }
                 if (!w.sostituite.empty()) {
                     std::vector<std::string> d;
@@ -3606,7 +3950,8 @@ const char* aiuto_di(Azione a) {
                    "\"consegna: nessuno\" (solo al ritorno); una riga vuota per finire.\n";
         case Azione::PuntoCompletato: return "Scrivi \"documento: ...\" e \"autorizzata da: ...\"; una riga vuota per finire.\n";
         case Azione::Legame:
-            return "Scrivi una riga per regola, \"regola: <scheda> / <luogo dove sale> [/ volta] -> <luogo dove scende> [/ volta] [/ lunedi, martedi]\", "
+            return "Scrivi una riga per regola, \"regola: <scheda> / <luogo dove sale> [/ volta] -> <luogo dove scende> [/ volta] [/ lunedi, martedi]\" "
+                   "(un legame da completare con in coda \"/ scheda b: <scheda> / <luogo> [/ volta] -> <luogo> [/ volta]\" oppure \"/ altra ditta\"), "
                    "oppure \"nessuno\"; una riga vuota per finire.\n";
         case Azione::LegamiConfermati: return "Scrivi le righe pronte di kzero proponi-legami, una per riga; una riga vuota per finire.\n";
         case Azione::Deroga:
@@ -4372,8 +4717,17 @@ std::string riga_pronta_legame(const kzero::Package& p, const kzero::Code& sched
         t += " / ";
         for (std::size_t i = 0; i < g.size(); ++i) t += (i ? ", " : "") + g[i];
     }
+    // K-038: la coda del completamento.
+    if (r.part_b) {
+        const kzero::ServiceCard* b = kzero::card_by_id(p, r.part_b->card_id);
+        t += " / scheda b: " + (b ? b->code : r.part_b->card_id) + " / " + r.part_b->board.place + " / " + std::to_string(r.part_b->board.occurrence) +
+             " -> " + r.part_b->alight.place + " / " + std::to_string(r.part_b->alight.occurrence);
+    } else if (r.other_company) {
+        t += " / altra ditta" + (r.other_company->company ? ": " + *r.other_company->company : std::string());
+    }
     return t;
 }
+std::string attesa_testo(int minuti) { return std::to_string(minuti) + (minuti == 1 ? " minuto" : " minuti"); }
 Json passaggio_uscita(const kzero::LinkPassage& x, const kzero::Card* k, std::optional<std::size_t> riga) {
     Json j = {{"luogo", x.place}, {"volta", x.occurrence}};
     j["riga"] = riga ? Json(*riga + 1) : Json(nullptr);
@@ -4385,6 +4739,29 @@ std::string distanza_testo(const kzero::LinkCandidate& c) {
     std::string t = "ora " + kzero::text_from_minutes(*c.time);
     if (c.distance) t += " (" + std::to_string(*c.distance) + (*c.distance == 1 ? " minuto" : " minuti") + " dall'orario della persona)";
     return t;
+}
+// K-038: le schede B candidate di un giorno (proposte_legami versione 2).
+Json catena_proposta_json(const kzero::Package& p, const kzero::LinkDayProposal& g) {
+    if (!g.chain_rule) return Json(nullptr);
+    const kzero::ServiceCard* a = kzero::card_by_id(p, g.chain_rule->card_id);
+    Json b = Json::array();
+    for (const kzero::LinkChainCandidate& c : g.chain)
+        b.push_back({{"scheda", c.card->code},
+                     {"id", c.card->id},
+                     {"versione", c.version->number},
+                     {"sale", passaggio_uscita(c.board, &c.version->card, c.board_row)},
+                     {"scende", passaggio_uscita(c.alight, &c.version->card, c.alight_row)},
+                     {"ora_trasbordo", kzero::text_from_minutes(c.time_transfer)},
+                     {"ora_centro", kzero::text_from_minutes(c.time_center)},
+                     {"attesa_minuti", c.wait},
+                     {"distanza_minuti", c.distance ? Json(*c.distance) : Json(nullptr)}});
+    return {{"scheda_a", a ? a->code : g.chain_rule->card_id},
+            {"sale", {{"luogo", g.chain_rule->board.place}, {"volta", g.chain_rule->board.occurrence}}},
+            {"scende", {{"luogo", g.chain_rule->alight.place}, {"volta", g.chain_rule->alight.occurrence}}},
+            {"trasbordo", g.transfer_place},
+            {"a_voce", g.verbal},
+            {"ora_a", kzero::text_from_minutes(g.time_a)},
+            {"schede_b", b}};
 }
 
 const kzero::PersonCard* scheda_persona_cercata(const kzero::Package& p, const Parametri& par) {
@@ -4442,6 +4819,7 @@ Risultato proponi_legami_su(const DefinizioneComando& comando, const Parametri& 
                     stessa.push_back({{"scheda", h.card->code}, {"id", h.card->id}, {"versione", h.version->number}, {"luogo", h.place}, {"volta", h.occurrence}});
                 giorni.push_back({{"giorno", giorno_testo(g.weekday)},
                                   {"dal", kzero::text_from_day(g.day)},
+                                  {"catena", catena_proposta_json(p, g)},
                                   {"chi_da_decidere", g.undecided},
                                   {"orario_persona", g.person_time ? Json(kzero::text_from_minutes(*g.person_time)) : Json(nullptr)},
                                   {"blocco", g.block == kzero::LinkBlock::None ? Json(nullptr) : Json(nome_blocco(g.block))},
@@ -4460,6 +4838,13 @@ Risultato proponi_legami_su(const DefinizioneComando& comando, const Parametri& 
                               {"versione", r.version},
                               {"sale", {{"luogo", r.board.place}, {"volta", r.board.occurrence}}},
                               {"scende", {{"luogo", r.alight.place}, {"volta", r.alight.occurrence}}},
+                              {"scheda_b", r.part_b ? Json{{"scheda", kzero::card_by_id(p, r.part_b->card_id) ? kzero::card_by_id(p, r.part_b->card_id)->code
+                                                                                                                 : r.part_b->card_id},
+                                                           {"id", r.part_b->card_id},
+                                                           {"versione", r.part_b->version},
+                                                           {"sale", {{"luogo", r.part_b->board.place}, {"volta", r.part_b->board.occurrence}}},
+                                                           {"scende", {{"luogo", r.part_b->alight.place}, {"volta", r.part_b->alight.occurrence}}}}
+                                                    : Json(nullptr)},
                               {"riga", riga_pronta_legame(p, x.card->code, r)}});
             }
             const char* motivo = x.reason == kzero::LinkProposalReason::NoVersion    ? "nessuna_versione"
@@ -4471,6 +4856,7 @@ Risultato proponi_legami_su(const DefinizioneComando& comando, const Parametri& 
                               {"verso", x.version ? Json(nome_verso(x.version->content.direction)) : Json(nullptr)},
                               {"motivo", motivo ? Json(motivo) : Json(nullptr)},
                               {"ha_legame", x.has_link},
+                              {"da_completare", x.to_complete},
                               {"giorni", giorni},
                               {"pronte", pr}});
         }
@@ -4494,10 +4880,43 @@ Risultato proponi_legami_su(const DefinizioneComando& comando, const Parametri& 
             continue;
         }
         t += ", versione " + std::to_string(x.version->number) + ", " + nome_verso(x.version->content.direction) +
-             (x.has_link ? " (ha gia' un legame)" : std::string()) + ":\n";
+             (x.to_complete ? " (legame da completare: si cercano le schede B)" : x.has_link ? " (ha gia' un legame)" : std::string()) + ":\n";
         for (const kzero::LinkDayProposal& g : x.days) {
             t += "  " + giorno_testo(g.weekday) + " (dal " + kzero::text_from_day(g.day) + ")" +
                  (g.undecided ? ", chi fa il viaggio e' da decidere" : std::string()) + ": ";
+            if (g.chain_rule) {
+                // K-038: il completamento della regola (la catena A -> B).
+                const bool andata = x.version->content.direction == kzero::Direction::Outbound;
+                const kzero::ServiceCard* a = kzero::card_by_id(p, g.chain_rule->card_id);
+                t += "la scheda A " + (a ? a->code : g.chain_rule->card_id) + (andata ? " arriva al trasbordo " : " parte dal trasbordo ") + g.transfer_place +
+                     " alle " + kzero::text_from_minutes(g.time_a) + (g.verbal ? " (trasbordo autorizzato a voce)" : "");
+                if (g.block != kzero::LinkBlock::None) {
+                    t += "; " + blocco_testo(g.block) + ".\n";
+                    continue;
+                }
+                t += "; la persona " + std::string(andata ? "va a " : "parte da ") + g.center_place +
+                     (g.person_time ? ", orario " + kzero::text_from_minutes(*g.person_time) : std::string(", senza orario della persona")) + ".\n";
+                if (g.chain.empty()) {
+                    kzero::PersonLinkRule r = *g.chain_rule;
+                    r.days = kzero::Weekdays();
+                    r.days->add(g.weekday);
+                    r.other_company = kzero::LinkOtherCompany{};
+                    t += "    Nessuna scheda B: nessuna scheda dello stesso committente e della stessa azienda passa dal trasbordo " +
+                         std::string(andata ? "all'ora della scheda A o dopo e poi dal luogo della persona" : "dopo il luogo della persona, all'ora della scheda A o prima") +
+                         ". Se la persona prosegue con un'altra ditta (anche una ditta dello stesso pacchetto), si scrive con kzero conferma-legami: " +
+                         riga_pronta_legame(p, x.card->code, r) + " (con l'azienda, se si sa: \"/ altra ditta: <azienda>\").\n";
+                    continue;
+                }
+                for (std::size_t i = 0; i < g.chain.size(); ++i) {
+                    const kzero::LinkChainCandidate& c = g.chain[i];
+                    t += "    " + std::to_string(i + 1) + ". scheda B " + c.card->code + " (versione " + std::to_string(c.version->number) + "): " + c.board.place +
+                         " / " + std::to_string(c.board.occurrence) + " -> " + c.alight.place + " / " + std::to_string(c.alight.occurrence) +
+                         ", al trasbordo " + kzero::text_from_minutes(c.time_transfer) + " (attesa " + attesa_testo(c.wait) + "), " +
+                         (andata ? "al centro " : "dal centro ") + kzero::text_from_minutes(c.time_center) +
+                         (c.distance ? " (" + attesa_testo(*c.distance) + " dall'orario della persona)" : std::string()) + ".\n";
+                }
+                continue;
+            }
             if (g.block != kzero::LinkBlock::None) {
                 t += blocco_testo(g.block) + ".\n";
                 continue;
@@ -4528,7 +4947,8 @@ Risultato proponi_legami_su(const DefinizioneComando& comando, const Parametri& 
         }
     }
     if (!pronte.empty()) {
-        t += "Righe pronte per kzero conferma-legami (una per regola; i giorni con piu' candidati restano da scegliere a mano, kzero lega-persona):\n";
+        t += "Righe pronte per kzero conferma-legami (una per regola; i giorni con piu' candidati restano da scegliere a mano, kzero lega-persona; "
+             "una riga con \"/ scheda b: ...\" completa il legame che c'e'):\n";
         for (const std::string& r : pronte) t += "  " + r + "\n";
     }
     return {t, 0};
@@ -4545,17 +4965,21 @@ struct FinestraVista {
     bool della_ditta = false;
     std::string deroga;   // solo con fuori_regola: nessuna, copre, scaduta (dati particolari) o riservata (senza)
     std::optional<kzero::Day> deroga_dal, deroga_al;   // copre e scaduta, solo con i dati particolari
-    std::string perche;   // non_controllabile: da_completare, luogo_diverso, ritorno_orario_fisso, finestra
+    std::string perche;   // non_controllabile: da_completare, catena, altra_ditta, parte_b_non_vale (K-038), luogo_diverso, ritorno_orario_fisso,
+                          // finestra
+    bool andata = true;   // per il testo dell'altra ditta
     kzero::WindowUncheckable finestra = kzero::WindowUncheckable::None;   // perche' finestra: la variante di K-CTR-225
     bool operator==(const FinestraVista& o) const {
         return esito == o.esito && ora_scheda == o.ora_scheda && ora_persona == o.ora_persona && della_ditta == o.della_ditta &&
-               deroga == o.deroga && deroga_dal == o.deroga_dal && deroga_al == o.deroga_al && perche == o.perche && finestra == o.finestra;
+               deroga == o.deroga && deroga_dal == o.deroga_dal && deroga_al == o.deroga_al && perche == o.perche && finestra == o.finestra &&
+               andata == o.andata;
     }
 };
 
-FinestraVista finestra_vista(const kzero::LinkWindow& w, bool particolari) {
+FinestraVista finestra_vista(const kzero::LinkWindow& w, bool andata, bool particolari) {
     FinestraVista f;
     if (w.outcome == kzero::LinkWindowOutcome::None) return f;
+    f.andata = andata;
     f.ora_scheda = w.card_time;
     f.ora_persona = w.person_time;
     f.della_ditta = w.company_time;
@@ -4565,7 +4989,15 @@ FinestraVista finestra_vista(const kzero::LinkWindow& w, bool particolari) {
     };
     switch (w.outcome) {
         case kzero::LinkWindowOutcome::None: break;
-        case kzero::LinkWindowOutcome::ToComplete: non_controllabile("da_completare"); break;
+        case kzero::LinkWindowOutcome::ToComplete:
+            // K-038: con il completamento scritto, il perche' della catena.
+            switch (w.chain) {
+                case kzero::LinkChainReason::Chain: non_controllabile("catena"); break;
+                case kzero::LinkChainReason::OtherCompany: non_controllabile("altra_ditta"); break;
+                case kzero::LinkChainReason::PartBNotValid: non_controllabile("parte_b_non_vale"); break;
+                case kzero::LinkChainReason::None: non_controllabile("da_completare"); break;
+            }
+            break;
         case kzero::LinkWindowOutcome::OtherPlace: non_controllabile("luogo_diverso"); break;
         case kzero::LinkWindowOutcome::FixedReturn: non_controllabile("ritorno_orario_fisso"); break;
         case kzero::LinkWindowOutcome::Uncheckable:
@@ -4645,6 +5077,10 @@ std::string finestra_legame_testo(const FinestraVista& f) {
     }
     t += "non controllabile: ";
     if (f.perche == "da_completare") return t + "il legame e' da completare (trasbordo): l'ora al centro non e' sulla scheda";
+    if (f.perche == "catena") return t + "la catena: l'ora al centro e' sulla scheda B";
+    if (f.perche == "altra_ditta")
+        return t + (f.andata ? "la persona prosegue con un'altra ditta" : "la persona arriva da un'altra ditta") + ": l'ora al centro non e' sulle nostre schede";
+    if (f.perche == "parte_b_non_vale") return t + "la parte B della catena non vale: l'ora al centro non si sa";
     if (f.perche == "luogo_diverso")
         return t + "la riga della scheda non e' nel luogo che conta della scheda persona (o quel luogo non e' riconosciuto): non e' l'ora al centro";
     if (f.perche == "ritorno_orario_fisso") return t + "ritorno con l'orario fisso: l'ora della riga e' quando arriva il mezzo, non quando la persona esce";
@@ -4655,7 +5091,7 @@ std::string finestra_legame_testo(const FinestraVista& f) {
 // mai sul motivo del visto ne' sulle deroghe (P9 dell'arbitro).
 struct OraVista {
     std::string esito;    // diversa, uguale, provvisorio, non_controllabile; vuoto: il legame non vale
-    std::string perche;   // non_controllabile: da_completare, luogo_diverso, ritorno_orario_fisso
+    std::string perche;   // non_controllabile: da_completare, catena, altra_ditta, parte_b_non_vale (K-038), luogo_diverso, ritorno_orario_fisso
     std::optional<kzero::Minutes> ora_scheda, orario_ditta;
     std::optional<kzero::Day> visto;   // diversa: il dal del visto che vale quel giorno (l'avviso tace)
     bool andata = true;
@@ -4674,6 +5110,9 @@ OraVista ora_vista(const kzero::LinkDay& ld, const kzero::LinkWindow& w, const s
     if (w.company_time) o.orario_ditta = w.person_time;
     switch (e) {
         case kzero::LinkTimeOutcome::ToComplete:
+        case kzero::LinkTimeOutcome::Chain:
+        case kzero::LinkTimeOutcome::OtherCompany:
+        case kzero::LinkTimeOutcome::PartBNotValid:
         case kzero::LinkTimeOutcome::OtherPlace:
         case kzero::LinkTimeOutcome::FixedReturn:
             o.esito = "non_controllabile";
@@ -4708,6 +5147,10 @@ std::string ora_legame_testo(const OraVista& o) {
     if (o.esito == "uguale") return t + "uguali (" + ora_testo(*o.ora_scheda) + ")";
     if (o.esito == "non_controllabile") {
         if (o.perche == "da_completare") return t + "non si confrontano (legame da completare)";
+        if (o.perche == "catena") return t + "non si confrontano (la catena: l'ora al centro e' sulla scheda B)";
+        if (o.perche == "altra_ditta")
+            return t + "non si confrontano (" + (o.andata ? "la persona prosegue con un'altra ditta" : "la persona arriva da un'altra ditta") + ")";
+        if (o.perche == "parte_b_non_vale") return t + "non si confrontano (la parte B della catena non vale)";
         if (o.perche == "luogo_diverso") return t + "non si confrontano (la riga non e' nel luogo che conta)";
         return t + "non si confrontano (ritorno con l'orario fisso)";
     }
@@ -4719,7 +5162,7 @@ std::string ora_legame_testo(const OraVista& o) {
 // Lo stato del legame in un giorno, per i periodi di kzero legami-persona: i giorni di fila (dello stesso giorno della settimana) con la stessa
 // chiave (dal K-035 anche la finestra nella forma vista, dal K-037 l'esito "ora") stanno in un periodo.
 struct StatoLegame {
-    std::string stato;           // vale, da_completare, non_vale, nessun_legame
+    std::string stato;           // vale, da_completare, catena, altra_ditta (K-038), non_vale, nessun_legame
     const kzero::PersonLinkEntry* voce = nullptr;
     const kzero::PersonLinkRule* regola = nullptr;
     const kzero::ServiceCard* scheda = nullptr;
@@ -4730,10 +5173,23 @@ struct StatoLegame {
     std::string perche;
     FinestraVista finestra;   // K-035: solo nei giorni in cui il legame vale
     OraVista ora;             // K-037: solo nei giorni in cui il legame vale
+    // K-038, stati catena e altra_ditta: il verso, l'ora di A al trasbordo; con la scheda B, se vale quel giorno (con la versione, le righe, le
+    // ore al trasbordo e al centro e l'attesa) o perche' no.
+    bool andata = true;
+    kzero::Minutes ora_a = 0;
+    bool b_vale = false;
+    const kzero::CardVersion* versione_b = nullptr;
+    std::size_t b_sale = 0, b_scende = 0;
+    kzero::LinkFault guasto_b = kzero::LinkFault::None;
+    std::string perche_b;
+    kzero::Minutes ora_b_trasbordo = 0, ora_b_centro = 0;
+    int attesa = 0;
     bool operator==(const StatoLegame& o) const {
         return stato == o.stato && voce == o.voce && regola == o.regola && scheda == o.scheda && versione == o.versione && sale == o.sale &&
                scende == o.scende && a_voce == o.a_voce && da_decidere == o.da_decidere && non_verificabile == o.non_verificabile &&
-               guasto == o.guasto && perche == o.perche && finestra == o.finestra && ora == o.ora;
+               guasto == o.guasto && perche == o.perche && finestra == o.finestra && ora == o.ora && andata == o.andata && ora_a == o.ora_a &&
+               b_vale == o.b_vale && versione_b == o.versione_b && b_sale == o.b_sale && b_scende == o.b_scende && guasto_b == o.guasto_b &&
+               perche_b == o.perche_b && ora_b_trasbordo == o.ora_b_trasbordo && ora_b_centro == o.ora_b_centro && attesa == o.attesa;
     }
 };
 struct PeriodoLegame {
@@ -4755,14 +5211,34 @@ StatoLegame stato_del_giorno(const kzero::Package& p, const kzero::Index& idx, c
     }
     s.scheda = ld.card;
     if (ld.valid) {
-        s.stato = ld.transfer ? "da_completare" : "vale";
+        s.stato = !ld.transfer                             ? "vale"
+                  : ld.chain == kzero::LinkChain::PartB        ? "catena"
+                  : ld.chain == kzero::LinkChain::OtherCompany ? "altra_ditta"
+                                                               : "da_completare";
         s.versione = ld.card_version;
         s.sale = ld.board_row;
         s.scende = ld.alight_row;
         s.a_voce = ld.verbal;
+        s.andata = ld.version->content.direction == kzero::Direction::Outbound;
         const kzero::LinkWindow w = kzero::link_window_on(p, idx, c, ld, d);
-        s.finestra = finestra_vista(w, particolari);
+        s.finestra = finestra_vista(w, s.andata, particolari);
         s.ora = ora_vista(ld, w, visti, d);
+        if (ld.chain != kzero::LinkChain::None) s.ora_a = ld.time_a;
+        if (ld.chain == kzero::LinkChain::PartB) {
+            s.b_vale = ld.valid_b;
+            if (ld.valid_b) {
+                // Come per la A: la versione e le righe solo nei giorni in cui la parte B vale.
+                s.versione_b = ld.b.card_version;
+                s.b_sale = ld.b.board_row;
+                s.b_scende = ld.b.alight_row;
+                s.ora_b_trasbordo = ld.time_b_transfer;
+                s.ora_b_centro = ld.time_b_center;
+                s.attesa = ld.wait;
+            } else {
+                s.guasto_b = ld.b.fault;
+                s.perche_b = perche_b_non_vale(ld);
+            }
+        }
         return s;
     }
     s.stato = "non_vale";
@@ -4837,6 +5313,71 @@ std::string visti_ora_testo(const kzero::Package& p, const kzero::Index& idx, co
     return t;
 }
 
+// K-038: la catena di un periodo (stati catena e altra_ditta). Solo codici e ore: tutto comune.
+template <typename CodiceScheda>
+Json catena_legame_json(const StatoLegame& s, const CodiceScheda& codice_scheda) {
+    if (s.stato != "catena" && s.stato != "altra_ditta") return nullptr;
+    Json j = {{"ora_a", kzero::text_from_minutes(s.ora_a)}, {"scheda_b", nullptr}, {"altra_ditta", nullptr}, {"attesa", nullptr}, {"avviso", nullptr}};
+    if (s.regola->other_company)
+        j["altra_ditta"] = {{"azienda", s.regola->other_company->company ? Json(*s.regola->other_company->company) : Json(nullptr)},
+                            {"verso", s.andata ? "consegnata" : "ricevuta"}};
+    if (s.regola->part_b) {
+        const kzero::LinkPartB& b = *s.regola->part_b;
+        const kzero::Card* k = s.versione_b ? &s.versione_b->card : nullptr;
+        Json motivo = nullptr;
+        if (s.guasto_b != kzero::LinkFault::None)
+            motivo = {{"controllo", definizione_controllo(kzero::link_fault_check(s.guasto_b)).codice},
+                      {"variante", kzero::link_fault_b_variant(s.guasto_b)},
+                      {"testo", s.perche_b}};
+        j["scheda_b"] = {{"scheda_servizio", codice_scheda(b.card_id)},
+                         {"versione", s.versione_b ? Json(s.versione_b->number) : Json(nullptr)},
+                         {"sale", passaggio_uscita(b.board, k, k ? std::optional<std::size_t>(s.b_sale) : std::nullopt)},
+                         {"scende", passaggio_uscita(b.alight, k, k ? std::optional<std::size_t>(s.b_scende) : std::nullopt)},
+                         {"vale", s.b_vale},
+                         {"motivo", motivo},
+                         {"ora_trasbordo", s.b_vale ? Json(kzero::text_from_minutes(s.ora_b_trasbordo)) : Json(nullptr)},
+                         {"ora_centro", s.b_vale ? Json(kzero::text_from_minutes(s.ora_b_centro)) : Json(nullptr)}};
+        if (s.b_vale) {
+            j["attesa"] = s.attesa;
+            if (s.attesa < 0)
+                j["avviso"] = {{"controllo", definizione_controllo(kzero::Check::LinkChainBBeforeA).codice}, {"variante", s.andata ? 0 : 1}};
+        }
+    }
+    return j;
+}
+
+std::string minuti_testo(int n) { return std::to_string(n) + (n == 1 ? " minuto" : " minuti"); }
+
+template <typename CodiceScheda>
+std::string catena_legame_testo(const StatoLegame& s, const CodiceScheda& codice_scheda) {
+    const std::string ora_a = kzero::text_from_minutes(s.ora_a);
+    if (s.regola->other_company) {
+        const std::string az = s.regola->other_company->company ? " (" + *s.regola->other_company->company + ")" : std::string();
+        return s.andata ? "al trasbordo, alle " + ora_a + ", la persona e' consegnata a un'altra ditta" + az
+                        : "al trasbordo la persona e' ricevuta da un'altra ditta" + az + " e sale sulla scheda A alle " + ora_a;
+    }
+    const kzero::LinkPartB& b = *s.regola->part_b;
+    std::string t = "scheda B " + codice_scheda(b.card_id);
+    if (!s.b_vale) {
+        const DefinizioneControllo& d = definizione_controllo(kzero::link_fault_check(s.guasto_b));
+        return t + " (sale a " + b.board.place + ", scende a " + b.alight.place + "): la parte B non vale: " + s.perche_b + " (" + d.codice + ")";
+    }
+    const kzero::Card& k = s.versione_b->card;
+    t += " versione " + std::to_string(s.versione_b->number) + ", sale " + kzero::text_from_minutes(k.stops[s.b_sale].time) + " " + b.board.place +
+         " (" + std::to_string(b.board.occurrence) + "a volta), scende " + kzero::text_from_minutes(k.stops[s.b_scende].time) + " " + b.alight.place +
+         " (" + std::to_string(b.alight.occurrence) + "a volta); ";
+    const std::string ora_b = kzero::text_from_minutes(s.ora_b_trasbordo);
+    t += s.andata ? "al trasbordo la scheda A arriva alle " + ora_a + " e la scheda B parte alle " + ora_b + ", al centro la scheda B arriva alle " +
+                        kzero::text_from_minutes(s.ora_b_centro)
+                  : "dal centro la scheda B parte alle " + kzero::text_from_minutes(s.ora_b_centro) + ", al trasbordo la scheda B arriva alle " + ora_b +
+                        " e la scheda A parte alle " + ora_a;
+    if (s.attesa >= 0) return t + ": attesa al trasbordo " + minuti_testo(s.attesa);
+    // Attesa negativa (K-CTR-246): all'andata la B passa dal trasbordo prima della A; al ritorno vi arriva dopo la partenza della A.
+    return t + (s.andata ? ": la scheda B passa dal trasbordo " + minuti_testo(-s.attesa) + " prima della scheda A"
+                         : ": la scheda B arriva al trasbordo " + minuti_testo(-s.attesa) + " dopo la partenza della scheda A") +
+           " (avviso " + definizione_controllo(kzero::Check::LinkChainBBeforeA).codice + ")";
+}
+
 std::string segno_legame_testo(const kzero::LinkMark& m) {
     std::string t = m.date ? "il " + kzero::text_from_day(*m.date) : std::string("senza data");
     t += m.reference.empty() ? ", senza riferimento" : ", riferimento \"" + m.reference + "\"";
@@ -4906,7 +5447,8 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
                                {"chi_da_decidere", s.da_decidere},
                                {"luogo_non_verificabile", s.non_verificabile},
                                {"finestra", finestra_legame_json(s.finestra)},
-                               {"ora", ora_legame_json(s.ora)}});
+                               {"ora", ora_legame_json(s.ora)},
+                               {"catena", catena_legame_json(s, codice_scheda)}});
             }
             sj.push_back({{"scheda_persona", c->code},
                           {"persona", kzero::person_now(p, c->person)},
@@ -4938,6 +5480,12 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
                     t += std::string(i ? "; " : "") + (g.empty() ? std::string("tutti i giorni") : elenco_testo(g)) + ": " + codice_scheda(r.card_id) +
                          " versione " + std::to_string(r.version) + ", sale a " + r.board.place + " (" + std::to_string(r.board.occurrence) +
                          "a volta), scende a " + r.alight.place + " (" + std::to_string(r.alight.occurrence) + "a volta)";
+                    if (r.part_b)
+                        t += ", con la scheda B " + codice_scheda(r.part_b->card_id) + " versione " + std::to_string(r.part_b->version) + " (sale a " +
+                             r.part_b->board.place + " (" + std::to_string(r.part_b->board.occurrence) + "a volta), scende a " + r.part_b->alight.place +
+                             " (" + std::to_string(r.part_b->alight.occurrence) + "a volta))";
+                    if (r.other_company)
+                        t += ", con un'altra ditta" + (r.other_company->company ? " (" + *r.other_company->company + ")" : std::string(" (azienda non scritta)"));
                 }
                 t += ".";
                 if (e.replaced) t += " Sostituita (" + segno_legame_testo(*e.replaced) + ").";
@@ -4970,11 +5518,17 @@ Risultato legami_persona_su(const DefinizioneComando& comando, const Parametri& 
                 t += "il legame non vale: " + s.perche + " (" + d.codice + ")";
             } else {
                 const kzero::Card& k = s.versione->card;
-                t += std::string(s.stato == "vale" ? "vale" : "da completare (trasbordo, avviso K-CTR-241)") + ", " + codice_scheda(s.regola->card_id) +
-                     " versione " + std::to_string(s.versione->number) + ", sale " + kzero::text_from_minutes(k.stops[s.sale].time) + " " +
-                     s.regola->board.place + " (" + std::to_string(s.regola->board.occurrence) + "a volta), scende " +
-                     kzero::text_from_minutes(k.stops[s.scende].time) + " " + s.regola->alight.place + " (" +
-                     std::to_string(s.regola->alight.occurrence) + "a volta)" + (s.a_voce ? ", trasbordo autorizzato a voce" : "");
+                const bool catena = s.stato == "catena" || s.stato == "altra_ditta";
+                t += std::string(s.stato == "vale"           ? "vale"
+                                 : s.stato == "catena"        ? "catena con la scheda B"
+                                 : s.stato == "altra_ditta"   ? "catena con un'altra ditta"
+                                                              : "da completare (trasbordo, avviso K-CTR-241)") +
+                     ", " + (catena ? std::string("scheda A ") : std::string()) + codice_scheda(s.regola->card_id) + " versione " +
+                     std::to_string(s.versione->number) + ", sale " + kzero::text_from_minutes(k.stops[s.sale].time) + " " + s.regola->board.place +
+                     " (" + std::to_string(s.regola->board.occurrence) + "a volta), scende " + kzero::text_from_minutes(k.stops[s.scende].time) + " " +
+                     s.regola->alight.place + " (" + std::to_string(s.regola->alight.occurrence) + "a volta)" +
+                     (s.a_voce ? std::string(", trasbordo autorizzato a voce") + (catena ? " (avviso K-CTR-247)" : "") : std::string());
+                if (catena) t += "; " + catena_legame_testo(s, codice_scheda);
             }
             if (s.da_decidere) t += "; chi fa il viaggio e' da decidere";
             if (s.non_verificabile) t += "; il luogo della persona non si puo' verificare (vedi i suoi avvisi)";

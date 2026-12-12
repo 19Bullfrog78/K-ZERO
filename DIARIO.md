@@ -1488,8 +1488,119 @@
   che rivela un dato particolare, come oggi le varianti 10 e 13; la guardia del nucleo (`reason_known`) resta come seconda difesa e la
   prendono le prove in memoria (`VistoOra.Controllo214Varianti16E17`, `Unione.VistiNellaCassaforte`). Prove sul programma: le copie con i
   visti fanno tutte lo stesso giro esporta/richiudi (stesso numero di chiusure e di voci del registro: l'unica differenza e' il motivo).
+- **2026-12-11 - K-038 - La catena A -> B** (ramo claude/lucid-thompson-hyn4nr, proposta "K-038: catena A -> B"). Prima del codice le
+  domande e le proposte per l'arbitro (K-038-domande-per-l-arbitro.md: P1-P19, D1-D8, idee I1-I4). **Punto 0** (prove mancanti del K-037, il
+  programma non cambia): quattro prove nuove in tests/test_visto_ora.cpp sul pacchetto del K-035, con le schede servizio rilette dalla prova
+  (`rileggi`, `cambia_4000951`): `VistoOra.FinisceSeIlLegameCambiaScheda` (dal 2026-11-02 il legame passa alla 4000958, nuova, con le stesse
+  ore e lo stesso passaggio: il visto del lunedi' finisce il 2026-11-02 e K-CTR-245 torna il lunedi' sulla scheda nuova);
+  `VistoOra.FinisceSeCambiaLaVoltaDelPassaggio` (la versione nuova della 4000951 passa due volte da La Quercia, il legame nuovo scende alla
+  2a volta, sempre alle 09:05); `VistoOra.FinisceSeCambiaIlLuogoDelPassaggio` (la scheda persona e la 4000951 vanno al Centro diurno Il Faro,
+  sempre alle 09:05); `VistoOra.DueVistiDelloStessoGiornoValeIlPiuRecente` (due visti del lunedi', dal 2026-09-14 e dal 2026-11-02: il
+  lunedi' non ha mai l'avviso, con gli stessi valori e con la scheda alle 09:10 dal 2026-11-02; il primo visto e' chiuso dal secondo).
+  **Sabotaggi** (ognuno ricompilato e provato da solo, poi il file rimesso com'era; tutti presi, ognuno solo dalla sua prova): il confronto
+  del visto senza la scheda servizio -> FinisceSeIlLegameCambiaScheda; senza la volta -> FinisceSeCambiaLaVoltaDelPassaggio; senza il luogo
+  -> FinisceSeCambiaIlLuogoDelPassaggio; la scelta del visto del giorno che prende il piu' vecchio -> DueVistiDelloStessoGiornoValeIlPiuRecente.
+  Prove da 1794 a 1798.
+  **Punto 1** (dati e comandi; risposte dell'arbitro D1-D8, correzione P12): il legame da completare si completa nella sua regola, con la
+  scheda B (stesse regole della A, compresi lo stesso committente e la stessa azienda del contratto della scheda persona) o con un'altra ditta
+  (azienda facoltativa, da aziende.json, mai quella del contratto); schede_persona versione 6 (la 5 si legge ancora, senza catena: lo schema
+  la ferma), scheda_persona v6, proposte_legami v2. Le righe di lega-persona e conferma-legami hanno una coda dopo i giorni: "/ scheda b: ..."
+  o "/ altra ditta[: AZ]" (P2: il ";" puo' stare nell'ID di una scheda, quindi la coda si riconosce dalla parola chiave dopo "/"; prova
+  `LeRigheConLaCoda`). La proposta cerca le B anche senza --tutti, in ordine di attesa, poi vicinanza all'orario della persona al centro, poi
+  codice e righe; mai una B che passa prima della A, mai una B di un altro committente o di un'altra azienda; righe pronte solo per i giorni
+  con una B sola. conferma-legami (P12): la copia tiene anche l'"al" della voce in vigore, i giorni non confermati restano com'erano ("com'era",
+  JSON `come_prima`), e una voce che conta dopo il --dal ferma tutto (K-ERR-074 con la sua data). K-CTR-214 cause m, n, o, p, q, r (file
+  scritti a mano). I luoghi privati della parte B (tutta la storia) sono legati come quelli della A (src/api/riservatezza.cpp). Prove:
+  tests/test_catena.cpp (13), il pacchetto inventato tests/esempi/k038-catena, le prove sul programma `catena_*` (tests/programma/
+  prepara_k038.cmake), i semi del fuzzing alla versione 6. Un controllo in piu' (scrivi_voce): una catena riletta diversa da quella scritta
+  e' un errore interno, mai un'uscita su dati sbagliati. **Sabotaggi del punto 1** (29, ognuno nella copia fuori dal deposito, ricompilato e
+  provato da solo, poi il file rimesso com'era; tutti presi): ore confrontate al contrario all'andata -> IlCasoDelSupervisore,
+  LegaPersonaConLaSchedaB; al ritorno -> IlCasoDelSupervisore; proposta non ordinata per attesa -> LaPropostaAllAndata; B che passa dal centro
+  prima del trasbordo proposta -> LaPropostaAllAndata, LaPropostaAlRitorno, DaCompletareAncheSenzaTutti; B prima della A proposta (andata) ->
+  LaPropostaAllAndata, ConfermaRifiuta; B dopo la A proposta (ritorno) -> LaPropostaAlRitorno; B di un altro committente o azienda proposta ->
+  LaPropostaAllAndata; legame da completare saltato senza --tutti -> DaCompletareAncheSenzaTutti (e le due proposte); lega-persona con la B di
+  un altro committente o azienda -> LegaPersonaRifiuta; con il trasbordo della B diverso -> LegaPersonaRifiuta (il messaggio esatto: senza
+  quel rifiuto la regola verrebbe fermata dopo, con un altro messaggio); altra ditta con la nostra azienda -> LegaPersonaRifiuta;
+  completamento di una regola non da completare -> LegaPersonaRifiuta; scheda b e altra ditta insieme -> LegaPersonaRifiuta; luogo privato
+  della parte B non legato -> CentroPrivatoDellaParteBLegato; file v5 letto con la catena -> FileDellaVersione5ConLaCatena; conferma che
+  sostituisce in silenzio una voce futura -> ConfermaRifiuta; giorni non confermati persi -> ConfermaCompleta; "al" perso ->
+  ConfermaCompleta; B non candidata accettata in conferma -> ConfermaRifiuta; catena scritta non detta nell'uscita ->
+  LegaPersonaConLaSchedaB; giorni con la B prima della A non contati -> LegaPersonaConLaSchedaB; altra ditta del file non letta ->
+  AltraDitta, LegaPersonaConLaSchedaB, LegamiScrittiAManoCheNonTornano (prima la prova si interrompeva: il controllore dei sabotaggi ora
+  conta anche le prove interrotte); coda letta come parte della regola A -> undici prove; K-CTR-214 cause m, n, o, p, q, r non guardate ->
+  LegamiScrittiAManoCheNonTornano (una per causa).
+  **Punto 2** (controlli e uscite, nei giorni in cui il legame vale e la persona viaggia con la nostra ditta o da decidere): la parte B che non
+  vale un giorno da' K-CTR-238 varianti 8 ... 14 o K-CTR-239 varianti 3 ... 5 con la scheda B nel messaggio (nei giorni da decidere tacciono
+  le varianti di giorno, nei giorni bloccati la 12, come per la A, D2); K-CTR-246 (nuovo, comune) per la B che passa dal trasbordo prima
+  della A (0 andata, 1 ritorno; le ore uguali vanno bene), raggruppato come il K-037; K-CTR-241 solo senza il completamento (il "cosa fare"
+  dice come completare); K-CTR-247 (nuovo) per la catena su un trasbordo a voce, in tutti i giorni in cui la A vale al trasbordo, mai perso e
+  mai due volte; K-CTR-242 variante 1 sulla scheda B; K-CTR-244 confronta anche la catena (un'altra B, B e altra ditta, due altre ditte
+  diverse, una catena scritta e una no). Finestre (K-035) e ora diversa (K-037) con la catena: "non controllabile" con il perche' (`catena`,
+  `altra_ditta`, `parte_b_non_vale`); `kzero orario-visto` rifiuta (K-ERR-075) con lo stesso perche'. `kzero legami-persona` versione 4
+  (testo e JSON, schema legami_persona.v4): per periodo la A con l'ora al trasbordo, la B con le ore al trasbordo e al centro e l'attesa
+  (all'andata "la scheda B passa dal trasbordo N minuti prima della scheda A", al ritorno "arriva al trasbordo N minuti dopo la partenza della
+  scheda A", con K-CTR-246), o "consegnata a" / "ricevuta da" un'altra ditta, o perche' la parte B non vale (controllo, variante, testo); la
+  storia con il completamento; stati `catena` e `altra_ditta`. Lo schema scheda_persona v6 ha i tre codici nuovi del visto finito. Nel punto
+  1 erano rimasti fuori dall'elenco degli schemi non piu' prodotti scheda_persona 5 e proposte_legami 1 (ora ci sono, con legami_persona 3).
+  Posti e confronto non cambiano (K-040). Prove: tests/test_catena.cpp (da 13 a 25), le prove sul programma `catena_legami_persona*`,
+  `catena_controlla`, `catena_visto_rifiuto*` sulla copia "catena"; le prove che aspettavano legami_persona 3 ora aspettano la 4.
+  **Sabotaggi del punto 2** (38, ognuno nella copia fuori dal deposito, ricompilato e provato da solo, poi il file rimesso com'era; tutti
+  presi): K-CTR-241 anche con la catena completa -> DaCompletareSoloSenzaCompletamento, LaBPrimaDellaA, LaParteBCheNonVale,
+  LaParteBNeiGiorniDaDecidereEBloccati, LaVoceConLaCatena; 241 insieme all'avviso della B che non vale -> DaCompletareSoloSenzaCompletamento,
+  LaParteBCheNonVale, LaParteBNeiGiorniDaDecidereEBloccati, LaVoceConLaCatena; la voce persa con la catena completa -> LaVoceConLaCatena; con
+  la B che non vale -> LaVoceConLaCatena; la parte B che non vale senza avviso, una per motivo: non gira -> DaCompletareSoloSenzaCompletamento;
+  nessuna versione -> LaParteBCheNonVale; non nel registro -> LaParteBCheNonVale, LaParteBNeiGiorniDaDecidereEBloccati; sostituita ->
+  LaParteBSuUnaSchedaDellaDitta; luogo cambiato -> LaParteBCheNonVale; scheda della ditta fuori dai conti -> LaParteBSuUnaSchedaDellaDitta;
+  altro committente o azienda -> LaParteBCheNonVale, LaVoceConLaCatena; volte diverse -> LaParteBCheNonVale; versione confermata tolta ->
+  LaParteBCheNonVale; salita dopo la discesa -> LaParteBCheNonVale; la variante 8 nei giorni da decidere -> LaParteBNeiGiorniDaDecidereEBloccati;
+  il luogo della B controllato nei giorni bloccati -> LaParteBNeiGiorniDaDecidereEBloccati; la variante 10 taciuta nei giorni da decidere ->
+  LaParteBNeiGiorniDaDecidereEBloccati; K-CTR-246: la B prima della A accettata in silenzio all'andata -> LaBPrimaDellaA, al ritorno ->
+  LaBPrimaDellaA; le due ore confrontate al contrario -> DaCompletareSoloSenzaCompletamento, LaBPrimaDellaA,
+  LaParteBNeiGiorniDaDecidereEBloccati, LaVoceConLaCatena; le ore uguali come prima -> LaBPrimaDellaA; le ore nel messaggio scambiate ->
+  LaBPrimaDellaA; K-CTR-242 che non guarda la B -> AccompagnatoreSullaB; K-CTR-244 che non vede due B diverse -> DueCateneDiverse; l'altra
+  ditta letta come nessun completamento in K-CTR-244 -> DueCateneDiverse (al primo giro nessuna prova falliva: aggiunte due altre ditte
+  diverse e la catena contro la A senza completamento); le uscite (kzero legami-persona e orario-visto): il perche' della finestra con la
+  catena detto "da completare" -> LegamiPersonaConLaCatena; la parte B che non vale detta catena (finestra e ora) ->
+  IlVistoSullOraConLaCatena, LegamiPersonaLaParteBCheNonVale; l'altra ditta con andata e ritorno scambiati nella finestra ->
+  LegamiPersonaConLAltraDitta; il visto accettato con la catena -> IlVistoSullOraConLaCatena (la prova si interrompe: il codice sabotato
+  legge un'ora che con la catena non c'e'); lo stato catena detto da completare -> LegamiPersonaConLaCatena,
+  LegamiPersonaLaParteBCheNonVale; l'attesa negativa detta come attesa -> LegamiPersonaConLaCatena; l'avviso dell'attesa negativa perso nel
+  JSON -> LegamiPersonaConLaCatena; il motivo della parte B perso nel JSON -> LegamiPersonaLaParteBCheNonVale; l'attesa negativa del ritorno
+  detta come all'andata -> LegamiPersonaConLaCatena; l'altra ditta sempre consegnata -> LegamiPersonaConLAltraDitta; l'ora della B al
+  trasbordo presa dal centro -> LegamiPersonaConLaCatena; la storia senza il completamento -> LegamiPersonaConLaCatena; il visto rifiutato
+  con la ragione dell'andata al ritorno -> IlVistoSullOraConLaCatena. "Un giorno in cui il legame non vale controllato" non e' un sabotaggio
+  a se': la parte B si cerca solo dentro il giorno in cui la A vale (`person_link_day`, dopo `valid`), quindi un giorno senza legame valido
+  non ha una parte B da controllare (lo provano LaParteBNeiGiorniDaDecidereEBloccati e i giorni di vacanza della A, che danno solo K-CTR-238
+  variante 0). **Punto 3** (documenti): docs/controlli.md (238 varianti 8-14, 239 varianti 3-5, 241 solo senza completamento, 242 variante
+  1, 244 con la catena, 246 e 247 nuovi, il paragrafo della catena), docs/formato-dati.md (schede_persona v6, la catena A -> B, le uscite
+  proposte_legami v2, legami_persona v4, scheda_persona v6), docs/comandi.md, docs/errori.md (K-ERR-074 e 075 con i casi della catena),
+  DECISIONI.md, docs/sicurezza.md (la catena: cosa e' comune, cosa legato, il rischio che resta), qui sotto limiti e idee. Le prove complete
+  hanno trovato un mio errore del punto 1: la tabella dei testi liberi in docs/controlli.md non aveva
+  `legami[].storia[].regole[].scheda_b.scheda_servizio` (l'ID della scheda B e' un testo libero come quello della A ed entra nell'avviso sui
+  nomi liberi); la prova TestiLiberi.TabellaDeiCampiNeiDocumenti, che non avevo fatto girare, lo ha visto. Aggiunto. Tutte le prove: 1838,
+  verdi. Il sanitizer di GitHub ha trovato un errore in una mia prova del punto 1 (Catena.ConfermaCompleta): un puntatore alla voce del
+  legame preso dentro un pacchetto temporaneo, gia' distrutto alla riga dopo (lettura di memoria liberata; il programma non c'entra).
+  Corretto tenendo il pacchetto in una variabile; lo stesso in altre tre prove che oggi leggevano solo valori, perche' una modifica futura
+  non inciampi nello stesso errore.
 
 ## Bug e limiti noti
+- (K-038) La catena A -> B c'e', ma sulla scheda B le finestre del centro, l'ora diversa e i limiti dell'attesa (minimo e massimo) non si
+  controllano ancora: con la catena sono "non controllabile" (K-039). L'attesa si mostra (`kzero legami-persona`) senza nessun limite.
+- (K-038) Rischio accettato (D1 dell'arbitro): nessun margine al trasbordo. A che arriva alle 08:21 e B che parte alle 08:21 non danno
+  nessun avviso (una riga della scheda ha un'ora sola, non e' il tempo vero a terra); `kzero legami-persona` mostra "attesa 0 minuti".
+- (K-038) Posti e confronto non cambiano (K-040): la persona della catena e' contata sulla scheda A fino al (o dal) trasbordo, non sulla
+  scheda B; sulla B l'avviso K-CTR-182 resta al punto di trasbordo. K-CTR-176 (coincidenza a voce delle schede) e K-CTR-200 (coincidenza
+  nei posti) guardano ancora gli utenti dell'elenco e i numeri delle schede, non le persone legate con la catena (idea I4).
+- (K-038) La durata a bordo di tutta la catena (A, attesa, B) non si controlla: nessun dato dice un massimo (un mandato dopo).
+- (K-038) Fuori dal mandato: una B di un'altra azienda dello stesso pacchetto non e' mai una scheda B (e' "altra ditta"); le corse dei turni
+  non cambiano con la catena; "stessa persona" tra elenco e schede persona come nel K-034.
+- (K-038, osservazione da portare a un mandato) Il centro di una scheda persona che e' un luogo privato porta a porta (PAP-354 nelle prove)
+  diventa legato solo quando un legame lo usa (la A o la B): con il porta a porta non sensibile e un legame che non ci passa, il suo
+  indirizzo sta nella cassaforte tra i dati personali (lo mostra la prova Catena.CentroPrivatoDellaParteBLegato, prima della catena).
+  Nessun comando lo mostra a chi ha i soli dati personali (l'indirizzo di una casa o di un punto privato si vede solo con tutti e due,
+  K-033; kzero esporta vuole tutti e due), ma la chiave dei dati personali lo apre: un rischio [Probabile] solo per chi decifra la
+  cassaforte fuori dal programma, perche' il codice del luogo della scheda persona e' comune. Era cosi' anche prima del K-038; questo
+  mandato non lo cambia.
 - (K-037) Il visto sull'ora la cui scheda servizio non e' piu' nel registro e' finito senza data (D1 dell'arbitro); se la stessa scheda (lo
   stesso ID) torna nel registro con gli stessi valori, il visto torna a valere: il programma non ricorda che la scheda era sparita.
 - (K-037) Il motivo del visto e' un dato particolare: in un pacchetto chiuso chi non puo' leggere i dati particolari non sa se il motivo
@@ -1500,7 +1611,8 @@
   finestra e' "non controllabile" (ritorno con l'orario fisso); "il mezzo sul posto non dopo la fine della seduta" resta scritta e non
   controllata, come nel K-032.
 - (K-035) Coincidenze: un legame che finisce (andata) o comincia (ritorno) a un punto di trasbordo e' "da completare" e la sua finestra "non
-  controllabile": l'ora al centro e' sulla scheda B, che si potra' controllare solo con il legame A -> B (un mandato dopo).
+  controllabile": l'ora al centro e' sulla scheda B, che si potra' controllare solo con il legame A -> B (un mandato dopo). Dal K-038 il legame
+  A -> B c'e'; la finestra sulla B resta "non controllabile" fino al K-039.
 - (K-035) L'ora mancante (D1 dell'arbitro): oggi ogni riga di una scheda servizio ha la sua ora (la lettura la vuole), quindi il caso non
   esiste e non ha una prova. Se un mandato rendera' facoltativa l'ora della riga, il controllo dira' "non controllabile: ora mancante", mai
   "dentro" e mai un avviso.
@@ -1508,7 +1620,8 @@
   confronto (come utente dell'elenco e come persona legata), finche' un mandato non dira' come riconoscere la stessa persona tra l'elenco e
   le schede persona: il programma non la indovina mai.
 - (K-034) Coincidenze: sulla scheda B (dopo il trasbordo) la persona legata alla scheda A non conta nei posti "secondo i punti" finche' non
-  c'e' il legame A -> B (resta il conto della scheda), e sulla scheda B l'avviso K-CTR-182 resta al punto di trasbordo.
+  c'e' il legame A -> B (resta il conto della scheda), e sulla scheda B l'avviso K-CTR-182 resta al punto di trasbordo. Dal K-038 il legame
+  A -> B c'e', ma posti e confronto non lo usano ancora (K-040).
 - (K-034) Il numero dei disabili scritto sulla scheda del committente (K-024) non si confronta con le persone legate: il confronto e i posti
   usano le salite e le discese della scheda (St. Car. e St. Scar.), finche' un mandato non chiedera' quel confronto.
 - (K-033 punto 0) Le eccezioni alla consegna gia' scritte per un luogo dove la persona non scende (all'andata "a casa", al ritorno il centro)
@@ -1687,6 +1800,11 @@
   committente. Le schede della ditta non si leggono da un file Excel (D9: un mandato a parte, con un profilo della ditta).
 
 ## Idee
+- (K-038, I1) La proposta della catena intera per chi non ha ancora un legame: quando il candidato A finisce a un trasbordo, cercare subito
+  anche le B (una riga pronta A+B). Oggi servono due giri (proporre e confermare A, poi proporre e confermare B).
+- (K-038, I2) Catene di tre schede (una B che finisce a un altro trasbordo).
+- (K-038, I3) Per l'altra ditta un riferimento scritto (chi riceve la persona, con quale documento), come le eccezioni alla consegna.
+- (K-038, I4) K-CTR-200 (coincidenza nei posti) con le persone legate: oggi confronta i numeri delle schede, non le persone (con il K-040).
 - (K-032) Secondo valgrind circa due terzi del tempo di `kzero controlla esempi/demo` vanno nella compilazione delle espressioni
   regolari dei campi con un formato fisso, durante il controllo con gli schemi, e sembra rifatta a ogni controllo: e' la ragione
   probabile dei pochi casi al secondo dei bersagli di fuzzing che leggono il pacchetto intero. Compilarle una volta sola accorcerebbe
