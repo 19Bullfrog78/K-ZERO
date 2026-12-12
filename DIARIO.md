@@ -1669,6 +1669,27 @@
   rischio nuovo) e i limiti qui sotto (chiuso: finestre e ora sulla B; restano K-040, K-041, K-042, la durata a bordo, K-CTR-214 con la B
   uguale alla A, il limite D4 del visto). I mandati dopo: i luoghi delle schede utente nella cassaforte K-040, l'attesa massima al trasbordo
   K-041 (prima detta K-039), posti e confronto con la persona sulla B K-042 (prima detto K-040).
+- **2026-12-12 - K-040 - Riservatezza dei luoghi privati delle schede utente** (ramo claude/vigilant-goldberg-6qayhe, proposta "K-040:
+  luoghi privati delle schede utente"). Prima del codice le domande e le proposte per l'arbitro (K-040-domande-per-l-arbitro.md: P1-P9,
+  D1-D6); risposte dell'arbitro: D1-D6 tutte A (D5 con tre condizioni), P1-P9 accettate.
+  **Punto 1** (la regola): in `LegameSensibile` (src/api/riservatezza.cpp) un luogo privato porta a porta che e' la partenza o l'arrivo (di
+  tipo luogo) di una versione presente di una scheda utente (ogni versione di ogni scheda) e' legato, come le case e i punti delle persone:
+  prima dell'uscita anticipata e del giro finale (i passeggeri e gli utenti dell'elenco che vi salgono diventano legati anche loro). "Luogo
+  privato porta a porta" e' ora una funzione sola del nucleo, `kzero::private_door_to_door` (src/nucleo/pacchetto.hpp), usata anche per i
+  luoghi dei legami del K-034 (un riordino, stesso comportamento). Le due prove della catena sul centro privato PAP-354
+  (`Catena.CentroPrivatoDellaParteBLegato`, `Catena.LuogoPrivatoDoveSaleLaParteBLegato`) rifatte come chiede il mandato: senza la catena
+  il luogo ora e' legato per la versione; il legame della parte B si prova da solo portando a mano, dopo `lega`, il lato della versione su
+  L-CENTRO (anche l'andata SP-000012 della stessa persona nella seconda prova), su solo A (non legato) e sulla catena (legato); nessuna
+  asserzione tolta. Prove nuove in tests/test_luoghi_schede_utente.cpp: l'arrivo, la partenza, una versione che non e' l'ultima, chi sale
+  nel luogo della versione (il passeggero P-D1 e l'utente U-000001 con il punto portato a mano su PP-01), il solo luogo della versione in un
+  pacchetto senza case, punti, legami ne' luoghi sensibili, ne' luoghi pubblici ne' ricoveri (PR-01, L-CENTRO), `punto-persona --togli` di
+  un punto nel luogo di una versione (accettato, il luogo resta legato; senza la versione K-ERR-073). **Sabotaggi** (ognuno ricompilato e
+  provato da solo, poi il file rimesso com'era; tutti presi): la partenza non guardata -> PartenzaDellaVersioneLegata; l'arrivo non
+  guardato -> ArrivoDellaVersioneLegato (e CentroPrivatoDellaParteBLegato, UnaVersioneCheNonELUltima, ChiSale..., IlSoloLuogo...,
+  PuntoTolto...); anche i luoghi pubblici legati -> NeLuoghiPubbliciNeRicoveri (e UnaVersioneCheNonELUltima, LuogoPortaAPortaDelLegameLegato,
+  LuogoPrivatoDoveSaleLaParteBLegato); anche i ricoveri privati legati -> NeLuoghiPubbliciNeRicoveri; solo l'ultima versione ->
+  UnaVersioneCheNonELUltima; i luoghi delle versioni dopo il giro finale -> ChiSaleNelLuogoDellaVersioneLegato (e IlSoloLuogo...); dopo
+  l'uscita anticipata -> IlSoloLuogoDellaVersione; i luoghi della parte B non piu' legati -> le due prove della catena rifatte.
 
 ## Bug e limiti noti
 - (K-039) Chiuso: con la catena sulla scheda B che vale, le finestre del centro, l'ora diversa e il visto sull'ora si controllano sulla
