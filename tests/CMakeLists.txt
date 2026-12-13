@@ -2374,7 +2374,8 @@ kzero_ditta(ditta_riepilogo_fermata_giusta bozza USCITA 0 FORMATO testo
 
 # --- Schede persona (K-031): il pacchetto di prova del K-019 con il contratto CT-PERSONE e il profilo PSP-CVA di tests/esempi/k031-persone,
 # chiuso ("chiuso", con l'utente PERSONALI che apre solo i dati personali) e con le schede lette ("letto": la scelta per la 1005, la 1002
-# della persona della 1001). I valori dei comandi a mano sull'ingresso standard dopo la password (RIGHE). Dati inventati.
+# della persona della 1001; "nonni", K-040: in piu' la versione a mano di SP-000001 con l'arrivo a PP-01). I valori dei comandi a mano
+# sull'ingresso standard dopo la password (RIGHE). Dati inventati.
 set(KZERO_K031 ${CMAKE_CURRENT_BINARY_DIR}/k031)
 add_test(NAME persone.prepara
          COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DPREPARA=$<TARGET_FILE:prepara_k019> -DCREA=$<TARGET_FILE:crea_xlsx>
@@ -2526,6 +2527,32 @@ kzero_persone(persone_controlla_solo_personali letto UTENTE PERSONALI PW "${PW_K
               CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236, K-CTR-242)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
               NON_CONTIENE "Errore" "Avviso K-CTR-210" "Rossi"
               ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
+# --- K-040: i luoghi ricordati delle schede utente sul programma (la copia "nonni" del K-031: SP-000001 con la versione a mano dal 2026-10-05
+# che arriva alla casa PP-01, "Casa Bianchi", Via dei Larici 4; tests/programma/prepara_k031.cmake). L'uscita dice il luogo solo con il codice,
+# anche con tutti e due i permessi (D1 e P5 dell'arbitro). Sabotaggi: l'uscita con l'indirizzo o il nome del luogo; la riga o l'elenco persi.
+set(K040_RICORDATO "Il luogo privato PP-01 resta in luoghi.json, legato (l'indirizzo si vede solo con i dati personali e particolari insieme): una scheda utente l'ha usato. Si cancella solo a mano, se nessun altro dato lo usa.")
+set(K040_LEGGI ${KZERO_K031}/k031-lunedi-cambiato.xlsx @PACCHETTO@ --profilo PSP-CVA --contratto CT-PERSONE --data 2026-09-13
+               --riferimento "mail del committente")
+# La lettura del file cambiato (presa in carico prima del Dal): la versione nuova vale dal Dal e toglie la versione del file di prima e quella a
+# mano dei nonni (D5 dell'arbitro).
+kzero_persone(ricordati_lettura nonni USCITA 0 FORMATO testo
+              CONTIENE "Riga 3, Numero 1001: versione nuova di SP-000001 versione 3, dal 2026-09-14 al 2027-06-30" "Versioni tolte: 1, 2"
+                       "${K040_RICORDATO}"
+              NON_CONTIENE "Larici" "Casa Bianchi" "Errore"
+              ARGOMENTI leggi-schede-persona ${K040_LEGGI} ${K031_TUTTI})
+kzero_persone(ricordati_lettura_json nonni USCITA 0 FORMATO json SCHEMA lettura_schede_persona
+              CONTIENE "\"schema_versione\": 2" "\"luoghi_ricordati\": [\n    \"PP-01\"\n  ]"
+              NON_CONTIENE "Larici" "Casa Bianchi"
+              ARGOMENTI leggi-schede-persona ${K040_LEGGI} ${K031_TUTTI} --formato json)
+# togli-scheda-persona dell'ultima versione (la versione a mano dei nonni): la versione 1 riprende la sua fine, PP-01 resta legato per sempre.
+kzero_persone(ricordati_togli nonni USCITA 0 FORMATO testo
+              CONTIENE "Scheda persona SP-000001: tolta la versione 2." "${K040_RICORDATO}"
+              NON_CONTIENE "Larici" "Casa Bianchi" "Errore"
+              ARGOMENTI togli-scheda-persona @PACCHETTO@ --scheda SP-000001 --riferimento "scheda scritta per errore" --data 2026-10-06 ${K031_TUTTI})
+kzero_persone(ricordati_togli_json nonni USCITA 0 FORMATO json SCHEMA scheda_persona
+              CONTIENE "\"schema_versione\": 8" "\"luoghi_ricordati\": [\n    \"PP-01\"\n  ]"
+              NON_CONTIENE "Larici" "Casa Bianchi"
+              ARGOMENTI togli-scheda-persona @PACCHETTO@ --scheda SP-000001 --riferimento "scheda scritta per errore" --data 2026-10-06 ${K031_TUTTI} --formato json)
 
 # --- Finestre dei centri e calendario delle schede persona (K-032): il pacchetto del K-031 con le aggiunte di tests/esempi/k032-finestre
 # (tests/programma/prepara_k032.cmake): "chiuso", "letto", "derogato" (la deroga della SP-000001 il lunedi' 09:30-09:45 fino al
@@ -3505,7 +3532,7 @@ kzero_k038(catena_lega da_completare USCITA 0 FORMATO testo
            ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000010 --dal 2026-09-14 ${K038_RIF})
 kzero_k038(catena_altra_ditta_json da_completare USCITA 0 FORMATO json SCHEMA scheda_persona
            RIGHE "regola: SCH-4000967-1 / L-TRASB-PONTE -> PAP-352 / altra ditta: BETA"
-           CONTIENE "\"schema_versione\": 7" "\"tipo\": \"altra_ditta\"" "\"azienda\": \"BETA\"" "\"giorni_catena\": 105"
+           CONTIENE "\"schema_versione\": 8" "\"tipo\": \"altra_ditta\"" "\"azienda\": \"BETA\"" "\"giorni_catena\": 105"
            NON_CONTIENE ${K038_NOMI}
            ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000011 --dal 2026-09-14 ${K038_RIF} --formato json)
 # Il rifiuto (K-ERR-074): la scheda B di un'altra azienda (4000966, contratto CT-ASILO della ditta BETA); il messaggio ricorda "altra ditta".
@@ -3608,7 +3635,7 @@ kzero_k039(orari_b_visto ora USCITA 0 FORMATO testo
            ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000010 --giorno lunedi --dal 2026-09-14 ${K038_RIF} --scrivi @PACCHETTO@)
 kzero_k039(orari_b_visto_json ora USCITA 0 FORMATO json SCHEMA scheda_persona
            RIGHE "motivo: la famiglia preferisce cosi' (inventato)"
-           CONTIENE "\"schema_versione\": 7" "\"scheda_servizio\": \"SCH-4000968-1\"" "\"sulla_scheda_b\": true" "\"luogo\": \"L-CENTRO\"" "\"ora_scheda\": \"16:10\"" "\"orario_ditta\": \"16:00\""
+           CONTIENE "\"schema_versione\": 8" "\"scheda_servizio\": \"SCH-4000968-1\"" "\"sulla_scheda_b\": true" "\"luogo\": \"L-CENTRO\"" "\"ora_scheda\": \"16:10\"" "\"orario_ditta\": \"16:00\""
            ARGOMENTI orario-visto @PACCHETTO@ --scheda SP-000011 --giorno lunedi --dal 2026-09-14 ${K038_RIF} --scrivi @PACCHETTO@ --formato json)
 # Il visto spegne K-CTR-245 il lunedi' (restano il mercoledi' e il giovedi'); la scheda B cambia (dal 2026-11-02 la SCH-4000972-1, le stesse
 # ore): il visto finisce e l'avviso torna dal 2026-11-02. Sabotaggi: il visto che guarda ancora la A; che non finisce quando cambia la B.

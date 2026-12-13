@@ -638,7 +638,7 @@ TEST(VistoOra, LUscitaDelComando) {
     Parametri p = par_visto("SP-000010", "lunedi", "2026-09-14");
     p.formato = Formato::Json;
     JsonDati j = JsonDati::parse(le::passo(diversa(), "orario-visto", p, {kMotivo}).uscita);
-    EXPECT_EQ(j.at("schema_versione"), 7);   // dal K-039: sulla_scheda_b
+    EXPECT_EQ(j.at("schema_versione"), 8);   // dal K-040: i luoghi ricordati
     EXPECT_EQ(j.at("azione"), "orario_visto");
     const JsonDati& v = j.at("visto_ora");
     EXPECT_EQ(v.at("ora_scheda"), "09:05");

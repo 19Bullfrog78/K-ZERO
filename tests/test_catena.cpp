@@ -202,7 +202,7 @@ TEST(Catena, LegaPersonaConLaSchedaB) {
         << x.uscita;
     p.formato = Formato::Json;
     const JsonDati j = JsonDati::parse(le::passo(base(), "lega-persona", p, righe).uscita);
-    EXPECT_EQ(j.at("schema_versione"), 7);   // dal K-039 (scheda_persona: il visto sulla scheda B)
+    EXPECT_EQ(j.at("schema_versione"), 8);   // dal K-040 (scheda_persona: i luoghi ricordati)
     const JsonDati& regole = j.at("legame").at("voci").at(0).at("regole");
     ASSERT_EQ(regole.size(), 2u);
     const JsonDati& c = regole.at(0).at("catena");
@@ -215,9 +215,9 @@ TEST(Catena, LegaPersonaConLaSchedaB) {
     EXPECT_EQ(c.at("giorni_b_prima_di_a"), 0);
     EXPECT_EQ(regole.at(1).at("catena").at("giorni_b_prima_di_a"), 34);
     EXPECT_EQ(regole.at(0).at("come_prima"), false);
-    // Scritta nel file (schede_persona versione 6).
+    // Scritta nel file (schede_persona versione 7 dal K-040; la catena dalla versione 6).
     const JsonDati f = JsonDati::parse(x.m.file.at("schede_persona.json"));
-    EXPECT_EQ(f.at("schema_versione"), 6);
+    EXPECT_EQ(f.at("schema_versione"), 7);
     const JsonDati& r = f.at("legami").at(0).at("storia").at(0).at("regole").at(0);
     EXPECT_EQ(r.at("scheda_b").at("scheda_servizio"), "8e3b1d20-28bb-4c5f-9d00-000000000962");
     EXPECT_EQ(r.at("scheda_b").at("versione"), 1);
@@ -538,6 +538,15 @@ PacchettoInMemoria lato_sul_centro(const PacchettoInMemoria& m, const char* sche
     EXPECT_EQ(cambiati, 1);
     return n;
 }
+// K-040: kzero togli-scheda-persona --tutte (la scheda se ne va con i suoi legami).
+PacchettoInMemoria togli_tutte(const PacchettoInMemoria& m, const char* scheda) {
+    Parametri p = le::par("2026-10-06", "scheda scritta per errore (prova)");
+    p.scheda = scheda;
+    p.tutte = true;
+    return le::passo(m, "togli-scheda-persona", p).m;
+}
+// K-040: i luoghi ricordati nel pacchetto (schede_persona.json versione 7).
+std::vector<Code> ricordati(const PacchettoInMemoria& m) { return pacchetto(m).remembered_places; }
 }  // namespace
 
 // Il centro privato della scheda persona SP-000012 (PAP-354, un luogo privato porta a porta) e' dove scende la scheda B: con la catena e' legato
@@ -567,6 +576,23 @@ TEST(Catena, CentroPrivatoDellaParteBLegato) {
     const PacchettoInMemoria dopo = lega(catena, "SP-000012", "2026-09-14", {"regola: SCH-4000970-1 / PAP-353 -> L-TRASB-CROCE"});
     EXPECT_TRUE(legato(dopo, "PAP-354"));
     EXPECT_TRUE(legato(lato_sul_centro(dopo, "SP-000012"), "PAP-354"));
+}
+
+// K-040: la scheda SP-000012 tolta con --tutte (il lato della versione portato su L-CENTRO: PAP-354 e' solo dove scende la parte B del
+// legame): il legame se ne va, PAP-354 resta legato per sempre (tra i luoghi ricordati, con la casa PAP-353 dove sale la A). Sabotaggio: i
+// luoghi della parte B non ricordati.
+TEST(Catena, DoveScendeLaParteBRicordato) {
+    const PacchettoInMemoria solo_a = lega(porta_a_porta_spento(base()), "SP-000012", "2026-09-14", {"regola: SCH-4000970-1 / PAP-353 -> L-TRASB-CROCE"});
+    const PacchettoInMemoria catena = lato_sul_centro(
+        lega(solo_a, "SP-000012", "2026-09-14", {"regola: SCH-4000970-1 / PAP-353 -> L-TRASB-CROCE / scheda b: SCH-4000971-1 / L-TRASB-CROCE -> PAP-354"}),
+        "SP-000012");
+    EXPECT_TRUE(legato(catena, "PAP-354"));   // per il legame
+    const PacchettoInMemoria tolta = togli_tutte(catena, "SP-000012");
+    for (const PersonLinks& l : pacchetto(tolta).person_links) EXPECT_NE(l.card, "SP-000012");
+    EXPECT_EQ(ricordati(tolta), (std::vector<Code>{"PAP-353", "PAP-354"}));
+    EXPECT_TRUE(legato(tolta, "PAP-354"));
+    EXPECT_EQ(sezione_dell_indirizzo(tolta, "Via dei Gelsi"), "legati");
+    EXPECT_FALSE(legato(tolta, "L-TRASB-CROCE"));   // una fermata pubblica non si ricorda
 }
 
 // --- Le righe ----------------------------------------------------------------------------------------------------------------------
@@ -1084,6 +1110,24 @@ TEST(Catena, LuogoPrivatoDoveSaleLaParteBLegato) {
     EXPECT_TRUE(legato(catena_legame, "PAP-354"));
     EXPECT_EQ(sezione_dell_indirizzo(catena_legame, "Via dei Gelsi"), "legati");
     EXPECT_FALSE(legato(catena_legame, "L-CENTRO"));
+}
+
+// K-040: la scheda SP-000013 tolta con --tutte (i lati delle due schede della persona portati su L-CENTRO: PAP-354 e' solo dove SALE la parte B
+// del legame): PAP-354 resta legato per sempre. Sabotaggio: della parte B ricordato solo il luogo dove scende.
+TEST(Catena, DoveSaleLaParteBRicordato) {
+    const PacchettoInMemoria spento = le::scheda_nuova(porta_a_porta_spento(base39()), "PT-000008", "", "ritorno", "PAP-354", "casa", "16:00");   // SP-000013
+    const PacchettoInMemoria solo_a = lega(spento, "SP-000013", "2026-09-14", {"regola: SCH-4000977-1 / L-TRASB-CROCE -> PAP-353"});
+    const PacchettoInMemoria catena = lato_sul_centro(
+        lato_sul_centro(lega(solo_a, "SP-000013", "2026-09-14",
+                             {"regola: SCH-4000977-1 / L-TRASB-CROCE -> PAP-353 / scheda b: SCH-4000976-1 / PAP-354 -> L-TRASB-CROCE"}),
+                        "SP-000012"),
+        "SP-000013");
+    EXPECT_TRUE(legato(catena, "PAP-354"));   // per il legame
+    const PacchettoInMemoria tolta = togli_tutte(catena, "SP-000013");
+    for (const PersonLinks& l : pacchetto(tolta).person_links) EXPECT_NE(l.card, "SP-000013");
+    EXPECT_EQ(ricordati(tolta), (std::vector<Code>{"PAP-353", "PAP-354"}));
+    EXPECT_TRUE(legato(tolta, "PAP-354"));
+    EXPECT_EQ(sezione_dell_indirizzo(tolta, "Via dei Gelsi"), "legati");
 }
 
 // La proposta offre la scheda B che passa dal trasbordo alla STESSA ora della A (attesa 0, nessun margine: D1 del K-038), prima delle altre
