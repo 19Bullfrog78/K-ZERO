@@ -1489,7 +1489,7 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "centro e l'attesa in minuti (negativa: la scheda B passa prima della A), o la persona consegnata a (ricevuta da) un'altra ditta, "
                      "o perche' la parte B non vale. Solo codici. Se una deroga copre l'ora fuori dalla regola, o e' scaduta, solo con i dati "
                      "particolari (--includi-dati-particolari, entro i permessi): senza, la stessa uscita con o senza deroga. Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 5}, esegui_legami_persona});
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"legami_persona", 6}, esegui_legami_persona});
     }
     {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
@@ -1631,7 +1631,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"scheda_persona", 5}, {"proposte_legami", 1},          // K-038: la catena A -> B
         {"legami_persona", 3},
         {"scheda_persona", 6}, {"legami_persona", 4},           // K-039: finestre, ora e visto sulla scheda B
-        {"scheda_persona", 7}, {"lettura_schede_persona", 1}};  // K-040: i luoghi ricordati delle schede utente
+        {"scheda_persona", 7}, {"lettura_schede_persona", 1},   // K-040: i luoghi ricordati delle schede utente
+        {"legami_persona", 5}};                                 // K-041: i massimi dell'attesa al trasbordo
     return s;
 }
 

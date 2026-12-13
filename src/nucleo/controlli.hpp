@@ -166,6 +166,7 @@ enum class Check {
     // La catena A -> B dei legami (K-038).
     LinkChainBBeforeA,         // la scheda B passa dal trasbordo prima della scheda A (K-CTR-246)
     LinkChainVerbal,           // catena scritta su un trasbordo autorizzato solo a voce: manca il documento (K-CTR-247)
+    LinkChainWaitOver,         // la persona aspetta sulla scheda B oltre il massimo del committente o della ditta (K-CTR-248, K-041)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

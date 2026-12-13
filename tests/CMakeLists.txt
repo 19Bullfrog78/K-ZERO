@@ -155,6 +155,12 @@ target_link_libraries(test_luoghi_schede_utente PRIVATE kzero_api GTest::gtest_m
 target_compile_options(test_luoghi_schede_utente PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_luoghi_schede_utente PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_luoghi_schede_utente PROPERTIES LABELS sicurezza)
+# K-041: l'attesa massima al trasbordo della catena (il limite del committente e quello della ditta, l'avviso K-CTR-248).
+add_executable(test_attesa_trasbordo test_attesa_trasbordo.cpp)
+target_link_libraries(test_attesa_trasbordo PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_attesa_trasbordo PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_attesa_trasbordo PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_attesa_trasbordo PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -3347,7 +3353,7 @@ kzero_k035(finestre_scheda_esiti legato USCITA 0 FORMATO testo
            NON_CONTIENE "Errore" ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-14)
 kzero_k035(finestre_scheda_legami_json derogato USCITA 0 FORMATO json SCHEMA legami_persona
-           CONTIENE "\"schema_versione\": 5" "\"deroga\": \"copre\"" "\"deroga\": \"scaduta\"" "\"deroga\": \"nessuna\"" "\"esito\": \"fuori_orario_centro\""
+           CONTIENE "\"schema_versione\": 6" "\"deroga\": \"copre\"" "\"deroga\": \"scaduta\"" "\"deroga\": \"nessuna\"" "\"esito\": \"fuori_orario_centro\""
                     "\"esito\": \"uguale\"" "\"esito\": \"dentro\"" "\"perche\": \"ritorno_orario_fisso\"" "\"di\": \"ditta\""
            NON_CONTIENE ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --formato json --includi-dati-particolari)
@@ -3466,7 +3472,7 @@ kzero_k037(visto_ora_legami_riservato visto USCITA 0 FORMATO testo
            NON_CONTIENE "Errore" ${K037_MOTIVI} ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --persona PT-000007 --includi-dati-personali)
 kzero_k037(visto_ora_legami_json visto USCITA 0 FORMATO json SCHEMA legami_persona
-           CONTIENE "\"schema_versione\": 5" "\"visto_dal\": \"2026-09-14\"" "\"motivo_riservato\": true" "\"controllo\": \"K-CTR-245\""
+           CONTIENE "\"schema_versione\": 6" "\"visto_dal\": \"2026-09-14\"" "\"motivo_riservato\": true" "\"controllo\": \"K-CTR-245\""
            NON_CONTIENE ${K037_MOTIVI} ${K035_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --formato json)
 # kzero controlla con il motivo che manca (un file scritto a mano): K-CTR-214 variante 17 solo con i dati particolari; senza, contato
@@ -3550,14 +3556,14 @@ kzero_k038(catena_conferma da_completare USCITA 0 FORMATO testo
                     "Vale 69 giorni (il primo il 2026-09-14), di cui 69 da completare (trasbordo) (com'era: la regola della voce in vigore negli altri giorni, non completata)."
            NON_CONTIENE "Errore" ${K038_NOMI}
            ARGOMENTI conferma-legami @PACCHETTO@ --dal 2026-09-14 ${K038_RIF})
-# kzero legami-persona (versione 5) sulla copia "catena": la scheda A con la sua ora al trasbordo, la scheda B con le ore e l'attesa (4 minuti;
+# kzero legami-persona (versione 6) sulla copia "catena": la scheda A con la sua ora al trasbordo, la scheda B con le ore e l'attesa (4 minuti;
 # il mercoledi' la B passa 6 minuti prima: K-CTR-246), l'altra ditta al ritorno (ricevuta), il trasbordo a voce con la catena (K-CTR-247); dal
 # K-039 la finestra e l'ora sulla scheda B (al centro del K-038, che apre alle 09:00, le 08:50 sono fuori: K-CTR-219), con l'altra ditta "non
 # controllabile". Sabotaggi (tests/test_catena.cpp e qui): lo stato "catena" detto "da completare"; l'attesa negativa detta come attesa; il
 # perche' della finestra detto "da completare".
 kzero_k038(catena_legami_persona catena USCITA 0 FORMATO testo
-           CONTIENE "lunedi 2026-09-14: catena con la scheda B, scheda A SCH-4000961-1 versione 1, sale 08:05 PAP-352 (1a volta), scende 08:21 L-TRASB-PONTE (1a volta); scheda B SCH-4000962-1 versione 1, sale 08:25 L-TRASB-PONTE (1a volta), scende 08:50 L-CENTRO (1a volta); al trasbordo la scheda A arriva alle 08:21 e la scheda B parte alle 08:25, al centro la scheda B arriva alle 08:50: attesa al trasbordo 4 minuti."
-                    "la scheda B passa dal trasbordo 6 minuti prima della scheda A (avviso K-CTR-246)."
+           CONTIENE "lunedi 2026-09-14: catena con la scheda B, scheda A SCH-4000961-1 versione 1, sale 08:05 PAP-352 (1a volta), scende 08:21 L-TRASB-PONTE (1a volta); scheda B SCH-4000962-1 versione 1, sale 08:25 L-TRASB-PONTE (1a volta), scende 08:50 L-CENTRO (1a volta); al trasbordo la scheda A arriva alle 08:21 e la scheda B parte alle 08:25, al centro la scheda B arriva alle 08:50: attesa al trasbordo 4 minuti; massimo del committente: nessuno (regolamento R-TN); massimo della ditta ALFA: nessuno."
+                    "la scheda B passa dal trasbordo 6 minuti prima della scheda A (avviso K-CTR-246); massimo del committente: nessuno (regolamento R-TN); massimo della ditta ALFA: nessuno."
                     "lunedi 2026-09-14: catena con un'altra ditta, scheda A SCH-4000967-1 versione 1, sale 16:40 L-TRASB-PONTE (1a volta), scende 16:55 PAP-352 (1a volta); al trasbordo la persona e' ricevuta da un'altra ditta (BETA) e sale sulla scheda A alle 16:40."
                     "scende 07:45 L-TRASB-CROCE (1a volta), trasbordo autorizzato a voce (avviso K-CTR-247); scheda B SCH-4000971-1 versione 1"
                     "finestra sull'ora della scheda B SCH-4000962-1 al passaggio L-CENTRO (1a volta) 08:50 (orario della persona 08:45, provvisorio): fuori dall'orario del centro: nessuna deroga lo ammette e il calcolo non usa quell'ora (avviso K-CTR-219)."
@@ -3565,7 +3571,7 @@ kzero_k038(catena_legami_persona catena USCITA 0 FORMATO testo
            NON_CONTIENE "Errore" "K-CTR-241" "la catena: l'ora al centro" ${K038_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20)
 kzero_k038(catena_legami_persona_json catena USCITA 0 FORMATO json SCHEMA legami_persona
-           CONTIENE "\"schema_versione\": 5" "\"stato\": \"catena\"" "\"stato\": \"altra_ditta\"" "\"attesa\": 4" "\"attesa\": -6"
+           CONTIENE "\"schema_versione\": 6" "\"stato\": \"catena\"" "\"stato\": \"altra_ditta\"" "\"attesa\": 4" "\"attesa\": -6"
                     "\"controllo\": \"K-CTR-246\"" "\"verso\": \"ricevuta\"" "\"sulla_scheda_b\": true" "\"perche\": \"altra_ditta\""
            NON_CONTIENE "\"perche\": \"catena\"" ${K038_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20 --formato json)
@@ -3614,7 +3620,7 @@ kzero_k039(orari_b_controlla ora USCITA 0 FORMATO testo
                     "Scheda persona SP-000011: 105 viaggi al ritorno con l'ora della scheda B SCH-4000968-1 della catena con la scheda A SCH-4000967-1 diversa dall'orario della ditta (il primo il 2026-09-14; giorni: lunedi, mercoledi, giovedi): al passaggio L-CENTRO (1a volta) della scheda B, dove la persona sale, la scheda B dice 16:10, l'orario della ditta e' 16:00."
            NON_CONTIENE "Scheda persona SP-000010: 105 viaggi con l'ora" "L-TRASB-PONTE (1a volta) della scheda B" ${K038_NOMI}
            ARGOMENTI controlla @PACCHETTO@)
-# kzero legami-persona (versione 5) sulla copia "ora": la finestra e l'ora sulla scheda B, testo e JSON ("sulla_scheda_b"). Sabotaggio: le
+# kzero legami-persona (versione 6) sulla copia "ora": la finestra e l'ora sulla scheda B, testo e JSON ("sulla_scheda_b"). Sabotaggio: le
 # finestre ancora "non controllabili" con la catena sulla B.
 kzero_k039(orari_b_legami ora USCITA 0 FORMATO testo
            CONTIENE "finestra sull'ora della scheda B SCH-4000962-1 al passaggio L-CENTRO (1a volta) 08:50 (orario della persona 08:45, della ditta): dentro la finestra."
@@ -3623,7 +3629,7 @@ kzero_k039(orari_b_legami ora USCITA 0 FORMATO testo
            NON_CONTIENE "Errore" "non controllabile" ${K038_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20)
 kzero_k039(orari_b_legami_json ora USCITA 0 FORMATO json SCHEMA legami_persona
-           CONTIENE "\"schema_versione\": 5" "\"sulla_scheda_b\": true" "\"esito\": \"diversa\"" "\"controllo\": \"K-CTR-245\""
+           CONTIENE "\"schema_versione\": 6" "\"sulla_scheda_b\": true" "\"esito\": \"diversa\"" "\"controllo\": \"K-CTR-245\""
            NON_CONTIENE "\"sulla_scheda_b\": false" ${K038_NOMI}
            ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20 --formato json)
 # kzero orario-visto con la catena sulla B: scrive la scheda B e il suo passaggio al centro (testo e JSON, scheda_persona versione 7). Sabotaggi:
@@ -3669,6 +3675,76 @@ add_test(NAME programma.orari_b_differenza
          COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK035=${KZERO_K039} -DNOME=K-039 -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k039-differenza
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/differenza_k035.cmake)
 set_tests_properties(programma.orari_b_differenza PROPERTIES FIXTURES_REQUIRED k039 LABELS "programma;sicurezza")
+
+# --- L'attesa massima al trasbordo (K-041): la base del K-038 con le schede B di tests/esempi/k041-attesa lette con il programma; "ditta"
+# (aziende.json versione 6, ALFA 10 minuti; R-TN senza massimo) e "regolamento" (regolamenti.json versione 7, R-ATT con 12 minuti nel contratto
+# CT-SCU) (tests/programma/prepara_k041.cmake). La scheda A al Ponte alle 08:21 (al ritorno riparte alle 16:40). Dati inventati.
+set(KZERO_K041 ${CMAKE_CURRENT_BINARY_DIR}/k041)
+add_test(NAME attesa_trasbordo.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK038=${KZERO_K038}
+                 -DATTESA=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k041-attesa -DUSCITA=${KZERO_K041}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k041.cmake)
+set_tests_properties(attesa_trasbordo.prepara PROPERTIES FIXTURES_SETUP k041 FIXTURES_REQUIRED k038 LABELS programma)
+function(kzero_k041 nome base)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${KZERO_K041}/${base} INGRESSO "${PW_K028}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k041)
+endfunction()
+set(K041_A "regola: SCH-4000961-1 / PAP-352 -> L-TRASB-PONTE")
+# kzero controlla sulla copia "ditta": la B delle 08:25 (attesa 4) e delle 08:31 (10, uguale al massimo) nessun avviso, delle 08:35 (14)
+# K-CTR-248 variante 2 con l'azienda; al ritorno la B al Ponte alle 16:36 (4) e alle 16:30 (10) nessun avviso, alle 16:26 (14) la variante
+# 3; l'altra ditta (SP-000012) nessuna attesa. Sabotaggi (tests/test_attesa_trasbordo.cpp): uguale al massimo segnalato; la ditta ignorata.
+kzero_k041(attesa_controlla ditta USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-248 (schede_persona.json, /legami/0/storia/0/regole/2): Scheda persona SP-000010: 36 viaggi all'andata con l'attesa al trasbordo oltre il massimo della ditta ALFA, sulla catena con la scheda A SCH-4000961-1 e la scheda B SCH-4000980-1 (il primo il 2026-09-17; giorni: giovedi): al passaggio L-TRASB-PONTE (1a volta) la scheda A arriva alle 08:21, la scheda B parte alle 08:35: la persona aspetta 14 minuti, il massimo e' 10 minuti."
+                    "Scheda persona SP-000011: 36 viaggi al ritorno con l'attesa al trasbordo oltre il massimo della ditta ALFA, sulla catena con la scheda A SCH-4000967-1 e la scheda B SCH-4000983-1 (il primo il 2026-09-17; giorni: giovedi): al passaggio L-TRASB-PONTE (1a volta) la scheda B arriva alle 16:26, la scheda A parte alle 16:40: la persona aspetta 14 minuti, il massimo e' 10 minuti."
+           NON_CONTIENE "e la scheda B SCH-4000962-1 (" "e la scheda B SCH-4000978-1 (" "e la scheda B SCH-4000984-1 (" "e la scheda B SCH-4000968-1 ("
+                        "con la scheda A SCH-4000970-1 e la scheda B" ${K038_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+# Sulla copia "regolamento" (committente 12, ditta 10): la B delle 08:32 (11) oltre la sola ditta (variante 2); delle 08:35 (14) oltre tutti
+# e due: solo la variante 0 del committente, con il regolamento e la fonte. Sabotaggi: la variante della ditta con tutti e due superati; la
+# ditta guardata solo senza il massimo del committente.
+kzero_k041(attesa_controlla_regolamento regolamento USCITA 0 FORMATO testo
+           CONTIENE "con l'attesa al trasbordo oltre il massimo della ditta ALFA, sulla catena con la scheda A SCH-4000961-1 e la scheda B SCH-4000979-1 (il primo il 2026-09-14; giorni: lunedi): al passaggio L-TRASB-PONTE (1a volta) la scheda A arriva alle 08:21, la scheda B parte alle 08:32: la persona aspetta 11 minuti, il massimo e' 10 minuti."
+                    "con l'attesa al trasbordo oltre il massimo del regolamento R-ATT (Regolamento di prova n. 41/2026 (inventato), art. 7, comma 2), sulla catena con la scheda A SCH-4000961-1 e la scheda B SCH-4000980-1 (il primo il 2026-09-16; giorni: mercoledi, giovedi): al passaggio L-TRASB-PONTE (1a volta) la scheda A arriva alle 08:21, la scheda B parte alle 08:35: la persona aspetta 14 minuti, il massimo e' 12 minuti."
+           NON_CONTIENE "oltre il massimo della ditta ALFA, sulla catena con la scheda A SCH-4000961-1 e la scheda B SCH-4000980-1" ${K038_NOMI}
+           ARGOMENTI controlla @PACCHETTO@)
+# kzero legami-persona (versione 6) sulla copia "ditta": accanto all'attesa i due massimi, l'avviso dopo l'attesa oltre il massimo; l'altra
+# ditta senza attesa ne' massimi. Testo e JSON. Sabotaggi (tests/test_attesa_trasbordo.cpp): il JSON senza un massimo; i massimi con l'altra
+# ditta.
+kzero_k041(attesa_legami ditta USCITA 0 FORMATO testo
+           CONTIENE "al trasbordo la scheda A arriva alle 08:21 e la scheda B parte alle 08:25, al centro la scheda B arriva alle 08:50: attesa al trasbordo 4 minuti; massimo del committente: nessuno (regolamento R-TN); massimo della ditta ALFA: 10 minuti."
+                    "al trasbordo la scheda A arriva alle 08:21 e la scheda B parte alle 08:31, al centro la scheda B arriva alle 08:55: attesa al trasbordo 10 minuti; massimo del committente: nessuno (regolamento R-TN); massimo della ditta ALFA: 10 minuti."
+                    "al trasbordo la scheda A arriva alle 08:21 e la scheda B parte alle 08:35, al centro la scheda B arriva alle 08:58: attesa al trasbordo 14 minuti, oltre il massimo della ditta (avviso K-CTR-248); massimo del committente: nessuno (regolamento R-TN); massimo della ditta ALFA: 10 minuti."
+                    "al trasbordo la scheda B arriva alle 16:26 e la scheda A parte alle 16:40: attesa al trasbordo 14 minuti, oltre il massimo della ditta (avviso K-CTR-248); massimo del committente: nessuno (regolamento R-TN); massimo della ditta ALFA: 10 minuti."
+                    "al trasbordo, alle 07:45, la persona e' consegnata a un'altra ditta (BETA).\n"
+           NON_CONTIENE "Errore" ${K038_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20)
+kzero_k041(attesa_legami_json ditta USCITA 0 FORMATO json SCHEMA legami_persona
+           CONTIENE "\"schema_versione\": 6" "\"limite_ditta\": {" "\"azienda\": \"ALFA\"" "\"minuti\": 10" "\"regolamento\": \"R-TN\""
+                    "\"controllo\": \"K-CTR-248\"" "\"variante\": 2" "\"variante\": 3" "\"limite_committente\": null"
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --dal 2026-09-14 --al 2026-09-20 --formato json)
+kzero_k041(attesa_legami_regolamento_json regolamento USCITA 0 FORMATO json SCHEMA legami_persona
+           CONTIENE "\"regolamento\": \"R-ATT\"" "\"documento\": \"Regolamento di prova n. 41/2026 (inventato)\""
+                    "\"punto\": \"art. 7, comma 2\"" "\"minuti\": 12" "\"variante\": 0"
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI legami-persona @PACCHETTO@ --scheda SP-000010 --dal 2026-09-14 --al 2026-09-20 --formato json)
+# K-CTR-248 nei problemi di un comando che scrive (kzero lega-persona, senza --scrivi) e in kzero confronta-schede sulla scheda A; non sulla B
+# (un limite, come K-CTR-246). Sabotaggi (tests/test_attesa_trasbordo.cpp): l'avviso perso nei problemi dei comandi che scrivono; perso in
+# confronta-schede.
+kzero_k041(attesa_lega_persona ditta USCITA 0 FORMATO testo
+           RIGHE "${K041_A} / giovedi / scheda b: SCH-4000980-1 / L-TRASB-PONTE -> L-CENTRO"
+           CONTIENE "Avviso K-CTR-248" "la scheda A arriva alle 08:21, la scheda B parte alle 08:35: la persona aspetta 14 minuti, il massimo e' 10 minuti."
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI lega-persona @PACCHETTO@ --scheda SP-000010 --dal 2026-09-14 ${K038_RIF})
+kzero_k041(attesa_confronta_a ditta USCITA 0 FORMATO testo
+           CONTIENE "K-CTR-248" "la persona aspetta 14 minuti, il massimo e' 10 minuti."
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000961-1 --dal 2026-09-14 --al 2026-09-20)
+kzero_k041(attesa_confronta_b ditta USCITA 0 FORMATO testo
+           NON_CONTIENE "K-CTR-248" ${K038_NOMI}
+           ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000980-1 --dal 2026-09-14 --al 2026-09-20)
 
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo

@@ -782,7 +782,10 @@ vale solo per gli orari della ditta. Non si controlla, senza avvisi nuovi, se il
 riga non e' nel luogo che conta, al ritorno con l'orario fisso (terapie: l'ora della riga e' quando arriva il mezzo) e nei casi di
 K-CTR-225; l'esito giorno per giorno, anche "non controllabile" con il perche', lo mostra `kzero legami-persona`. Gli avvisi (K-CTR-219
 variante 2, K-CTR-220 varianti 2 e 3) sono per scheda persona e scheda servizio, con quanti viaggi, il primo giorno e i giorni della
-settimana; la posizione e' la regola del legame. Solo in `kzero controlla`: il confronto delle schede e i posti non cambiano.
+settimana; la posizione e' la regola del legame. Dove escono (verificato sul programma nel K-041, con la scheda A e con la scheda B della
+catena): tutte le finestre sull'ora della scheda legata, K-CTR-219 varianti 2 e 3 e K-CTR-220 varianti 2 ... 5, escono in `kzero controlla`
+e nei problemi dei comandi che scrivono su quella scheda persona o su quella persona (es. `kzero lega-persona`); mai in `kzero
+confronta-schede`, ne' con `--scheda` della scheda A ne' della B. Il confronto delle schede e i posti non cambiano.
 
 **Sulla scheda B della catena (K-039).** Con la catena sulla scheda B che vale quel giorno (la persona con la nostra ditta o da decidere),
 l'ora che si controlla e' quella della riga della scheda B nel luogo che conta: all'andata dove la persona scende dalla B, al ritorno dove
@@ -879,8 +882,9 @@ sulla scheda B che vale, l'ora e' quella della scheda B al centro (sopra, "Sulla
 - **K-CTR-245** (avviso): l'ora della scheda servizio del legame e' diversa dall'orario della ditta: andata (0) o ritorno (1); dal K-039 con
   la catena l'ora della scheda B al centro, andata (2) o ritorno (3), con la scheda B nei parametri (`scheda_b`) e il passaggio della B. Un
   avviso per scheda persona, scheda servizio (con la catena: scheda A e scheda B), passaggio (luogo e volta) e coppia di ore (l'ora della
-  scheda e l'orario della ditta), con quanti viaggi, il primo giorno e i giorni della settimana; la posizione e' la regola del legame. Solo
-  in `kzero controlla`. Il visto sull'ora (`kzero orario-visto`, docs/formato-dati.md "Il visto sull'ora") lo spegne nei giorni in cui vale e
+  scheda e l'orario della ditta), con quanti viaggi, il primo giorno e i giorni della settimana; la posizione e' la regola del legame. Come
+  le finestre sull'ora della scheda (verificato nel K-041, varianti della A e della B): in `kzero controlla` e nei problemi dei comandi che
+  scrivono, mai in `kzero confronta-schede`. Il visto sull'ora (`kzero orario-visto`, docs/formato-dati.md "Il visto sull'ora") lo spegne nei giorni in cui vale e
   solo per gli stessi valori; non spegne nient'altro (K-CTR-219 e 220 restano) e finisce al primo cambio.
 
 **La catena A -> B (K-038).** Un legame da completare (la scheda A finisce all'andata, o comincia al ritorno, a un punto di trasbordo
@@ -891,15 +895,34 @@ giorno lo dice K-CTR-238 varianti 8 ... 14 o K-CTR-239 varianti 3 ... 5, con la 
 varianti di giorno (come per la A) e nei giorni bloccati la 12. Quel giorno la persona resta contata sulla A fino al (o dal) trasbordo. Dal
 K-039 le finestre del centro (K-035), l'ora diversa e il visto sull'ora (K-037) con la scheda B che vale sono sulla scheda B (sopra); con
 l'altra ditta o la parte B che non vale sono "non controllabile": nessun avviso, il perche' lo mostra `kzero legami-persona`, e `kzero
-orario-visto` rifiuta (K-ERR-075). Il limite dell'attesa al trasbordo verra' con il K-041.
+orario-visto` rifiuta (K-ERR-075). L'attesa al trasbordo oltre un massimo del committente o della ditta: K-CTR-248 (K-041, sotto).
 - **K-CTR-246** (avviso): la scheda B passa dal trasbordo prima della A: all'andata (0) parte prima che arrivi la A, al ritorno (1) arriva
   dopo che la A e' partita. Le ore uguali vanno bene (nessun margine: una riga della scheda ha un'ora sola, non e' il tempo vero a terra). Un
   avviso per scheda persona, scheda A, scheda B, passaggio della A al trasbordo e coppia di ore, con quanti viaggi, il primo giorno e i giorni
-  della settimana (come K-CTR-245); la posizione e' la regola del legame. Solo in `kzero controlla`; `kzero lega-persona` e `kzero
-  conferma-legami` dicono in quanti giorni succede;
+  della settimana (come K-CTR-245); la posizione e' la regola del legame. Esce (verificato nel K-041) in `kzero controlla`, nei problemi
+  dei comandi che scrivono e in `kzero confronta-schede --scheda <scheda A>`, mai con `--scheda <scheda B>` (un limite, DIARIO.md); `kzero
+  lega-persona` e `kzero conferma-legami` dicono anche in quanti giorni succede;
 - **K-CTR-247** (avviso): la catena e' scritta, ma il trasbordo e' autorizzato solo a voce (manca il documento): andata (0) o ritorno (1),
   in tutti i giorni in cui il legame vale al trasbordo (anche quelli in cui la parte B non vale). Senza il completamento lo dice K-CTR-241
-  varianti 2 e 3; con il completamento la voce non si perde mai e non esce due volte.
+  varianti 2 e 3; con il completamento la voce non si perde mai e non esce due volte;
+- **K-CTR-248** (avviso, K-041): la persona aspetta la scheda B al trasbordo oltre il massimo (sotto, "L'attesa massima al trasbordo"): oltre
+  il massimo del committente all'andata (0) o al ritorno (1), con il regolamento e la fonte; oltre il solo massimo della ditta all'andata (2)
+  o al ritorno (3), con l'azienda. Come K-CTR-246: un avviso per scheda persona, scheda A, scheda B, passaggio della A al trasbordo e coppia
+  di ore, e in piu' per il massimo superato (di chi e quanti minuti), con l'attesa, il massimo, quanti viaggi, il primo giorno e i giorni
+  della settimana; la posizione e' la regola del legame. Esce dove esce K-CTR-246: `kzero controlla`, i problemi dei comandi che scrivono
+  e `kzero confronta-schede --scheda <scheda A>` (mai con la scheda B).
+
+**L'attesa massima al trasbordo (K-041).** Quanto la persona puo' aspettare la scheda B al trasbordo lo dicono due massimi, tutti e due
+facoltativi, comuni e presi dal **contratto della scheda persona** (mai da quello della scheda A o della B): il **committente** con il
+parametro `attesa_massima_trasbordo_minuti` del regolamento del contratto (regolamenti.json versione 7, con la fonte) e la **ditta** con il
+campo `attesa_massima_trasbordo_minuti` dell'azienda del contratto (aziende.json versione 6). Senza il parametro o il campo, o senza il
+contratto o il regolamento: "nessuno". Un numero solo per l'andata e il ritorno, 0 ammesso; nessun minimo (le ore uguali vanno bene, D1 del
+K-038). L'attesa e' quella di `kzero legami-persona` (andata: la partenza della B meno l'arrivo della A; ritorno: la partenza della A meno
+l'arrivo della B) ed e' **oltre** solo quando e' strettamente maggiore del massimo (uguale va bene). Oltre tutti e due: solo la variante del
+committente; oltre il solo massimo della ditta (es. committente 12, ditta 10, attesa 11): la variante della ditta. Un massimo della ditta
+piu' largo di quello del committente non allarga niente. Negli stessi giorni e con le stesse regole di K-CTR-246: solo nei giorni in cui la
+parte B vale (la persona con la nostra ditta o da decidere); mai con l'altra ditta, mai con la parte B che non vale, mai con l'attesa
+negativa (quella e' K-CTR-246 da sola).
 
 ## Elenco completo
 
@@ -1156,3 +1179,4 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-245 | avviso | Ora della scheda servizio diversa dall'orario della ditta | (K-037) Nei giorni in cui il legame conta, l'ora della scheda servizio (andata: dove la persona scende; ritorno: dove sale) e' diversa dall'orario della ditta (confermato o cambiato) sulla scheda persona (+1 ritorno); dal K-039 con la catena l'ora della scheda B al centro (2 e 3). | Scegliere l'orario della ditta (`kzero orario-persona`), chiedere un'altra ora al committente, legare un'altra scheda (`kzero proponi-legami`) o, se va bene cosi', dare il visto sull'ora (`kzero orario-visto`: vale fino al primo cambio). |
 | K-CTR-246 | avviso | Scheda B della catena prima della scheda A | (K-038) La scheda B passa dal trasbordo prima della A: all'andata parte prima che arrivi la A, al ritorno (+1) arriva dopo che la A e' partita. Le ore uguali vanno bene. | Completare il legame con un'altra scheda B (`kzero proponi-legami`, poi `kzero lega-persona`) o chiedere un'altra ora al committente. |
 | K-CTR-247 | avviso | Catena su un trasbordo autorizzato solo a voce | (K-038) La catena e' scritta, ma il trasbordo e' autorizzato solo a voce (+1 ritorno). | Farsi dare il documento del trasbordo. |
+| K-CTR-248 | avviso | Attesa al trasbordo oltre il massimo | (K-041) La persona aspetta la scheda B al trasbordo oltre il massimo del committente (il regolamento del contratto della scheda persona; +1 ritorno) oppure oltre il solo massimo della ditta (l'azienda del contratto; 2 andata, 3 ritorno). Uguale al massimo va bene. | Completare il legame con un'altra scheda B (`kzero proponi-legami`, poi `kzero lega-persona`) o chiedere un'altra ora al committente. |

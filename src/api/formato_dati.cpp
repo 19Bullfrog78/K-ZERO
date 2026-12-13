@@ -8,11 +8,11 @@ const std::vector<FileDati>& file_dati() {
         {"pacchetto.json", "pacchetto", {1, 2, 3}, true,
          "Manifesto: aziende, periodo, origine, livello dei dati, fuso orario, valuta, impostazioni, cassaforte; dalla versione 3 i "
          "falsi allarmi sui testi comuni."},
-        {"aziende.json", "aziende", {1, 2, 3, 4, 5}, false,
+        {"aziende.json", "aziende", {1, 2, 3, 4, 5, 6}, false,
          "Elenchi e impostazioni di ogni azienda: attivita', assenze, fermi, competenze, norme, ricovero, abbinamento; dalla "
          "versione 2 le categorie di tempo, le soste non scritte, le scelte sugli orari e la chiave del rientro; dalla versione 3 il "
          "tipo di servizio ncc nel modo delle corse; dalla versione 4 le parole sulla salute dell'azienda; dalla versione 5 il bordo "
-         "della ditta sulle finestre dei centri."},
+         "della ditta sulle finestre dei centri; dalla versione 6 l'attesa massima della ditta al trasbordo."},
         {"norme.json", "norme", {1, 2, 3, 4}, false,
          "Norme di un paese: abilitazioni, usi dei mezzi, requisiti per guidare, usi per tipo di servizio, con la fonte; dalla "
          "versione 2 le leggi e i contratti collettivi sugli orari di lavoro (regimi) e i cambi dell'ora; dalla versione 3 il tipo "
@@ -21,9 +21,10 @@ const std::vector<FileDati>& file_dati() {
          "Luoghi pubblici (fermate, scuole, centri, rimesse...) e luoghi privati; dalla versione 3 l'indirizzo dei luoghi privati a campi "
          "(via, civico, frazione, cap)."},
         {"tratti.json", "tratti", {1}, false, "Tratti di strada tra due luoghi con i loro limiti."},
-        {"regolamenti.json", "regolamenti", {1, 2, 3, 4, 5, 6}, false,
+        {"regolamenti.json", "regolamenti", {1, 2, 3, 4, 5, 6, 7}, false,
          "Regolamenti di un territorio o di un committente; dalla versione 4 gli usi dei mezzi per i passeggeri in piedi; dalla "
-         "versione 5 la finestra oraria dei centri per tipo di centro; dalla versione 6 il documento per salire fuori casa."},
+         "versione 5 la finestra oraria dei centri per tipo di centro; dalla versione 6 il documento per salire fuori casa; dalla "
+         "versione 7 l'attesa massima al trasbordo."},
         {"festivita.json", "festivita", {1}, false, "Calendari delle festivita' di un paese o di un territorio, con la fonte."},
         {"calendari.json", "calendari", {1, 2}, false,
          "Calendari: giorni in cui valgono servizi, corse e turni; possono aggiungere o togliere altri calendari e le festivita'."},

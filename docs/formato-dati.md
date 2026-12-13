@@ -437,8 +437,10 @@ parole sulla salute dell'azienda) [docs/schema/aziende.v4.schema.json](schema/az
 di lavoro), che si legge ancora, [docs/schema/aziende.v2.schema.json](schema/aziende.v2.schema.json); versione 1, che si legge
 ancora (senza le categorie di tempo: avviso K-CTR-101), [docs/schema/aziende.v1.schema.json](schema/aziende.v1.schema.json);
 versione 5 (K-032: il bordo della ditta sulle finestre dei centri, `finestre_centri`)
-[docs/schema/aziende.v5.schema.json](schema/aziende.v5.schema.json). Per passare alla 3, alla 4 o alla 5 si scrive
-`"schema_versione"`: nient'altro cambia (la 4 e la 5 aggiungono un campo facoltativo).
+[docs/schema/aziende.v5.schema.json](schema/aziende.v5.schema.json), che si legge ancora; versione 6 (K-041: l'attesa massima della
+ditta al trasbordo, `attesa_massima_trasbordo_minuti`) [docs/schema/aziende.v6.schema.json](schema/aziende.v6.schema.json). Per
+passare alla 3, alla 4, alla 5 o alla 6 si scrive `"schema_versione"`: nient'altro cambia (la 4, la 5 e la 6 aggiungono un campo
+facoltativo; nelle versioni di prima il campo nuovo e' fermato dallo schema).
 
 | Campo | Obbl. | Classe | Significato |
 |---|---|---|---|
@@ -460,6 +462,7 @@ versione 5 (K-032: il bordo della ditta sulle finestre dei centri, `finestre_cen
 | `aziende[].competenze[]` | no | comune | Competenze che un turno o un servizio puo' richiedere (es. conosce la linea B610, formato per la pedana): `codice`, `nome`, `nota` |
 | `aziende[].parole_sulla_salute[]` | no (v4) | comune | K-018: parole ed espressioni in piu' di quelle delle norme del paese che per l'azienda lasciano capire un dato sulla salute (es. il nome di un centro, una sigla usata in azienda): per l'avviso K-CTR-137 sui testi dell'azienda e su quelli che non sono di un'azienda (docs/controlli.md, "Testi comuni") |
 | `aziende[].finestre_centri[]` | no (v5) | comune | K-032: il **bordo della ditta**, per centro (`scuola`, un centro di `scuole.json`): `andata_minuti` e `ritorno_minuti` (con la finestra del regolamento: arrivo dall'apertura a tanti minuti dopo, partenza da tanti minuti prima della chiusura alla chiusura) oppure `anticipo_minuti` (con l'orario fisso: arrivo almeno tanti minuti prima dell'appuntamento), `nota`. Solo piu' stretto della regola: piu' largo, con l'altra forma, su una scuola o due volte e' un errore (K-CTR-223). Sotto, "Finestre dei centri" |
+| `aziende[].attesa_massima_trasbordo_minuti` | no (v6) | comune | K-041: l'**attesa massima della ditta al trasbordo** della catena, in minuti (un numero intero da 0 a 1440): quanto la persona puo' aspettare la scheda B (all'andata dall'arrivo della scheda A alla partenza della B, al ritorno dall'arrivo della B alla partenza della A), un numero solo per l'andata e il ritorno, 0 ammesso. Vale per le schede utente dei contratti dell'azienda; con il limite del regolamento vale il piu' stretto (un limite della ditta piu' largo non allarga niente e non e' un errore). Oltre il limite solo un avviso (K-CTR-248). Il perche' si scrive nella `nota` dell'azienda. Sotto, "Legami persona -> scheda servizio" (la catena) |
 | `aziende[].nota` | no | comune | Note |
 
 Le impostazioni sono solo dati: il costo delle scelte lo mostrera' il calcolo. Nel codice non c'e' nessun tipo di
@@ -652,8 +655,11 @@ Tratti di strada tra due luoghi con i loro limiti (es. un sottopasso, una strada
 
 Un regolamento e' l'insieme dei parametri di un territorio o di un committente (es. il testo unico di una
 Provincia). **Il programma non conosce nessun valore: li legge da qui.** Ogni contratto indica il
-regolamento che vale per i suoi servizi. Schemi: [docs/schema/regolamenti.v6.schema.json](schema/regolamenti.v6.schema.json)
-(versione attuale, K-033: il documento per salire fuori casa, `salita_fuori_casa`; per passare alla 6 si cambia solo `"schema_versione"`),
+regolamento che vale per i suoi servizi. Schemi: [docs/schema/regolamenti.v7.schema.json](schema/regolamenti.v7.schema.json)
+(versione attuale, K-041: l'attesa massima al trasbordo, `attesa_massima_trasbordo_minuti`; per passare alla 7 si cambia solo
+`"schema_versione"`; nelle versioni di prima il parametro e' fermato dallo schema),
+[docs/schema/regolamenti.v6.schema.json](schema/regolamenti.v6.schema.json)
+(versione 6, ancora letta, K-033: il documento per salire fuori casa, `salita_fuori_casa`; per passare alla 6 si cambia solo `"schema_versione"`),
 [docs/schema/regolamenti.v5.schema.json](schema/regolamenti.v5.schema.json)
 (versione 5, ancora letta, K-032: la finestra oraria dei centri, `finestra_centri`; per passare alla 5 si cambia solo `"schema_versione"`),
 [docs/schema/regolamenti.v4.schema.json](schema/regolamenti.v4.schema.json)
@@ -681,6 +687,7 @@ da quello del regolamento) e `fonte.riferimenti` (altre norme citate), piu' una 
 |---|---|---|
 | `attesa_massima_prima_minuti` | `valore` | Attesa massima a scuola prima dell'inizio delle lezioni |
 | `attesa_massima_dopo_minuti` | `valore` | Attesa massima dopo la fine delle lezioni |
+| `attesa_massima_trasbordo_minuti` | `valore` | Versione 7 (K-041). L'attesa massima della persona al **trasbordo** della catena (quanto aspetta la scheda B: all'andata dall'arrivo della scheda A alla partenza della B, al ritorno dall'arrivo della B alla partenza della A), un numero solo per l'andata e il ritorno, 0 ammesso. Vale il regolamento del contratto della scheda utente, mai quello della scheda A o della B. Oltre il limite solo un avviso (K-CTR-248). Senza il parametro: nessun limite del committente. Sotto, "Legami persona -> scheda servizio" (la catena) |
 | `distanza_massima_casa_fermata_m` | `valore` | Distanza massima casa-fermata (metri) |
 | `distanza_massima_fermata_scuola_m` | `valore` | Distanza massima fermata-scuola (metri) |
 | `distanza_minima_tra_fermate_m` | `valore` | Distanza minima tra due fermate (metri) |
@@ -2412,7 +2419,8 @@ L'esito viene **soltanto dalle due ore** e dai casi non controllabili qui sopra:
 di K-CTR-225 (la finestra non si controlla) le due ore si confrontano lo stesso; un'ora prima dell'apertura da' K-CTR-245 e K-CTR-219
 variante 2 insieme. K-CTR-245 e' uno per scheda persona, scheda servizio (con la catena: scheda A e scheda B), passaggio (luogo e volta: con
 la catena quello della B al centro) e coppia di ore, con i viaggi contati, il primo giorno e i giorni della settimana; il posto e' la regola
-del legame. Solo in `kzero controlla`. Il visto sull'ora (sotto) la spegne.
+del legame. Esce (verificato nel K-041, con la scheda A e con la B) in `kzero controlla` e nei problemi dei comandi che scrivono su quella
+scheda persona o persona, mai in `kzero confronta-schede`, come le finestre sull'ora della scheda. Il visto sull'ora (sotto) la spegne.
 
 **Il visto sull'ora (K-037).** Una persona ha guardato la differenza e va bene cosi': `kzero orario-visto <cartella> --scheda SP --giorno
 lunedi --dal AAAA-MM-GG --riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <cartella>]`, con il **motivo** dall'ingresso
@@ -2629,24 +2637,46 @@ l'altra ditta uguale alla nostra azienda o che non c'e', un completamento su una
 
 Nei giorni in cui il legame vale e la persona viaggia con la nostra ditta (o da decidere) la parte B si controlla giorno per giorno: se non
 vale (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5, con la scheda B nel messaggio) la persona resta contata sulla A fino al (o dal)
-trasbordo. Una B che passa dal trasbordo prima della A: K-CTR-246. Una catena su un trasbordo autorizzato solo a voce: K-CTR-247 (K-CTR-241
-solo senza il completamento). Dal K-039, con la scheda B che vale, le finestre (K-035), l'ora diversa e il visto sull'ora (K-037) sono **sulla
+trasbordo. Una B che passa dal trasbordo prima della A: K-CTR-246. Un'attesa al trasbordo oltre un massimo: K-CTR-248 (sotto, "L'attesa
+massima al trasbordo"). Una catena su un trasbordo autorizzato solo a voce: K-CTR-247 (K-CTR-241 solo senza il completamento). Dal K-039, con la scheda B che vale, le finestre (K-035), l'ora diversa e il visto sull'ora (K-037) sono **sulla
 scheda B** (sopra, "Sulla scheda B della catena"); con l'altra ditta o la parte B che non vale restano "non controllabile" (perche':
 `altra_ditta`, `parte_b_non_vale`) e `kzero orario-visto` rifiuta (K-ERR-075). **Posti e confronto non cambiano** (K-042): la persona e'
 contata sulla A fino al (o dal) trasbordo, non sulla B. I **luoghi privati della parte B** (in tutta la storia) sono legati come quelli della
 A. `kzero legami-persona` mostra la catena per giorno e periodo: la A con la sua ora al trasbordo; la B con le ore al trasbordo e al centro e
-l'**attesa** in minuti (andata: la B meno la A; ritorno: la A meno la B; nessun limite, negativa quando la B passa prima della A), oppure
-"consegnata a" (andata) o "ricevuta da" (ritorno) un'altra ditta, oppure perche' la parte B non vale quel giorno; stati `catena` e
+l'**attesa** in minuti (andata: la B meno la A; ritorno: la A meno la B; negativa quando la B passa prima della A) e, dal K-041, accanto
+all'attesa i **due massimi** (del committente, con il regolamento e la fonte; della ditta, con l'azienda; "nessuno" senza massimo) e
+l'avviso K-CTR-248 quando l'attesa li supera, oppure "consegnata a" (andata) o "ricevuta da" (ritorno) un'altra ditta, oppure perche' la
+parte B non vale quel giorno (con l'altra ditta e con la parte B che non vale nessuna attesa e nessun massimo); stati `catena` e
 `altra_ditta` accanto a `vale`, `da_completare`, `non_vale`, `nessun_legame`.
+
+**L'attesa massima al trasbordo** (K-041). Quanto la persona puo' aspettare la scheda B al trasbordo lo dicono due massimi, tutti e due
+facoltativi e comuni, presi sempre dal **contratto della scheda persona**, mai da quello della scheda A o della B:
+- del **committente**: il parametro `attesa_massima_trasbordo_minuti` (forma `valore`, con la fonte) del regolamento del contratto
+  (regolamenti.json versione 7; nelle versioni di prima il parametro non c'e' e lo schema lo ferma);
+- della **ditta**: il campo `attesa_massima_trasbordo_minuti` dell'azienda del contratto (aziende.json versione 6, un numero intero da 0 a
+  1440, accanto al bordo della ditta sulle finestre e non dentro `impostazioni`); il perche' nella `nota` dell'azienda.
+Senza il parametro o il campo, o se il contratto o il regolamento non si trovano: "nessuno". Un numero solo per l'andata e il ritorno, 0
+ammesso; **nessun minimo** (scelta del K-041: le ore uguali vanno bene, D1 del K-038). L'attesa e' **oltre** il massimo solo quando e'
+strettamente maggiore (uguale va bene). Avviso K-CTR-248, negli stessi giorni e con le stesse regole di K-CTR-246 (la parte B che vale quel
+giorno; mai con l'altra ditta, mai con la parte B che non vale, mai con l'attesa negativa, che e' solo K-CTR-246): oltre il massimo del
+committente varianti 0 (andata) e 1 (ritorno), con il regolamento e la fonte, e questa vince quando l'attesa supera tutti e due; oltre il
+solo massimo della ditta varianti 2 (andata) e 3 (ritorno), con l'azienda (es. committente 12, ditta 10, attesa 11: la ditta). Un massimo
+della ditta piu' largo di quello del committente non allarga niente (committente 10, ditta 15, attesa 12: il committente). Esce in `kzero
+controlla`, nei problemi dei comandi che scrivono e in `kzero confronta-schede --scheda <scheda A>` (non con la scheda B, come K-CTR-246);
+`kzero legami-persona` mostra i due massimi accanto all'attesa (`limite_committente` con i minuti, il regolamento e la fonte;
+`limite_ditta` con i minuti e l'azienda; minuti `null` = nessuno; i due oggetti `null` solo con l'altra ditta e con la parte B che non vale)
+e in `catena.avviso` K-CTR-246 o K-CTR-248. Restano fuori (DIARIO.md, limiti): `kzero proponi-legami` non segna le B oltre il massimo e
+`kzero lega-persona` non dice in quanti giorni l'attesa e' oltre.
 
 **Un limite noto** (DIARIO.md): un alunno dell'elenco che e' anche una persona legata si conta due volte, finche' un mandato non dira' come
 riconoscere la stessa persona tra l'elenco e le schede persona; sulla scheda B di una coincidenza l'avviso K-CTR-182 resta al punto di
 trasbordo e la persona della catena non e' contata sulla B (K-042).
 
 Uscite: [proposte_legami versione 2](schema/proposte_legami.v2.schema.json) (`kzero proponi-legami`; dal K-038 le schede B dei legami da
-completare; la versione 1 tra quelle non piu' prodotte), [legami_persona versione 5](schema/legami_persona.v5.schema.json) (`kzero
-legami-persona`; dal K-039 la finestra e l'ora sulla scheda B, con `sulla_scheda_b`, e il perche' `catena` non c'e' piu'; dal K-038 la catena;
-dal K-037 l'esito "ora" e i visti sull'ora; le versioni 4, 3, 2 e 1 tra quelle non piu' prodotte, con `catena` ancora ammesso nella 4),
+completare; la versione 1 tra quelle non piu' prodotte), [legami_persona versione 6](schema/legami_persona.v6.schema.json) (`kzero
+legami-persona`; dal K-041 i due massimi dell'attesa al trasbordo, `limite_committente` e `limite_ditta`, e K-CTR-248 in `catena.avviso`; dal
+K-039 la finestra e l'ora sulla scheda B, con `sulla_scheda_b`, e il perche' `catena` non c'e' piu'; dal K-038 la catena; dal K-037 l'esito
+"ora" e i visti sull'ora; le versioni 5, 4, 3, 2 e 1 tra quelle non piu' prodotte, con `catena` ancora ammesso nella 4),
 [scheda_persona versione 8](schema/scheda_persona.v8.schema.json) (i comandi che scrivono, anche `kzero conferma-legami`, `kzero lega-persona`
 con la catena e, dal K-037, `kzero orario-visto` con il visto scritto o tolto e il suo stato; dal K-039 `sulla_scheda_b` nel visto; dal K-040
 i `luoghi_ricordati` e `luogo.ricordato`; le versioni 7, 6, 5 e 4 tra quelle non piu' prodotte, con `catena` ancora ammesso nella 6); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e

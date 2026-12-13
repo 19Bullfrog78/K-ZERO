@@ -161,6 +161,13 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   un punto in un luogo ricordato lo lascia e lo dice (`luogo.ricordato`). Prove con dati inventati: tests/test_luoghi_schede_utente.cpp,
   tests/test_catena.cpp (la parte B), tests/test_unione.cpp (la cassaforte) e le prove `ricordati_*` sul programma (la copia "nonni" di
   tests/programma/prepara_k031.cmake).
+- Attesa massima al trasbordo (K-041, docs/formato-dati.md "L'attesa massima al trasbordo"): nessun comando nuovo. I due massimi si scrivono
+  nei dati: `attesa_massima_trasbordo_minuti` nei parametri del regolamento (regolamenti.json versione 7, forma `valore` con la fonte) e
+  nell'azienda (aziende.json versione 6, un numero da 0 a 1440). `kzero controlla`, i problemi dei comandi che scrivono e `kzero
+  confronta-schede --scheda <scheda A>` danno K-CTR-248 (oltre il massimo del committente: varianti 0 e 1; della sola ditta: 2 e 3); `kzero
+  legami-persona` (versione 6) mostra i due massimi accanto all'attesa (`limite_committente`, `limite_ditta`). Prove con dati inventati:
+  tests/esempi/k041-attesa (schede B in piu' sopra il pacchetto del K-038), tests/test_attesa_trasbordo.cpp e le prove `attesa_*` sul
+  programma (tests/programma/prepara_k041.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):

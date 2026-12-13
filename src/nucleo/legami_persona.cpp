@@ -1304,6 +1304,30 @@ std::string catena_della_regola(const PersonLinkRule& r) {
 
 }  // namespace
 
+TransferWaitLimits transfer_wait_limits(const Index& idx, const PersonCard& c) {
+    TransferWaitLimits l;
+    l.contract = idx.contract(c.contract.code);
+    if (!l.contract) return l;
+    l.regulation = idx.regulation(l.contract->regulation.code);
+    if (l.regulation && l.regulation->max_transfer_wait_min) l.client = &*l.regulation->max_transfer_wait_min;
+    if (const CompanySettings* cs = idx.settings(l.contract->company.code)) l.company = cs->max_transfer_wait_min;
+    return l;
+}
+
+std::string TransferWaitLimits::client_source() const {
+    if (!client || !regulation) return std::string();
+    const RuleSource& f = client->source;
+    const std::string doc = f.document.empty() ? regulation->document : f.document;
+    return f.point.empty() ? doc : doc + ", " + f.point;
+}
+
+TransferWaitOver transfer_wait_over(const TransferWaitLimits& l, int wait) {
+    if (wait < 0) return TransferWaitOver::None;   // la scheda B prima della A: K-CTR-246, mai un'attesa oltre il massimo
+    if (l.client && wait > l.client->value) return TransferWaitOver::Client;
+    if (l.company && wait > *l.company) return TransferWaitOver::Company;
+    return TransferWaitOver::None;
+}
+
 void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange periodo, const std::string& only_card,
                             std::vector<Problem>& out) {
     if (!p.has_person_cards) return;
@@ -1343,6 +1367,11 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
             bool andata = true;
         };
         std::map<ChiavePrima, Prima> prima;
+        // K-CTR-248 (K-041): l'attesa sulla scheda B oltre il massimo, raggruppata come K-CTR-246 e in piu' per il massimo superato (di chi e
+        // quanti minuti). I limiti sono quelli della scheda utente (il suo contratto), uguali tutti i giorni.
+        const TransferWaitLimits limiti = transfer_wait_limits(idx, c);
+        using ChiaveOltre = std::tuple<Code, Code, Code, int, Minutes, Minutes, bool, int>;
+        std::map<ChiaveOltre, Prima> oltre;
         for (Day d = periodo.from; d <= periodo.to; ++d) {
             const LinkDay ld = person_link_day(p, idx, cal, c, d);
             if (!ld.ours) continue;
@@ -1466,6 +1495,20 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
                 k.andata = andata;
                 k.n.add(d);
             }
+            // K-CTR-248 (K-041): la persona aspetta sulla scheda B oltre il massimo (negli stessi giorni di K-CTR-246; l'attesa negativa e' solo
+            // K-CTR-246: transfer_wait_over).
+            if (ld.valid_b) {
+                const TransferWaitOver o = transfer_wait_over(limiti, ld.wait);
+                if (o != TransferWaitOver::None) {
+                    const bool committente = o == TransferWaitOver::Client;
+                    const LinkPassage& x = andata ? r.alight : r.board;
+                    Prima& k = oltre[ChiaveOltre{ld.card->code, ld.b.card->code, x.place, x.occurrence, ld.time_a, ld.time_b_transfer, committente,
+                                                 committente ? limiti.client->value : *limiti.company}];
+                    if (!k.n.trips) k.src = r.src;
+                    k.andata = andata;
+                    k.n.add(d);
+                }
+            }
             // K-CTR-242 (particolare): la scheda persona vuole l'accompagnatore e la scheda servizio non l'ha sui tratti della persona. Solo con il
             // dato noto (vuoto a chi non puo' leggerlo).
             if (ld.version->content.escort == true) {
@@ -1498,6 +1541,25 @@ void check_person_link_days(const Package& p, const Index& idx, const PointsCale
             v.push_back(time_param("ora_a", std::get<4>(k)));
             v.push_back(time_param("ora_b", std::get<5>(k)));
             add(Check::LinkChainBBeforeA, x.andata ? 0 : 1, x.src, std::move(v));
+        }
+        for (const auto& [k, x] : oltre) {
+            const bool committente = std::get<6>(k);
+            std::vector<Param> v{text_param("scheda", c.code), ref_param("scheda_servizio", Element::ServiceCard, std::get<0>(k)),
+                                 ref_param("scheda_b", Element::ServiceCard, std::get<1>(k))};
+            for (Param& y : x.n.params()) v.push_back(std::move(y));
+            v.push_back(text_param("luogo", std::get<2>(k)));
+            v.push_back(number_param("volta", std::get<3>(k)));
+            v.push_back(time_param("ora_a", std::get<4>(k)));
+            v.push_back(time_param("ora_b", std::get<5>(k)));
+            v.push_back(number_param("attesa", x.andata ? std::get<5>(k) - std::get<4>(k) : std::get<4>(k) - std::get<5>(k)));
+            v.push_back(number_param("limite", std::get<7>(k)));
+            if (committente) {
+                v.push_back(text_param("regolamento", limiti.regulation->code));
+                v.push_back(text_param("fonte", limiti.client_source()));
+            } else {
+                v.push_back(text_param("azienda", limiti.contract->company.code));
+            }
+            add(Check::LinkChainWaitOver, (x.andata ? 0 : 1) + (committente ? 0 : 2), x.src, std::move(v));
         }
     }
     // K-CTR-244: la stessa persona con due legami validi diversi nello stesso giorno e verso (es. due schede persona di persone unite).

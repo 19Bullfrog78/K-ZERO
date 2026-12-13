@@ -622,6 +622,13 @@ non ha una password; non protegge da tutto. Detto onestamente:
   tolte scrivendo il file a mano (fuori dai comandi) non si ricordano; (4) una sospensione per luogo di un luogo privato che nessuna versione
   usa non lo lega; (5) un codice dell'elenco riusato dopo una cancellazione a mano da luoghi.json lega il luogo nuovo (piu' prudente, non meno);
   (6) l'elenco e' comune: chi ha i soli dati comuni sa che quei codici sono stati luoghi di una scheda utente (solo codici, nessun indirizzo).
+- **L'attesa massima al trasbordo** (K-041). I due massimi (il parametro del regolamento, con la fonte, e il campo dell'azienda) sono dati
+  **comuni**, come l'attesa: minuti, codici e la fonte di un regolamento, mai un dato della persona. K-CTR-248 e i massimi in `kzero
+  legami-persona` sono comuni e si vedono con qualunque permesso; non dipendono dal tipo del servizio ne' da un dato personale o particolare
+  (la scheda persona, il suo contratto e le ore delle schede sono comuni), quindi non dicono niente di riservato e nessuna prova per
+  differenza nuova serve. I due file cambiano versione (regolamenti.json 7, aziende.json 6): le versioni di prima si leggono come prima e il
+  campo nuovo in una versione di prima e' fermato dallo schema; nuovi semi del fuzzing con il campo (tests/fuzz/semi). **Rischi che
+  restano**: nessuno nuovo.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

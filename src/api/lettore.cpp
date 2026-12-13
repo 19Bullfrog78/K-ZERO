@@ -961,6 +961,7 @@ void aziende(const JsonDati& d, Package& pk) {
             x.center_windows.push_back({c.ref(fin[k], "scuola", pf), c.intero(fin[k], "andata_minuti"), c.intero(fin[k], "ritorno_minuti"),
                                         c.intero(fin[k], "anticipo_minuti"), c.src(pf)});
         }
+        x.max_transfer_wait_min = c.intero(a, "attesa_massima_trasbordo_minuti");   // versione 6 (K-041)
         const auto& spec = c.elenco(a, "speciali_esigenze");
         for (std::size_t k = 0; k < spec.size(); ++k) {
             const std::string ps = indice(p + "/speciali_esigenze", k);
@@ -1181,6 +1182,7 @@ void regolamenti(const JsonDati& d, Package& pk) {
         };
         x.max_wait_before_min = valore("attesa_massima_prima_minuti");
         x.max_wait_after_min = valore("attesa_massima_dopo_minuti");
+        x.max_transfer_wait_min = valore("attesa_massima_trasbordo_minuti");   // versione 7 (K-041)
         x.max_home_stop_m = valore("distanza_massima_casa_fermata_m");
         x.max_stop_school_m = valore("distanza_massima_fermata_scuola_m");
         x.min_stop_distance_m = valore("distanza_minima_tra_fermate_m");

@@ -5228,6 +5228,10 @@ struct StatoLegame {
     std::string perche_b;
     kzero::Minutes ora_b_trasbordo = 0, ora_b_centro = 0;
     int attesa = 0;
+    // K-041: i due massimi dell'attesa al trasbordo della scheda utente (uguali tutti i giorni: non entrano nel confronto) e quale l'attesa
+    // supera (dipende solo dall'attesa, gia' nel confronto). Solo nei giorni in cui la parte B vale.
+    kzero::TransferWaitLimits limiti;
+    kzero::TransferWaitOver oltre = kzero::TransferWaitOver::None;
     // K-039: la scheda e il passaggio dell'ora quando sono della scheda B (kzero::link_time_card; non entra nel confronto: lo dicono gia' la
     // regola, la versione e le righe di B).
     std::optional<kzero::LinkTimeCard> ora_su_b;
@@ -5283,6 +5287,8 @@ StatoLegame stato_del_giorno(const kzero::Package& p, const kzero::Index& idx, c
                 s.ora_b_trasbordo = ld.time_b_transfer;
                 s.ora_b_centro = ld.time_b_center;
                 s.attesa = ld.wait;
+                s.limiti = kzero::transfer_wait_limits(idx, c);   // K-041
+                s.oltre = kzero::transfer_wait_over(s.limiti, s.attesa);
             } else {
                 s.guasto_b = ld.b.fault;
                 s.perche_b = perche_b_non_vale(ld);
@@ -5362,11 +5368,31 @@ std::string visti_ora_testo(const kzero::Package& p, const kzero::Index& idx, co
     return t;
 }
 
+// K-041: il massimo del committente (il regolamento del contratto della scheda utente, con la fonte) e quello della ditta (l'azienda dello stesso
+// contratto) nell'uscita di kzero legami-persona: minuti null = nessuno; senza contratto o regolamento, regolamento e fonte null.
+Json limite_committente_json(const kzero::TransferWaitLimits& l) {
+    Json fonte = nullptr;
+    if (l.client) {
+        const kzero::RuleSource& f = l.client->source;
+        fonte = {{"documento", f.document.empty() ? l.regulation->document : f.document},
+                 {"punto", f.point.empty() ? Json(nullptr) : Json(f.point)},
+                 {"riferimenti", f.references.empty() ? Json(nullptr) : Json(f.references)}};
+    }
+    return {{"minuti", l.client ? Json(l.client->value) : Json(nullptr)},
+            {"regolamento", l.regulation ? Json(l.regulation->code) : Json(nullptr)},
+            {"fonte", fonte}};
+}
+Json limite_ditta_json(const kzero::TransferWaitLimits& l) {
+    return {{"minuti", l.company ? Json(*l.company) : Json(nullptr)}, {"azienda", l.contract ? Json(l.contract->company.code) : Json(nullptr)}};
+}
+
 // K-038: la catena di un periodo (stati catena e altra_ditta). Solo codici e ore: tutto comune.
 template <typename CodiceScheda>
 Json catena_legame_json(const StatoLegame& s, const CodiceScheda& codice_scheda) {
     if (s.stato != "catena" && s.stato != "altra_ditta") return nullptr;
-    Json j = {{"ora_a", kzero::text_from_minutes(s.ora_a)}, {"scheda_b", nullptr}, {"altra_ditta", nullptr}, {"attesa", nullptr}, {"avviso", nullptr}};
+    Json j = {{"ora_a", kzero::text_from_minutes(s.ora_a)}, {"scheda_b", nullptr},          {"altra_ditta", nullptr},
+              {"attesa", nullptr},                            {"limite_committente", nullptr}, {"limite_ditta", nullptr},
+              {"avviso", nullptr}};
     if (s.regola->other_company)
         j["altra_ditta"] = {{"azienda", s.regola->other_company->company ? Json(*s.regola->other_company->company) : Json(nullptr)},
                             {"verso", s.andata ? "consegnata" : "ricevuta"}};
@@ -5388,14 +5414,31 @@ Json catena_legame_json(const StatoLegame& s, const CodiceScheda& codice_scheda)
                          {"ora_centro", s.b_vale ? Json(kzero::text_from_minutes(s.ora_b_centro)) : Json(nullptr)}};
         if (s.b_vale) {
             j["attesa"] = s.attesa;
+            // K-041: i due massimi accanto all'attesa (minuti null = nessuno), anche con l'attesa negativa; null con l'altra ditta e con la
+            // parte B che non vale (come l'attesa).
+            j["limite_committente"] = limite_committente_json(s.limiti);
+            j["limite_ditta"] = limite_ditta_json(s.limiti);
             if (s.attesa < 0)
                 j["avviso"] = {{"controllo", definizione_controllo(kzero::Check::LinkChainBBeforeA).codice}, {"variante", s.andata ? 0 : 1}};
+            else if (s.oltre != kzero::TransferWaitOver::None)
+                j["avviso"] = {{"controllo", definizione_controllo(kzero::Check::LinkChainWaitOver).codice},
+                               {"variante", (s.andata ? 0 : 1) + (s.oltre == kzero::TransferWaitOver::Client ? 0 : 2)}};
         }
     }
     return j;
 }
 
 std::string minuti_testo(int n) { return std::to_string(n) + (n == 1 ? " minuto" : " minuti"); }
+
+// Il testo dei due massimi, dopo l'attesa: "massimo del committente: nessuno (regolamento R-TN); massimo della ditta ALFA: 10 minuti"; con il
+// massimo del committente il regolamento e la fonte tra parentesi.
+std::string limiti_testo(const kzero::TransferWaitLimits& l) {
+    std::string t = "massimo del committente: " + (l.client ? minuti_testo(l.client->value) : std::string("nessuno"));
+    if (l.regulation) t += " (regolamento " + l.regulation->code + (l.client ? ", " + l.client_source() : std::string()) + ")";
+    t += "; massimo della ditta";
+    if (l.contract) t += " " + l.contract->company.code;
+    return t + ": " + (l.company ? minuti_testo(*l.company) : std::string("nessuno"));
+}
 
 template <typename CodiceScheda>
 std::string catena_legame_testo(const StatoLegame& s, const CodiceScheda& codice_scheda) {
@@ -5420,11 +5463,20 @@ std::string catena_legame_testo(const StatoLegame& s, const CodiceScheda& codice
                         kzero::text_from_minutes(s.ora_b_centro)
                   : "dal centro la scheda B parte alle " + kzero::text_from_minutes(s.ora_b_centro) + ", al trasbordo la scheda B arriva alle " + ora_b +
                         " e la scheda A parte alle " + ora_a;
-    if (s.attesa >= 0) return t + ": attesa al trasbordo " + minuti_testo(s.attesa);
+    // K-041: oltre il massimo l'avviso K-CTR-248 (di chi e' il massimo superato) subito dopo l'attesa; poi i due massimi, anche con l'attesa
+    // negativa (K-CTR-246).
+    const std::string limiti = "; " + limiti_testo(s.limiti);
+    if (s.attesa >= 0) {
+        t += ": attesa al trasbordo " + minuti_testo(s.attesa);
+        if (s.oltre != kzero::TransferWaitOver::None)
+            t += std::string(s.oltre == kzero::TransferWaitOver::Client ? ", oltre il massimo del committente" : ", oltre il massimo della ditta") +
+                 " (avviso " + definizione_controllo(kzero::Check::LinkChainWaitOver).codice + ")";
+        return t + limiti;
+    }
     // Attesa negativa (K-CTR-246): all'andata la B passa dal trasbordo prima della A; al ritorno vi arriva dopo la partenza della A.
     return t + (s.andata ? ": la scheda B passa dal trasbordo " + minuti_testo(-s.attesa) + " prima della scheda A"
                          : ": la scheda B arriva al trasbordo " + minuti_testo(-s.attesa) + " dopo la partenza della scheda A") +
-           " (avviso " + definizione_controllo(kzero::Check::LinkChainBBeforeA).codice + ")";
+           " (avviso " + definizione_controllo(kzero::Check::LinkChainBBeforeA).codice + ")" + limiti;
 }
 
 std::string segno_legame_testo(const kzero::LinkMark& m) {

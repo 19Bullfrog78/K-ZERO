@@ -1764,6 +1764,61 @@
   la variante dell'ora senza il +2 della scheda B -> LegamiPersonaLaVarianteDellOraSullaSchedaB; la finestra con la variante 2 al posto della
   4 e con la 3 al posto della 5 -> LegamiPersonaLaVarianteDellaFinestraSullaSchedaB; la deroga mostrata senza i dati particolari -> la stessa.
   Prove: da 1902 a 1906.
+  Risposte dell'arbitro: D1, D2 e D3 tutte A; P1-P8 accettate (in piu', nelle prove della funzione di P1: attesa negativa = nessun limite
+  superato; i due limiti uguali e superati = la variante del committente).
+  **Punto 1** (i dati). Il limite del committente: il parametro `attesa_massima_trasbordo_minuti` del regolamento, forma `valore` con la fonte
+  come gli altri, in regolamenti.json versione 7 (docs/schema/regolamenti.v7.schema.json; le versioni 1-6 si leggono come prima, il parametro
+  in una versione di prima e' fermato dallo schema); nel nucleo `Regulation::max_transfer_wait_min`. Il limite della ditta: il campo
+  facoltativo `attesa_massima_trasbordo_minuti` dell'azienda (intero da 0 a 1440, allo stesso livello di `finestre_centri`, il perche' nella
+  `nota` dell'azienda: D1), in aziende.json versione 6 (docs/schema/aziende.v6.schema.json; le versioni 1-5 come prima); nel nucleo
+  `CompanySettings::max_transfer_wait_min`. Tutti e due dati comuni. Le versioni ammesse in src/api/formato_dati.cpp; docs/formato-dati.md (le
+  due tabelle). esempi/demo e esempi/demo-numeri non cambiano. Semi nuovi del fuzzing: tests/fuzz/semi/pacchetto-regolamenti.json/
+  seme-regolamenti-v7.json (il regolamento del demo con il limite in R-INV) e pacchetto-aziende.json/seme-aziende-v6.json (detti nel commento
+  di tests/fuzz/fuzz.sh). Prove nuove in tests/test_attesa_trasbordo.cpp (il regolamento inventato R-ATT e' una copia di R-TN con il limite:
+  R-TN non ha nessun limite e non si cambia; aziende.json con BETA prima di ALFA): IlLimiteDelCommittenteNelRegolamento,
+  IlLimiteDelCommittenteSoloDallaVersione7, IlLimiteDellaDittaInAziende, ISemiDelFuzzingSiLeggono. **Sabotaggi** (8, tutti presi): il
+  parametro non letto -> IlLimiteDelCommittenteNelRegolamento e ISemi...; il campo della ditta non letto -> IlLimiteDellaDittaInAziende e
+  ISemi...; la versione 7 dei regolamenti non ammessa -> IlLimiteDelCommittente... (e le altre); la versione 6 delle aziende non ammessa ->
+  IlLimiteDellaDitta... e ISemi...; il campo della prima azienda dato a tutte -> IlLimiteDellaDittaInAziende; lo schema della ditta senza il
+  massimo 1440 -> la stessa; lo schema dei regolamenti 6 con il parametro -> IlLimiteDelCommittenteSoloDallaVersione7; lo schema delle aziende
+  5 con il campo -> IlLimiteDellaDittaInAziende. Prove: da 1906 a 1910.
+  **Punto 2** (l'avviso K-CTR-248, comune). Nel nucleo (src/nucleo/legami_persona.cpp): `transfer_wait_limits` (i due massimi dal contratto
+  della scheda utente: il regolamento del contratto e l'azienda del contratto, mai le schede A o B) e `transfer_wait_over` (oltre =
+  strettamente maggiore; prima il committente, poi la ditta; l'attesa negativa non supera niente). In `check_person_link_days`, negli stessi
+  giorni e con le stesse regole di K-CTR-246 (solo con la parte B che vale; mai con l'altra ditta; mai con l'attesa negativa, che resta
+  K-CTR-246 da sola), raggruppato come K-CTR-246 piu' il massimo superato: variante 0 andata / 1 ritorno oltre il massimo del committente (con
+  il regolamento e la fonte), 2 / 3 oltre il solo massimo della ditta (con l'azienda); tutti e due superati: solo la variante del committente.
+  Il catalogo (src/api/controlli_catalogo.cpp) con il rimedio. Esce in `kzero controlla`, nei problemi dei comandi che scrivono e in `kzero
+  confronta-schede --scheda <scheda A>` (mai con la B). `kzero legami-persona` passa alla versione 6 di legami_persona
+  (docs/schema/legami_persona.v6.schema.json; la 5 ritirata): nella catena, dopo l'attesa, `limite_committente` {minuti, regolamento, fonte} e
+  `limite_ditta` {minuti, azienda} (minuti null = nessuno; l'oggetto intero null solo con l'altra ditta e con la parte B che non vale),
+  `avviso` con K-CTR-246 o K-CTR-248; nel testo, dopo l'attesa, "oltre il massimo del committente|della ditta (avviso K-CTR-248)" e i due
+  massimi. Prove nuove in tests/test_attesa_trasbordo.cpp (10: QualeMassimoESuperato, OltreIlMassimoDellaDitta, OltreIlMassimoDelCommittente,
+  UgualeAlMassimoNessunAvviso, AttesaNegativaSoloK246, IlMassimoDellAziendaDelContratto, IlRegolamentoDelContrattoDellaSchedaUtente,
+  NessunAvvisoConLAltraDittaOLaParteBCheNonVale, DoveEsceLAvviso, LegamiPersonaConIMassimi), con sette schede B inventate in
+  tests/esempi/k041-attesa (attese 10, 11, 12, 14 all'andata; 4, 11, 14 al ritorno), e 8 prove del programma (`programma.attesa_*`, sul
+  pacchetto chiuso preparato da tests/programma/prepara_k041.cmake: la copia "ditta" con ALFA 10 e la copia "regolamento" con R-ATT 12); le
+  uscite di legami-persona nelle prove del K-038 e del K-039 con i due massimi. **Sabotaggi** (ognuno ricompilato e provato da solo, poi il
+  file rimesso com'era; 21, tutti presi): uguale al massimo segnalato (committente) -> QualeMassimoESuperato e UgualeAlMassimoNessunAvviso;
+  uguale al massimo segnalato (ditta) -> OltreIlMassimoDellaDitta, QualeMassimo... e UgualeAlMassimo...; il confronto al contrario -> 9 prove;
+  il committente ignorato -> 6 prove tra cui OltreIlMassimoDelCommittente; la ditta ignorata -> 6 prove tra cui OltreIlMassimoDellaDitta;
+  l'attesa senza il segno -> AttesaNegativaSoloK246; la ditta guardata solo senza il massimo del committente -> OltreIlMassimoDelCommittente,
+  QualeMassimo... e LegamiPersonaConIMassimi; la ditta prima del committente -> 5 prove tra cui OltreIlMassimoDelCommittente; il massimo piu'
+  largo della ditta che allarga -> OltreIlMassimoDelCommittente e QualeMassimo...; il ritorno come l'andata nell'attesa del messaggio ->
+  OltreIlMassimoDelCommittente e OltreIlMassimoDellaDitta; nella variante -> le stesse; nella variante del JSON di legami-persona ->
+  LegamiPersonaConIMassimi; il massimo di un'altra azienda (BETA) -> IlMassimoDellAziendaDelContratto (e 4 altre); il regolamento del
+  contratto della scheda A -> IlRegolamentoDelContrattoDellaSchedaUtente; della scheda B -> la stessa; K-CTR-248 perso in confronta-schede ->
+  DoveEsceLAvviso; perso nei problemi dei comandi che scrivono -> DoveEsceLAvviso; il JSON senza il massimo del committente ->
+  LegamiPersonaConIMassimi; senza quello della ditta -> la stessa; i massimi non null con l'altra ditta e con la parte B che non vale -> la
+  stessa; il testo di legami-persona senza i massimi -> la stessa. Senza
+  sabotaggio possibile: nessun avviso con l'altra ditta e nei giorni in cui la parte B non vale (in quei giorni non c'e' nessuna attesa:
+  NessunAvvisoConLAltraDittaOLaParteBCheNonVale lo prova).
+  **Punto 3** (documenti). D3: verificato sul programma, con la scheda A e con la scheda B, dove escono gli avvisi sull'ora della scheda
+  legata (K-CTR-219 varianti 2-3, K-CTR-220 varianti 2-5, K-CTR-245: in `kzero controlla` e nei problemi dei comandi che scrivono, mai in
+  `kzero confronta-schede`; K-CTR-246 e K-CTR-248: anche in `kzero confronta-schede --scheda <scheda A>`, mai con la B); corrette le frasi
+  sbagliate ("Solo in kzero controlla") in docs/controlli.md e docs/formato-dati.md. docs/controlli.md (K-CTR-248, il paragrafo sull'attesa
+  massima), docs/formato-dati.md (l'attesa con i due massimi, l'uscita versione 6), docs/comandi.md, docs/sicurezza.md (tutto comune, nessun
+  rischio nuovo), DECISIONI.md (cinque scelte), i limiti qui sotto. Prove: da 1910 a 1931.
 
 ## Bug e limiti noti
 - (K-040) Chiuso: un luogo privato porta a porta che e' la partenza o l'arrivo di una versione di una scheda utente e' legato (anche il centro
@@ -1783,8 +1838,14 @@
   indirizzo ne' nome).
 - (K-039) Chiuso: con la catena sulla scheda B che vale, le finestre del centro, l'ora diversa e il visto sull'ora si controllano sulla
   scheda B. Restano "non controllabile" l'altra ditta e i giorni in cui la parte B non vale.
-- (K-038, resta) I limiti dell'attesa al trasbordo (minimo e massimo) non si controllano (K-041): l'attesa si mostra (`kzero legami-persona`)
-  senza nessun limite.
+- (K-041) Chiuso: il massimo dell'attesa al trasbordo (del committente e della ditta, K-CTR-248). **Nessun minimo**, per scelta del mandato:
+  le ore uguali vanno bene (D1 del K-038).
+- (K-041) Con l'altra ditta l'attesa non si sa (l'ora dell'altra ditta non e' sulle nostre schede): nessun massimo si controlla.
+- (K-041) `kzero confronta-schede --scheda <scheda B>` non mostra K-CTR-246 ne' K-CTR-248 (li mostra con la scheda A), come nel K-038.
+- (K-041) `kzero proponi-legami` non segna le schede B oltre il massimo (le ordina per attesa, la piu' corta prima); `kzero lega-persona` e
+  `kzero conferma-legami` non dicono in quanti giorni l'attesa e' oltre il massimo, come fanno per K-CTR-246 (K-CTR-248 e' nei loro problemi).
+- (K-041) Le coincidenze degli utenti dell'elenco (K-CTR-176, K-CTR-200) e le corse dei turni non hanno nessun massimo dell'attesa; la
+  durata a bordo di tutta la catena resta fuori (K-038, sotto).
 - (K-039) Luoghi delle schede utente nella cassaforte: K-040 (chiuso dal K-040, sopra).
 - (K-039) K-CTR-214 non vede una catena scritta a mano nel file con la scheda B uguale alla A (i comandi la rifiutano: K-ERR della riga).
 - (K-039, D4 dell'arbitro, accettato) Il visto sull'ora parla dell'ora al centro sulla scheda di quell'ora: un cambio della sola scheda A (con
