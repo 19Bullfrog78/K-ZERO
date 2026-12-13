@@ -20,6 +20,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -151,6 +152,8 @@ struct PersonCardsMerge {
     std::vector<Problem> problems;               // K-CTR-205, 210, 213, 215, 216 (posizione: la riga del file)
     SamePersonFault same_fault = SamePersonFault::None;
     std::string same_detail;
+    // K-040: i luoghi ricordati dopo la lettura (l'elenco intero) e quelli delle versioni che la lettura ha tolto, in ordine.
+    std::vector<Code> remembered_places, remembered_now;
 };
 PersonCardsMerge merge_person_cards(const Package& p, const PersonReading& r, const PersonCardsRead& read);
 
@@ -165,6 +168,34 @@ bool person_version_has_days(const PersonCardContent& c, DateRange range);
 // qualunque elemento del pacchetto.
 Code next_person_code(const Package& p, int& last, const std::string& prefix);
 
+// --- I luoghi ricordati delle schede utente (K-040) ------------------------------------------------------------------------------
+// Un luogo privato porta a porta che una scheda utente ha usato e non usa piu' resta legato per sempre (l'indirizzo si vede solo con i dati
+// personali e particolari insieme; riservatezza.hpp, LegameSensibile): il lato (partenza o arrivo di tipo luogo) di una versione che se ne
+// va, sostituita (lettura, cambia-scheda-persona) o tolta (togli-scheda-persona, con e senza --tutte), e i luoghi dei legami (A e parte B,
+// tutta la storia) cancellati con la loro scheda. L'elenco (schede_persona.json versione 7, "luoghi_ricordati") si allunga soltanto, in
+// ordine e senza doppioni: K-Zero non toglie mai un codice, nemmeno quando il luogo torna in una versione presente, e non cancella mai il
+// luogo (lo decide la ditta, a mano). Mai un luogo pubblico, mai un ricovero (private_door_to_door). Le strade passano tutte da qui:
+// add_person_version, remove_person_card e remember_link_places.
+class RememberedPlaces {
+public:
+    // L'elenco del pacchetto (p.remembered_places) e i suoi luoghi privati porta a porta.
+    explicit RememberedPlaces(const Package& p);
+    // Ricorda il luogo se e' un luogo privato porta a porta del pacchetto (anche se e' gia' nell'elenco o se una versione presente lo usa).
+    void place(const Code& c);
+    // I due lati di una versione che se ne va.
+    void sides(const PersonCardVersion& v);
+    // L'elenco intero, in ordine.
+    std::vector<Code> codes() const { return {codes_.begin(), codes_.end()}; }
+    // I luoghi ricordati da questa operazione (anche quelli gia' nell'elenco), in ordine: per l'uscita.
+    std::vector<Code> now() const { return {now_.begin(), now_.end()}; }
+
+private:
+    std::set<Code> private_, codes_, now_;
+};
+// I luoghi dei legami della scheda (tutta la storia: le voci sostituite e tolte comprese; A e parte B, sale e scende), prima di cancellarli
+// con la scheda che se ne va.
+void remember_link_places(RememberedPlaces& r, const std::vector<PersonLinks>& links, const Code& card);
+
 // --- Le versioni (una regola sola per il file e per le modifiche a mano) --------------------------------------------------------
 
 // La versione con quel contenuto, da r.from a r.to, avrebbe almeno un giorno, e la versione di prima della scheda (c, se c'e'), accorciata
@@ -172,11 +203,13 @@ Code next_person_code(const Package& p, int& last, const std::string& prefix);
 bool person_version_fits(const PersonCard* c, const PersonCardContent& k, DateRange r);
 // Aggiunge la versione v (valida da v.valid.from): le versioni dalla sua data in poi si tolgono, quella che vale il giorno prima finisce il
 // giorno prima (e ricorda la fine che aveva); il numero e' dopo tutti quelli gia' dati, anche alle versioni tolte. Restituisce le
-// versioni tolte; v.number e v.removed li scrive la funzione.
-std::vector<int> add_person_version(PersonCard& c, PersonCardVersion v, const std::vector<RemovedPersonCardVersions>& removed);
+// versioni tolte; v.number e v.removed li scrive la funzione. K-040: i luoghi delle versioni tolte vanno nei luoghi ricordati.
+std::vector<int> add_person_version(PersonCard& c, PersonCardVersion v, const std::vector<RemovedPersonCardVersions>& removed,
+                                    RememberedPlaces& remembered);
 
 // Togliere una scheda scritta per errore: l'ultima versione (quella di prima riprende la sua fine) o tutte (la scheda non c'e' piu'; il
-// codice non si da' piu'). Non si toglie da sola un'ultima versione che ne ha tolte altre: si toglie tutta la scheda.
+// codice non si da' piu'). Non si toglie da sola un'ultima versione che ne ha tolte altre: si toglie tutta la scheda. K-040: i luoghi delle
+// versioni tolte vanno nei luoghi ricordati (quelli dei legami, quando la scheda se ne va, con remember_link_places).
 struct PersonCardRemoval {
     bool refused = false;              // l'ultima versione ne ha tolte altre: solo --tutte
     std::vector<int> removed;
@@ -185,7 +218,7 @@ struct PersonCardRemoval {
     Day restored_to = 0;
 };
 PersonCardRemoval remove_person_card(std::vector<PersonCard>& cards, std::vector<RemovedPersonCardVersions>& removed, const Code& card, bool all,
-                                     const std::string& reference, Day date);
+                                     const std::string& reference, Day date, RememberedPlaces& remembered);
 
 
 // --- Le persone ------------------------------------------------------------------------------------------------------------

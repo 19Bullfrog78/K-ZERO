@@ -602,6 +602,37 @@ Code next_person_code(const Package& p, int& last, const std::string& prefix) {
     }
 }
 
+// --- I luoghi ricordati (K-040) ------------------------------------------------------------------------------------------------
+
+RememberedPlaces::RememberedPlaces(const Package& p)
+    : private_(private_door_to_door(p)), codes_(p.remembered_places.begin(), p.remembered_places.end()) {}
+
+void RememberedPlaces::place(const Code& c) {
+    if (!private_.count(c)) return;
+    codes_.insert(c);
+    now_.insert(c);
+}
+
+void RememberedPlaces::sides(const PersonCardVersion& v) {
+    for (const PersonSide* lato : {&v.content.departure, &v.content.arrival})
+        if (lato->kind == PersonSideKind::Place) place(lato->place);
+}
+
+void remember_link_places(RememberedPlaces& r, const std::vector<PersonLinks>& links, const Code& card) {
+    for (const PersonLinks& l : links) {
+        if (l.card != card) continue;
+        for (const PersonLinkEntry& e : l.history)
+            for (const PersonLinkRule& x : e.rules) {
+                r.place(x.board.place);
+                r.place(x.alight.place);
+                if (x.part_b) {
+                    r.place(x.part_b->board.place);
+                    r.place(x.part_b->alight.place);
+                }
+            }
+    }
+}
+
 // --- Le versioni -------------------------------------------------------------------------------------------------------------
 
 bool person_version_fits(const PersonCard* c, const PersonCardContent& k, DateRange r) {
@@ -612,7 +643,8 @@ bool person_version_fits(const PersonCard* c, const PersonCardContent& k, DateRa
     return true;
 }
 
-std::vector<int> add_person_version(PersonCard& c, PersonCardVersion v, const std::vector<RemovedPersonCardVersions>& removed) {
+std::vector<int> add_person_version(PersonCard& c, PersonCardVersion v, const std::vector<RemovedPersonCardVersions>& removed,
+                                    RememberedPlaces& remembered) {
     int numero = 1;
     for (const PersonCardVersion& x : c.versions) {
         numero = std::max(numero, x.number + 1);
@@ -626,8 +658,12 @@ std::vector<int> add_person_version(PersonCard& c, PersonCardVersion v, const st
     v.previous_end.reset();
     std::vector<PersonCardVersion> restano;
     for (const PersonCardVersion& x : c.versions) {
-        if (x.valid.from >= v.valid.from) v.removed.push_back(x.number);
-        else restano.push_back(x);
+        if (x.valid.from >= v.valid.from) {
+            v.removed.push_back(x.number);
+            remembered.sides(x);
+        } else {
+            restano.push_back(x);
+        }
     }
     if (!restano.empty() && restano.back().valid.to >= v.valid.from) {
         v.previous_end = restano.back().valid.to;
@@ -640,12 +676,15 @@ std::vector<int> add_person_version(PersonCard& c, PersonCardVersion v, const st
 }
 
 PersonCardRemoval remove_person_card(std::vector<PersonCard>& cards, std::vector<RemovedPersonCardVersions>& removed, const Code& card, bool all,
-                                     const std::string& reference, Day date) {
+                                     const std::string& reference, Day date, RememberedPlaces& remembered) {
     PersonCardRemoval out;
     const auto it = std::find_if(cards.begin(), cards.end(), [&](const PersonCard& c) { return c.code == card; });
     if (it == cards.end() || it->versions.empty()) throw std::logic_error("scheda persona da togliere che non c'e'");
     if (all) {
-        for (const PersonCardVersion& v : it->versions) out.removed.push_back(v.number);
+        for (const PersonCardVersion& v : it->versions) {
+            out.removed.push_back(v.number);
+            remembered.sides(v);
+        }
         cards.erase(it);
         out.card_gone = true;
     } else {
@@ -655,6 +694,7 @@ PersonCardRemoval remove_person_card(std::vector<PersonCard>& cards, std::vector
             return out;
         }
         out.removed.push_back(ultima.number);
+        remembered.sides(ultima);
         it->versions.pop_back();
         if (!it->versions.empty() && ultima.previous_end) {
             it->versions.back().valid.to = *ultima.previous_end;
@@ -792,6 +832,8 @@ PersonCardsMerge merge_person_cards(const Package& p, const PersonReading& r, co
     out.persons = p.transported;
     out.persons_last = p.persons_last_number;
     out.cards_last = p.person_cards_last_number;
+    RememberedPlaces ricordati(p);
+    out.remembered_places = ricordati.codes();
     const auto problema = [&](Check c, int variante, std::vector<Param> par, int riga) {
         Problem x{c, variante, Source{}, std::move(par)};
         x.where.line = riga;
@@ -1061,7 +1103,7 @@ PersonCardsMerge merge_person_cards(const Package& p, const PersonReading& r, co
         // Versione nuova: le versioni dalla data scelta in poi si tolgono; quella che vale il giorno prima finisce il giorno prima.
         PersonCard& c = out.cards[static_cast<std::size_t>(pi.card)];
         o.changes = person_content_changes(c.versions.back().content, x.content);
-        o.removed = add_person_version(c, nv, p.removed_person_cards);
+        o.removed = add_person_version(c, nv, p.removed_person_cards, ricordati);
         const int numero = c.versions.back().number;
         o.version = numero;
         if (pi.sopra_mano)
@@ -1077,6 +1119,8 @@ PersonCardsMerge merge_person_cards(const Package& p, const PersonReading& r, co
     std::stable_sort(out.problems.begin(), out.problems.end(), [](const Problem& a, const Problem& b) { return a.where.line < b.where.line; });
     std::stable_sort(out.cards.begin(), out.cards.end(), [](const PersonCard& a, const PersonCard& b) { return a.code < b.code; });
     std::stable_sort(out.persons.begin(), out.persons.end(), [](const TransportedPerson& a, const TransportedPerson& b) { return a.code < b.code; });
+    out.remembered_places = ricordati.codes();
+    out.remembered_now = ricordati.now();
     return out;
 }
 

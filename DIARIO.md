@@ -1669,13 +1669,106 @@
   rischio nuovo) e i limiti qui sotto (chiuso: finestre e ora sulla B; restano K-040, K-041, K-042, la durata a bordo, K-CTR-214 con la B
   uguale alla A, il limite D4 del visto). I mandati dopo: i luoghi delle schede utente nella cassaforte K-040, l'attesa massima al trasbordo
   K-041 (prima detta K-039), posti e confronto con la persona sulla B K-042 (prima detto K-040).
+- **2026-12-12 - K-040 - Riservatezza dei luoghi privati delle schede utente** (ramo claude/vigilant-goldberg-6qayhe, proposta "K-040:
+  luoghi privati delle schede utente"). Prima del codice le domande e le proposte per l'arbitro (K-040-domande-per-l-arbitro.md: P1-P9,
+  D1-D6); risposte dell'arbitro: D1-D6 tutte A (D5 con tre condizioni), P1-P9 accettate.
+  **Punto 1** (la regola): in `LegameSensibile` (src/api/riservatezza.cpp) un luogo privato porta a porta che e' la partenza o l'arrivo (di
+  tipo luogo) di una versione presente di una scheda utente (ogni versione di ogni scheda) e' legato, come le case e i punti delle persone:
+  prima dell'uscita anticipata e del giro finale (i passeggeri e gli utenti dell'elenco che vi salgono diventano legati anche loro). "Luogo
+  privato porta a porta" e' ora una funzione sola del nucleo, `kzero::private_door_to_door` (src/nucleo/pacchetto.hpp), usata anche per i
+  luoghi dei legami del K-034 (un riordino, stesso comportamento). Le due prove della catena sul centro privato PAP-354
+  (`Catena.CentroPrivatoDellaParteBLegato`, `Catena.LuogoPrivatoDoveSaleLaParteBLegato`) rifatte come chiede il mandato: senza la catena
+  il luogo ora e' legato per la versione; il legame della parte B si prova da solo portando a mano, dopo `lega`, il lato della versione su
+  L-CENTRO (anche l'andata SP-000012 della stessa persona nella seconda prova), su solo A (non legato) e sulla catena (legato); nessuna
+  asserzione tolta. Prove nuove in tests/test_luoghi_schede_utente.cpp: l'arrivo, la partenza, una versione che non e' l'ultima, chi sale
+  nel luogo della versione (il passeggero P-D1 e l'utente U-000001 con il punto portato a mano su PP-01), il solo luogo della versione in un
+  pacchetto senza case, punti, legami ne' luoghi sensibili, ne' luoghi pubblici ne' ricoveri (PR-01, L-CENTRO), `punto-persona --togli` di
+  un punto nel luogo di una versione (accettato, il luogo resta legato; senza la versione K-ERR-073). **Sabotaggi** (ognuno ricompilato e
+  provato da solo, poi il file rimesso com'era; tutti presi): la partenza non guardata -> PartenzaDellaVersioneLegata; l'arrivo non
+  guardato -> ArrivoDellaVersioneLegato (e CentroPrivatoDellaParteBLegato, UnaVersioneCheNonELUltima, ChiSale..., IlSoloLuogo...,
+  PuntoTolto...); anche i luoghi pubblici legati -> NeLuoghiPubbliciNeRicoveri (e UnaVersioneCheNonELUltima, LuogoPortaAPortaDelLegameLegato,
+  LuogoPrivatoDoveSaleLaParteBLegato); anche i ricoveri privati legati -> NeLuoghiPubbliciNeRicoveri; solo l'ultima versione ->
+  UnaVersioneCheNonELUltima; i luoghi delle versioni dopo il giro finale -> ChiSaleNelLuogoDellaVersioneLegato (e IlSoloLuogo...); dopo
+  l'uscita anticipata -> IlSoloLuogoDellaVersione; i luoghi della parte B non piu' legati -> le due prove della catena rifatte.
+  **Punto 2** (per sempre): `luoghi_ricordati` in schede_persona.json versione 7 (docs/schema/schede_persona.v7.schema.json; le versioni 1-6
+  si leggono ancora, una versione 6 con l'elenco e' fermata dallo schema): solo codici (dati comuni), in ordine e senza doppioni (uniqueItems),
+  scritto solo se non e' vuoto, si allunga soltanto. Ci entrano, con la classe `kzero::RememberedPlaces` (src/nucleo/schede_persona.hpp), i
+  luoghi privati porta a porta dei lati di ogni versione che se ne va (`add_person_version`: lettura e `cambia-scheda-persona`;
+  `remove_person_card`: `togli-scheda-persona` con e senza `--tutte`) e, con `remember_link_places`, i luoghi dei legami (A e parte B, sale e
+  scende, tutta la storia) cancellati quando la scheda se ne va (`--tutte` oppure l'ultima versione rimasta), prima di cancellarli. Anche un
+  luogo gia' ricordato o ancora usato (D6). `LegameSensibile` lega i luoghi dell'elenco con la stessa condizione (mai un luogo pubblico, mai un
+  ricovero; un codice che non c'e' piu' in luoghi.json non lega niente e non da' problemi, D3). L'elenco passa da `merge_person_cards`,
+  `calcola_lettura`, `stato_di` e `documento_persone`; essendo un uso del luogo, `punto-persona --togli` non cancella mai un luogo ricordato.
+  Uscite (D1, D4, P5): `scheda_persona` versione 8 (`luoghi_ricordati`: i luoghi ricordati da quel comando; nel luogo di `punto-persona`
+  `ricordato`) e `lettura_schede_persona` versione 2 (`luoghi_ricordati`); nel testo una riga per luogo, solo con il codice, con qualunque
+  permesso: "Il luogo privato X resta in luoghi.json, legato (...): una scheda utente l'ha usato. Si cancella solo a mano, se nessun altro dato
+  lo usa." e, per il punto tolto, "E' tra i luoghi ricordati delle schede utente: resta nascosto per sempre; si cancella solo a mano.".
+  `scheda_persona` 7 e `lettura_schede_persona` 1 tra gli schemi non piu' prodotti; le 5 prove che controllavano la versione portate alla
+  nuova (test_casa_punto, test_catena, test_visto_ora e due prove sul programma del K-038 e del K-039) e test_catena sul file alla 7.
+  docs/formato-dati.md e' aggiornato gia' qui (la prova documentazione.errori_e_schemi vuole il riferimento a ogni versione dello schema). Seme di
+  fuzzing della versione 7 (tests/fuzz/semi/pacchetto-schede_persona.json/seme-schede-persona-v7.json: un luogo pubblico, un codice che non
+  c'e' e un luogo privato). Prove nuove in tests/test_luoghi_schede_utente.cpp (versione andata con cambia, con togli, con togli `--tutte`,
+  sostituita tre volte, sostituita e poi tolta, legame cancellato con `--tutte`, con l'ultima versione senza `--tutte`, con tutta la storia,
+  un altro comando che lascia l'elenco (orario-persona, come chiede il mandato, e cambia-persona), un luogo ricordato che torna, codici
+  strani nell'elenco, punto tolto in un luogo ricordato, file della versione 6 con l'elenco, versione andata con la lettura: D5 con le tre
+  condizioni), in tests/test_catena.cpp (la parte B ricordata dove
+  scende e dove sale) e sul programma (copia "nonni" di tests/programma/prepara_k031.cmake: la lettura del file cambiato e il togli
+  dell'ultima versione, testo e JSON con lo schema, senza l'indirizzo anche con tutti e due i permessi).
+  **Sabotaggi del punto 2** (28, ognuno ricompilato e provato da solo, poi il file rimesso com'era; tutti presi; le prove sono di
+  LuoghiSchedeUtente se non detto): add_person_version non ricorda -> VersioneAndataConCambia, VersioneAndataConLaLettura, SostituitaDueVolte e
+  altre 6, ricordati_lettura e ricordati_lettura_json; remove_person_card non ricorda con `--tutte` -> VersioniAndateConTogliTutte,
+  SostituitaEPoiTolta; ne' l'ultima versione -> VersioneAndataConTogli, ricordati_togli e ricordati_togli_json; cambia-scheda-persona non
+  scrive l'elenco -> VersioneAndataConCambia e altre 7; togli-scheda-persona non lo scrive -> VersioneAndataConTogli e altre 5; i luoghi dei
+  legami ricordati solo con `--tutte` -> LegameCancellatoConLUltimaVersione; mai -> LegameCancellatoConTutte, ...ConLUltimaVersione,
+  ...ConTuttaLaStoria, Catena.DoveScendeLaParteBRicordato, Catena.DoveSaleLaParteBRicordato; la parte B non ricordata -> le due della catena;
+  la parte B solo dove scende -> Catena.DoveSaleLaParteBRicordato; solo l'ultima voce della storia -> LegameCancellatoConTuttaLaStoria;
+  calcola_lettura non copia l'elenco -> VersioneAndataConLaLettura; merge_person_cards non lo porta -> VersioneAndataConLaLettura; stato_di
+  non lo porta -> UnAltroComandoLasciaLElenco, CodiciStraniNellElenco, PuntoToltoInUnLuogoRicordato; il documento non lo scrive -> 14 prove;
+  il lettore non lo legge -> 13 prove; scritto ma non letto da LegameSensibile -> 14 prove (anche le due della catena); il codice tolto
+  quando il luogo torna -> UnLuogoRicordatoCheTorna, SostituitaDueVolte, CodiciStraniNellElenco; un codice cancellato da luoghi.json che fa
+  fallire LegameSensibile o la lettura -> CodiciStraniNellElenco; l'uscita con l'indirizzo (testo dei comandi, testo della lettura, JSON) ->
+  VersioneAndataConCambia e ricordati_togli, VersioneAndataConLaLettura e ricordati_lettura, ricordati_togli_json; D3: un luogo pubblico o un
+  ricovero dell'elenco legati -> CodiciStraniNellElenco (due sabotaggi); `luogo.ricordato` sempre falso e la riga del punto persa ->
+  PuntoToltoInUnLuogoRicordato; anche i luoghi pubblici ricordati -> SostituitaDueVolte, LegameCancellato... (3), VersioneAndataConLaLettura;
+  la versione 6 dello schema che ammette l'elenco -> FileDellaVersione6ConLElenco.
+  **Punto 3** (le prove di ogni regola da sola e i documenti). Ogni regola che lega un luogo privato porta a porta ha una prova dove lega
+  SOLO lei (regola -> prova): la casa della persona -> LuoghiSchedeUtente.SoloLaCasaDellaPersona (nuova); il punto della persona ->
+  LuoghiSchedeUtente.SoloIlPuntoDellaPersona (nuova); il legame A -> Legami.LuogoPortaAPortaDelLegameLegato (dopo il `--togli` del punto);
+  la parte B dove scende -> Catena.CentroPrivatoDellaParteBLegato; la parte B dove sale -> Catena.LuogoPrivatoDoveSaleLaParteBLegato (tutte e
+  due con il lato della versione portato su L-CENTRO); la versione presente -> LuoghiSchedeUtente.IlSoloLuogoDellaVersione (e
+  ArrivoDellaVersioneLegato, PartenzaDellaVersioneLegata); la versione andata -> LuoghiSchedeUtente.VersioneAndataConCambia; il legame
+  cancellato con la scheda -> LuoghiSchedeUtente.LegameCancellatoConTutte e LegameCancellatoConLUltimaVersione (la parte B:
+  Catena.DoveScendeLaParteBRicordato e DoveSaleLaParteBRicordato). La cassaforte: Unione.LuoghiDelleSchedeUtenteNellaCassaforte (nuova; con
+  `porta_a_porta_sensibile` falso e vero, nessun luogo sensibile): l'indirizzo di PAP-343 tra i legati con la versione presente e dopo che
+  se n'e' andata (luoghi ricordati); chi apre solo i dati personali, o solo i particolari, non lo riceve; l'elenco resta nel file normale,
+  uguale; il caso di controllo (senza scheda utente) tra i personali. Documenti: docs/sicurezza.md (rischi che restano), docs/cassaforte.md,
+  docs/comandi.md, DECISIONI.md; docs/formato-dati.md gia' nel punto 2. **Sabotaggi del punto 3** (5, tutti presi): le case delle persone
+  non legate -> SoloLaCasaDellaPersona; i punti non legati -> SoloIlPuntoDellaPersona; i luoghi delle versioni non legati ->
+  LuoghiDelleSchedeUtenteNellaCassaforte e 8 prove di LuoghiSchedeUtente; i luoghi ricordati non legati -> LuoghiDelleSchedeUtenteNellaCassaforte
+  e 12 prove di LuoghiSchedeUtente; l'elenco marcato personale nello schema (finirebbe nella cassaforte) ->
+  LuoghiDelleSchedeUtenteNellaCassaforte.
 
 ## Bug e limiti noti
+- (K-040) Chiuso: un luogo privato porta a porta che e' la partenza o l'arrivo di una versione di una scheda utente e' legato (anche il centro
+  privato dell'osservazione del K-038, PAP-354, senza nessun legame) e, per sempre, quelli delle versioni andate e dei legami cancellati con
+  la scheda (`luoghi_ricordati`). K-Zero non cancella mai questi luoghi: lo decide la ditta, a mano.
+- (K-040) Le versioni andate **prima del K-040** non si recuperano: il loro luogo, se nessun altro dato lo lega, resta legato solo se una
+  versione presente lo usa ancora. (P9) Lo stesso per i legami cancellati con la scheda prima del K-040.
+- (K-040) Un pacchetto gia' chiuso si aggiorna alla **prossima scrittura della cassaforte** (qualunque comando con `--scrivi`): fino a li'
+  l'indirizzo di un luogo di una versione resta nella sezione dei dati personali, dove la chiave dei soli dati personali lo apre (le uscite
+  del programma lo filtrano gia' con la regola nuova).
+- (K-040) Le versioni tolte **scrivendo il file a mano** (fuori dai comandi) non si ricordano: l'elenco lo scrivono solo i comandi e la
+  lettura.
+- (K-040) Le **sospensioni per luogo** (`kzero sospendi-schede-persona --luogo`) di un luogo privato che nessuna versione usa non lo legano
+  (un mandato dopo).
+- (K-040) Un codice dell'elenco **riusato** dopo una cancellazione a mano da luoghi.json lega il luogo nuovo (piu' prudente, non meno).
+- (K-040) L'elenco e' comune: chi ha i soli dati comuni sa che quei codici sono stati luoghi di una scheda utente (solo codici, nessun
+  indirizzo ne' nome).
 - (K-039) Chiuso: con la catena sulla scheda B che vale, le finestre del centro, l'ora diversa e il visto sull'ora si controllano sulla
   scheda B. Restano "non controllabile" l'altra ditta e i giorni in cui la parte B non vale.
 - (K-038, resta) I limiti dell'attesa al trasbordo (minimo e massimo) non si controllano (K-041): l'attesa si mostra (`kzero legami-persona`)
   senza nessun limite.
-- (K-039) Luoghi delle schede utente nella cassaforte: K-040.
+- (K-039) Luoghi delle schede utente nella cassaforte: K-040 (chiuso dal K-040, sopra).
 - (K-039) K-CTR-214 non vede una catena scritta a mano nel file con la scheda B uguale alla A (i comandi la rifiutano: K-ERR della riga).
 - (K-039, D4 dell'arbitro, accettato) Il visto sull'ora parla dell'ora al centro sulla scheda di quell'ora: un cambio della sola scheda A (con
   la B uguale) non lo chiude, e la stessa scheda allo stesso passaggio con le stesse ore e' lo stesso visto, che sia A o B.

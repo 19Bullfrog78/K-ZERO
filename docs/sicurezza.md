@@ -607,6 +607,21 @@ non ha una password; non protegge da tutto. Detto onestamente:
   tests/programma/differenza_k035.cmake, obbligatoria) legge due pacchetti chiusi uguali tranne una deroga sulle ore della scheda B, con
   ogni utente della cassaforte. **Rischi che restano**: quelli del K-035 (la scelta del calcolo e, per chi ha il permesso ma non il
   parametro, il conto dei problemi riservati), nessuno nuovo; la scheda B nei messaggi e' un codice comune, come la A.
+- **I luoghi privati delle schede utente** (K-040). Un luogo privato porta a porta che e' la partenza o l'arrivo (di tipo luogo) di una
+  versione di una scheda utente e' **legato** come le case e i punti delle persone: il nome della persona con il luogo dove va (la casa dei
+  nonni, un centro privato) direbbe dove si trova una persona disabile. L'indirizzo si vede solo con i dati personali e particolari insieme,
+  anche senza luoghi sensibili e con `porta_a_porta_sensibile` falso; chi vi sale o scende diventa legato anche lui: **con
+  porta_a_porta_sensibile falso, chi ha i soli dati personali vede meno nomi** (voluto, risposta dell'arbitro). Mai un luogo pubblico, mai un
+  ricovero (una funzione sola del nucleo, `private_door_to_door`). **Per sempre** (decisione del supervisore del 12/12): quando la versione se
+  ne va (sostituita da una lettura o da `kzero cambia-scheda-persona`, tolta da `kzero togli-scheda-persona`) e quando la scheda se ne va con
+  i suoi legami, i luoghi passano nell'elenco comune `luoghi_ricordati` di schede_persona.json (solo codici) e restano legati; K-Zero non
+  toglie mai un codice dall'elenco e non cancella mai il luogo: lo decide la ditta, a mano. Le uscite dicono il luogo solo con il codice, con
+  qualunque permesso. **Rischi che restano** (limiti noti nel DIARIO): (1) le versioni andate e i legami cancellati con la scheda **prima del
+  K-040** non si recuperano: il loro luogo, se nessun altro dato lo lega, resta visibile con i soli dati personali; (2) in un pacchetto gia'
+  chiuso il luogo passa tra i legati alla prossima scrittura della cassaforte (qualunque comando con `--scrivi`), non prima; (3) le versioni
+  tolte scrivendo il file a mano (fuori dai comandi) non si ricordano; (4) una sospensione per luogo di un luogo privato che nessuna versione
+  usa non lo lega; (5) un codice dell'elenco riusato dopo una cancellazione a mano da luoghi.json lega il luogo nuovo (piu' prudente, non meno);
+  (6) l'elenco e' comune: chi ha i soli dati comuni sa che quei codici sono stati luoghi di una scheda utente (solo codici, nessun indirizzo).
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 

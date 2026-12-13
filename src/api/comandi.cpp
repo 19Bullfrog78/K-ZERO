@@ -1065,7 +1065,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_persone() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, livello completo, per scrivere)."}};
-    const Schema uscita{"scheda_persona", 7};
+    const Schema uscita{"scheda_persona", 8};
     const auto testo = [](const char* nome, bool obbligatorio, std::string descrizione, void (*applica)(Parametri&, const std::string&)) {
         DefinizioneParametro x;
         x.nome = nome;
@@ -1160,7 +1160,7 @@ std::vector<DefinizioneComando> comandi_persone() {
                      "scheda nuova fa nascere una persona nuova, a meno di --stessa-persona. Senza --scrivi mostra soltanto cosa cambierebbe "
                      "(scrive solo la voce del registro). Serve chi ha i dati personali e particolari. Del file si tiene solo l'impronta.",
                      {{"file", "Il file Excel (.xlsx) del committente, che non si modifica mai."}, {"cartella", "Cartella del pacchetto chiuso."}},
-                     p, Schema{"lettura_schede_persona", 1}, esegui_leggi_schede_persona});
+                     p, Schema{"lettura_schede_persona", 2}, esegui_leggi_schede_persona});
     }
     {
         auto p = base_scrittura("della scheda nuova");
@@ -1630,7 +1630,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"scheda_persona", 4}, {"legami_persona", 2},           // K-037: l'ora diversa e il visto sull'ora
         {"scheda_persona", 5}, {"proposte_legami", 1},          // K-038: la catena A -> B
         {"legami_persona", 3},
-        {"scheda_persona", 6}, {"legami_persona", 4}};          // K-039: finestre, ora e visto sulla scheda B
+        {"scheda_persona", 6}, {"legami_persona", 4},           // K-039: finestre, ora e visto sulla scheda B
+        {"scheda_persona", 7}, {"lettura_schede_persona", 1}};  // K-040: i luoghi ricordati delle schede utente
     return s;
 }
 

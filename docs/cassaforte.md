@@ -152,7 +152,13 @@ Una regola sola, ricavata dalle marcature degli schemi (`x-kzero-classe`, src/ap
   nelle voci tolte e sostituite) sta sempre tra i **legati** (`LegameSensibile`, cambio 10 dell'arbitro), anche dopo che il punto e' stato
   tolto (una prova, `LegamiNellaCassaforte`, con `porta_a_porta_sensibile` acceso e spento); dal K-037 i **visti sull'ora** sono comuni e
   restano nel file normale, tranne il **motivo**, particolare, nella sezione dei particolari (una prova, `VistiNellaCassaforte`: nel file
-  normale nessun motivo; chi apre solo i dati personali non lo riceve; dopo `--togli` non resta nemmeno nella cassaforte);
+  normale nessun motivo; chi apre solo i dati personali non lo riceve; dopo `--togli` non resta nemmeno nella cassaforte); dal K-040
+  l'**indirizzo dei luoghi privati porta a porta delle schede utente** (la partenza o l'arrivo di una versione presente, e per sempre i
+  `luoghi_ricordati`: i lati delle versioni andate e i luoghi dei legami cancellati con la scheda) sta sempre tra i **legati**, anche senza
+  luoghi sensibili e senza `porta_a_porta_sensibile` (`LegameSensibile`); l'elenco `luoghi_ricordati` e' comune e resta nel file normale (una
+  prova, `LuoghiDelleSchedeUtenteNellaCassaforte`, con `porta_a_porta_sensibile` spento e acceso: chi apre solo i dati personali non riceve
+  l'indirizzo, ne' con la versione presente ne' dopo che se n'e' andata). In un pacchetto chiuso prima del K-040 il luogo passa tra i legati
+  alla prossima scrittura della cassaforte;
 - per la stessa ragione **un campo personale dentro un dato particolare** va tra i legati (regola ricavata dagli schemi, K-011
   aggiunta 2): oggi motivo e chi della dichiarazione del modo delle corse (dato particolare). Chi ha solo i particolari
   riceve la dichiarazione senza motivo e chi; chi ha solo i personali non la riceve. Un elemento marcato intero non puo'

@@ -3191,6 +3191,8 @@ void schede_persona(const JsonDati& d, Package& pk) {
         x.src = c.src(indice("/tolte", i));
         pk.removed_person_cards.push_back(std::move(x));
     }
+    // K-040 (versione 7): i luoghi ricordati delle schede utente, solo codici.
+    for (const auto& x : c.elenco(d, "luoghi_ricordati")) pk.remembered_places.push_back(x.get<std::string>());
 }
 
 void converti(const std::string& file, const JsonDati& d, Package& pk) {

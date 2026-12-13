@@ -1086,3 +1086,31 @@ Formato: data - decisione - perche'.
   versione 7 di scheda_persona, con `sulla_scheda_b` nell'esito e nel visto; il perche' `catena` non c'e' piu'. Le versioni 4 e 6 tra quelle
   non piu' prodotte, con `catena` ancora ammesso. Posti e confronto con la persona sulla B restano per il K-042 (prima detto K-040), i luoghi
   delle schede utente nella cassaforte per il K-040, l'attesa massima al trasbordo per il K-041 (prima detto K-039).
+- 2026-12-12 - K-040 - **I luoghi privati delle schede utente sono legati** (mandato, punto 1): un luogo privato porta a porta che e' la
+  partenza o l'arrivo (di tipo luogo) di una versione presente di una scheda utente (ogni versione di ogni scheda, non solo l'ultima) e'
+  legato come le case e i punti delle persone (K-033): l'indirizzo si vede solo con i dati personali e particolari insieme, anche senza luoghi
+  sensibili e con `porta_a_porta_sensibile` falso, e il giro finale lega i passeggeri e gli utenti dell'elenco che vi salgono. Mai un luogo
+  pubblico, mai un ricovero: "luogo privato porta a porta" e' una funzione sola del nucleo (`private_door_to_door`), la stessa dei luoghi dei
+  legami (K-034). Perche': il nome della persona con il luogo dove va direbbe dove si trova una persona disabile (la casa dei nonni, un centro
+  privato) a chi ha i soli dati personali. Con `porta_a_porta_sensibile` falso chi ha i soli dati personali vede quindi meno nomi (quelli di
+  chi sale in quei luoghi): e' voluto, la stessa regola delle case dal K-033 (risposta dell'arbitro).
+- 2026-12-12 - K-040 - **Per sempre** (deciso dal supervisore il 12/12): quando una scheda utente smette di usare un luogo privato (una versione
+  sostituita da una lettura o da `kzero cambia-scheda-persona`, tolta da `kzero togli-scheda-persona`, con o senza `--tutte`), il luogo NON si
+  cancella e resta legato per sempre; se e quando cancellarlo lo decide la ditta, a mano. Perche': chi ha visto il nome con quel luogo una
+  volta puo' averlo ancora scritto; nascondere l'indirizzo solo finche' la versione c'e' lascerebbe scoperto il passato.
+- 2026-12-12 - K-040 - **Un elenco solo** (P2 e D2 dell'arbitro): `luoghi_ricordati` in schede_persona.json (versione 7), solo codici
+  (dati comuni), in ordine e senza doppioni (uniqueItems nello schema), scritto solo se non e' vuoto; si allunga soltanto: K-Zero non toglie
+  mai un codice, nemmeno quando il luogo torna in una versione presente. Ci entrano tutti i luoghi privati porta a porta di cio' che un comando
+  toglie o sostituisce, anche se gia' ricordati o ancora usati (D6). Un codice che non c'e' (piu') in luoghi.json, di un luogo pubblico o di un
+  ricovero non lega niente e non e' un errore (D3: nessuna variante nuova; K-CTR-214 non cambia). Perche': un elenco unico in un posto solo
+  si porta da una scrittura all'altra senza dipendere dalla storia delle versioni (che sparisce), e una regola senza casi non si sbaglia.
+- 2026-12-12 - K-040 - **Nessun rifiuto** (mandato): la lettura del file del committente e i comandi non si bloccano per i luoghi ricordati;
+  `kzero punto-persona --togli` di un punto in un luogo che e' anche il lato di una versione, o che e' ricordato, e' accettato e il luogo
+  resta (il codice del togli non cambia: l'elenco e' un uso del luogo). Perche': la riservatezza non deve fermare il lavoro di tutti i giorni.
+- 2026-12-12 - K-040 - **La scheda tolta porta via i legami, non la protezione dei loro luoghi** (mandato, P3): quando
+  `kzero togli-scheda-persona` toglie la scheda (con `--tutte`, o l'ultima versione rimasta) i suoi legami si cancellano (K-034, cambio 11),
+  ma prima i loro luoghi privati porta a porta (A e parte B, sale e scende, tutta la storia) vanno nei luoghi ricordati: un ordine fisso.
+- 2026-12-12 - K-040 - **Le uscite** (D1 = A, D4 = A, P5): i comandi che scrivono le schede utente passano alla versione 8 di scheda_persona,
+  la lettura alla versione 2 di lettura_schede_persona, con `luoghi_ricordati` (i luoghi ricordati da quel comando o da quella lettura, anche
+  se gia' ricordati prima) e una riga nel testo per luogo; `kzero punto-persona --togli` dice `ricordato` nel luogo e una riga in piu'. Solo il
+  codice, con qualunque permesso. Le versioni 7 e 1 tra quelle non piu' prodotte.

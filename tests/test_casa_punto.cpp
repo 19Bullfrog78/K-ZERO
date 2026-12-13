@@ -543,9 +543,10 @@ TEST(CasaPunto, E1_luogo_tolto_quando_nessuno_lo_usa) {
     Parametri j = togli_punto("PU-000002");
     j.formato = Formato::Json;
     const JsonDati u = JsonDati::parse(pe::passo(m, "punto-persona", j).uscita);
-    EXPECT_EQ(u.at("schema_versione"), 7);
+    EXPECT_EQ(u.at("schema_versione"), 8);   // dal K-040: i luoghi ricordati
     EXPECT_EQ(u.at("luogo").at("codice"), "PP-05");
     EXPECT_EQ(u.at("luogo").at("tolto"), true);
+    EXPECT_EQ(u.at("luogo").at("ricordato"), false);   // K-040: nessuna scheda utente l'ha usato
     EXPECT_EQ(u.at("luogo").at("indirizzo"), nullptr);
     EXPECT_EQ(u.at("indirizzo_riservato"), false);
     // Il luogo pubblico di un punto (F-PRADELLO, fermata) non si tocca.

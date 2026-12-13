@@ -163,6 +163,7 @@ struct Stato {
     std::vector<kzero::AddressWritten> scritti;
     std::vector<kzero::AddressSeen> visti;
     std::vector<kzero::PersonLinks> legami;   // K-034
+    std::vector<kzero::Code> ricordati;       // K-040: i luoghi ricordati delle schede utente (si allungano soltanto)
     std::optional<JsonDati> luoghi;   // luoghi.json cambiato (una casa o un luogo nuovo, un indirizzo corretto)
 };
 
@@ -183,7 +184,16 @@ Stato stato_di(const kzero::Package& p) {
     s.scritti = p.addresses_written;
     s.visti = p.addresses_seen;
     s.legami = p.person_links;
+    s.ricordati = p.remembered_places;
     return s;
+}
+
+// K-040: una riga per ogni luogo ricordato da un comando o da una lettura (solo il codice, con qualunque permesso).
+std::string ricordati_testo(const std::vector<kzero::Code>& ricordati) {
+    std::string t;
+    for (const kzero::Code& x : ricordati)
+        t += "Il luogo privato " + x + " resta in luoghi.json, legato (l'indirizzo si vede solo con i dati personali e particolari insieme): una scheda utente l'ha usato. Si cancella solo a mano, se nessun altro dato lo usa.\n";
+    return t;
 }
 
 JsonDati segno_json(const kzero::ManualMark& m, const kzero::Code& utente) {
@@ -319,7 +329,7 @@ JsonDati contenuto_json(const kzero::PersonCardContent& k) {
 }
 
 JsonDati documento_persone(const Stato& st) {
-    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 6}, {"persone_ultimo_numero", st.persone_ultimo},
+    JsonDati d = {{"schema", "schede_persona"}, {"schema_versione", 7}, {"persone_ultimo_numero", st.persone_ultimo},
                   {"schede_ultimo_numero", st.schede_ultimo}};
     if (st.punti_ultimo > 0) d["punti_ultimo_numero"] = st.punti_ultimo;
     std::vector<const kzero::TransportedPerson*> persone;
@@ -522,6 +532,11 @@ JsonDati documento_persone(const Stato& st) {
         JsonDati a = JsonDati::array();
         for (const kzero::PersonLinks* x : v) a.push_back({{"scheda", x->card}, {"storia", legami_json(x->history)}});
         if (!a.empty()) d["legami"] = a;
+    }
+    // K-040 (versione 7): i luoghi ricordati delle schede utente, in ordine e senza doppioni, solo se ce ne sono.
+    if (!st.ricordati.empty()) {
+        const std::set<kzero::Code> v(st.ricordati.begin(), st.ricordati.end());
+        d["luoghi_ricordati"] = std::vector<kzero::Code>(v.begin(), v.end());
     }
     return d;
 }
@@ -1045,6 +1060,7 @@ Lettura_ calcola_lettura(const Lettura& vecchia, const Parametri& par, const kze
     st.persone = c.confronto.persons;
     st.persone_ultimo = c.confronto.persons_last;
     st.schede_ultimo = c.confronto.cards_last;
+    st.ricordati = c.confronto.remembered_places;
     c.nuova = pacchetto_nuovo(vecchia, st);
     return c;
 }
@@ -1154,6 +1170,7 @@ Risultato uscita_lettura(const DefinizioneComando& comando, const Parametri& par
                               {"cosa_cambia", o.changes}, {"versioni_tolte", o.removed}, {"scelta_scheda_non_usata", o.choice_unused}});
         }
         j["schede"] = schede;
+        j["luoghi_ricordati"] = c.confronto.remembered_now;   // K-040: solo codici, con qualunque permesso
         j["problemi"] = problemi_json(problemi, true);
         j["problemi_riservati"] = problemi.riservati;
         j["nomi_mostrati"] = nomi;
@@ -1192,6 +1209,7 @@ Risultato uscita_lettura(const DefinizioneComando& comando, const Parametri& par
         if (o.choice_unused) t += ". La scelta --validita-scheda non serviva";
         t += ".\n";
     }
+    t += ricordati_testo(c.confronto.remembered_now);
     t += problemi_testo(problemi);
     if (!nomi) t += "I nomi delle persone non sono mostrati: servono --includi-dati-personali e --includi-dati-particolari insieme.\n";
     t += cassaforte_testo(r, voci, avvisi);
@@ -1337,6 +1355,8 @@ struct Uscita {
     std::optional<kzero::Day> legame_al_prima;   // accorciata: l'ultimo giorno di prima (nessuno: senza fine)
     std::optional<kzero::Day> legame_dopo;       // accorciata: il dal della voce dopo che conta, se c'e'
     int legami_via = 0;                          // scheda tolta del tutto: le voci dei suoi legami (cambio 11 dell'arbitro)
+    std::vector<kzero::Code> ricordati;          // K-040: i luoghi ricordati da questo comando (versioni e legami che se ne vanno)
+    bool luogo_ricordato = false;                // K-040: il luogo (punto-persona) e' tra i luoghi ricordati
     std::optional<VistoOra> visto_ora;           // K-037
     std::set<kzero::Code> toccati;       // per gli avvisi
 };
@@ -2227,7 +2247,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             s.number = l.number.value_or(std::string());
             s.year = anno;
             s.person = u.persona;
-            kzero::add_person_version(s, versione_a_mano(e.content, {dal, e.content.period.to}, par.dal.has_value(), par), st.tolte);
+            kzero::RememberedPlaces ricordati(p);   // una scheda nuova non toglie niente
+            kzero::add_person_version(s, versione_a_mano(e.content, {dal, e.content.period.to}, par.dal.has_value(), par), st.tolte, ricordati);
             u.scheda = s.code;
             u.versione = s.versions.back().number;
             u.valida = s.versions.back().valid;
@@ -2255,7 +2276,10 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 throw ErroreKZero(Errore::SchedaPersonaNonAmmessa, "La versione nuova dal " + kzero::text_from_day(dal) + ", o quella di prima che "
                                                                    "finirebbe il giorno prima, non avrebbe nessun giorno con un'ora. Niente e' cambiato.");
             u.cosa = kzero::person_content_changes(base->content, e.content);
-            u.tolte = kzero::add_person_version(s, versione_a_mano(e.content, {dal, e.content.period.to}, true, par), st.tolte);
+            kzero::RememberedPlaces ricordati(p);
+            u.tolte = kzero::add_person_version(s, versione_a_mano(e.content, {dal, e.content.period.to}, true, par), st.tolte, ricordati);
+            st.ricordati = ricordati.codes();
+            u.ricordati = ricordati.now();
             u.scheda = s.code;
             u.versione = s.versions.back().number;
             u.valida = s.versions.back().valid;
@@ -2268,7 +2292,9 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             const kzero::PersonCard& s = *scheda_in(st, par.scheda);
             u.scheda = s.code;
             u.persona = s.person;
-            const kzero::PersonCardRemoval r = kzero::remove_person_card(st.schede, st.tolte, u.scheda, par.tutte, par.riferimento, *par.data_sblocco);
+            kzero::RememberedPlaces ricordati(p);
+            const kzero::PersonCardRemoval r =
+                kzero::remove_person_card(st.schede, st.tolte, u.scheda, par.tutte, par.riferimento, *par.data_sblocco, ricordati);
             if (r.refused)
                 throw ErroreKZero(Errore::SchedaPersonaNonAmmessa, "L'ultima versione della scheda " + u.scheda + " ha tolto altre versioni "
                                                                    "(cominciavano dalla sua data in poi): non si possono rimettere. Si toglie solo "
@@ -2288,6 +2314,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 st.deroghe.erase(std::remove_if(st.deroghe.begin(), st.deroghe.end(), [&](const kzero::PersonDerogation& x) { return x.card == u.scheda; }),
                                  st.deroghe.end());
                 u.deroghe_via = static_cast<int>(deroghe - st.deroghe.size());
+                // K-040: i luoghi dei legami restano legati per sempre, prima di cancellare i legami (un ordine fisso).
+                kzero::remember_link_places(ricordati, st.legami, u.scheda);
                 // K-034 (cambio 11 dell'arbitro): mai legami di una scheda persona che non c'e'.
                 for (auto it = st.legami.begin(); it != st.legami.end();)
                     if (it->card == u.scheda) {
@@ -2297,6 +2325,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                         ++it;
                     }
             }
+            st.ricordati = ricordati.codes();
+            u.ricordati = ricordati.now();
             u.toccati = {u.scheda, u.persona};
             c.nota = "scheda persona tolta: " + u.scheda + (u.tolte.size() == 1 ? ", versione " : ", versioni ") + numeri_testo(u.tolte);
             break;
@@ -3074,6 +3104,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 if (const std::optional<bool> tolto = luogo_del_punto_tolto(st, vecchia, luogo, par.punto)) {
                     u.luogo = luogo;
                     u.luogo_tolto = *tolto;
+                    u.luogo_ricordato = std::find(st.ricordati.begin(), st.ricordati.end(), luogo) != st.ricordati.end();
                     u.toccati.insert(luogo);
                 }
                 c.nota = "punto tolto: " + par.punto;
@@ -3539,6 +3570,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                                      : Json{{"codice", u.luogo},
                                             {"nuovo", u.luogo_nuovo},
                                             {"tolto", u.luogo_tolto},
+                                            {"ricordato", u.luogo_ricordato},
                                             {"campi_scritti", u.campi},
                                             {"indirizzo", nomi && luogo_scritto ? indirizzo_json(*luogo_scritto) : Json(nullptr)}};
         j["indirizzo_riservato"] = !u.luogo.empty() && u.azione != Azione::PuntoTolto && !nomi;
@@ -3611,6 +3643,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
             j["legame"] = nullptr;
         }
         j["legami_tolti"] = u.legami_via;
+        j["luoghi_ricordati"] = u.ricordati;   // K-040: solo codici, con qualunque permesso
         if (u.visto_ora) {   // K-037: tutto comune tranne il motivo; "motivo riservato" sempre nella stessa forma senza i dati particolari
             const kzero::PersonTimeSeen& w = u.visto_ora->seen;
             j["visto_ora"] = {{"giorno", giorno_testo(w.day)},
@@ -3792,6 +3825,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                         t += u.luogo_tolto ? "Tolto anche il luogo privato " + u.luogo + " da luoghi.json, con il suo indirizzo: nessun altro dato lo usava.\n"
                                            : "Il luogo privato " + u.luogo + " resta in luoghi.json: lo usano altri dati, e resta legato (l'indirizzo si vede "
                                              "solo con i dati personali e particolari insieme).\n";
+                    if (u.luogo_ricordato) t += "E' tra i luoghi ricordati delle schede utente: resta nascosto per sempre; si cancella solo a mano.\n";
                     break;
                 default:
                     t += "Punto fuori casa " + pt.code + " accorciato: vale fino al " + kzero::text_from_day(pt.range.to) + " (prima fino al " +
@@ -3898,6 +3932,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         if (nomi && luogo_scritto) t += "Indirizzo di " + u.luogo + ": " + indirizzo_testo(*luogo_scritto) + ".\n";
         else t += "L'indirizzo e' un dato personale legato: si vede con --includi-dati-personali e --includi-dati-particolari insieme.\n";
     }
+    t += ricordati_testo(u.ricordati);
     t += problemi_testo(problemi);
     if (!nomi && (!u.persona.empty() || !u.altra.empty()))
         t += "I nomi delle persone non sono mostrati: servono --includi-dati-personali e --includi-dati-particolari insieme.\n";

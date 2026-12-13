@@ -169,4 +169,11 @@ std::vector<OnBoardAfter> on_board(const Trip& t, const Index& index) {
     return out;
 }
 
+std::set<Code> private_door_to_door(const Package& p) {
+    std::set<Code> out;
+    for (const Place& l : p.places)
+        if (l.is_private && l.type == PlaceType::DoorToDoor) out.insert(l.code);
+    return out;
+}
+
 }  // namespace kzero
