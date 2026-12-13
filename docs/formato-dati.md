@@ -2180,22 +2180,44 @@ ditta scritta, ed e' un'altra azienda del pacchetto o un nome che la tabella non
 (K-031) Le **schede persona**: la domanda di trasporto di una persona, **una scheda per verso** (l'andata e il ritorno hanno Numeri diversi), con
 le sue **versioni**; le **persone**; le **scelte della ditta** (l'orario e chi fa il viaggio), fuori dalle versioni; le **sospensioni**; le
 **eccezioni alla consegna**. Lo scrivono solo i comandi (`kzero leggi-schede-persona` e i comandi a mano, sotto); facoltativo; solo nel livello
-"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v6.schema.json](schema/schede_persona.v6.schema.json) (versione
-attuale, K-038: nelle regole dei `legami` il completamento della catena, `scheda_b` o `altra_ditta`),
-[docs/schema/schede_persona.v5.schema.json](schema/schede_persona.v5.schema.json) (versione 5, ancora letta, K-037: i `visti_ora` di ogni
+"completo" (K-CTR-019 variante 11). Schemi: [docs/schema/schede_persona.v7.schema.json](schema/schede_persona.v7.schema.json) (versione
+attuale, K-040: i `luoghi_ricordati`), [docs/schema/schede_persona.v6.schema.json](schema/schede_persona.v6.schema.json) (versione 6, ancora
+letta, K-038: nelle regole dei `legami` il completamento della catena, `scheda_b` o `altra_ditta`; senza i luoghi ricordati: lo schema la
+ferma), [docs/schema/schede_persona.v5.schema.json](schema/schede_persona.v5.schema.json) (versione 5, ancora letta, K-037: i `visti_ora` di ogni
 scheda; senza catena: lo schema la ferma), [docs/schema/schede_persona.v4.schema.json](schema/schede_persona.v4.schema.json) (versione 4,
 ancora letta, K-034: i `legami` delle schede persona con le schede servizio),
 [docs/schema/schede_persona.v3.schema.json](schema/schede_persona.v3.schema.json) (versione 3, ancora letta, K-033: le `case`, i `punti` fuori
 casa, gli `indirizzi_scritti` e gli `indirizzi_visti`; nelle `consegne` i `giorni`, il `punto` e gli `accorciamenti`),
 [docs/schema/schede_persona.v2.schema.json](schema/schede_persona.v2.schema.json) (versione 2, ancora letta, K-032: le
 `deroghe` alla finestra oraria del centro) e [docs/schema/schede_persona.v1.schema.json](schema/schede_persona.v1.schema.json) (versione 1,
-ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 6.
+ancora letta); il primo comando che scrive le schede persona scrive il file alla versione 7.
 
 **Riservatezza (D3 dell'arbitro).** Una scheda persona dice che quella persona ha bisogno di un trasporto speciale, quindi **ogni persona e
 ogni scheda sono legate** (come chi va in un luogo sensibile): il nome, i testi e gli indirizzi dei lati stanno nella sezione dei legati della
 cassaforte e si vedono solo con i dati personali e particolari insieme; `attrezzato`, `accompagnatore`, `accompagnatore_di`, il tipo e le
 eccezioni alla consegna sono dati particolari. Scrivere le schede persona vuole tutti e due i permessi. Nei messaggi dei controlli solo i
 codici.
+
+**I luoghi privati delle schede utente** (K-040). Un luogo privato porta a porta (`luoghi_privati` di tipo `porta_a_porta`; mai un luogo
+pubblico, mai un ricovero) che e' la partenza o l'arrivo (tipo `luogo`) di una versione presente di una scheda utente (ogni versione di ogni
+scheda, non solo l'ultima) e' **legato** come le case e i punti delle persone: il suo indirizzo si vede solo con i dati personali e
+particolari insieme, anche senza luoghi sensibili e con `porta_a_porta_sensibile` falso, e i passeggeri e gli utenti dell'elenco che vi
+salgono o scendono diventano legati anche loro (con `porta_a_porta_sensibile` falso chi ha i soli dati personali vede quindi meno nomi: e'
+voluto). Quando una scheda utente smette di usarlo il luogo **resta legato per sempre** (decisione del supervisore del 12/12):
+`luoghi_ricordati` (versione 7) e' l'elenco dei luoghi privati porta a porta dei lati delle versioni andate (sostituite da una lettura o da
+`kzero cambia-scheda-persona`, tolte da `kzero togli-scheda-persona`, con o senza `--tutte`) e dei luoghi dei legami (A e parte B, sale e
+scende, tutta la storia) cancellati quando la scheda se ne va (`--tutte`, oppure l'ultima versione rimasta). K-Zero lo scrive in ordine e
+senza doppioni, solo se non e' vuoto, e lo **allunga soltanto**: non toglie mai un codice (nemmeno quando il luogo torna in una versione
+presente) e non cancella mai il luogo da luoghi.json (l'elenco e' un uso del luogo: `kzero punto-persona --togli` lo lascia). Se e quando
+cancellarlo lo decide la ditta, a mano, quando nessun altro dato lo usa. **Un codice dell'elenco che non c'e' (piu') in luoghi.json, di un
+luogo pubblico o di un ricovero** (un file scritto a mano) non lega niente e non e' un errore: nessun problema, nessun rifiuto (D3
+dell'arbitro). La lettura del file del committente e i comandi non si fermano mai per i luoghi ricordati. Le uscite lo dicono **solo con il
+codice**, con qualunque permesso (mai l'indirizzo, mai il nome del luogo): `luoghi_ricordati` (i luoghi ricordati da quel comando o da quella
+lettura, anche se gia' ricordati prima) nella [scheda_persona versione 8](schema/scheda_persona.v8.schema.json) e nella
+[lettura_schede_persona versione 2](schema/lettura_schede_persona.v2.schema.json) (la versione 1 tra quelle non piu' prodotte) e, nel testo,
+una riga per luogo: "Il luogo privato X resta in luoghi.json, legato (...): una scheda utente l'ha usato. Si cancella solo a mano, se nessun
+altro dato lo usa."; dopo `kzero punto-persona --togli` `luogo.ricordato` e la riga "E' tra i luoghi ricordati delle schede utente: resta
+nascosto per sempre; si cancella solo a mano.".
 
 | Campo | Obbl. | Classe | Significato |
 |---|---|---|---|
@@ -2218,6 +2240,7 @@ codici.
 | `sospensioni[]` | no | comune | `per` (`scheda`, `persona`, `luogo`), `codice`, `dal`, `al`, `motivo` (`chiusura`, `assenza`, `altro`): quei giorni il viaggio non si fa; la scheda resta com'e' |
 | `consegne[]` | no | particolare (`autorizzata_da`: personale) | Le eccezioni alla consegna di base (a un responsabile): `persona`, `verso`, `casa` o `luogo`, `documento`, `autorizzata_da`, `dal`, `al`. Senza documento e chi l'ha autorizzata non si scrive. Dalla versione 3 (K-033): `giorni[]` (della settimana; mancano = tutti), `punto` (l'eccezione scritta con un punto, "consegna: nessuno": si toglie prima di togliere il punto), `accorciamenti[]` (`al_prima`, la data, il riferimento, l'utente: un'eccezione si accorcia soltanto, `kzero consegna-persona --fino-al`) |
 | `tolte[]` | no | comune | Le versioni tolte con `kzero togli-scheda-persona`: `scheda`, `versioni[]`, `riferimento`, `data` |
+| `luoghi_ricordati[]` | no (v7) | comune | K-040: i **luoghi ricordati** delle schede utente: i codici dei luoghi privati porta a porta che una scheda utente ha usato e non usa piu' (il lato di una versione andata, un luogo di un legame cancellato con la scheda). Restano legati per sempre. Solo codici, in ordine e senza doppioni; si allunga soltanto. Sopra, "I luoghi privati delle schede utente" |
 | `deroghe[]` | no (v2) | particolare (`autorizzata_da`: personale, legato) | K-032: le **deroghe alla finestra oraria** del centro: `scheda`, `giorni[]` (della settimana), `dal`, `al`, `dalle` e `alle` (la finestra ammessa, mai oltre l'orario del centro), `motivo`, `autorizzata_da`, la data, il riferimento, l'utente. Senza il motivo e chi l'ha autorizzata non si scrive. Sotto, "Finestre dei centri" |
 | `case[]` | no (v3) | comune | K-033: la **storia delle case** di una persona: `persona`, `dal`, `casa` (il codice di un luogo privato porta a porta) oppure `nessuna: true` (da quel giorno la casa non e' nota), `anche_per[]` (le persone unite alla persona quel giorno: la voce vale anche per loro), `sostituita` (la data e il riferimento della voce che l'ha sostituita: resta scritta e non conta piu'), la data, il riferimento, l'utente. Solo codici: l'indirizzo sta in luoghi.json |
 | `punti[]`, `punti_ultimo_numero` | no (v3) | comune (`documento`: particolare; `documento.autorizzata_da`: personale, legato) | K-033: i **punti fuori casa**: `codice` (`PU-000001`, dato dal programma, mai riusato), `persona`, `verso`, `giorni[]` (mancano = tutti), `dal`, `al`, `luogo` (il codice), `documento` (`testo` e `autorizzata_da`, oppure `nessuno: true`, solo per salire dove il regolamento lo ammette), `accorciamenti[]`, la data, il riferimento, l'utente |
@@ -2484,8 +2507,9 @@ punto, cercando il suo codice in **tutti** i file del pacchetto (ogni valore ugu
 punti, consegne, sospensioni, punti degli utenti, passeggeri e fermate dei servizi, schede, codici esterni, legami):
 - **nessuno lo usa piu'**: il luogo se ne va con il punto, da `luoghi.json` e con il suo indirizzo dalla cassaforte; l'uscita lo dice
   (`luogo.tolto`, dal K-034 nella [scheda_persona versione 4](schema/scheda_persona.v4.schema.json), oggi nella
-  [versione 7](schema/scheda_persona.v7.schema.json));
-- **qualcuno lo usa** e il luogo resta legato grazie a un altro dato (la casa o il punto di un'altra persona, o il porta a porta sensibile):
+  [versione 8](schema/scheda_persona.v8.schema.json));
+- **qualcuno lo usa** e il luogo resta legato grazie a un altro dato (la casa o il punto di un'altra persona, o il porta a porta sensibile;
+  dal K-040 anche il lato di una versione di una scheda utente o l'elenco dei luoghi ricordati, e allora l'uscita lo dice: `luogo.ricordato`):
   il luogo resta;
 - **qualcuno lo usa** e il luogo resterebbe senza legame (es. una consegna o la riga di un servizio): il comando rifiuta (K-ERR-073) e dice
   chi lo usa ancora; niente cambia. Prima si cambia o si toglie chi lo usa, poi si toglie il punto.
@@ -2513,7 +2537,8 @@ l'accorciamento scritto; i giorni prima non cambiano.
 alla discesa" non e' un dato del formato (DIARIO.md, limiti noti del K-033).
 
 **Chi vede cosa** (P15): i codici (la casa del giorno, il luogo del punto, giorni e periodo) sono comuni; gli indirizzi sono legati (tutti e
-due i permessi); il documento, chi l'ha autorizzato e le eccezioni sono particolari. Nei messaggi dei controlli solo codici; i controlli che
+due i permessi; dal K-040 anche quelli dei luoghi privati delle versioni delle schede utente e dei luoghi ricordati, sopra in
+"schede_persona.json"); il documento, chi l'ha autorizzato e le eccezioni sono particolari. Nei messaggi dei controlli solo codici; i controlli che
 leggono gli indirizzi (K-CTR-231, 232) senza tutti e due i permessi non sono verificati, quelli sul documento e sulle eccezioni (K-CTR-233,
 234, 236) senza i dati particolari si contano soltanto.
 
@@ -2570,8 +2595,9 @@ sempre un conto completo); il confronto in quei giorni non si fa, come prima. Il
 
 **Chi vede cosa.** Il legame e' comune, ma i **luoghi privati porta a porta usati da un legame** (anche nelle voci tolte e sostituite) sono
 **legati** come le case e i punti delle persone (`LegameSensibile`, cambio 10 dell'arbitro): il loro indirizzo si vede solo con i dati
-personali e particolari insieme, per sempre (docs/sicurezza.md). Per questo `kzero punto-persona --punto PU --togli` di un punto usato da un
-legame e' accettato: il luogo resta, legato. K-CTR-242 (l'accompagnatore della scheda persona) e' un dato particolare: senza i dati
+personali e particolari insieme, per sempre (docs/sicurezza.md): dal K-040 anche quando la scheda persona se ne va con i suoi legami
+(`kzero togli-scheda-persona`), perche' prima di cancellarli i loro luoghi passano nei `luoghi_ricordati`. Per questo `kzero punto-persona
+--punto PU --togli` di un punto usato da un legame e' accettato: il luogo resta, legato. K-CTR-242 (l'accompagnatore della scheda persona) e' un dato particolare: senza i dati
 particolari si conta soltanto.
 
 Legge soltanto: `kzero legami-persona <cartella> [--scheda SP | --persona PT] [--dal ... --al ...]`: la storia com'e' scritta e, nel periodo
@@ -2621,9 +2647,9 @@ Uscite: [proposte_legami versione 2](schema/proposte_legami.v2.schema.json) (`kz
 completare; la versione 1 tra quelle non piu' prodotte), [legami_persona versione 5](schema/legami_persona.v5.schema.json) (`kzero
 legami-persona`; dal K-039 la finestra e l'ora sulla scheda B, con `sulla_scheda_b`, e il perche' `catena` non c'e' piu'; dal K-038 la catena;
 dal K-037 l'esito "ora" e i visti sull'ora; le versioni 4, 3, 2 e 1 tra quelle non piu' prodotte, con `catena` ancora ammesso nella 4),
-[scheda_persona versione 7](schema/scheda_persona.v7.schema.json) (i comandi che scrivono, anche `kzero conferma-legami`, `kzero lega-persona`
-con la catena e, dal K-037, `kzero orario-visto` con il visto scritto o tolto e il suo stato; dal K-039 `sulla_scheda_b` nel visto; le versioni
-6, 5 e 4 tra quelle non piu' prodotte, con `catena` ancora ammesso nella 6); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
+[scheda_persona versione 8](schema/scheda_persona.v8.schema.json) (i comandi che scrivono, anche `kzero conferma-legami`, `kzero lega-persona`
+con la catena e, dal K-037, `kzero orario-visto` con il visto scritto o tolto e il suo stato; dal K-039 `sulla_scheda_b` nel visto; dal K-040
+i `luoghi_ricordati` e `luogo.ricordato`; le versioni 7, 6, 5 e 4 tra quelle non piu' prodotte, con `catena` ancora ammesso nella 6); dal K-034 [posti_liberi versione 3](schema/posti_liberi.v3.schema.json) e
 [confronto_schede versione 3](schema/confronto_schede.v3.schema.json) (le persone legate; le versioni 2 tra quelle non piu' prodotte).
 
 ## Ricerca dei luoghi per nome o codice esterno
