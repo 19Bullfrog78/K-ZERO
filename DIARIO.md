@@ -1709,8 +1709,9 @@
   fuzzing della versione 7 (tests/fuzz/semi/pacchetto-schede_persona.json/seme-schede-persona-v7.json: un luogo pubblico, un codice che non
   c'e' e un luogo privato). Prove nuove in tests/test_luoghi_schede_utente.cpp (versione andata con cambia, con togli, con togli `--tutte`,
   sostituita tre volte, sostituita e poi tolta, legame cancellato con `--tutte`, con l'ultima versione senza `--tutte`, con tutta la storia,
-  un altro comando che lascia l'elenco, un luogo ricordato che torna, codici strani nell'elenco, punto tolto in un luogo ricordato, file della
-  versione 6 con l'elenco, versione andata con la lettura: D5 con le tre condizioni), in tests/test_catena.cpp (la parte B ricordata dove
+  un altro comando che lascia l'elenco (orario-persona, come chiede il mandato, e cambia-persona), un luogo ricordato che torna, codici
+  strani nell'elenco, punto tolto in un luogo ricordato, file della versione 6 con l'elenco, versione andata con la lettura: D5 con le tre
+  condizioni), in tests/test_catena.cpp (la parte B ricordata dove
   scende e dove sale) e sul programma (copia "nonni" di tests/programma/prepara_k031.cmake: la lettura del file cambiato e il togli
   dell'ultima versione, testo e JSON con lo schema, senza l'indirizzo anche con tutti e due i permessi).
   **Sabotaggi del punto 2** (28, ognuno ricompilato e provato da solo, poi il file rimesso com'era; tutti presi; le prove sono di

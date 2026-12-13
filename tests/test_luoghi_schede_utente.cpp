@@ -403,18 +403,30 @@ TEST(LuoghiSchedeUtente, LegameCancellatoConTuttaLaStoria) {
     EXPECT_EQ(sezione_dell_indirizzo(x.m, "Via dei Tigli"), "legati");
 }
 
-// Dopo una versione andata, un altro comando che riscrive il file (cambia-persona su un'altra persona) lascia l'elenco intero. Sabotaggio:
-// stato_di che non porta l'elenco.
+// Dopo una versione andata, gli altri comandi che riscrivono il file (orario-persona sulla scheda, cambia-persona su un'altra persona)
+// lasciano l'elenco intero. Sabotaggio: stato_di che non porta l'elenco.
 TEST(LuoghiSchedeUtente, UnAltroComandoLasciaLElenco) {
     const auto a = cambia_scheda(due_versioni(), "SP-000010", "2026-09-14", {"arrivo: L-CENTRO"});
     EXPECT_EQ(ricordati(a.m), (Lista{"PAP-343", "PP-01"}));
-    Parametri p = le::par();
-    p.persona = "PT-000002";
-    const auto b = le::passo(a.m, "cambia-persona", p, {"nome: Verdi, Lia (inventato)"});
+    // orario-persona (il comando che chiede il mandato): l'orario della ditta di SP-000010, dentro la finestra del centro Il Faro (accordi
+    // del centro 09:00-09:00).
+    Parametri o = le::par();
+    o.scheda = "SP-000010";
+    o.dal = g("2026-09-14");
+    const auto b = le::passo(a.m, "orario-persona", o, {"lunedi: 09:00"});
+    EXPECT_TRUE(contiene(b.uscita, "SP-000010")) << b.uscita;
     EXPECT_FALSE(contiene(b.uscita, "resta in luoghi.json")) << b.uscita;
     EXPECT_EQ(ricordati(b.m), (Lista{"PAP-343", "PP-01"}));
     EXPECT_TRUE(legato(b.m, "PAP-343"));
     EXPECT_TRUE(legato(b.m, "PP-01"));
+    // E un comando sulle persone (cambia-persona su un'altra persona).
+    Parametri p = le::par();
+    p.persona = "PT-000002";
+    const auto c = le::passo(b.m, "cambia-persona", p, {"nome: Verdi, Lia (inventato)"});
+    EXPECT_FALSE(contiene(c.uscita, "resta in luoghi.json")) << c.uscita;
+    EXPECT_EQ(ricordati(c.m), (Lista{"PAP-343", "PP-01"}));
+    EXPECT_TRUE(legato(c.m, "PAP-343"));
+    EXPECT_TRUE(legato(c.m, "PP-01"));
 }
 
 // Un luogo dell'elenco che torna in una versione presente resta nell'elenco; e quando quella versione se ne va, il luogo (gia' ricordato)
