@@ -1690,6 +1690,46 @@
   LuogoPrivatoDoveSaleLaParteBLegato); anche i ricoveri privati legati -> NeLuoghiPubbliciNeRicoveri; solo l'ultima versione ->
   UnaVersioneCheNonELUltima; i luoghi delle versioni dopo il giro finale -> ChiSaleNelLuogoDellaVersioneLegato (e IlSoloLuogo...); dopo
   l'uscita anticipata -> IlSoloLuogoDellaVersione; i luoghi della parte B non piu' legati -> le due prove della catena rifatte.
+  **Punto 2** (per sempre): `luoghi_ricordati` in schede_persona.json versione 7 (docs/schema/schede_persona.v7.schema.json; le versioni 1-6
+  si leggono ancora, una versione 6 con l'elenco e' fermata dallo schema): solo codici (dati comuni), in ordine e senza doppioni (uniqueItems),
+  scritto solo se non e' vuoto, si allunga soltanto. Ci entrano, con la classe `kzero::RememberedPlaces` (src/nucleo/schede_persona.hpp), i
+  luoghi privati porta a porta dei lati di ogni versione che se ne va (`add_person_version`: lettura e `cambia-scheda-persona`;
+  `remove_person_card`: `togli-scheda-persona` con e senza `--tutte`) e, con `remember_link_places`, i luoghi dei legami (A e parte B, sale e
+  scende, tutta la storia) cancellati quando la scheda se ne va (`--tutte` oppure l'ultima versione rimasta), prima di cancellarli. Anche un
+  luogo gia' ricordato o ancora usato (D6). `LegameSensibile` lega i luoghi dell'elenco con la stessa condizione (mai un luogo pubblico, mai un
+  ricovero; un codice che non c'e' piu' in luoghi.json non lega niente e non da' problemi, D3). L'elenco passa da `merge_person_cards`,
+  `calcola_lettura`, `stato_di` e `documento_persone`; essendo un uso del luogo, `punto-persona --togli` non cancella mai un luogo ricordato.
+  Uscite (D1, D4, P5): `scheda_persona` versione 8 (`luoghi_ricordati`: i luoghi ricordati da quel comando; nel luogo di `punto-persona`
+  `ricordato`) e `lettura_schede_persona` versione 2 (`luoghi_ricordati`); nel testo una riga per luogo, solo con il codice, con qualunque
+  permesso: "Il luogo privato X resta in luoghi.json, legato (...): una scheda utente l'ha usato. Si cancella solo a mano, se nessun altro dato
+  lo usa." e, per il punto tolto, "E' tra i luoghi ricordati delle schede utente: resta nascosto per sempre; si cancella solo a mano.".
+  `scheda_persona` 7 e `lettura_schede_persona` 1 tra gli schemi non piu' prodotti; le 5 prove che controllavano la versione portate alla
+  nuova (test_casa_punto, test_catena, test_visto_ora e due prove sul programma del K-038 e del K-039) e test_catena sul file alla 7.
+  docs/formato-dati.md e' aggiornato gia' qui (la prova documentazione.errori_e_schemi vuole il riferimento a ogni versione dello schema). Seme di
+  fuzzing della versione 7 (tests/fuzz/semi/pacchetto-schede_persona.json/seme-schede-persona-v7.json: un luogo pubblico, un codice che non
+  c'e' e un luogo privato). Prove nuove in tests/test_luoghi_schede_utente.cpp (versione andata con cambia, con togli, con togli `--tutte`,
+  sostituita tre volte, sostituita e poi tolta, legame cancellato con `--tutte`, con l'ultima versione senza `--tutte`, con tutta la storia,
+  un altro comando che lascia l'elenco, un luogo ricordato che torna, codici strani nell'elenco, punto tolto in un luogo ricordato, file della
+  versione 6 con l'elenco, versione andata con la lettura: D5 con le tre condizioni), in tests/test_catena.cpp (la parte B ricordata dove
+  scende e dove sale) e sul programma (copia "nonni" di tests/programma/prepara_k031.cmake: la lettura del file cambiato e il togli
+  dell'ultima versione, testo e JSON con lo schema, senza l'indirizzo anche con tutti e due i permessi).
+  **Sabotaggi del punto 2** (28, ognuno ricompilato e provato da solo, poi il file rimesso com'era; tutti presi; le prove sono di
+  LuoghiSchedeUtente se non detto): add_person_version non ricorda -> VersioneAndataConCambia, VersioneAndataConLaLettura, SostituitaDueVolte e
+  altre 6, ricordati_lettura e ricordati_lettura_json; remove_person_card non ricorda con `--tutte` -> VersioniAndateConTogliTutte,
+  SostituitaEPoiTolta; ne' l'ultima versione -> VersioneAndataConTogli, ricordati_togli e ricordati_togli_json; cambia-scheda-persona non
+  scrive l'elenco -> VersioneAndataConCambia e altre 7; togli-scheda-persona non lo scrive -> VersioneAndataConTogli e altre 5; i luoghi dei
+  legami ricordati solo con `--tutte` -> LegameCancellatoConLUltimaVersione; mai -> LegameCancellatoConTutte, ...ConLUltimaVersione,
+  ...ConTuttaLaStoria, Catena.DoveScendeLaParteBRicordato, Catena.DoveSaleLaParteBRicordato; la parte B non ricordata -> le due della catena;
+  la parte B solo dove scende -> Catena.DoveSaleLaParteBRicordato; solo l'ultima voce della storia -> LegameCancellatoConTuttaLaStoria;
+  calcola_lettura non copia l'elenco -> VersioneAndataConLaLettura; merge_person_cards non lo porta -> VersioneAndataConLaLettura; stato_di
+  non lo porta -> UnAltroComandoLasciaLElenco, CodiciStraniNellElenco, PuntoToltoInUnLuogoRicordato; il documento non lo scrive -> 14 prove;
+  il lettore non lo legge -> 13 prove; scritto ma non letto da LegameSensibile -> 14 prove (anche le due della catena); il codice tolto
+  quando il luogo torna -> UnLuogoRicordatoCheTorna, SostituitaDueVolte, CodiciStraniNellElenco; un codice cancellato da luoghi.json che fa
+  fallire LegameSensibile o la lettura -> CodiciStraniNellElenco; l'uscita con l'indirizzo (testo dei comandi, testo della lettura, JSON) ->
+  VersioneAndataConCambia e ricordati_togli, VersioneAndataConLaLettura e ricordati_lettura, ricordati_togli_json; D3: un luogo pubblico o un
+  ricovero dell'elenco legati -> CodiciStraniNellElenco (due sabotaggi); `luogo.ricordato` sempre falso e la riga del punto persa ->
+  PuntoToltoInUnLuogoRicordato; anche i luoghi pubblici ricordati -> SostituitaDueVolte, LegameCancellato... (3), VersioneAndataConLaLettura;
+  la versione 6 dello schema che ammette l'elenco -> FileDellaVersione6ConLElenco.
 
 ## Bug e limiti noti
 - (K-039) Chiuso: con la catena sulla scheda B che vale, le finestre del centro, l'ora diversa e il visto sull'ora si controllano sulla
