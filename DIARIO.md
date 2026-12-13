@@ -1747,6 +1747,23 @@
   LuoghiDelleSchedeUtenteNellaCassaforte e 8 prove di LuoghiSchedeUtente; i luoghi ricordati non legati -> LuoghiDelleSchedeUtenteNellaCassaforte
   e 12 prove di LuoghiSchedeUtente; l'elenco marcato personale nello schema (finirebbe nella cassaforte) ->
   LuoghiDelleSchedeUtenteNellaCassaforte.
+- **2026-12-13 - K-041 - Attesa massima al trasbordo** (ramo claude/modest-hopper-yqkfzl, proposta "K-041: attesa massima al trasbordo").
+  Prima del codice le domande e le proposte per l'arbitro (K-041-domande-per-l-arbitro.md: P1-P8, D1-D3).
+  **Punto 0** (le prove che mancavano al K-040 e all'uscita di `kzero legami-persona`; il codice era gia' giusto, nessuna riga del programma
+  cambia). In tests/test_luoghi_schede_utente.cpp, con l'elenco dei luoghi ricordati gia' scritto (la casa degli zii PAP-902, inventata,
+  ricordata da `cambia-scheda-persona`): `LetturaConLElencoGiaScritto` (la rilettura del file che toglie la versione dei nonni PAP-901: dopo
+  la lettura l'elenco ha tutti e due i codici, in ordine di codice, e tutti e due i luoghi sono legati, l'indirizzo solo nella sezione dei
+  legati della cassaforte; lo stesso file un'altra volta non toglie niente e lascia l'elenco intero) e `LeUsciteDiconoSoloILuoghiDelComando`
+  (`togli-scheda-persona`, testo e JSON scheda_persona, e la lettura, testo e JSON lettura_schede_persona, dicono solo i luoghi ricordati da
+  quel comando). In tests/test_catena.cpp, nel JSON di `kzero legami-persona` con la catena: `LegamiPersonaLaVarianteDellOraSullaSchedaB`
+  (K-CTR-245 variante 2 all'andata, 3 al ritorno) e `LegamiPersonaLaVarianteDellaFinestraSullaSchedaB` (K-CTR-220 variante 4 senza deroga,
+  variante 5 con la deroga scaduta, solo con i dati particolari: senza, la deroga "riservata" e nessun avviso). **Sabotaggi** (ognuno
+  ricompilato e provato da solo, poi il file rimesso com'era; 8, tutti presi): la lettura che salva solo i luoghi ricordati da lei ->
+  LetturaConLElencoGiaScritto (e LeUscite...); `togli-scheda-persona` con tutto l'elenco nell'uscita -> LeUsciteDiconoSoloILuoghiDelComando;
+  il JSON della lettura con tutto l'elenco -> LeUscite...; il testo della lettura con tutto l'elenco -> LeUscite... e LetturaConLElenco...;
+  la variante dell'ora senza il +2 della scheda B -> LegamiPersonaLaVarianteDellOraSullaSchedaB; la finestra con la variante 2 al posto della
+  4 e con la 3 al posto della 5 -> LegamiPersonaLaVarianteDellaFinestraSullaSchedaB; la deroga mostrata senza i dati particolari -> la stessa.
+  Prove: da 1902 a 1906.
 
 ## Bug e limiti noti
 - (K-040) Chiuso: un luogo privato porta a porta che e' la partenza o l'arrivo di una versione di una scheda utente e' legato (anche il centro

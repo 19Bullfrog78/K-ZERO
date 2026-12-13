@@ -1602,6 +1602,79 @@ TEST(Catena, FuoriDallaRegolaSullaSchedaB) {
         << tutti(o);
 }
 
+// --- K-041, punto 0: le varianti con la scheda B nel JSON di kzero legami-persona (le prove che mancavano al K-039) -------------------
+
+// Punto 0c. L'avviso dell'ora nel JSON di kzero legami-persona con la catena: K-CTR-245 variante 2 all'andata (SP-000010, la B al centro alle
+// 08:50, la ditta 08:45) e variante 3 al ritorno (SP-000011, la B dal centro alle 16:10, la ditta 16:00), in ogni periodo, come kzero
+// controlla. Sabotaggio: la variante senza il +2 della scheda B (0 e 1).
+TEST(Catena, LegamiPersonaLaVarianteDellOraSullaSchedaB) {
+    for (const auto& [scheda, variante] : {std::pair<const char*, int>{"SP-000010", 2}, {"SP-000011", 3}}) {
+        const JsonDati j = JsonDati::parse(legami_persona(orari39(), scheda, true));
+        const JsonDati& per = j.at("schede").at(0).at("periodi");
+        ASSERT_FALSE(per.empty()) << j.dump(2);
+        for (const JsonDati& x : per) {
+            EXPECT_EQ(x.at("stato"), "catena") << x.dump(2);
+            EXPECT_EQ(x.at("ora").at("esito"), "diversa") << x.dump(2);
+            EXPECT_EQ(x.at("ora").at("sulla_scheda_b"), true) << x.dump(2);
+            EXPECT_EQ(x.at("ora").at("avviso"), JsonDati({{"controllo", "K-CTR-245"}, {"variante", variante}})) << x.dump(2);
+        }
+    }
+}
+
+// Punto 0d. L'avviso della finestra nel JSON di kzero legami-persona con la catena: fuori dalla regola sulla B senza deroga K-CTR-220 variante
+// 4 (non 2); con la deroga del lunedi' scaduta il 2026-11-30 variante 5 (non 3) il lunedi' 2026-12-07. La variante 5 solo con i dati
+// particolari: senza, la deroga e' "riservata" e nessun avviso (come la variante 4). Sabotaggi: la variante 2 al posto della 4; la 3 al posto
+// della 5; la deroga mostrata senza i dati particolari.
+TEST(Catena, LegamiPersonaLaVarianteDellaFinestraSullaSchedaB) {
+    const PacchettoInMemoria m = orario(catene(centro(base39(), "08:30", "16:15", "08:45")), "SP-000010", {"tutti: confermato"});
+    const auto finestre = [](const PacchettoInMemoria& k, const char* dal, const char* al, bool particolari) {
+        const JsonDati j = JsonDati::parse(le::leggi(
+            k, "legami-persona",
+            [&](Parametri& p) {
+                p.scheda = "SP-000010";
+                p.dal = day_from_text(dal);
+                p.al = day_from_text(al);
+            },
+            {true, particolari}, true));
+        std::vector<JsonDati> f;
+        for (const JsonDati& x : j.at("schede").at(0).at("periodi")) f.push_back(x.at("finestra"));
+        return f;
+    };
+    std::vector<JsonDati> f = finestre(m, "2026-09-14", "2026-09-20", true);
+    ASSERT_FALSE(f.empty());
+    for (const JsonDati& x : f) {
+        EXPECT_EQ(x.at("esito"), "fuori_regola") << x.dump(2);
+        EXPECT_EQ(x.at("sulla_scheda_b"), true) << x.dump(2);
+        EXPECT_EQ(x.at("deroga"), "nessuna") << x.dump(2);
+        EXPECT_EQ(x.at("avviso"), JsonDati::parse(R"({"controllo": "K-CTR-220", "variante": 4})")) << x.dump(2);
+    }
+    for (const JsonDati& x : finestre(m, "2026-09-14", "2026-09-20", false)) {
+        EXPECT_EQ(x.at("esito"), "fuori_regola") << x.dump(2);
+        EXPECT_EQ(x.at("deroga"), "riservata") << x.dump(2);
+        EXPECT_EQ(x.at("avviso"), nullptr) << x.dump(2);
+    }
+    Parametri p = le::par();
+    p.scheda = "SP-000010";
+    p.dal = g("2026-10-05");
+    p.al = g("2026-11-30");
+    const PacchettoInMemoria d = le::passo(m, "deroga-persona", p,
+                                           {"giorni: lunedi", "dalle: 08:46", "alle: 08:55", "motivo: terapia del mattino (inventato)",
+                                            "autorizzata da: responsabile del centro (inventato)"})
+                                     .m;
+    // Solo il lunedi' 2026-12-07 (la deroga e' finita il 2026-11-30).
+    f = finestre(d, "2026-12-07", "2026-12-07", true);
+    ASSERT_EQ(f.size(), 1u);
+    EXPECT_EQ(f[0].at("esito"), "fuori_regola") << f[0].dump(2);
+    EXPECT_EQ(f[0].at("deroga"), "scaduta") << f[0].dump(2);
+    EXPECT_EQ(f[0].at("deroga_al"), "2026-11-30") << f[0].dump(2);
+    EXPECT_EQ(f[0].at("avviso"), JsonDati::parse(R"({"controllo": "K-CTR-220", "variante": 5})")) << f[0].dump(2);
+    f = finestre(d, "2026-12-07", "2026-12-07", false);
+    ASSERT_EQ(f.size(), 1u);
+    EXPECT_EQ(f[0].at("deroga"), "riservata") << f[0].dump(2);
+    EXPECT_EQ(f[0].at("deroga_al"), nullptr) << f[0].dump(2);
+    EXPECT_EQ(f[0].at("avviso"), nullptr) << f[0].dump(2);
+}
+
 // Il ritorno al centro di terapie (orario fisso): l'ora della B e' quando arriva il mezzo, non quando la persona parte: "non controllabile"
 // (ritorno con l'orario fisso), nessun avviso, anche con l'ora diversa. Come sulla A (K-035).
 TEST(Catena, RitornoConLOrarioFissoSullaSchedaB) {
