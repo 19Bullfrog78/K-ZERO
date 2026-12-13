@@ -76,8 +76,9 @@ bool file_riservato(const std::string& file);
 // - i luoghi privati porta a porta delle schede utente, anche senza luoghi sensibili e con "porta_a_porta_sensibile" falso (l'indirizzo
 //   si vede solo con i dati personali e particolari insieme), e i passeggeri e gli utenti dell'elenco che vi salgono o scendono: (K-033)
 //   le case delle persone (tutta la storia) e i loro punti; (K-034, K-038) i luoghi dei legami, la parte B compresa (tutta la storia);
-//   (K-040) la partenza e l'arrivo di tipo luogo di ogni versione presente di ogni scheda utente. Mai un luogo pubblico, mai un ricovero
-//   (kzero::private_door_to_door).
+//   (K-040) la partenza e l'arrivo di tipo luogo di ogni versione presente di ogni scheda utente e, per sempre, i luoghi ricordati
+//   (schede_persona.json versione 7: i lati delle versioni andate e i luoghi dei legami cancellati con la scheda). Mai un luogo pubblico,
+//   mai un ricovero (kzero::private_door_to_door); un codice ricordato che non c'e' (piu') in luoghi.json non lega niente.
 // Non riguarda il personale (es. il garage presso la casa di un autista), i committenti che sono enti ne' i conteggi. Una
 // regola sola nel codice, usata da tutte le uscite (vista.hpp, controlli_catalogo.cpp) e dalla cassaforte (classi.hpp).
 class LegameSensibile {

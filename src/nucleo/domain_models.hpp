@@ -2678,6 +2678,9 @@ struct Package {
     std::vector<RemovedPersonCardVersions> removed_person_cards;
     // K-034 (schede_persona.json versione 4): i legami delle schede persona con le schede servizio.
     std::vector<PersonLinks> person_links;
+    // K-040 (schede_persona.json versione 7): i luoghi ricordati delle schede utente (solo codici, nell'ordine del file; schede_persona.hpp,
+    // RememberedPlaces).
+    std::vector<Code> remembered_places;
 };
 
 // --- Regole del mestiere sulle corse --------------------------------------------------------

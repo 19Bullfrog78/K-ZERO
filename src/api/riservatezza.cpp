@@ -183,6 +183,11 @@ LegameSensibile::LegameSensibile(const kzero::Index* indice) {
         for (const kzero::PersonCardVersion& v : sc.versions)
             for (const kzero::PersonSide* lato : {&v.content.departure, &v.content.arrival})
                 if (lato->kind == kzero::PersonSideKind::Place && porta_a_porta_privati.count(lato->place)) case_.insert(lato->place);
+    // K-040: i luoghi ricordati delle schede utente (schede_persona.json versione 7: i lati delle versioni andate e i luoghi dei legami
+    // cancellati con la scheda), per sempre, con la stessa condizione. Un codice che non c'e' (piu') in luoghi.json, un luogo pubblico o un
+    // ricovero non legano niente.
+    for (const kzero::Code& c : p.remembered_places)
+        if (porta_a_porta_privati.count(c)) case_.insert(c);
 
     if (sensibili.empty() && !(tutto_il_porta_a_porta && !porta_a_porta.empty()) && case_.empty()) return;
     const auto sensibile = [&](const kzero::Code& c) { return sensibili.count(c) > 0; };

@@ -77,7 +77,7 @@ const std::vector<FileDati>& file_dati() {
         {"profili_schede_persona.json", "profili_schede_persona", {1}, false,
          "Profili di lettura delle schede persona di un committente (K-031): il foglio, i titoli su una o due righe (con le caselle unite), "
          "le colonne, i giorni, le forme di anni, date e ore, le parole, chi fa i viaggi senza ditte scritte e la tabella delle ditte."},
-        {"schede_persona.json", "schede_persona", {1, 2, 3, 4, 5, 6}, false,
+        {"schede_persona.json", "schede_persona", {1, 2, 3, 4, 5, 6, 7}, false,
          "Schede persona (K-031): la domanda di trasporto di una persona, una scheda per verso, con le versioni (lette o scritte a mano), "
          "le persone e le decisioni (stessa persona o diverse), le scelte della ditta sull'orario e su chi fa il viaggio, le sospensioni "
          "e le eccezioni alla consegna di base; dalla versione 2 le deroghe alla finestra oraria del centro; dalla versione 3 la storia delle "
