@@ -1730,13 +1730,44 @@
   ricovero dell'elenco legati -> CodiciStraniNellElenco (due sabotaggi); `luogo.ricordato` sempre falso e la riga del punto persa ->
   PuntoToltoInUnLuogoRicordato; anche i luoghi pubblici ricordati -> SostituitaDueVolte, LegameCancellato... (3), VersioneAndataConLaLettura;
   la versione 6 dello schema che ammette l'elenco -> FileDellaVersione6ConLElenco.
+  **Punto 3** (le prove di ogni regola da sola e i documenti). Ogni regola che lega un luogo privato porta a porta ha una prova dove lega
+  SOLO lei (regola -> prova): la casa della persona -> LuoghiSchedeUtente.SoloLaCasaDellaPersona (nuova); il punto della persona ->
+  LuoghiSchedeUtente.SoloIlPuntoDellaPersona (nuova); il legame A -> Legami.LuogoPortaAPortaDelLegameLegato (dopo il `--togli` del punto);
+  la parte B dove scende -> Catena.CentroPrivatoDellaParteBLegato; la parte B dove sale -> Catena.LuogoPrivatoDoveSaleLaParteBLegato (tutte e
+  due con il lato della versione portato su L-CENTRO); la versione presente -> LuoghiSchedeUtente.IlSoloLuogoDellaVersione (e
+  ArrivoDellaVersioneLegato, PartenzaDellaVersioneLegata); la versione andata -> LuoghiSchedeUtente.VersioneAndataConCambia; il legame
+  cancellato con la scheda -> LuoghiSchedeUtente.LegameCancellatoConTutte e LegameCancellatoConLUltimaVersione (la parte B:
+  Catena.DoveScendeLaParteBRicordato e DoveSaleLaParteBRicordato). La cassaforte: Unione.LuoghiDelleSchedeUtenteNellaCassaforte (nuova; con
+  `porta_a_porta_sensibile` falso e vero, nessun luogo sensibile): l'indirizzo di PAP-343 tra i legati con la versione presente e dopo che
+  se n'e' andata (luoghi ricordati); chi apre solo i dati personali, o solo i particolari, non lo riceve; l'elenco resta nel file normale,
+  uguale; il caso di controllo (senza scheda utente) tra i personali. Documenti: docs/sicurezza.md (rischi che restano), docs/cassaforte.md,
+  docs/comandi.md, DECISIONI.md; docs/formato-dati.md gia' nel punto 2. **Sabotaggi del punto 3** (5, tutti presi): le case delle persone
+  non legate -> SoloLaCasaDellaPersona; i punti non legati -> SoloIlPuntoDellaPersona; i luoghi delle versioni non legati ->
+  LuoghiDelleSchedeUtenteNellaCassaforte e 8 prove di LuoghiSchedeUtente; i luoghi ricordati non legati -> LuoghiDelleSchedeUtenteNellaCassaforte
+  e 12 prove di LuoghiSchedeUtente; l'elenco marcato personale nello schema (finirebbe nella cassaforte) ->
+  LuoghiDelleSchedeUtenteNellaCassaforte.
 
 ## Bug e limiti noti
+- (K-040) Chiuso: un luogo privato porta a porta che e' la partenza o l'arrivo di una versione di una scheda utente e' legato (anche il centro
+  privato dell'osservazione del K-038, PAP-354, senza nessun legame) e, per sempre, quelli delle versioni andate e dei legami cancellati con
+  la scheda (`luoghi_ricordati`). K-Zero non cancella mai questi luoghi: lo decide la ditta, a mano.
+- (K-040) Le versioni andate **prima del K-040** non si recuperano: il loro luogo, se nessun altro dato lo lega, resta legato solo se una
+  versione presente lo usa ancora. (P9) Lo stesso per i legami cancellati con la scheda prima del K-040.
+- (K-040) Un pacchetto gia' chiuso si aggiorna alla **prossima scrittura della cassaforte** (qualunque comando con `--scrivi`): fino a li'
+  l'indirizzo di un luogo di una versione resta nella sezione dei dati personali, dove la chiave dei soli dati personali lo apre (le uscite
+  del programma lo filtrano gia' con la regola nuova).
+- (K-040) Le versioni tolte **scrivendo il file a mano** (fuori dai comandi) non si ricordano: l'elenco lo scrivono solo i comandi e la
+  lettura.
+- (K-040) Le **sospensioni per luogo** (`kzero sospendi-schede-persona --luogo`) di un luogo privato che nessuna versione usa non lo legano
+  (un mandato dopo).
+- (K-040) Un codice dell'elenco **riusato** dopo una cancellazione a mano da luoghi.json lega il luogo nuovo (piu' prudente, non meno).
+- (K-040) L'elenco e' comune: chi ha i soli dati comuni sa che quei codici sono stati luoghi di una scheda utente (solo codici, nessun
+  indirizzo ne' nome).
 - (K-039) Chiuso: con la catena sulla scheda B che vale, le finestre del centro, l'ora diversa e il visto sull'ora si controllano sulla
   scheda B. Restano "non controllabile" l'altra ditta e i giorni in cui la parte B non vale.
 - (K-038, resta) I limiti dell'attesa al trasbordo (minimo e massimo) non si controllano (K-041): l'attesa si mostra (`kzero legami-persona`)
   senza nessun limite.
-- (K-039) Luoghi delle schede utente nella cassaforte: K-040.
+- (K-039) Luoghi delle schede utente nella cassaforte: K-040 (chiuso dal K-040, sopra).
 - (K-039) K-CTR-214 non vede una catena scritta a mano nel file con la scheda B uguale alla A (i comandi la rifiutano: K-ERR della riga).
 - (K-039, D4 dell'arbitro, accettato) Il visto sull'ora parla dell'ora al centro sulla scheda di quell'ora: un cambio della sola scheda A (con
   la B uguale) non lo chiude, e la stessa scheda allo stesso passaggio con le stesse ore e' lo stesso visto, che sia A o B.

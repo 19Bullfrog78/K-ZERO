@@ -153,6 +153,14 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   (schede B in piu' sopra il pacchetto del K-038), tests/test_catena.cpp, le prove `orari_b_*` sul programma
   (tests/programma/prepara_k039.cmake) e la prova per differenza obbligatoria con ogni utente della cassaforte
   (tests/programma/differenza_k035.cmake con il nome K-039).
+- Luoghi privati delle schede utente (K-040, docs/formato-dati.md "I luoghi privati delle schede utente"): nessun comando nuovo e nessun
+  rifiuto nuovo. `kzero leggi-schede-persona`, `cambia-scheda-persona` e `togli-scheda-persona` (con e senza `--tutte`) scrivono nei
+  `luoghi_ricordati` i luoghi privati porta a porta delle versioni e dei legami che tolgono o sostituiscono, e lo dicono solo con il codice
+  (testo: "Il luogo privato X resta in luoghi.json, legato ... Si cancella solo a mano, se nessun altro dato lo usa."; JSON:
+  `luoghi_ricordati` nella scheda_persona versione 8 e nella lettura_schede_persona versione 2); `kzero punto-persona --punto PU --togli` di
+  un punto in un luogo ricordato lo lascia e lo dice (`luogo.ricordato`). Prove con dati inventati: tests/test_luoghi_schede_utente.cpp,
+  tests/test_catena.cpp (la parte B), tests/test_unione.cpp (la cassaforte) e le prove `ricordati_*` sul programma (la copia "nonni" di
+  tests/programma/prepara_k031.cmake).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
