@@ -585,3 +585,37 @@ TEST(LuoghiSchedeUtente, VersioneAndataConLaLettura) {
     EXPECT_EQ(jj.at("luoghi_ricordati"), JsonDati({"PAP-901"}));
     EXPECT_FALSE(contiene(j.uscita, "Via dei Nonni"));
 }
+
+
+// --- Punto 3: ogni regola da sola (regola -> prova) ---------------------------------------------------------------------------------------
+// Sulla stessa base (porta_a_porta_sensibile falso, nessun luogo sensibile) PAP-343 e' usato prima soltanto come fermata della scheda servizio
+// 4000933: non e' legato. Ogni prova qui sotto lo fa legare da UNA regola sola e guarda la sezione della cassaforte del suo indirizzo. Le
+// altre regole hanno la loro prova da sola: il legame A (Legami.LuogoPortaAPortaDelLegameLegato e LegameCancellato... prima del togli), la
+// parte B che scende e che sale (Catena.CentroPrivatoDellaParteBLegato, Catena.LuogoPrivatoDoveSaleLaParteBLegato, con il lato della versione
+// portato su L-CENTRO), la versione presente (ArrivoDellaVersioneLegato, PartenzaDellaVersioneLegata), la versione andata
+// (VersioneAndataConCambia, ...), il legame cancellato con la scheda (LegameCancellatoConTutte, LegameCancellatoConLUltimaVersione).
+
+// La casa di una persona delle schede utente (K-033), da sola: una persona nuova con la casa PAP-343 (nessuna scheda la usa come lato).
+// Sabotaggio: le case delle persone non legate.
+TEST(LuoghiSchedeUtente, SoloLaCasaDellaPersona) {
+    EXPECT_FALSE(legato(base(), "PAP-343"));
+    const PacchettoInMemoria m = le::casa(con_la_scheda(base(), "andata", "casa", "L-CENTRO"), "PT-000007", "PAP-343");
+    const Package p = pacchetto(m);
+    ASSERT_EQ(scheda(p, "SP-000010")->person, "PT-000007");
+    EXPECT_TRUE(ricordati(m).empty());
+    EXPECT_TRUE(legato(m, "PAP-343"));
+    EXPECT_EQ(sezione_dell_indirizzo(m, "Via dei Tigli"), "legati");
+}
+
+// Il punto fuori casa di una persona (K-033), da solo (nessun legame ne' versione su PAP-343). Sabotaggio: i punti delle persone non legati.
+TEST(LuoghiSchedeUtente, SoloIlPuntoDellaPersona) {
+    Parametri pp = le::par();
+    pp.persona = "PT-000001";
+    pp.dal = g("2026-09-14");
+    pp.al = g("2027-06-12");
+    const PacchettoInMemoria m = le::passo(base(), "punto-persona", pp, {"verso: andata", "luogo: PAP-343", "giorni: giovedi"}).m;
+    EXPECT_TRUE(pacchetto(m).person_links.empty());
+    EXPECT_TRUE(ricordati(m).empty());
+    EXPECT_TRUE(legato(m, "PAP-343"));
+    EXPECT_EQ(sezione_dell_indirizzo(m, "Via dei Tigli"), "legati");
+}

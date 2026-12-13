@@ -1304,6 +1304,83 @@ TEST(Unione, LegamiNellaCassaforte) {
     }
 }
 
+// K-040: un luogo privato porta a porta che e' l'arrivo di una scheda utente (PAP-343) e' legato, anche con "porta_a_porta_sensibile" falso e
+// senza luoghi sensibili: il suo indirizzo sta tra i legati, chi apre solo i dati personali non lo riceve; quando la versione se ne va
+// (sostituita con kzero cambia-scheda-persona dallo stesso giorno) il luogo resta tra i legati per sempre (luoghi_ricordati). L'elenco e'
+// comune: resta nel file normale, uguale, e niente di lui va nella cassaforte. Il caso di controllo (lo stesso luogo senza scheda utente) lo
+// mette tra i personali: la prova distingue. Sabotaggi: i luoghi delle versioni non legati; i luoghi ricordati non legati; l'elenco nella
+// cassaforte.
+TEST(Unione, LuoghiDelleSchedeUtenteNellaCassaforte) {
+    namespace le = kzero::prove::legami;
+    const auto con = [](le::PacchettoInMemoria m, bool porta_a_porta_sensibile) {
+        JsonDati pk = JsonDati::parse(m.file.at("pacchetto.json"));
+        pk["impostazioni"]["porta_a_porta_sensibile"] = porta_a_porta_sensibile;
+        m.file["pacchetto.json"] = pk.dump(2);
+        JsonDati l = JsonDati::parse(m.file.at("luoghi.json"));
+        l["schema_versione"] = 3;
+        for (JsonDati& x : l.at("luoghi")) x.erase("sensibile");
+        for (JsonDati& x : l.at("luoghi_privati"))
+            if (x.at("codice") == "PAP-343") {
+                x.erase("indirizzo");
+                x["via"] = "Via dei Larici (inventata)";
+                x["comune"] = "Pradello";
+            }
+        m.file["luoghi.json"] = l.dump(2);
+        return m;
+    };
+    const auto voci_di = [](const Chiuso& z, const std::string& codice) {
+        std::set<std::string> out;
+        for (const Voce& v : z.voci)
+            if (v.file == "luoghi.json" && v.percorso.size() >= 2 && v.percorso[1].at("codice") == codice)
+                out.insert((v.campo.empty() ? std::string("(elemento)") : v.campo) +
+                           (v.legato ? " legato" : v.classe == Classe::Particolare ? " particolare" : " personale"));
+        return out;
+    };
+    const auto chiudi_m = [](const le::PacchettoInMemoria& m) {
+        InMemoria chiaro;
+        chiaro.file = m.file;
+        return chiudi(chiaro);
+    };
+    const auto via_di = [](const Chiuso& z, Visibilita v) {
+        const ValoriCassaforte x = valori(z, v);
+        const Lettura lv = leggi_pacchetto(z.normali, &x);
+        EXPECT_TRUE(lv.forma_valida()) << elenco_problemi(lv.problemi);
+        for (const kzero::Place& l : lv.pacchetto.places)
+            if (l.code == "PAP-343") return l.street;
+        return std::string("(non c'e')");
+    };
+    for (const bool porta_a_porta_sensibile : {false, true}) {
+        SCOPED_TRACE(porta_a_porta_sensibile ? "porta_a_porta_sensibile vero" : "porta_a_porta_sensibile falso");
+        const le::PacchettoInMemoria inizio = con(le::base(), porta_a_porta_sensibile);
+        if (!porta_a_porta_sensibile) {   // il caso di controllo: senza scheda utente l'indirizzo e' personale
+            const Chiuso z0 = chiudi_m(inizio);
+            EXPECT_EQ(voci_di(z0, "PAP-343"), (std::set<std::string>{"comune personale", "via personale"}));
+        }
+        // Una scheda utente nuova (SP-000010) che arriva a PAP-343.
+        const le::PacchettoInMemoria presente =
+            le::scheda_nuova(inizio, "", "Neri, Pia (inventato)", "andata", "casa", "PAP-343", "08:00");
+        // La versione sostituita dallo stesso giorno (arrivo L-CENTRO): PAP-343 resta tra i luoghi ricordati.
+        Parametri pc = le::par();
+        pc.scheda = "SP-000010";
+        pc.dal = kzero::day_from_text("2026-09-14");
+        const le::PacchettoInMemoria andata = le::passo(presente, "cambia-scheda-persona", pc, {"arrivo: L-CENTRO"}).m;
+        ASSERT_EQ(JsonDati::parse(andata.file.at("schede_persona.json")).at("luoghi_ricordati"), JsonDati({"PAP-343"}));
+        for (const le::PacchettoInMemoria* m : {&presente, &andata}) {
+            const Chiuso z = chiudi_m(*m);
+            EXPECT_EQ(voci_di(z, "PAP-343"), (std::set<std::string>{"comune legato", "via legato"}));
+            EXPECT_EQ(z.normali.file.at("luoghi.json").find("Larici"), std::string::npos);
+            // L'elenco: niente nella cassaforte, il file normale lo ha uguale.
+            for (const Voce& v : z.voci) EXPECT_FALSE(v.file == "schede_persona.json" && !v.percorso.empty() && v.percorso[0] == "luoghi_ricordati");
+            EXPECT_EQ(JsonDati::parse(z.normali.file.at("schede_persona.json")).value("luoghi_ricordati", JsonDati::array()),
+                      JsonDati::parse(m->file.at("schede_persona.json")).value("luoghi_ricordati", JsonDati::array()));
+            // Riaperta: l'indirizzo solo con tutti e due i permessi.
+            EXPECT_EQ(via_di(z, Visibilita{true, true}), "Via dei Larici (inventata)");
+            EXPECT_EQ(via_di(z, Visibilita{true, false}), "");
+            EXPECT_EQ(via_di(z, Visibilita{false, true}), "");
+        }
+    }
+}
+
 TEST(Unione, ElencoUtentiNellaCassaforte) {
     const InMemoria chiaro = pacchetto_k019();
     const Lettura l = leggi_pacchetto(chiaro);
