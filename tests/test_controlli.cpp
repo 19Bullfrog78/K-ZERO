@@ -1040,5 +1040,7 @@ TEST(Controlli, catalogo_coperto) {
     // K-038: la catena A -> B.
     EXPECT_EQ(api::definizione_controllo(Check::LinkChainBBeforeA).codice, "K-CTR-246");
     EXPECT_EQ(api::definizione_controllo(Check::LinkChainVerbal).codice, "K-CTR-247");
-    EXPECT_EQ(api::catalogo_controlli().size(), 247u);
+    // K-041: l'attesa al trasbordo oltre il massimo.
+    EXPECT_EQ(api::definizione_controllo(Check::LinkChainWaitOver).codice, "K-CTR-248");
+    EXPECT_EQ(api::catalogo_controlli().size(), 248u);
 }

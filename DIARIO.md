@@ -1798,27 +1798,28 @@
   NessunAvvisoConLAltraDittaOLaParteBCheNonVale, DoveEsceLAvviso, LegamiPersonaConIMassimi), con sette schede B inventate in
   tests/esempi/k041-attesa (attese 10, 11, 12, 14 all'andata; 4, 11, 14 al ritorno), e 8 prove del programma (`programma.attesa_*`, sul
   pacchetto chiuso preparato da tests/programma/prepara_k041.cmake: la copia "ditta" con ALFA 10 e la copia "regolamento" con R-ATT 12); le
-  uscite di legami-persona nelle prove del K-038 e del K-039 con i due massimi. **Sabotaggi** (ognuno ricompilato e provato da solo, poi il
-  file rimesso com'era; 21, tutti presi): uguale al massimo segnalato (committente) -> QualeMassimoESuperato e UgualeAlMassimoNessunAvviso;
-  uguale al massimo segnalato (ditta) -> OltreIlMassimoDellaDitta, QualeMassimo... e UgualeAlMassimo...; il confronto al contrario -> 9 prove;
-  il committente ignorato -> 6 prove tra cui OltreIlMassimoDelCommittente; la ditta ignorata -> 6 prove tra cui OltreIlMassimoDellaDitta;
-  l'attesa senza il segno -> AttesaNegativaSoloK246; la ditta guardata solo senza il massimo del committente -> OltreIlMassimoDelCommittente,
-  QualeMassimo... e LegamiPersonaConIMassimi; la ditta prima del committente -> 5 prove tra cui OltreIlMassimoDelCommittente; il massimo piu'
-  largo della ditta che allarga -> OltreIlMassimoDelCommittente e QualeMassimo...; il ritorno come l'andata nell'attesa del messaggio ->
-  OltreIlMassimoDelCommittente e OltreIlMassimoDellaDitta; nella variante -> le stesse; nella variante del JSON di legami-persona ->
-  LegamiPersonaConIMassimi; il massimo di un'altra azienda (BETA) -> IlMassimoDellAziendaDelContratto (e 4 altre); il regolamento del
-  contratto della scheda A -> IlRegolamentoDelContrattoDellaSchedaUtente; della scheda B -> la stessa; K-CTR-248 perso in confronta-schede ->
-  DoveEsceLAvviso; perso nei problemi dei comandi che scrivono -> DoveEsceLAvviso; il JSON senza il massimo del committente ->
-  LegamiPersonaConIMassimi; senza quello della ditta -> la stessa; i massimi non null con l'altra ditta e con la parte B che non vale -> la
-  stessa; il testo di legami-persona senza i massimi -> la stessa. Senza
-  sabotaggio possibile: nessun avviso con l'altra ditta e nei giorni in cui la parte B non vale (in quei giorni non c'e' nessuna attesa:
+  uscite di legami-persona nelle prove del K-038 e del K-039 con i due massimi; K-CTR-248 in Controlli.catalogo_coperto. **Sabotaggi** (ognuno
+  ricompilato e provato da solo, poi il file rimesso com'era; 21, tutti presi): uguale al massimo segnalato (committente) ->
+  QualeMassimoESuperato e UgualeAlMassimoNessunAvviso; uguale al massimo segnalato (ditta) -> OltreIlMassimoDellaDitta, QualeMassimo... e
+  UgualeAlMassimo...; il confronto al contrario -> 9 prove; il committente ignorato -> 6 prove tra cui OltreIlMassimoDelCommittente; la ditta
+  ignorata -> 6 prove tra cui OltreIlMassimoDellaDitta; l'attesa senza il segno -> AttesaNegativaSoloK246; la ditta guardata solo senza il
+  massimo del committente -> OltreIlMassimoDelCommittente, QualeMassimo... e LegamiPersonaConIMassimi; la ditta prima del committente -> 5
+  prove tra cui OltreIlMassimoDelCommittente; il massimo piu' largo della ditta che allarga -> OltreIlMassimoDelCommittente e QualeMassimo...;
+  il ritorno come l'andata nell'attesa del messaggio -> OltreIlMassimoDelCommittente e OltreIlMassimoDellaDitta; nella variante -> le stesse;
+  nella variante del JSON di legami-persona -> LegamiPersonaConIMassimi; il massimo di un'altra azienda (BETA) ->
+  IlMassimoDellAziendaDelContratto (e 4 altre); il regolamento del contratto della scheda A -> IlRegolamentoDelContrattoDellaSchedaUtente;
+  della scheda B -> la stessa; K-CTR-248 perso in confronta-schede -> DoveEsceLAvviso; perso nei problemi dei comandi che scrivono ->
+  DoveEsceLAvviso; il JSON senza il massimo del committente -> LegamiPersonaConIMassimi; senza quello della ditta -> la stessa; i massimi non
+  null con l'altra ditta e con la parte B che non vale -> la stessa; il testo di legami-persona senza i massimi -> la stessa. Senza sabotaggio
+  possibile: nessun avviso con l'altra ditta e nei giorni in cui la parte B non vale (in quei giorni non c'e' nessuna attesa:
   NessunAvvisoConLAltraDittaOLaParteBCheNonVale lo prova).
   **Punto 3** (documenti). D3: verificato sul programma, con la scheda A e con la scheda B, dove escono gli avvisi sull'ora della scheda
   legata (K-CTR-219 varianti 2-3, K-CTR-220 varianti 2-5, K-CTR-245: in `kzero controlla` e nei problemi dei comandi che scrivono, mai in
   `kzero confronta-schede`; K-CTR-246 e K-CTR-248: anche in `kzero confronta-schede --scheda <scheda A>`, mai con la B); corrette le frasi
   sbagliate ("Solo in kzero controlla") in docs/controlli.md e docs/formato-dati.md. docs/controlli.md (K-CTR-248, il paragrafo sull'attesa
-  massima), docs/formato-dati.md (l'attesa con i due massimi, l'uscita versione 6), docs/comandi.md, docs/sicurezza.md (tutto comune, nessun
-  rischio nuovo), DECISIONI.md (cinque scelte), i limiti qui sotto. Prove: da 1910 a 1931.
+  massima, i quattro testi del parametro nuovo nella tabella dei testi liberi), docs/formato-dati.md (l'attesa con i due massimi, l'uscita
+  versione 6), docs/comandi.md, docs/sicurezza.md (tutto comune, nessun rischio nuovo), DECISIONI.md (cinque scelte), i limiti qui sotto.
+  Prove: da 1910 a 1931.
 
 ## Bug e limiti noti
 - (K-040) Chiuso: un luogo privato porta a porta che e' la partenza o l'arrivo di una versione di una scheda utente e' legato (anche il centro
