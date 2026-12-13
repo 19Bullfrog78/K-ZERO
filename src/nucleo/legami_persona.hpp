@@ -417,16 +417,40 @@ std::optional<LinkTimeDay> first_link_time_day(const Package& p, const Index& id
 std::optional<LinkTimeDay> first_different_day(const Package& p, const Index& idx, const PointsCalendar& cal, const PersonCard& c, Weekday w,
                                                Day from);
 
+// --- L'attesa massima al trasbordo della catena (K-041) -----------------------------------------------------------------------------
+// I limiti dell'attesa al trasbordo per una scheda utente (scheda persona): il massimo del committente e' il parametro del regolamento del
+// contratto della SCHEDA UTENTE (come le finestre dei centri, trip_window), quello della ditta il campo dell'azienda dello stesso contratto;
+// mai il contratto della scheda A ne' quello della B. Contratto o regolamento che non ci sono: nessun limite del committente; azienda senza il
+// campo: nessun limite della ditta. Tutti e due dati comuni. Una regola sola per kzero controlla, kzero confronta-schede, i problemi dei
+// comandi che scrivono e kzero legami-persona.
+struct TransferWaitLimits {
+    const Contract* contract = nullptr;       // il contratto della scheda utente
+    const Regulation* regulation = nullptr;   // il suo regolamento (anche senza il parametro)
+    const ValueRule* client = nullptr;        // il massimo del committente (nullptr: nessuno)
+    std::optional<int> company;               // il massimo della ditta (nullopt: nessuno)
+    // La fonte del massimo del committente: il documento (quello del parametro o, senza, quello del regolamento) e il punto.
+    std::string client_source() const;
+};
+TransferWaitLimits transfer_wait_limits(const Index& idx, const PersonCard& c);
+// Quale massimo l'attesa supera, sempre "oltre" (strettamente piu' grande: uguale va bene, anche 0 con il massimo 0). Con l'attesa negativa
+// (la scheda B prima della A: K-CTR-246) nessuno. Oltre il massimo del committente: il committente, anche se e' oltre anche quello della
+// ditta; se no, oltre quello della ditta: la ditta. Un massimo della ditta piu' largo di quello del committente non allarga niente e non da'
+// avvisi (il mandato K-041).
+enum class TransferWaitOver { None, Client, Company };
+TransferWaitOver transfer_wait_over(const TransferWaitLimits& l, int wait);
+
 // --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------------
-// K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 244 e (K-035) K-CTR-219 variante 2 e K-CTR-220
-// varianti 2 e 3.
+// K-CTR-214 (variante 15: legami incoerenti) e, nel periodo del pacchetto, K-CTR-238 ... 248 (check_person_link_days) e le finestre e l'ora
+// della scheda legata (check_link_windows: K-CTR-219, 220 e 245).
 void check_person_links(const Package& p, const Index& idx, std::vector<Problem>& out);
-// K-035: K-CTR-219 variante 2 e K-CTR-220 varianti 2 e 3 nei giorni di range, per scheda persona e scheda servizio. Solo in kzero controlla:
-// kzero confronta-schede e i posti non cambiano (D3 dell'arbitro). K-037: K-CTR-245 (variante 0 andata, 1 ritorno) per scheda persona, scheda
-// servizio, passaggio e coppia di ore (D4 dell'arbitro), indipendente dagli altri: nessuno spegne l'altro.
+// K-035: K-CTR-219 variante 2 e K-CTR-220 varianti 2 e 3 nei giorni di range, per scheda persona e scheda servizio (K-039: con la catena
+// sulla scheda B, K-CTR-219 variante 3 e K-CTR-220 varianti 4 e 5). In kzero controlla e nei problemi dei comandi che scrivono le schede
+// persona (dentro check_person_links); kzero confronta-schede e i posti non cambiano (D3 dell'arbitro). K-037: K-CTR-245 (variante 0 andata,
+// 1 ritorno; 2 e 3 sulla scheda B) per scheda persona, scheda servizio, passaggio e coppia di ore (D4 dell'arbitro), indipendente dagli altri:
+// nessuno spegne l'altro.
 void check_link_windows(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range, std::vector<Problem>& out);
-// K-CTR-238 ... 244 nei giorni di range (anche per kzero confronta-schede). only_card (codice o ID): solo i problemi dei legami su quella
-// scheda (238, 239, 241, 242); vuoto = tutti.
+// K-CTR-238 ... 244, 246, 247 e (K-041) 248 nei giorni di range (anche per kzero confronta-schede). only_card (codice o ID): solo i problemi
+// dei legami su quella scheda come scheda A (238, 239, 241, 242, 246, 247, 248); vuoto = tutti.
 void check_person_link_days(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range, const std::string& only_card,
                             std::vector<Problem>& out);
 

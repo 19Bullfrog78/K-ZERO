@@ -947,6 +947,28 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
                         "trasbordo e' autorizzato solo a voce: manca il documento, {giorni}. Farsi dare il documento del trasbordo.",
                   chi + "al ritorno il legame sulla scheda {scheda_servizio} comincia al punto di trasbordo {luogo} e la catena e' scritta, ma il "
                         "trasbordo e' autorizzato solo a voce: manca il documento, {giorni}. Farsi dare il documento del trasbordo."}});
+    // K-041: K-CTR-248, la persona aspetta sulla scheda B oltre il massimo dell'attesa al trasbordo (strettamente oltre: uguale va bene), del
+    // committente (il regolamento del contratto della scheda utente, con la fonte: varianti 0 andata e 1 ritorno) o della ditta (l'azienda dello
+    // stesso contratto: varianti 2 e 3). Oltre tutti e due: solo la variante del committente. Negli stessi giorni di K-CTR-246, solo con l'attesa
+    // da 0 in su; mai con un'altra ditta ne' con la parte B che non vale. Raggruppato come K-CTR-246 e per il massimo superato. Comune.
+    const std::string attesa_rimedio = " La persona aspetta troppo al cambio di mezzo: completare il legame con un'altra scheda B (kzero "
+                                       "proponi-legami, poi kzero lega-persona) o chiedere un'altra ora al committente.";
+    const std::string attesa_andata = ": al passaggio {luogo} ({volta}a volta) la scheda A arriva alle {ora_a}, la scheda B parte alle {ora_b}: la "
+                                      "persona aspetta {attesa:# minuto|# minuti}, il massimo e' {limite:# minuto|# minuti}.";
+    const std::string attesa_ritorno = ": al passaggio {luogo} ({volta}a volta) la scheda B arriva alle {ora_b}, la scheda A parte alle {ora_a}: la "
+                                       "persona aspetta {attesa:# minuto|# minuti}, il massimo e' {limite:# minuto|# minuti}.";
+    c.push_back({Check::LinkChainWaitOver, "K-CTR-248", A, N, "Attesa al trasbordo oltre il massimo",
+                 {"Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} all'andata con l'attesa al trasbordo oltre il massimo del regolamento "
+                  "{regolamento} ({fonte}), sulla catena con la scheda A {scheda_servizio} e la scheda B {scheda_b}" + ora_quando + attesa_andata +
+                      attesa_rimedio,
+                  "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} al ritorno con l'attesa al trasbordo oltre il massimo del regolamento "
+                  "{regolamento} ({fonte}), sulla catena con la scheda A {scheda_servizio} e la scheda B {scheda_b}" + ora_quando + attesa_ritorno +
+                      attesa_rimedio,
+                  "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} all'andata con l'attesa al trasbordo oltre il massimo della ditta "
+                  "{azienda}, sulla catena con la scheda A {scheda_servizio} e la scheda B {scheda_b}" + ora_quando + attesa_andata + attesa_rimedio,
+                  "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} al ritorno con l'attesa al trasbordo oltre il massimo della ditta "
+                  "{azienda}, sulla catena con la scheda A {scheda_servizio} e la scheda B {scheda_b}" + ora_quando + attesa_ritorno +
+                      attesa_rimedio}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,

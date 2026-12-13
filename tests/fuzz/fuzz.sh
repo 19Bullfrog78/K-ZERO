@@ -22,7 +22,8 @@
 # mano (persone-campi), i file profili_schede_persona.json e schede_persona.json, e le caselle unite nel bersaglio elenco-foglio; dal K-033
 # le righe della casa, della correzione dell'indirizzo e del punto (persone-campi) e i file luoghi.json e schede_persona.json alla versione 3
 # (semi in tests/fuzz/semi); dal K-034 le righe del legame (persone-campi: kzero lega-persona e conferma-legami) e il file schede_persona.json
-# alla versione 4, con i legami (seme in tests/fuzz/semi).
+# alla versione 4, con i legami (seme in tests/fuzz/semi); dal K-041 i file aziende.json alla versione 6 e regolamenti.json alla versione 7,
+# con l'attesa massima al trasbordo (semi in tests/fuzz/semi).
 # Un guasto (memoria, comportamento non definito, risultato incoerente, attesa oltre 10 secondi) ferma il bersaglio:
 # il file che lo provoca resta in <lavoro>/guasti/<bersaglio>/ e lo script esce con 1. Il file va corretto e messo in
 # tests/fuzz/casi/<bersaglio>/ (diventa una prova normale, fuzz.casi.<bersaglio>).

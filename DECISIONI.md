@@ -1114,3 +1114,26 @@ Formato: data - decisione - perche'.
   la lettura alla versione 2 di lettura_schede_persona, con `luoghi_ricordati` (i luoghi ricordati da quel comando o da quella lettura, anche
   se gia' ricordati prima) e una riga nel testo per luogo; `kzero punto-persona --togli` dice `ricordato` nel luogo e una riga in piu'. Solo il
   codice, con qualunque permesso. Le versioni 7 e 1 tra quelle non piu' prodotte.
+- 2026-12-13 - K-041 - **L'attesa massima al trasbordo: due massimi, dal contratto della scheda utente** (mandato, D1 = A): il committente
+  con il parametro `attesa_massima_trasbordo_minuti` del regolamento del contratto della scheda persona (regolamenti.json versione 7, forma
+  `valore` con la fonte), la ditta con il campo `attesa_massima_trasbordo_minuti` dell'azienda dello stesso contratto (aziende.json versione
+  6: un numero intero semplice da 0 a 1440, allo stesso livello del bordo della ditta, non dentro `impostazioni`; il perche' nella nota
+  dell'azienda). Mai il contratto della scheda A o della B (possono essere altri contratti dello stesso committente e della stessa azienda).
+  Contratto o regolamento che non si trovano: "nessuno". Un numero solo per i due versi, 0 ammesso, tutto comune. Perche': chi ha diritto al
+  viaggio e le regole che lo proteggono sono quelli della scheda persona; le schede servizio sono solo il mezzo.
+- 2026-12-13 - K-041 - **Oltre e' strettamente maggiore; vince il committente; la ditta stringe soltanto** (mandato, P1): uguale al massimo
+  va bene; oltre tutti e due esce solo la variante del committente (0, 1); oltre il solo massimo della ditta la variante della ditta (2, 3);
+  un massimo della ditta piu' largo non allarga quello del committente. Una funzione sola del nucleo (`transfer_wait_over`). **Nessun minimo**
+  (scelta del mandato: le ore uguali vanno bene, D1 del K-038).
+- 2026-12-13 - K-041 - **K-CTR-248 negli stessi giorni di K-CTR-246** (mandato, P5, P6): solo nei giorni in cui la parte B vale; mai con
+  l'altra ditta, mai con la parte B che non vale, mai con l'attesa negativa (che resta K-CTR-246 da sola, con i massimi mostrati in `kzero
+  legami-persona`). Raggruppato come K-CTR-246 e in piu' per il massimo superato. Esce dove esce K-CTR-246.
+- 2026-12-13 - K-041 - **Le uscite** (D2 = A): `kzero legami-persona` versione 6 con due oggetti accanto all'attesa, `limite_committente`
+  (minuti, regolamento, fonte) e `limite_ditta` (minuti, azienda); minuti `null` = nessuno; l'oggetto intero `null` solo con l'altra ditta e
+  con la parte B che non vale (come l'attesa); `catena.avviso` K-CTR-246 o K-CTR-248. La versione 5 tra quelle non piu' prodotte (con il
+  titolo sbagliato "versione 4", lasciato com'e' perche' i file delle versioni ritirate non si cambiano; la 6 ha il titolo giusto).
+- 2026-12-13 - K-041 - **Dove escono gli avvisi sull'ora della scheda legata** (D3 = A, solo documenti): verificato sul programma con la
+  scheda A e con la scheda B. K-CTR-219 varianti 2 e 3, K-CTR-220 varianti 2 ... 5 e K-CTR-245 escono in `kzero controlla` e nei problemi
+  dei comandi che scrivono sulla scheda persona o sulla persona, mai in `kzero confronta-schede`; K-CTR-246 e K-CTR-248 anche in `kzero
+  confronta-schede --scheda <scheda A>`, mai con la scheda B. Le frasi "Solo in `kzero controlla`" (docs/controlli.md, docs/formato-dati.md)
+  erano sbagliate e sono corrette.

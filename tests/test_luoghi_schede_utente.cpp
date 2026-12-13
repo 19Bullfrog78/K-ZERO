@@ -598,6 +598,91 @@ TEST(LuoghiSchedeUtente, VersioneAndataConLaLettura) {
     EXPECT_FALSE(contiene(j.uscita, "Via dei Nonni"));
 }
 
+// --- K-041, punto 0: l'elenco gia' scritto e i comandi dopo (le prove che mancavano al K-040) ------------------------------------------
+
+namespace {
+// letto_con_i_nonni() con la casa degli zii PAP-902 (un altro luogo privato porta a porta, indirizzo inventato) e l'elenco gia' scritto:
+// SP-000001 con la versione degli zii scritta a mano dal 2026-10-05 (arrivo PAP-902), poi sostituita dallo stesso giorno con quella dei nonni
+// (arrivo PAP-901). PAP-902 e' nei luoghi ricordati (da cambia-scheda-persona), PAP-901 nella versione presente.
+pe::Passo con_gli_zii_ricordati() {
+    const PacchettoInMemoria m = cambia(letto_con_i_nonni(), "luoghi.json", [](JsonDati& d) {
+        d.at("luoghi_privati").push_back({{"codice", "PAP-902"}, {"tipo", "porta_a_porta"}, {"via", "Via degli Zii (inventata)"}});
+    });
+    Parametri pc = pe::par("telefonata della famiglia (prova)", "2026-10-01");
+    pc.scheda = "SP-000001";
+    pc.dal = g("2026-10-05");
+    const auto zii = pe::passo(m, "cambia-scheda-persona", pc, {"arrivo: PAP-902"});
+    return pe::passo(zii.m, "cambia-scheda-persona", pc, {"arrivo: PAP-901"});
+}
+}  // namespace
+
+// Punto 0a. Con l'elenco gia' scritto (PAP-902, ricordato da cambia-scheda-persona) la rilettura del file del committente (diverso, presa in
+// carico prima del Dal) toglie la versione dei nonni (PAP-901): dopo la lettura l'elenco ha tutti e due i codici (in ordine di codice) e tutti e due i
+// luoghi sono legati (l'indirizzo solo nella sezione dei legati della cassaforte: con i soli dati personali non si vede). Una lettura che non
+// toglie niente (lo stesso file un'altra volta) lascia l'elenco intero. Sabotaggio: la lettura che salva solo i luoghi ricordati da lei
+// (calcola_lettura con remembered_now al posto di remembered_places).
+TEST(LuoghiSchedeUtente, LetturaConLElencoGiaScritto) {
+    const pe::Passo a = con_gli_zii_ricordati();
+    EXPECT_TRUE(contiene(a.uscita, riga_ricordato("PAP-902"))) << a.uscita;
+    ASSERT_EQ(ricordati(a.m), Lista{"PAP-902"});
+    EXPECT_TRUE(legato(a.m, "PAP-901"));   // la versione presente
+    const auto x = pe::leggi(a.m, pe::file_k031(con_il_lunedi_cambiato()), "2026-09-13");
+    EXPECT_TRUE(contiene(x.uscita, riga_ricordato("PAP-901"))) << x.uscita;
+    const Package p = pacchetto(x.m);
+    const PersonCard* c = scheda(p, "SP-000001");
+    ASSERT_NE(c, nullptr);
+    ASSERT_EQ(c->versions.size(), 1u);
+    EXPECT_EQ(c->versions.at(0).origin, PersonVersionOrigin::File);
+    EXPECT_EQ(ricordati(x.m), (Lista{"PAP-901", "PAP-902"}));
+    EXPECT_EQ(file_schede(x.m).at("luoghi_ricordati"), JsonDati({"PAP-901", "PAP-902"}));
+    EXPECT_TRUE(legato(x.m, "PAP-901"));
+    EXPECT_TRUE(legato(x.m, "PAP-902"));
+    EXPECT_EQ(sezione_dell_indirizzo(x.m, "Via dei Nonni"), "legati");
+    EXPECT_EQ(sezione_dell_indirizzo(x.m, "Via degli Zii"), "legati");
+    // Lo stesso file un'altra volta: nessuna versione tolta, l'elenco resta com'e'.
+    const auto y = pe::leggi(x.m, pe::file_k031(con_il_lunedi_cambiato()), "2026-09-13");
+    EXPECT_FALSE(contiene(y.uscita, "Versioni tolte")) << y.uscita;
+    EXPECT_FALSE(contiene(y.uscita, "resta in luoghi.json")) << y.uscita;
+    EXPECT_EQ(ricordati(y.m), (Lista{"PAP-901", "PAP-902"}));
+    EXPECT_EQ(file_schede(y.m).at("luoghi_ricordati"), JsonDati({"PAP-901", "PAP-902"}));
+    EXPECT_TRUE(legato(y.m, "PAP-901"));
+    EXPECT_TRUE(legato(y.m, "PAP-902"));
+}
+
+// Punto 0b. Con l'elenco gia' scritto le uscite dicono solo i luoghi ricordati da quel comando, non tutto l'elenco: togli-scheda-persona
+// (scheda_persona, testo e JSON) con PAP-343 gia' nell'elenco toglie la versione con PP-01 e dice solo PP-01; la lettura del file
+// (lettura_schede_persona, testo e JSON) con PAP-902 gia' nell'elenco toglie la versione dei nonni e dice solo PAP-901. L'elenco nel file ha
+// tutti i codici. Sabotaggi: togli-scheda-persona con tutto l'elenco nell'uscita; il JSON della lettura con tutto l'elenco; il testo della
+// lettura con tutto l'elenco.
+TEST(LuoghiSchedeUtente, LeUsciteDiconoSoloILuoghiDelComando) {
+    // togli-scheda-persona: PAP-343 ricordato (versione sostituita dallo stesso giorno), poi la versione con PP-01 dal 2027-02-01, tolta.
+    const auto a = cambia_scheda(con_la_scheda(base(), "andata", "casa", "PAP-343"), "SP-000010", "2026-09-14", {"arrivo: L-CENTRO"});
+    ASSERT_EQ(ricordati(a.m), Lista{"PAP-343"});
+    const auto b = cambia_scheda(a.m, "SP-000010", "2027-02-01", {"arrivo: PP-01"});
+    ASSERT_EQ(ricordati(b.m), Lista{"PAP-343"});
+    const auto t = togli_scheda(b.m, "SP-000010", false);
+    EXPECT_TRUE(contiene(t.uscita, riga_ricordato("PP-01"))) << t.uscita;
+    EXPECT_FALSE(contiene(t.uscita, riga_ricordato("PAP-343"))) << t.uscita;
+    EXPECT_EQ(ricordati(t.m), (Lista{"PAP-343", "PP-01"}));
+    Parametri pj = le::par("2026-10-06", "scheda scritta per errore (prova)");
+    pj.scheda = "SP-000010";
+    pj.formato = Formato::Json;
+    const JsonDati tj = JsonDati::parse(le::passo(b.m, "togli-scheda-persona", pj).uscita);
+    EXPECT_EQ(tj.at("schema"), "scheda_persona");
+    EXPECT_EQ(tj.at("luoghi_ricordati"), JsonDati({"PP-01"}));
+    // La lettura del file: PAP-902 gia' nell'elenco, la lettura toglie la versione dei nonni (PAP-901).
+    const pe::Passo z = con_gli_zii_ricordati();
+    const auto x = pe::leggi(z.m, pe::file_k031(con_il_lunedi_cambiato()), "2026-09-13");
+    EXPECT_TRUE(contiene(x.uscita, riga_ricordato("PAP-901"))) << x.uscita;
+    EXPECT_FALSE(contiene(x.uscita, riga_ricordato("PAP-902"))) << x.uscita;
+    EXPECT_EQ(ricordati(x.m), (Lista{"PAP-901", "PAP-902"}));
+    const auto j = pe::leggi(z.m, pe::file_k031(con_il_lunedi_cambiato()), "2026-09-13", [](Parametri& q) { q.formato = Formato::Json; });
+    const JsonDati jj = JsonDati::parse(j.uscita);
+    EXPECT_EQ(jj.at("schema"), "lettura_schede_persona");
+    EXPECT_EQ(jj.at("luoghi_ricordati"), JsonDati({"PAP-901"}));
+    EXPECT_FALSE(contiene(j.uscita, "Via dei Nonni"));
+    EXPECT_FALSE(contiene(j.uscita, "Via degli Zii"));
+}
 
 // --- Punto 3: ogni regola da sola (regola -> prova) ---------------------------------------------------------------------------------------
 // Sulla stessa base (porta_a_porta_sensibile falso, nessun luogo sensibile) PAP-343 e' usato prima soltanto come fermata della scheda servizio

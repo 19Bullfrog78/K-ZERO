@@ -385,6 +385,7 @@ struct Regulation {
     std::optional<ClientAuthorizationRule> client_authorization; // autorizzazione del committente (versione 2)
     std::optional<CenterWindowRule> center_window;               // finestra oraria dei centri (versione 5, K-032)
     std::optional<BoardingOutsideRule> boarding_outside;         // salita fuori casa (versione 6, K-033)
+    std::optional<ValueRule> max_transfer_wait_min;              // attesa massima al trasbordo della catena (versione 7, K-041)
     Source src;
 };
 
@@ -1630,6 +1631,7 @@ struct CompanySettings {
     std::optional<TripModes> trip_modes;       // OUT o tachigrafo (K-011 aggiunta 1)
     std::vector<std::string> health_words;     // versione 4 (K-018): parole sulla salute dell'azienda, in piu' delle norme
     std::vector<CompanyCenterWindow> center_windows;   // versione 5 (K-032): il bordo della ditta sulle finestre dei centri
+    std::optional<int> max_transfer_wait_min;          // versione 6 (K-041): l'attesa massima della ditta al trasbordo della catena
     std::string note;
     Source src;
 
