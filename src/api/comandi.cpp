@@ -836,7 +836,7 @@ std::vector<DefinizioneComando> comandi_posti() {
                      "secondo i punti degli utenti (attivi, sbloccati, doppie, accompagnatore, da altre schede), i posti liberi (tutti e due, "
                      "e il numero piu' prudente) e lo stato (dentro, da decidere, deciso, grave, non calcolabili), con gli avvisi. Legge "
                      "soltanto; i nomi solo con --includi-dati-personali.",
-                     cartella, p, Schema{"posti_liberi", 3}, esegui_posti_liberi});
+                     cartella, p, Schema{"posti_liberi", 4}, esegui_posti_liberi});
     }
     {
         auto p = base_scrittura("del limite");
@@ -856,7 +856,7 @@ std::vector<DefinizioneComando> comandi_posti() {
                      "sono dentro il limite; mai sopra i posti del mezzo. I posti sull'ingresso standard (mai come parametri): \"posti: 15\" "
                      "e, se serve, \"nota: ...\". Con --fino-al chiude la voce che vale quel giorno; con --togli e --dal toglie una voce "
                      "scritta per errore. Serve chi ha i dati personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.",
-                     cartella, p, Schema{"decisione_giro", 1}, esegui_limite_posti});
+                     cartella, p, Schema{"decisione_giro", 2}, esegui_limite_posti});
     }
     {
         auto p = base_scrittura("della scelta");
@@ -870,7 +870,7 @@ std::vector<DefinizioneComando> comandi_posti() {
                      "La scheda non cambia: la scelta serve alle schede proposte e al calcolo. Con --fino-al chiude la scelta che vale quel "
                      "giorno; con --togli e --dal toglie una scelta scritta per errore. Serve chi ha i dati personali e particolari; senza "
                      "--scrivi mostra soltanto cosa cambierebbe.",
-                     cartella, p, Schema{"decisione_giro", 1}, esegui_scelta_giro});
+                     cartella, p, Schema{"decisione_giro", 2}, esegui_scelta_giro});
     }
     return c;
 }
@@ -881,7 +881,7 @@ std::vector<DefinizioneComando> comandi_posti() {
 std::vector<DefinizioneComando> comandi_ditta() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
-    const Schema uscita{"scheda_ditta", 1};
+    const Schema uscita{"scheda_ditta", 2};
     const auto scheda = [](bool obbligatorio, std::string descrizione) {
         return parametro_codice("--scheda", std::move(descrizione), obbligatorio, [](Parametri& par, const std::string& v) { par.scheda = v; });
     };
@@ -1632,7 +1632,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"legami_persona", 3},
         {"scheda_persona", 6}, {"legami_persona", 4},           // K-039: finestre, ora e visto sulla scheda B
         {"scheda_persona", 7}, {"lettura_schede_persona", 1},   // K-040: i luoghi ricordati delle schede utente
-        {"legami_persona", 5}};                                 // K-041: i massimi dell'attesa al trasbordo
+        {"legami_persona", 5},                                  // K-041: i massimi dell'attesa al trasbordo
+        {"posti_liberi", 3},  {"decisione_giro", 1}, {"scheda_ditta", 1}};   // K-043: i problemi sui dati particolari, il numero dei disabili
     return s;
 }
 

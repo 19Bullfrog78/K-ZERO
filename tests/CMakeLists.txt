@@ -167,6 +167,12 @@ target_link_libraries(test_posti_catena PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_posti_catena PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_posti_catena PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_posti_catena PROPERTIES LABELS sicurezza)
+# K-043: la regola sola per i problemi nelle uscite (punto 0 b).
+add_executable(test_problemi_mostrati test_problemi_mostrati.cpp)
+target_link_libraries(test_problemi_mostrati PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_problemi_mostrati PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_problemi_mostrati PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_problemi_mostrati PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -2146,13 +2152,22 @@ kzero_posti(posti_liberi posti USCITA 0 FORMATO testo
                      "Avviso K-CTR-200: Scheda SCH-4000912-1 (versione 1): al punto di trasbordo L-TRASB-CROCE"
                      "Avviso K-CTR-195: Scheda SCH-4000918-1 (versione 1), 1o giro (08:10-08:25): grave"
                      "Nomi non mostrati: --includi-dati-personali."
-            NON_CONTIENE "AMBRA" "OCRA" "Errore"
+                     # K-043 (punto 0 b): la scheda attrezzata (K-CTR-199, dato particolare) si conta soltanto, come in kzero controlla
+                     "Problemi sui dati particolari (salute), non elencati uno per uno: nessun errore e 1 avviso. Per vederli: --includi-dati-particolari."
+            NON_CONTIENE "AMBRA" "OCRA" "Errore" "K-CTR-199" "Non verificato"
             ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-11-23 --al 2026-11-27)
 kzero_posti(posti_liberi_json posti USCITA 0 FORMATO json SCHEMA posti_liberi
             CONTIENE "\"stato\": \"da_decidere\"" "\"stato\": \"grave\"" "\"stato\": \"non_calcolabili\"" "\"coincidenza\": true"
                      "\"livello\": \"giro\"" "\"nome\": null"
-            NON_CONTIENE "AMBRA"
+                     "\"problemi_riservati\": {\n    \"errori\": 0,\n    \"avvisi\": 1\n  }" "\"non_verificato\": []"
+            NON_CONTIENE "AMBRA" "K-CTR-199"
             ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-11-23 --al 2026-11-27 --formato json)
+# K-043 (punto 0 b): con --includi-dati-particolari la scheda attrezzata si vede, e nessun problema e' contato soltanto. Sabotaggio: la regola
+# che conta soltanto anche con l'opzione.
+kzero_posti(posti_liberi_particolari_mostrati posti USCITA 0 FORMATO testo
+            CONTIENE "Avviso K-CTR-199: Scheda SCH-4000913-1 (versione 1): e' attrezzata (serve la pedana)"
+            NON_CONTIENE "Problemi sui dati particolari" "Non verificato"
+            ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-11-23 --al 2026-11-27 --includi-dati-particolari)
 kzero_posti(posti_liberi_con_i_nomi posti USCITA 0 FORMATO testo
             CONTIENE "sbloccati U-000006 \"OCRA DINO\""
             ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4000911-1 --dal 2026-11-25 --al 2026-11-25 --includi-dati-personali)
@@ -2192,6 +2207,24 @@ kzero_posti(posti_limite_sovrapposto posti USCITA 2 FORMATO testo ERRORE K-ERR-0
 kzero_posti(posti_limite_fino_al posti USCITA 0 FORMATO testo
             CONTIENE "Limite dei posti chiuso: 15 posti del servizio 4000911 del committente CVA, dal 2026-09-14 al 2026-11-30"
             ARGOMENTI limite-posti @PACCHETTO@ --servizio 4000911 --committente CVA --fino-al 2026-11-30 --scrivi @PACCHETTO@)
+# K-043 (punto 0 b): limite-posti e scelta-giro con la regola di kzero controlla: la scheda attrezzata 4000913/1 (sul mezzo ALFA-01) si conta
+# soltanto senza --includi-dati-particolari, si vede con l'opzione. Sabotaggi: K-CTR-199 mostrato senza l'opzione (prima del K-043); contato
+# anche con l'opzione.
+kzero_posti(posti_limite_particolari_contati posti USCITA 0 FORMATO json SCHEMA decisione_giro
+            RIGHE "posti: 5"
+            CONTIENE "\"problemi_riservati\": {\n    \"errori\": 0,\n    \"avvisi\": 1\n  }" "\"non_verificato\": []"
+            NON_CONTIENE "K-CTR-199"
+            ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-01 --dal 2026-09-14 ${K028_RIF} --formato json)
+kzero_posti(posti_limite_particolari_testo posti USCITA 0 FORMATO testo
+            RIGHE "posti: 5"
+            CONTIENE "Problemi sui dati particolari (salute), non elencati uno per uno: nessun errore e 1 avviso. Per vederli: --includi-dati-particolari."
+            NON_CONTIENE "K-CTR-199" "Non verificato"
+            ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-01 --dal 2026-09-14 ${K028_RIF})
+kzero_posti(posti_limite_particolari_mostrati posti USCITA 0 FORMATO testo
+            RIGHE "posti: 5"
+            CONTIENE "Avviso K-CTR-199: Scheda SCH-4000913-1 (versione 1): e' attrezzata (serve la pedana)"
+            NON_CONTIENE "Problemi sui dati particolari"
+            ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-01 --dal 2026-09-14 ${K028_RIF} --includi-dati-particolari)
 kzero_posti(posti_righe_scritte_male posti USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-050
             RIGHE "posti: quindici"
             ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-17 --dal 2026-09-14 ${K028_RIF} --formato json)
@@ -2250,6 +2283,21 @@ kzero_ditta(ditta_mandata_non_si_cambia mandata USCITA 2 FORMATO testo ERRORE K-
 kzero_ditta(ditta_legame_doppio bozza USCITA 2 FORMATO testo ERRORE K-ERR-063
             CONTIENE "ha gia' il legame con SCH-4000911-1"
             ARGOMENTI lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000911-1 ${K029_RIF})
+# K-043 (punto 0 b): le scritture delle schede della ditta con la regola di kzero controlla: il legame con la scheda attrezzata 4000913/1 in
+# anteprima. Senza --includi-dati-particolari K-CTR-199 si conta soltanto (anche in JSON), con l'opzione si vede. Sabotaggi: K-CTR-199 mostrato
+# senza l'opzione (prima del K-043); contato anche con l'opzione.
+kzero_ditta(ditta_particolari_contati bozza USCITA 0 FORMATO testo
+            CONTIENE "Problemi sui dati particolari (salute), non elencati uno per uno: nessun errore e 1 avviso. Per vederli: --includi-dati-particolari."
+            NON_CONTIENE "K-CTR-199" "Non verificato"
+            ARGOMENTI lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000913-1 ${K029_RIF})
+kzero_ditta(ditta_particolari_contati_json bozza USCITA 0 FORMATO json SCHEMA scheda_ditta
+            CONTIENE "\"problemi_riservati\": {\n    \"errori\": 0,\n    \"avvisi\": 1\n  }" "\"non_verificato\": []"
+            NON_CONTIENE "K-CTR-199"
+            ARGOMENTI lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000913-1 ${K029_RIF} --formato json)
+kzero_ditta(ditta_particolari_mostrati bozza USCITA 0 FORMATO testo
+            CONTIENE "Avviso K-CTR-199: Scheda SCH-4000913-1 (versione 1): e' attrezzata (serve la pedana)"
+            NON_CONTIENE "Problemi sui dati particolari"
+            ARGOMENTI lega-scheda-ditta @PACCHETTO@ --scheda SD-000001 --committente SCH-4000913-1 ${K029_RIF} --includi-dati-particolari)
 kzero_ditta(ditta_versione_nuova accettata USCITA 0 FORMATO testo
             RIGHE "salgono: F-LAGOBELLO 9" "scendono: L-PRIM/2 9"
             CONTIENE "Scheda della ditta SD-000001, versione 2: versione nuova, in bozza, copia della versione 1." "Cosa cambia: numeri."

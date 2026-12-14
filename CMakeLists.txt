@@ -322,6 +322,7 @@ add_library(kzero_api STATIC
   src/api/comando_versione.cpp
   src/api/controlli_catalogo.cpp
   src/api/controllo.cpp
+  src/api/problemi_mostrati.cpp
   src/api/disco.cpp
   src/api/accesso.cpp
   src/api/cassaforte.cpp

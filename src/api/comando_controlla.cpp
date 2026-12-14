@@ -37,14 +37,6 @@ std::string posizione_testo(const ProblemaPresentato& p) {
     return t;
 }
 
-// "1 errore e 2 avvisi", "nessun errore e 1 avviso".
-std::string errori_e_avvisi(int errori, int avvisi) {
-    const auto n = [](int x, const char* uno, const char* molti) {
-        return x == 0 ? std::string("nessun ") + uno : std::to_string(x) + " " + (x == 1 ? uno : molti);
-    };
-    return n(errori, "errore", "errori") + " e " + n(avvisi, "avviso", "avvisi");
-}
-
 // "20 errori possibili e 5 avvisi possibili", "1 errore possibile e nessun avviso possibile" (K-017 aggiunta 1).
 std::string possibili_testo(int errori, int avvisi) {
     const auto n = [](int x, const char* uno, const char* molti) {
@@ -96,7 +88,6 @@ Lettura::ValoriRiservati totali_riservati(const Lettura& l, const accesso::Lettu
     return t;
 }
 
-const char* nome_classe(Classe c) { return c == Classe::Particolare ? "particolari" : "personali"; }
 
 std::string valori_riservati_testo(const Lettura& l, const Visibilita& visibilita, const accesso::LetturaPerComando& cf) {
     const Lettura::ValoriRiservati tot = totali_riservati(l, &cf);
@@ -131,9 +122,7 @@ std::string in_testo(const Resoconto& r, const Visibilita& visibilita, const acc
         t += "Cassaforte aperta dall'utente " + cf.utente + " (" + cassaforte::testo_permessi_breve(cf.permessi) +
              "); conservazione dei dati fino al " + cf.cassaforte->conservazione + (cf.scaduta ? " (data passata)" : "") + ".\n";
     // Una riga sola per i problemi che rivelano un dato particolare: senza codice ne' posizione, solo quanti sono.
-    if (r.errori_riservati + r.avvisi_riservati > 0)
-        t += "Problemi sui dati particolari (salute), non elencati uno per uno: " +
-             errori_e_avvisi(r.errori_riservati, r.avvisi_riservati) + ". Per vederli: --includi-dati-particolari.\n";
+    t += riga_problemi_riservati(r.errori_riservati, r.avvisi_riservati);
     for (const ProblemaPresentato& p : r.problemi) {
         t += std::string(p.livello == Livello::Errore ? "Errore " : "Avviso ") + p.codice;
         const std::string pos = posizione_testo(p);
@@ -146,13 +135,7 @@ std::string in_testo(const Resoconto& r, const Visibilita& visibilita, const acc
     if (r.problemi.empty() && r.errori_riservati + r.avvisi_riservati == 0) t += possibili == 0 ? "Nessun problema.\n" : "Nessun problema certo.\n";
     if (!r.contenuto_controllato)
         t += "Controlli sul contenuto non eseguiti: prima vanno corretti gli errori nella forma dei file.\n";
-    for (const Resoconto::NonVerificati& nv : r.non_verificati) {
-        std::string codici;
-        for (const std::string& x : nv.controlli) codici += (codici.empty() ? "" : ", ") + x;
-        t += std::string("Non verificato (servono i dati ") + nome_classe(nv.classe) + ", che l'utente non puo' aprire): i " +
-             "controlli sui dati " + nome_classe(nv.classe) + " stessi e quelli che li usano (" + codici +
-             "). I loro risultati non sono ne' tra i problemi ne' nel riepilogo.\n";
-    }
+    t += righe_non_verificati(r.non_verificati, true);
     // K-017: i controlli dei turni per chi non apre i dati particolari: la riga c'e' sempre, che ce ne siano o no. Aggiunta 1: sono
     // problemi possibili, non problemi dei dati (con i tipi veri possono anche non esserci); mai "fino a N".
     if (r.problemi_possibili_dei_turni) {
@@ -202,11 +185,9 @@ std::string in_json(const DefinizioneComando& comando, const Resoconto& r, const
     } else {
         j["cassaforte"] = nullptr;
     }
-    Json nv = Json::array();
-    for (const Resoconto::NonVerificati& x : r.non_verificati) nv.push_back({{"servono", nome_classe(x.classe)}, {"controlli", x.controlli}});
-    j["non_verificato"] = nv;
+    j["non_verificato"] = non_verificato_json(r.non_verificati);
     j["controlli_sul_contenuto"] = r.contenuto_controllato;
-    j["problemi_riservati"] = {{"errori", r.errori_riservati}, {"avvisi", r.avvisi_riservati}};
+    j["problemi_riservati"] = problemi_riservati_json(r.errori_riservati, r.avvisi_riservati);
     j["problemi_possibili_dei_turni"] =
         r.problemi_possibili_dei_turni
             ? Json{{"errori", r.problemi_possibili_dei_turni->first}, {"avvisi", r.problemi_possibili_dei_turni->second}}

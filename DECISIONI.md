@@ -1167,3 +1167,22 @@ Formato: data - decisione - perche'.
 - 2026-12-14 - K-042 - **Uguale per ogni utente** (mandato, punto 1 e): la persona sulla B e la regola contro il doppio usano solo dati comuni
   (il legame, la catena, i numeri delle schede): posti e confronto sono uguali con tutti i dati, con i soli personali e senza. La carrozzina
   della persona (K-CTR-199 variante 1, dato particolare) esce anche sulla B. Nessuno schema cambia: le uscite hanno la stessa forma.
+- 2026-12-14 - K-043 - **Le uscite dei posti e delle schede della ditta mostrano i problemi con la regola di `kzero controlla`** (mandato,
+  punto 0 b; D1 ... D6 = A, P1 con il cambio dell'arbitro): kzero posti-liberi, limite-posti, scelta-giro e le scritture delle schede della
+  ditta passano i loro problemi da una funzione sola, `problemi_mostrati` (src/api/problemi_mostrati.hpp), la stessa di kzero controlla (e
+  quindi di giornata, ore e dimostrazione). Un problema che l'utente non puo' verificare con i suoi permessi non si mostra e non si conta; un
+  problema che rivela dati particolari (dal catalogo: cosa rivela e la classe della posizione) senza --includi-dati-particolari si conta
+  soltanto, nella riga "Problemi sui dati particolari (salute), non elencati uno per uno: ..." (JSON `problemi_riservati`); la riga "Non
+  verificato" (JSON `non_verificato`) e' fissa per comando: i controlli che il comando dichiara e che richiedono una classe che l'utente non
+  apre, mai ricavati dai problemi trovati, e non si scrive se non ce n'e'. I controlli dichiarati stanno accanto alle funzioni che li
+  producono: `kSeatsReportChecks` (compute_seats) e `kGiriDataChecks` in src/nucleo/posti.hpp, `kCompanyCardChecks` in
+  src/nucleo/schede_ditta.hpp; posti-liberi dichiara quelli di compute_seats e K-CTR-171 (dal punto 1 anche K-CTR-249), limite-posti e
+  scelta-giro quelli di check_seats, le scritture della ditta quelli di check_company_cards e di check_seats, kzero controlla tutto il
+  catalogo. Un problema di un controllo non dichiarato non ferma il comando (chi lavora deve poter lavorare): il filtro usa comunque le regole
+  del catalogo; la dichiarazione serve solo alla riga fissa. Dove nascono i problemi (`Posti::add`, `ControlliGiri::add` in posti.cpp, `add`
+  in schede_ditta.cpp) il controllo e' un parametro del modello e un `static_assert` vuole che sia nell'elenco dichiarato: un controllo nuovo
+  fuori dall'elenco non compila. Perche': prima del K-043 queste uscite mostravano K-CTR-199 (e K-CTR-171 nella variante particolare) anche
+  senza --includi-dati-particolari, mentre kzero controlla li contava soltanto; una regola sola non si puo' dimenticare in un comando nuovo.
+  **Cosa cambia per chi non ha il permesso dei dati particolari** (accettato dall'arbitro: e' la regola di kzero controlla): in posti-liberi
+  K-CTR-171 e K-CTR-199 passano tutti nella riga "non verificato", anche la variante 0 di K-CTR-171, che prima si vedeva. Nuove versioni delle
+  uscite: posti_liberi 4, decisione_giro 2, scheda_ditta 2 (i due campi nuovi).

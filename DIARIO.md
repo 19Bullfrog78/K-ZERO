@@ -1858,6 +1858,29 @@
   0 | 1 | 1 con la persona, la B' 0 | 0 | 0 senza persone in piu', nessun K-CTR-200. Le righe dei casi possono cambiare anche l'ora (`Numeri`).
   Sabotaggio `wait > 0` in `LinkedChain::complete_for_coincidence`: K-CTR-200 sulla B' con 1 persona e la B' a 1 (preso). Prove: da 1964 a
   1965.
+  **Punto 0 b** (i problemi sui dati particolari nelle uscite dei posti e delle schede della ditta; D1 ... D6 = A, P1 con il cambio
+  dell'arbitro): una funzione sola nell'API, `problemi_mostrati` (src/api/problemi_mostrati.hpp/.cpp), con la regola di kzero controlla, che ora
+  la usa anche lui (controllo.cpp: i problemi possibili dei turni del K-017 e il controllo di coerenza restano prima del filtro; gli errori del
+  piano tra i riservati come prima), e con lui giornata, ore e dimostrazione; poi posti-liberi, limite-posti, scelta-giro e le scritture delle
+  schede della ditta. In testo la riga "Problemi sui dati particolari (salute), non elencati uno per uno: ..." e la riga fissa "Non verificato
+  (servono i dati ...): ... I loro risultati non sono tra i problemi."; in JSON `problemi_riservati` {errori, avvisi} e `non_verificato` (nuove
+  versioni: posti_liberi 4, decisione_giro 2, scheda_ditta 2). I controlli dichiarati per comando stanno accanto alle funzioni che li producono
+  (`kSeatsReportChecks` e `kGiriDataChecks` in src/nucleo/posti.hpp, `kCompanyCardChecks` in src/nucleo/schede_ditta.hpp; posti-liberi aggiunge
+  K-CTR-171 in comando_posti.cpp). La protezione e' alla compilazione, non una prova: dove nascono i problemi (`Posti::add`, `ControlliGiri::add`
+  in posti.cpp, `add` in schede_ditta.cpp) il controllo e' un parametro del modello e uno `static_assert` vuole che sia nell'elenco: un controllo
+  fuori dall'elenco non compila. Copre ogni controllo del codice, non solo quelli che le prove fanno nascere (il limite della prova proposta
+  dall'arbitro). Il limite che resta: K-CTR-171 entra in posti-liberi da un filtro scritto a mano (`problemi_del_resoconto`, solo
+  CardEscortMissing), e un problema di un controllo non dichiarato (se un giorno qualcuno aggira il modello) si mostra lo stesso con le regole
+  del catalogo, senza la riga "non verificato".
+  Cambia per chi non ha il permesso dei dati particolari (accettato dall'arbitro, DECISIONI.md): in posti-liberi K-CTR-171 e K-CTR-199 vanno
+  nella riga "non verificato", anche la variante 0 di K-CTR-171, che prima si vedeva.
+  Prove: tests/test_problemi_mostrati.cpp (5: K-CTR-199 contato senza l'opzione e mostrato con l'opzione, anche in JSON; K-CTR-171 nella
+  variante particolare, con il regolamento cambiato dalla prova; la variante 0 senza il permesso, con nessun permesso e senza i soli
+  particolari; la riga fissa anche senza problemi; gli elenchi dichiarati) e sul programma posti_liberi_particolari_mostrati,
+  posti_limite_particolari_contati (con lo schema), _testo e _mostrati, ditta_particolari_contati, _contati_json (con lo schema) e _mostrati.
+  Cambiate (il perche': K-CTR-199 si conta soltanto): posti_liberi (la riga dei problemi contati al posto di K-CTR-199) e posti_liberi_json
+  (`problemi_riservati` {0, 1}, `non_verificato` []). Nessuna prova di controlla, giornata, ore e dimostrazione cambia: le 1965 prove di prima
+  tutte verdi con il codice nuovo. Prove: da 1965 a 1979.
 
 ## Bug e limiti noti
 - (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del

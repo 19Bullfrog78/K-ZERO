@@ -6,6 +6,7 @@
 #include <tuple>
 
 #include "formato_dati.hpp"
+#include "problemi_mostrati.hpp"
 #include "riservatezza.hpp"
 #include "schede_scrittura.hpp"
 #include "testi_liberi.hpp"
@@ -80,7 +81,9 @@ Resoconto controlla_lettura(Lettura lettura, const Visibilita& visibilita, const
     // K-017: chi apre i dati personali ma non quelli particolari vede i problemi certi dei controlli dei turni; quelli che dipendono
     // dal tipo di servizio (non verificati nel piano, o nati da un requisito del tipo) sono solo possibili e si contano soltanto.
     if (leggibili.personali && !leggibili.particolari) r.problemi_possibili_dei_turni = std::pair<int, int>{0, 0};
-    for (const kzero::Problem& p : problemi) {
+    // Prima del filtro, come prima del K-043: il controllo di coerenza e i problemi possibili dei turni (K-017), che si contano soltanto.
+    std::vector<kzero::Problem> certi;
+    for (kzero::Problem& p : problemi) {
         const DefinizioneControllo& d = definizione_controllo(p.check);
         if (p.unverified && leggibili.particolari)   // con il permesso dei particolari il tipo e' sempre noto
             throw std::logic_error("problema non verificato per chi puo' leggere il tipo di servizio");
@@ -88,19 +91,19 @@ Resoconto controlla_lettura(Lettura lettura, const Visibilita& visibilita, const
             (d.livello == Livello::Errore ? r.problemi_possibili_dei_turni->first : r.problemi_possibili_dei_turni->second) += 1;
             continue;
         }
-        const Classe posizione = classe_della_posizione(p.where, r.lettura);
-        // Cassaforte (K-010): un problema che l'utente non puo' calcolare con le classi che apre non si mostra e non si conta
-        // (sarebbe fatto su dati mancanti): il resoconto dice quali controlli non sono verificati.
-        if (!verificabile(d, p, posizione, in_trasportato(p.where, r.lettura), leggibili)) continue;
-        (d.livello == Livello::Errore ? r.errori : r.avvisi) += 1;
-        if (d.livello == Livello::Errore && d.piano) r.errori_del_piano += 1;
-        // Il problema rivela il piu' riservato tra cio' che dice in se' e il dato in cui sta la sua posizione. Se e' un
-        // dato particolare (salute), di base si conta soltanto: niente codice, messaggio, posizione.
-        const Classe rivela = piu_riservata(d.rivela_problema(p), posizione);
-        if (rivela == Classe::Particolare && !visibile(Classe::Particolare, visibilita)) {
-            (d.livello == Livello::Errore ? r.errori_riservati : r.avvisi_riservati) += 1;
-            continue;
-        }
+        certi.push_back(std::move(p));
+    }
+    // K-043: la regola di tutte le uscite con dei problemi (problemi_mostrati.hpp), su tutto il catalogo.
+    ProblemiMostrati f = problemi_mostrati(certi, tutti_i_controlli(), r.lettura, visibilita);
+    r.errori = f.errori;
+    r.avvisi = f.avvisi;
+    r.errori_del_piano = f.errori_del_piano;
+    r.errori_riservati = f.errori_riservati;
+    r.avvisi_riservati = f.avvisi_riservati;
+    r.non_verificati = std::move(f.non_verificati);
+    for (const std::size_t i : f.mostrati) {
+        const kzero::Problem& p = certi[i];
+        const DefinizioneControllo& d = definizione_controllo(p.check);
         std::vector<std::pair<kzero::Day, kzero::Day>> giorni;
         std::vector<kzero::Day> tutti;
         std::string persona, corsa, servizio;
@@ -128,14 +131,6 @@ Resoconto controlla_lettura(Lettura lettura, const Visibilita& visibilita, const
                               tutti, corsa, servizio});
     }
     std::stable_sort(r.problemi.begin(), r.problemi.end(), prima);
-    for (const Classe c : {Classe::Personale, Classe::Particolare}) {
-        if (c == Classe::Personale ? leggibili.personali : leggibili.particolari) continue;
-        Resoconto::NonVerificati nv;
-        nv.classe = c;
-        for (const DefinizioneControllo& d : catalogo_controlli())
-            if (c == Classe::Personale ? d.richiede_personali : d.richiede_particolari) nv.controlli.push_back(d.codice);
-        r.non_verificati.push_back(nv);
-    }
     return r;
 }
 

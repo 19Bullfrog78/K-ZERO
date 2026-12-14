@@ -1043,14 +1043,18 @@ namespace {
 
 Param scheda_param(const ServiceCard& s) { return ref_param("scheda", Element::ServiceCard, s.code); }
 
+// K-043: ogni controllo dato da check_company_cards sta in kCompanyCardChecks (schede_ditta.hpp), verificato alla compilazione.
+template <Check C>
+void add(std::vector<Problem>& out, int variant, const Source& where, std::vector<Param> params) {
+    static_assert(has_check(kCompanyCardChecks, C), "un controllo nuovo delle schede della ditta va in kCompanyCardChecks (schede_ditta.hpp)");
+    out.push_back(Problem{C, variant, where, std::move(params)});
+}
+
 }  // namespace
 
 void check_company_cards(const Package& p, const Index& idx, std::vector<Problem>& out) {
     if (!p.has_company_cards) return;
     const CardCounting conti(p);
-    const auto add = [&](Check c, int variant, const Source& where, std::vector<Param> params) {
-        out.push_back(Problem{c, variant, where, std::move(params)});
-    };
     std::set<std::string> id_committente;
     for (const ServiceCard& s : p.service_cards)
         if (!s.company()) id_committente.insert(s.id);
@@ -1058,11 +1062,11 @@ void check_company_cards(const Package& p, const Index& idx, std::vector<Problem
     for (const ServiceCard& s : p.service_cards) {
         if (!s.company()) continue;
         const Param sp = scheda_param(s);
-        if (id_committente.count(s.code)) add(Check::CompanyCardsInvalid, 6, s.src, {sp});
+        if (id_committente.count(s.code)) add<Check::CompanyCardsInvalid>(out, 6, s.src, {sp});
         int numero = 0;
         if (s.code.size() == 9 && s.code.rfind("SD-", 0) == 0 && std::all_of(s.code.begin() + 3, s.code.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); }))
             numero = std::stoi(s.code.substr(3));
-        if (numero == 0 || numero > p.company_cards_last_number) add(Check::CompanyCardsInvalid, 7, s.src, {sp});
+        if (numero == 0 || numero > p.company_cards_last_number) add<Check::CompanyCardsInvalid>(out, 7, s.src, {sp});
         const Contract* ct = idx.contract(s.contract.code);
         int aperte = 0;
         std::vector<const CardVersion*> accettate;
@@ -1070,10 +1074,10 @@ void check_company_cards(const Package& p, const Index& idx, std::vector<Problem
             if (!v.company) continue;
             const CompanyVersion& cv = *v.company;
             const Param vp = number_param("versione", v.number);
-            if (cv.states.empty() || cv.states.front().state != CompanyCardState::Draft) add(Check::CompanyCardsInvalid, 0, v.src, {sp, vp});
+            if (cv.states.empty() || cv.states.front().state != CompanyCardState::Draft) add<Check::CompanyCardsInvalid>(out, 0, v.src, {sp, vp});
             for (std::size_t i = 1; i < cv.states.size(); ++i) {
-                if (!company_transition_allowed(cv.states[i - 1].state, cv.states[i].state)) add(Check::CompanyCardsInvalid, 0, cv.states[i].src, {sp, vp});
-                if (cv.states[i].mark.date < cv.states[i - 1].mark.date) add(Check::CompanyCardsInvalid, 1, cv.states[i].src, {sp, vp});
+                if (!company_transition_allowed(cv.states[i - 1].state, cv.states[i].state)) add<Check::CompanyCardsInvalid>(out, 0, cv.states[i].src, {sp, vp});
+                if (cv.states[i].mark.date < cv.states[i - 1].mark.date) add<Check::CompanyCardsInvalid>(out, 1, cv.states[i].src, {sp, vp});
             }
             const CompanyCardState st = cv.state();
             if (st == CompanyCardState::Draft || st == CompanyCardState::Sent) ++aperte;
@@ -1083,34 +1087,34 @@ void check_company_cards(const Package& p, const Index& idx, std::vector<Problem
                 const CompanyCardStateEntry* e = cv.entry(CompanyCardState::Accepted);
                 const bool fuori = !e->valid_from || *e->valid_from < v.card.from || *e->valid_from > v.card.to;
                 if (fuori || (!conta && !cv.replaced_by) || (conta && (v.valid.from < v.card.from || v.valid.to > v.card.to)))
-                    add(Check::CompanyCardsInvalid, 2, v.src, {sp, vp});
+                    add<Check::CompanyCardsInvalid>(out, 2, v.src, {sp, vp});
                 if (conta) accettate.push_back(&v);
             } else if (conta) {
-                add(Check::CompanyCardsInvalid, 2, v.src, {sp, vp});
+                add<Check::CompanyCardsInvalid>(out, 2, v.src, {sp, vp});
             }
             // La scheda deve tornare (scritta a mano: i comandi non scrivono una scheda che non torna).
             Card k = v.card;
-            if (company_card_prepare(k, idx).kind != CompanyCardFault::Kind::None) add(Check::CompanyCardsInvalid, 8, v.src, {sp, vp});
+            if (company_card_prepare(k, idx).kind != CompanyCardFault::Kind::None) add<Check::CompanyCardsInvalid>(out, 8, v.src, {sp, vp});
         }
-        if (aperte > 1) add(Check::CompanyCardsInvalid, 3, s.src, {sp});
+        if (aperte > 1) add<Check::CompanyCardsInvalid>(out, 3, s.src, {sp});
         for (std::size_t i = 0; i < accettate.size(); ++i)
             for (std::size_t j = i + 1; j < accettate.size(); ++j)
                 if (accettate[i]->valid.from <= accettate[j]->valid.to && accettate[j]->valid.from <= accettate[i]->valid.to)
-                    add(Check::CompanyCardsInvalid, 4, accettate[j]->src, {sp, number_param("versione", accettate[j]->number)});
+                    add<Check::CompanyCardsInvalid>(out, 4, accettate[j]->src, {sp, number_param("versione", accettate[j]->number)});
         // I legami: con una scheda del committente dello stesso committente, della stessa azienda e dello stesso verso.
         for (const CompanyCardLink& l : s.links) {
             const ServiceCard* c = conti.client_card(l.card_id);
             if (!c) {
                 bool della_ditta = false;
                 for (const ServiceCard& x : p.service_cards) della_ditta = della_ditta || (x.company() && x.id == l.card_id);
-                if (della_ditta) add(Check::CompanyCardsInvalid, 5, l.src, {sp, text_param("id", l.card_id)});
-                else add(Check::CompanyCardLinkVoid, 0, l.src, {sp, text_param("id", l.card_id)});
+                if (della_ditta) add<Check::CompanyCardsInvalid>(out, 5, l.src, {sp, text_param("id", l.card_id)});
+                else add<Check::CompanyCardLinkVoid>(out, 0, l.src, {sp, text_param("id", l.card_id)});
                 continue;
             }
             const Contract* cc = idx.contract(c->contract.code);
             const bool stesso_verso = c->versions.empty() || s.versions.empty() || c->versions.back().card.direction == s.versions.back().card.direction;
             if (c->client.code != s.client.code || !ct || !cc || cc->company.code != ct->company.code || !stesso_verso)
-                add(Check::CompanyCardsInvalid, 5, l.src, {sp, text_param("id", l.card_id)});
+                add<Check::CompanyCardsInvalid>(out, 5, l.src, {sp, text_param("id", l.card_id)});
         }
     }
     // K-CTR-201: da decidere.
@@ -1118,7 +1122,7 @@ void check_company_cards(const Package& p, const Index& idx, std::vector<Problem
         std::vector<Param> par = {scheda_param(*c.company), ref_param("committente", Element::ServiceCard, c.client->code),
                                   number_param("versione", c.client_version->number), date_param("dal", c.range.from), date_param("al", c.range.to)};
         if (c.variant == 1) par.push_back(ref_param("altra", Element::ServiceCard, c.other->code));
-        add(Check::CompanyCardsToDecide, c.variant, c.client_version->src, std::move(par));
+        add<Check::CompanyCardsToDecide>(out, c.variant, c.client_version->src, std::move(par));
     }
     // K-CTR-203 (D7 B, solo la variante 0): una scheda della ditta accettata, copiata da una scheda del committente, senza legame con lei,
     // che conta negli stessi giorni del suo originale: un giro in piu'. Un suggerimento, mai un legame.
@@ -1140,7 +1144,7 @@ void check_company_cards(const Package& p, const Index& idx, std::vector<Problem
                 insieme->from = std::min(insieme->from, d);
             }
         if (insieme)
-            add(Check::CompanyCardMaybeLink, 0, s.src,
+            add<Check::CompanyCardMaybeLink>(out, 0, s.src,
                 {scheda_param(s), ref_param("committente", Element::ServiceCard, c->code), date_param("dal", insieme->from), date_param("al", insieme->to)});
     }
 }
