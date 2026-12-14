@@ -168,6 +168,12 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   legami-persona` (versione 6) mostra i due massimi accanto all'attesa (`limite_committente`, `limite_ditta`). Prove con dati inventati:
   tests/esempi/k041-attesa (schede B in piu' sopra il pacchetto del K-038), tests/test_attesa_trasbordo.cpp e le prove `attesa_*` sul
   programma (tests/programma/prepara_k041.cmake).
+- Persona della catena nei posti (K-042, docs/formato-dati.md "Posti e confronto con la catena"): nessun comando nuovo e nessuna uscita nuova.
+  Con la parte B che vale, `kzero posti-liberi`, `kzero confronta-schede` e `kzero controlla` contano la persona della catena anche sulla
+  scheda B (dal trasbordo al centro, al ritorno dal centro al trasbordo) tra le persone legate; la coincidenza dei posti non la conta una
+  seconda volta e K-CTR-200 dice "di cui N contate dal loro legame". Prove con dati inventati: tests/esempi/k042-posti,
+  tests/test_posti_catena.cpp (sopra la base di tests/legami_prove.hpp) e le prove `posti_catena_*` sul programma
+  (tests/programma/prepara_k042.cmake, sopra il pacchetto del K-038).
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):

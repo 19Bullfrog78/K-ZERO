@@ -1820,8 +1820,57 @@
   massima, i quattro testi del parametro nuovo nella tabella dei testi liberi), docs/formato-dati.md (l'attesa con i due massimi, l'uscita
   versione 6), docs/comandi.md, docs/sicurezza.md (tutto comune, nessun rischio nuovo), DECISIONI.md (cinque scelte), i limiti qui sotto.
   Prove: da 1910 a 1931.
+- **2026-12-14 - K-042 - La persona della catena sulla scheda B nei posti e nel confronto** (ramo claude/loving-gauss-fccahb, proposta
+  "K-042: persona della catena nei posti"). Prima del codice le domande e le proposte per l'arbitro (K-042-domande-per-l-arbitro.md: P1-P9,
+  D1-D3); risposte dell'arbitro: D1, D2 e D3 tutte A, P1-P9 approvate, con le aggiunte (il ciclo delle fonti che salta l'A ridotta a 0, il
+  caso 16, i limiti e le idee qui sotto).
+  **Punto 1** (un solo commit: la persona sulla B e la regola contro il doppio insieme). Nel nucleo `linked_on_board` (legami_persona.cpp)
+  da' insieme le corse delle persone legate e le catene di ogni giorno (`LinkedChain`: la A e la sua riga, la B e la sua riga, l'attesa,
+  l'altra ditta); `linked_rides` ne prende le corse. Con la parte B che vale (anche nei giorni da decidere e bloccati, anche con K-CTR-246) la
+  persona e' sulla B dalla riga dove sale a quella dove scende (all'andata dal trasbordo al centro, al ritorno dal centro al trasbordo), una
+  volta per persona e per tratto; mai con l'altra ditta, mai con la parte B che non vale o con il legame da completare. Nei posti
+  (posti.cpp, `coincidenze`) la regola dell'arbitro: per ogni A gli "arrivano" meno le persone (non le schede persona) con la catena completa
+  che scendono da quella A alla riga che la coincidenza conta (al ritorno: salgono), mai sotto zero per ogni A; su ogni B scelta i "contati"
+  meno tutte le persone che salgono (al ritorno: scendono) su quella versione a quella riga dal loro legame, da qualunque A e con qualunque
+  attesa, mai sotto zero; con K-CTR-246 la catena non e' completa per la coincidenza, tranne quando la coincidenza sceglie proprio la B della
+  persona (caso 11c). Il ciclo delle fonti salta un'A ridotta a 0 e non si ferma. K-CTR-200 (catalogo): nelle varianti 0 e 1 i numeri come
+  scritti piu' "di cui N contate dal loro legame" (sugli arrivi e sui contati, D1); la variante 2 con il numero ridotto, e a 0 nessun avviso.
+  Il confronto (`kzero confronta-schede --scheda <la B>`) conta la persona sulla B dalle stesse corse. Dati inventati nuovi:
+  tests/esempi/k042-posti (schede al Ponte di Sorgenta alle 06:xx e alle 18:xx, e le due dell'infanzia del caso del supervisore alle 08:25 e
+  alle 16:00, piu' il caso 4 e l'altra ditta alle 06:30 e alle 08:05). Prove: tests/test_posti_catena.cpp (23, PostiCatena.*: i casi 1-16,
+  11b, 11c, 12b della tabella dell'arbitro, il plurale del "di cui", il ritorno, `kzero controlla`, il confronto, la carrozzina, uguali per
+  ogni utente) e sul programma (tests/programma/prepara_k042.cmake, `programma.posti_catena_*`: il caso del supervisore andata e ritorno,
+  posti e confronto; il caso 2 sulla copia "catena" del K-038; il caso 4 in testo e JSON; l'altra ditta); nessuna prova di prima cambia
+  esito. Prove: da 1931 a 1964.
+  Sabotaggi: 31 sulle prove del nucleo e 6 su quelle del programma, ognuno preso da almeno una prova (l'elenco nel resoconto per l'arbitro).
+  Risultati che cambiano (il programma di main e quello del ramo sugli stessi 57 pacchetti delle prove): solo i 10 con una catena A -> B;
+  nessun errore nuovo e nessun avviso tolto. Il mercoledi' della copia "catena" del K-038 nascono K-CTR-200 e K-CTR-195 grave sulla 4000964
+  (D2 = A, il caso 16, piu' l'auto da 4 posti comune a tutte le schede delle prove del K-038); nel pacchetto "altra ditta" del K-042 un posto
+  libero in piu' nei giorni della persona (prima la coincidenza la metteva per sbaglio sulla nostra B). Documenti (punto 2):
+  docs/formato-dati.md ("Posti e confronto con la catena", la regola contro il doppio), docs/controlli.md (K-CTR-181, 182, 199, 200),
+  docs/comandi.md, DECISIONI.md (cinque scelte, con D1-D3 dell'arbitro), i limiti e l'idea qui sotto; nessuno schema cambia.
 
 ## Bug e limiti noti
+- (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del
+  K-028 non la conta una seconda volta (la regola contro il doppio, DECISIONI.md). Sulla B, dove la scheda scrive la persona al trasbordo,
+  K-CTR-182 non esce piu' per lei.
+- (K-042, caso 15; idea K-042 I1) Il piu' prudente e' il massimo tra il conto della scheda e quello dei punti, non la somma: se la B passa dal
+  trasbordo due volte e la persona sale alla seconda, dopo la seconda riga chi e' arrivato con la coincidenza alla prima sta solo nei numeri
+  della scheda e la persona solo nei punti: il giro dice 1 dove i veri sono 2. Lo stesso quando la B scrive al trasbordo un'altra persona e
+  non quella della catena.
+- (K-042) La scheda A che non scrive la persona nei suoi St. Scar. (il suo 1 e' un altro): il programma non lo puo' sapere e la toglie lo
+  stesso: sulla B 1 dove i veri sono 2 (prima del K-042 1 lo stesso). La prova LimiteLaSchedaANonScrivePersona lo mostra.
+- (K-042, caso 11c) Con K-CTR-246 e la coincidenza che sceglie piu' B alla pari, tra cui quella della persona, la persona si toglie da chi
+  arriva su tutte le B scelte (anche sulla B'' che non e' la sua): il numero piu' basso dove la coincidenza non sa su quale B si va.
+- (K-042, I2 delle domande) Con K-CTR-246 la persona e' contata sulla sua B e, con la coincidenza, su una B'' dopo la A (caso 11b, scelta
+  dell'arbitro). Se B e B'' hanno lo stesso mezzo riconosciuto, a ore diverse, la persona occupa un posto in tutti e due i giri: non e' "due
+  volte nello stesso giro", ma e' due volte sullo stesso mezzo in due momenti (un caso che forse nei dati veri non capita).
+- (K-042) Con l'altra ditta la persona, dopo il trasbordo, non e' su nessuna scheda, nemmeno su una scheda dell'altra ditta che fosse nel
+  pacchetto: se il committente di quella scheda non scrive la persona, quella scheda puo' mostrare un posto libero in piu' del vero (quello
+  che fa un'altra azienda non lo contiamo, K-038).
+- (K-042, V7 delle domande) La coincidenza del K-028 non guarda l'azienda della scheda B: puo' scegliere una scheda di un'altra azienda dello
+  stesso pacchetto (nelle prove del K-038 la 4000966 di BETA alle 08:24 vince sulla nostra 4000962 delle 08:25). Resta com'e', fuori dal
+  mandato.
 - (K-040) Chiuso: un luogo privato porta a porta che e' la partenza o l'arrivo di una versione di una scheda utente e' legato (anche il centro
   privato dell'osservazione del K-038, PAP-354, senza nessun legame) e, per sempre, quelli delle versioni andate e dei legami cancellati con
   la scheda (`luoghi_ricordati`). K-Zero non cancella mai questi luoghi: lo decide la ditta, a mano.
@@ -1855,7 +1904,8 @@
   nessun avviso (una riga della scheda ha un'ora sola, non e' il tempo vero a terra); `kzero legami-persona` mostra "attesa 0 minuti".
 - (K-038) Posti e confronto non cambiano (K-042, prima detto K-040): la persona della catena e' contata sulla scheda A fino al (o dal) trasbordo, non sulla
   scheda B; sulla B l'avviso K-CTR-182 resta al punto di trasbordo. K-CTR-176 (coincidenza a voce delle schede) e K-CTR-200 (coincidenza
-  nei posti) guardano ancora gli utenti dell'elenco e i numeri delle schede, non le persone legate con la catena (idea I4).
+  nei posti) guardano ancora gli utenti dell'elenco e i numeri delle schede, non le persone legate con la catena (idea I4). Dal K-042 posti e
+  confronto contano la persona anche sulla B e K-CTR-200 non la conta due volte (chiuso); K-CTR-176 resta com'era.
 - (K-038) La durata a bordo di tutta la catena (A, attesa, B) non si controlla: nessun dato dice un massimo (un mandato dopo).
 - (K-038) Fuori dal mandato: una B di un'altra azienda dello stesso pacchetto non e' mai una scheda B (e' "altra ditta"); le corse dei turni
   non cambiano con la catena; "stessa persona" tra elenco e schede persona come nel K-034.
@@ -1886,7 +1936,8 @@
   le schede persona: il programma non la indovina mai.
 - (K-034) Coincidenze: sulla scheda B (dopo il trasbordo) la persona legata alla scheda A non conta nei posti "secondo i punti" finche' non
   c'e' il legame A -> B (resta il conto della scheda), e sulla scheda B l'avviso K-CTR-182 resta al punto di trasbordo. Dal K-038 il legame
-  A -> B c'e', ma posti e confronto non lo usano ancora (K-040).
+  A -> B c'e', ma posti e confronto non lo usano ancora (K-040). Dal K-042 lo usano (chiuso): la persona e' contata sulla B e, dove la B
+  la scrive al trasbordo, K-CTR-182 non esce per lei.
 - (K-034) Il numero dei disabili scritto sulla scheda del committente (K-024) non si confronta con le persone legate: il confronto e i posti
   usano le salite e le discese della scheda (St. Car. e St. Scar.), finche' un mandato non chiedera' quel confronto.
 - (K-033 punto 0) Le eccezioni alla consegna gia' scritte per un luogo dove la persona non scende (all'andata "a casa", al ritorno il centro)
@@ -2049,7 +2100,8 @@
 - (K-028) Le carrozzine e gli ausili non sono contati nei posti (arriveranno con le schede persona): sulle schede attrezzate l'avviso
   K-CTR-199 lo ricorda; dove c'e' una carrozzina i posti liberi veri sono meno.
 - (K-028) La coincidenza A -> B confronta i numeri delle schede, non le persone: se la scheda B ha al punto di trasbordo salite sue (altri
-  bambini), le conta come se fossero chi arriva da A, e la persona in coincidenza puo' mancare. Una persona con la doppia su due schede
+  bambini), le conta come se fossero chi arriva da A, e la persona in coincidenza puo' mancare (dal K-042 le salite di B delle persone
+  legate non contano piu' per chi arriva da A, caso 16; le altre salite di B si'). Una persona con la doppia su due schede
   sovrapposte dello stesso mezzo si conta due volte (prudente, raro).
 - (K-028) "A bordo forse incompleto" (K-CTR-193): a inizio anno, con molte schede senza il mezzo riconosciuto, l'avviso compare su tutte le
   schede della stessa azienda negli stessi orari: e' vero (non si sa chi e' sullo stesso mezzo) e sparisce rileggendo il file con le targhe.
@@ -2065,11 +2117,15 @@
   committente. Le schede della ditta non si leggono da un file Excel (D9: un mandato a parte, con un profilo della ditta).
 
 ## Idee
+- (K-042, I1) Il conto "secondo la scheda" corretto con le persone legate oltre i St. Car. e St. Scar. scritti: nel caso 15 (la B che passa
+  due volte dal trasbordo) il giro direbbe 2 e non 1. Cambia il conto di tutte le persone legate, non solo di quelle della catena: un mandato
+  a parte.
 - (K-038, I1) La proposta della catena intera per chi non ha ancora un legame: quando il candidato A finisce a un trasbordo, cercare subito
   anche le B (una riga pronta A+B). Oggi servono due giri (proporre e confermare A, poi proporre e confermare B).
 - (K-038, I2) Catene di tre schede (una B che finisce a un altro trasbordo).
 - (K-038, I3) Per l'altra ditta un riferimento scritto (chi riceve la persona, con quale documento), come le eccezioni alla consegna.
 - (K-038, I4) K-CTR-200 (coincidenza nei posti) con le persone legate: oggi confronta i numeri delle schede, non le persone (con il K-040).
+  Fatto dal K-042 (la regola contro il doppio).
 - (K-032) Secondo valgrind circa due terzi del tempo di `kzero controlla esempi/demo` vanno nella compilazione delle espressioni
   regolari dei campi con un formato fisso, durante il controllo con gli schemi, e sembra rifatta a ogni controllo: e' la ragione
   probabile dei pochi casi al secondo dei bersagli di fuzzing che leggono il pacchetto intero. Compilarle una volta sola accorcerebbe

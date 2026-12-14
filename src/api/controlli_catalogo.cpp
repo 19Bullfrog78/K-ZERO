@@ -1080,14 +1080,18 @@ void aggiungi_posti(std::vector<DefinizioneControllo>& c) {
                   "(carrozzina): e' contata come un posto, i posti a sedere persi per la carrozzina no, quindi i posti liberi veri possono "
                   "essere meno."}});
     c.push_back({Check::SeatsCoincidence, "K-CTR-200", A, N, "Coincidenza non contata sulla scheda che prosegue",
+                 // K-042 (D1): i numeri restano quelli scritti sulle schede; "di cui" dice quante persone della catena sono gia' contate
+                 // sulla B dal loro legame (arrivano: dalle schede A nominate; contati: da qualunque A). Con 0 nessuna frase.
                  {"Scheda {scheda} (versione {versione}): al punto di trasbordo {luogo} (alle {orario}) {arrivano:arriva # persona|arrivano # persone} "
-                  "dalle schede {schede} (coincidenza), e sulla scheda li' ne salgono {contati}: {mancano:quella che manca e' contata|le # "
-                  "che mancano sono contate} a bordo dal trasbordo alla fine della scheda, tra le altre schede, {giorni}. Il programma non "
-                  "corregge la scheda.",
+                  "dalle schede {schede} (coincidenza){legate_arrivano:=|, di cui # contata dal suo legame|, di cui # contate dal loro legame}, e "
+                  "sulla scheda li' ne salgono {contati}{legate_contati:=|, di cui # contata dal suo legame|, di cui # contate dal loro legame}: "
+                  "{mancano:quella che manca e' contata|le # che mancano sono contate} a bordo dal trasbordo alla fine della scheda, tra le altre "
+                  "schede, {giorni}. Il programma non corregge la scheda.",
                   "Scheda {scheda} (versione {versione}): al punto di trasbordo {luogo} (alle {orario}) {arrivano:prosegue # persona|proseguono # "
-                  "persone} con le schede {schede} (coincidenza), e sulla scheda li' ne scendono {contati}: {mancano:quella che manca e' "
-                  "contata|le # che mancano sono contate} a bordo dall'inizio della scheda al trasbordo, tra le altre schede, {giorni}. Il "
-                  "programma non corregge la scheda.",
+                  "persone} con le schede {schede} (coincidenza){legate_arrivano:=|, di cui # contata dal suo legame|, di cui # contate dal loro "
+                  "legame}, e sulla scheda li' ne scendono {contati}{legate_contati:=|, di cui # contata dal suo legame|, di cui # contate dal "
+                  "loro legame}: {mancano:quella che manca e' contata|le # che mancano sono contate} a bordo dall'inizio della scheda al "
+                  "trasbordo, tra le altre schede, {giorni}. Il programma non corregge la scheda.",
                   "Scheda {scheda} (versione {versione}): {numero:# persona prosegue|# persone proseguono} al punto di trasbordo {luogo} (alle "
                   "{orario}) {verso:=verso la scuola|dalla scuola} {scuola}, ma nessun'altra scheda passa da li' {verso:=dopo|prima} quel giorno: "
                   "a bordo di chi prosegue forse mancano, {giorni}. Va visto a mano."}});

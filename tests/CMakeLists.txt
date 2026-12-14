@@ -161,6 +161,12 @@ target_link_libraries(test_attesa_trasbordo PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_attesa_trasbordo PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_attesa_trasbordo PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_attesa_trasbordo PROPERTIES LABELS sicurezza)
+# K-042: la persona della catena sulla scheda B nei posti e nel confronto (la regola contro il doppio; tests/esempi/k042-posti).
+add_executable(test_posti_catena test_posti_catena.cpp)
+target_link_libraries(test_posti_catena PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_posti_catena PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_posti_catena PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_posti_catena PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -3746,6 +3752,82 @@ kzero_k041(attesa_confronta_b ditta USCITA 0 FORMATO testo
            NON_CONTIENE "K-CTR-248" ${K038_NOMI}
            ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000980-1 --dal 2026-09-14 --al 2026-09-20)
 
+# --- La persona della catena sulla scheda B nei posti e nel confronto (K-042): la base del K-038 con alcune schede di tests/esempi/k042-posti
+# lette con il programma; le copie "supervisore" (il caso del supervisore: la B dell'infanzia alle 08:25 con St. Car. 0, e il suo ritorno),
+# "caso4" (la A con 2 discese al Ponte, la B con 1 salita) e "altra_ditta" (tests/programma/prepara_k042.cmake); il caso 2 e' la copia
+# "catena" del K-038. Dati inventati.
+set(KZERO_K042 ${CMAKE_CURRENT_BINARY_DIR}/k042)
+add_test(NAME posti_catena.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK038=${KZERO_K038}
+                 -DPOSTI=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k042-posti -DUSCITA=${KZERO_K042}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k042.cmake)
+set_tests_properties(posti_catena.prepara PROPERTIES FIXTURES_SETUP k042 FIXTURES_REQUIRED k038 LABELS programma)
+function(kzero_k042 nome base)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${base} INGRESSO "${PW_K028}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED "k042;k038")
+endfunction()
+# Il caso del supervisore: la A SCH-4000961-1 al Ponte alle 08:21 (St. Scar. 1), la B dell'infanzia SCH-4000999-1 alle 08:25 (St. Car. 0).
+# Nei giorni di SP-000010 (lunedi', mercoledi', giovedi') la persona e' sulla B dal Ponte al centro, tra le persone legate; in confronta-schede
+# sale al Ponte e scende al centro (K-CTR-181, nessun K-CTR-182 al Ponte). Nessun K-CTR-200 sulla B dell'infanzia, come prima del K-042: la
+# coincidenza della A va su una B che porta al centro, la scuola della sua intestazione. Sabotaggi che queste prove prendono
+# (tests/test_posti_catena.cpp): la parte B che non entra; --scheda B senza la persona (il confronto).
+kzero_k042(posti_catena_supervisore_posti ${KZERO_K042}/supervisore USCITA 0 FORMATO testo
+           CONTIENE "lunedi, mercoledi, giovedi dal 2026-09-14 al 2026-09-17 (3 giorni): a bordo 4 secondo la scheda, 2 secondo i punti (1 persona legata, 1 accompagnatore; nessun utente dell'elenco su questa scheda)."
+                    "      Persone legate: PT-000007.\n    martedi, venerdi dal 2026-09-15 al 2026-09-18 (2 giorni): a bordo 4 secondo la scheda, 1 secondo i punti (1 accompagnatore;"
+           NON_CONTIENE "K-CTR-200" ${K038_NOMI}
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4000999-1 --dal 2026-09-14 --al 2026-09-18)
+kzero_k042(posti_catena_supervisore_confronto ${KZERO_K042}/supervisore USCITA 0 FORMATO testo
+           CONTIENE "08:25 L-TRASB-PONTE (1a volta): salgono 0 sulla scheda, 1 con il punto o legate; scendono 0 sulla scheda, 0 con il punto o legate (diverso). Persone legate che salgono: PT-000007 (SP-000010)."
+                    "08:35 L-CENTRO (1a volta): salgono 0 sulla scheda, 0 con il punto o legate; scendono 0 sulla scheda, 1 con il punto o legate (diverso). Persone legate che scendono: PT-000007 (SP-000010)."
+                    "Avviso K-CTR-181: Scheda SCH-4000999-1 (versione 1): in 4 passaggi i numeri della scheda sono diversi"
+           NON_CONTIENE "K-CTR-182: Scheda SCH-4000999-1 (versione 1): al passaggio L-TRASB-PONTE" ${K038_NOMI}
+           ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000999-1 --dal 2026-09-14 --al 2026-09-14)
+# Il ritorno del caso del supervisore: la B SCH-4001000-1 dal centro (16:15) al Ponte (16:30, St. Scar. 0), la A SCH-4000967-1 dal Ponte alle
+# 16:40. Sabotaggi presi: la parte B che non entra; --scheda B senza la persona (il confronto). Qui la coincidenza della A va su una B del
+# centro: il ritorno calcolato come l'andata nella coincidenza lo prende PostiCatena.IlRitorno.
+kzero_k042(posti_catena_supervisore_ritorno_posti ${KZERO_K042}/supervisore USCITA 0 FORMATO testo
+           CONTIENE "1o giro 16:00-16:30:\n    lunedi, mercoledi, giovedi dal 2026-09-14 al 2026-09-17 (3 giorni): a bordo 4 secondo la scheda, 2 secondo i punti (1 persona legata, 1 accompagnatore;"
+                    "Persone legate: PT-000007."
+           NON_CONTIENE "K-CTR-200" ${K038_NOMI}
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001000-1 --dal 2026-09-14 --al 2026-09-18)
+kzero_k042(posti_catena_supervisore_ritorno_confronto ${KZERO_K042}/supervisore USCITA 0 FORMATO testo
+           CONTIENE "16:15 L-CENTRO (1a volta): salgono 0 sulla scheda, 1 con il punto o legate; scendono 0 sulla scheda, 0 con il punto o legate (diverso). Persone legate che salgono: PT-000007 (SP-000011)."
+                    "16:30 L-TRASB-PONTE (1a volta): salgono 0 sulla scheda, 0 con il punto o legate; scendono 0 sulla scheda, 1 con il punto o legate (diverso). Persone legate che scendono: PT-000007 (SP-000011)."
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4001000-1 --dal 2026-09-14 --al 2026-09-14)
+# Il caso 2 sulla copia "catena" del K-038 (la A SCH-4000961-1 scrive 1 al Ponte, la B SCH-4000962-1 1): il lunedi' e il giovedi' (la catena con
+# questa B) la persona sale al Ponte, numeri uguali e nessun K-CTR-182; resta negli altri giorni. Sabotaggi presi: la parte B che non entra;
+# --scheda B senza la persona.
+kzero_prova(posti_catena_caso2_confronto BASE ${KZERO_K038}/catena INGRESSO "${PW_K028}" USCITA 0 FORMATO testo
+            CONTIENE "lunedi 2026-09-14: numeri uguali.\n    08:25 L-TRASB-PONTE (1a volta): salgono 1 sulla scheda, 1 con il punto o legate; scendono 0 sulla scheda, 0 con il punto o legate. Persone legate che salgono: PT-000007 (SP-000010)."
+                     "giovedi 2026-09-17: numeri uguali."
+                     "Avviso K-CTR-182: Scheda SCH-4000962-1 (versione 1): al passaggio L-TRASB-PONTE (Ponte di Sorgenta, piazzale) (1a volta, alle 08:25) sulla scheda sale 1 persona, e nessun utente ha il punto li', in 3 giorni (dal 2026-09-15 al 2026-09-16, 2026-09-18)."
+            NON_CONTIENE ${K038_NOMI}
+            ARGOMENTI confronta-schede @PACCHETTO@ --scheda SCH-4000962-1 --dal 2026-09-14 --al 2026-09-18 --utente TITOLARE --password-da-ingresso)
+set_tests_properties(programma.posti_catena_caso2_confronto PROPERTIES FIXTURES_REQUIRED k038)
+# Il caso 4 (la A SCH-4001003-1 scrive 2 al Ponte, la persona e un'altra; la B SCH-4001004-1 1, la persona): K-CTR-200 con i numeri scritti e
+# il "di cui" (D1); negli altri giorni (la persona non viaggia) i numeri come prima. Testo e JSON. Sabotaggi presi: la parte B che non entra;
+# i contati non ridotti; la persona non tolta dalla coincidenza (nessuna delle due regole).
+kzero_k042(posti_catena_caso4 ${KZERO_K042}/caso4 USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-200: Scheda SCH-4001004-1 (versione 1): al punto di trasbordo L-TRASB-PONTE (Ponte di Sorgenta, piazzale) (alle 06:45) arrivano 2 persone dalle schede SCH-4001003-1 (coincidenza), di cui 1 contata dal suo legame, e sulla scheda li' ne salgono 1, di cui 1 contata dal suo legame: quella che manca e' contata a bordo dal trasbordo alla fine della scheda, tra le altre schede, in 3 giorni (2026-09-14, dal 2026-09-16 al 2026-09-17). Il programma non corregge la scheda."
+                    "Avviso K-CTR-200: Scheda SCH-4001004-1 (versione 1): al punto di trasbordo L-TRASB-PONTE (Ponte di Sorgenta, piazzale) (alle 06:45) arrivano 2 persone dalle schede SCH-4001003-1 (coincidenza), e sulla scheda li' ne salgono 1: quella che manca e' contata a bordo dal trasbordo alla fine della scheda, tra le altre schede, in 2 giorni (2026-09-15, 2026-09-18)."
+                    "a bordo 2 secondo la scheda, 2 secondo i punti (1 persona legata, 1 da altre schede; nessun utente dell'elenco su questa scheda). Da altre schede: SCH-4001003-1 1 (coincidenza non contata dalla scheda)."
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001004-1 --dal 2026-09-14 --al 2026-09-18)
+kzero_k042(posti_catena_caso4_json ${KZERO_K042}/caso4 USCITA 0 FORMATO json SCHEMA posti_liberi
+           CONTIENE "\"persone_legate\": 1" "\"persona\": \"PT-000007\"" "\"coincidenza\": true" "di cui 1 contata dal suo legame, e sulla scheda li' ne salgono 1, di cui 1 contata dal suo legame"
+           NON_CONTIENE ${K038_NOMI}
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001004-1 --dal 2026-09-14 --al 2026-09-14 --formato json)
+# L'altra ditta (SP-000010 consegnata a BETA al Ponte; la A SCH-4001005-1 scrive 1, la B dell'infanzia SCH-4000999-1 0): nei giorni della
+# persona nessuno arriva sulla B e la persona non e' su nessuna scheda dopo il Ponte; negli altri giorni (la persona non viaggia) la
+# coincidenza come prima. Sabotaggi presi: l'altra ditta non tolta; la persona non tolta dalla coincidenza (nessuna delle due regole).
+kzero_k042(posti_catena_altra_ditta ${KZERO_K042}/altra_ditta USCITA 0 FORMATO testo
+           CONTIENE "lunedi, mercoledi, giovedi dal 2026-09-14 al 2026-09-17 (3 giorni): a bordo 4 secondo la scheda, 1 secondo i punti (1 accompagnatore; nessun utente dell'elenco su questa scheda)."
+                    "Avviso K-CTR-200: Scheda SCH-4000999-1 (versione 1): al punto di trasbordo L-TRASB-PONTE (Ponte di Sorgenta, piazzale) (alle 08:25) arriva 1 persona dalle schede SCH-4001005-1 (coincidenza), e sulla scheda li' ne salgono 0: quella che manca e' contata a bordo dal trasbordo alla fine della scheda, tra le altre schede, in 2 giorni (2026-09-15, 2026-09-18)."
+           NON_CONTIENE "PT-000007" "2026-09-14, dal 2026-09-16" ${K038_NOMI}
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4000999-1 --dal 2026-09-14 --al 2026-09-18)
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"

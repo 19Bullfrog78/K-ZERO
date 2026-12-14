@@ -132,8 +132,8 @@ struct LinkDay {
     Code place;                                  // PassageCount: il luogo; HomeChanged, PlaceChanged: il luogo del legame che non torna
     int count_confirmed = 0, count_now = 0;      // PassageCount: le volte nella versione confermata e in quella in vigore
     int occurrence = 0;                          // PassageCount: la volta della regola
-    // K-038: la catena (valid e transfer, con il completamento scritto nella regola). La persona e' contata su A fino al trasbordo (posti e
-    // confronto non cambiano: K-040).
+    // K-038: la catena (valid e transfer, con il completamento scritto nella regola). La persona e' contata su A fino al trasbordo e, dal
+    // K-042, con la parte B che vale anche sulla B dal trasbordo al centro (al ritorno dal centro al trasbordo): linked_rides.
     LinkChain chain = LinkChain::None;
     LinkCardDay b;                               // PartB: la parte B (fault None: vale)
     bool valid_b = false;                        // PartB: la parte B vale quel giorno
@@ -169,10 +169,35 @@ std::vector<LinkRuleDays> link_entry_days(const Package& p, const Index& idx, co
 // --- Le persone legate a bordo (confronto e posti) ----------------------------------------------------------------------------------
 
 // Le persone legate a bordo di ogni versione di scheda servizio, giorno per giorno, nei giorni di range: solo i legami validi (anche nei
-// giorni da decidere: il lato prudente). In ordine di persona, poi di riga. Una persona con due legami uguali (stessa versione e stesse
-// righe) una volta sola.
+// giorni da decidere e in quelli bloccati: il lato prudente). In ordine di persona, poi di riga. Una persona con due legami uguali (stessa
+// versione e stesse righe) una volta sola.
+// K-042: con la catena e la parte B che vale quel giorno (anche con la B prima della A, K-CTR-246) la persona e' anche sulla versione della
+// B, dalla riga dove sale alla riga dove scende: all'andata dal trasbordo al centro, al ritorno dal centro al trasbordo; mai prima del
+// trasbordo ne' dopo il centro. Mai con l'altra ditta, con la parte B che non vale o con il legame da completare.
 using LinkedRides = std::map<std::pair<const CardVersion*, Day>, std::vector<LinkedRide>>;
 LinkedRides linked_rides(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range);
+
+// K-042: la catena di una persona in un giorno, per la coincidenza dei posti (la regola contro il doppio, DECISIONI.md K-042). Le catene di un
+// giorno vengono dagli stessi legami validi di linked_rides (una sola chiamata di person_link_day per scheda persona e giorno).
+struct LinkedChain {
+    Code person;                         // la persona di oggi
+    Code card;                           // la scheda persona
+    const CardVersion* a = nullptr;      // la versione in vigore della scheda A
+    std::size_t a_row = 0;               // la riga di A al trasbordo: all'andata dove la persona scende, al ritorno dove sale
+    bool other_company = false;          // prosegue (andata) o arriva (ritorno) con un'altra ditta
+    const CardVersion* b = nullptr;      // la parte B che vale quel giorno: la versione in vigore della B (nullptr: nessuna)
+    std::size_t b_row = 0;               // b: la riga di B al trasbordo: all'andata dove la persona sale, al ritorno dove scende
+    int wait = 0;                        // b: l'attesa (negativa: la B passa prima della A, K-CTR-246)
+    // La catena e' completa per la coincidenza: l'altra ditta, o la parte B che vale con l'attesa 0 o piu' (con K-CTR-246 la coincidenza e'
+    // quella di oggi, salvo quando sceglie proprio la sua B).
+    bool complete_for_coincidence() const { return other_company || (b && wait >= 0); }
+};
+using LinkedChains = std::map<Day, std::vector<LinkedChain>>;
+struct LinkedOnBoard {
+    LinkedRides rides;
+    LinkedChains chains;   // per giorno, in ordine di persona, scheda persona
+};
+LinkedOnBoard linked_on_board(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range);
 
 // --- La proposta --------------------------------------------------------------------------------------------------------------------
 

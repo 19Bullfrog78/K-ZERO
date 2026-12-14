@@ -377,8 +377,11 @@ private:
         for (const ComparedVersion& cv : confronto_.versions)
             for (const ComparedPeriod& pe : cv.periods)
                 for (Day d : pe.days) periodo_[{cv.version, d}] = &pe;
-        // K-034: le persone legate, anche nei giorni senza l'elenco del committente (D5 b dell'arbitro).
-        legate_ = linked_rides(p_, idx_, cal_, range_);
+        // K-034: le persone legate, anche nei giorni senza l'elenco del committente (D5 b dell'arbitro). K-042: con la persona della catena
+        // sulla B, e le catene del giorno per la coincidenza (una sola strada: linked_on_board).
+        LinkedOnBoard legate = linked_on_board(p_, idx_, cal_, range_);
+        legate_ = std::move(legate.rides);
+        catene_ = std::move(legate.chains);
         for (const PersonCard& c : p_.person_cards) schede_persona_[c.code] = &c;
     }
 
@@ -439,10 +442,21 @@ private:
     // mezzi diversi. B: un'altra scheda che gira quel giorno, nello stesso verso, che passa dal punto di trasbordo dopo A (al ritorno: prima)
     // e, se c'e', una che porta alla scuola della coincidenza (al ritorno: che ne viene); a pari, la prima dopo A (l'ultima prima). Piu'
     // schede alla pari: su tutte (non si sa su quale: il conto prudente).
+    // K-042 (la regola contro il doppio, DECISIONI.md): le persone della catena sono contate sulla B dal loro legame, quindi mai due volte.
+    // Per ogni A, da chi arriva si tolgono le persone (non le schede persona) con la catena completa che scendono da quella A alla riga che la
+    // coincidenza conta (al ritorno salgono), anche nei giorni bloccati, e (caso 11c) quelle con la B prima della A (K-CTR-246) la cui B e' tra le
+    // B che la coincidenza sceglie per quella A: mai sotto zero per quella A. Su ogni B, alla riga della coincidenza, dai St. Car. (al ritorno
+    // St. Scar.) si tolgono tutte le persone che salgono (scendono) su quella versione a quella riga dal loro legame quel giorno, da qualunque
+    // A, con l'attesa positiva o negativa (D2): mai sotto zero. Il messaggio dice i numeri scritti e quanti ne sono stati tolti (D1).
     void coincidenze(std::vector<Giorno>& g, Day d) {
+        static const std::vector<LinkedChain> nessuna;
+        const auto kt = catene_.find(d);
+        const std::vector<LinkedChain>& catene = kt != catene_.end() ? kt->second : nessuna;
         struct Arrivo {
-            std::size_t a;   // indice in g
-            int quanti = 0;
+            std::size_t a;    // indice in g
+            int scritti = 0;  // scritti sulla scheda A
+            int legate = 0;   // di cui contati dal loro legame (sulla B): il minimo tra gli scritti e le persone tolte
+            int quanti() const { return scritti - legate; }
         };
         std::map<std::pair<std::size_t, std::size_t>, std::vector<Arrivo>> su_b;   // (indice in g di B, riga) -> chi arriva
         for (std::size_t ia = 0; ia < g.size(); ++ia) {
@@ -451,6 +465,7 @@ private:
             const Card& ka = A.v->card;
             const bool andata = !A.coincidenza->at_start;
             const CardStop& qui = andata ? ka.stops.back() : ka.stops.front();
+            const std::size_t riga_a = andata ? ka.stops.size() - 1 : 0;
             const int quanti = andata ? card_alighting(qui) : card_boarding(qui);
             if (quanti <= 0) continue;
             const School* scuola = idx_.school(A.coincidenza->school);
@@ -485,22 +500,38 @@ private:
                 }
                 c.push_back({ib, *riga, alla_scuola, kb.stops[*riga].time});
             }
-            if (c.empty()) {
-                add(Check::SeatsCoincidence, 2, A.v->src,
-                    {card_param(*A.s), number_param("versione", A.v->number), ref_param("luogo", Element::Place, A.coincidenza->place),
-                     time_param("orario", qui.time), number_param("numero", quanti), number_param("verso", andata ? 0 : 1),
-                     ref_param("scuola", Element::School, A.coincidenza->school), days_param("giorni", d)});
-                continue;
-            }
             const auto meglio = [&](const Candidata& x, const Candidata& y) {   // x prima di y
                 if (x.scuola != y.scuola) return x.scuola;
                 return andata ? x.ora < y.ora : x.ora > y.ora;
             };
-            const Candidata* migliore = &c.front();
-            for (const Candidata& x : c)
-                if (meglio(x, *migliore)) migliore = &x;
-            for (const Candidata& x : c)
-                if (!meglio(*migliore, x)) su_b[{x.b, x.riga}].push_back({ia, quanti});
+            std::vector<const Candidata*> scelte;   // le B che la coincidenza sceglie (piu' d'una alla pari)
+            if (!c.empty()) {
+                const Candidata* migliore = &c.front();
+                for (const Candidata& x : c)
+                    if (meglio(x, *migliore)) migliore = &x;
+                for (const Candidata& x : c)
+                    if (!meglio(*migliore, x)) scelte.push_back(&x);
+            }
+            // K-042: le persone da togliere da chi arriva da questa A (persone, non schede persona).
+            std::set<Code> tolte;
+            for (const LinkedChain& k : catene) {
+                if (k.a != A.v || k.a_row != riga_a) continue;
+                bool togli = k.complete_for_coincidence();
+                // Caso 11c: con la B prima della A (K-CTR-246) la coincidenza e' quella di oggi, salvo quando sceglie proprio la sua B.
+                for (const Candidata* x : scelte) togli = togli || (k.b && versioni_[g[x->b].ver].v == k.b);
+                if (togli) tolte.insert(k.person);
+            }
+            const Arrivo arrivo{ia, quanti, std::min(quanti, static_cast<int>(tolte.size()))};
+            if (scelte.empty()) {
+                // Nessuna B: il numero gia' ridotto; se nessuno resta (tutti contati sulla loro B o con l'altra ditta), nessun avviso.
+                if (arrivo.quanti() > 0)
+                    add(Check::SeatsCoincidence, 2, A.v->src,
+                        {card_param(*A.s), number_param("versione", A.v->number), ref_param("luogo", Element::Place, A.coincidenza->place),
+                         time_param("orario", qui.time), number_param("numero", arrivo.quanti()), number_param("verso", andata ? 0 : 1),
+                         ref_param("scuola", Element::School, A.coincidenza->school), days_param("giorni", d)});
+                continue;
+            }
+            for (const Candidata* x : scelte) su_b[{x->b, x->riga}].push_back(arrivo);
         }
         for (const auto& [chiave, arrivi] : su_b) {
             Giorno& B = g[chiave.first];
@@ -508,23 +539,31 @@ private:
             const Card& kb = vb.v->card;
             const std::size_t r = chiave.second;
             const bool andata = kb.direction == Direction::Outbound;
-            int arrivano = 0;
-            std::vector<std::pair<Code, int>> da;
+            int scritti = 0, legate_arrivano = 0, arrivano = 0;
+            std::vector<std::pair<Code, int>> da;   // le schede A e quanti ne arrivano, gia' ridotti
             for (const Arrivo& x : arrivi) {
-                arrivano += x.quanti;
-                da.push_back({versioni_[g[x.a].ver].s->code, x.quanti});
+                scritti += x.scritti;
+                legate_arrivano += x.legate;
+                arrivano += x.quanti();
+                da.push_back({versioni_[g[x.a].ver].s->code, x.quanti()});
             }
             std::sort(da.begin(), da.end());
             const int contati = andata ? card_boarding(kb.stops[r]) : card_alighting(kb.stops[r]);
-            const int mancano = arrivano - contati;
+            // K-042: le persone che salgono (al ritorno scendono) su questa versione a questa riga dal loro legame, da qualunque A.
+            std::set<Code> dal_legame;
+            for (const LinkedChain& k : catene)
+                if (k.b == vb.v && k.b_row == r) dal_legame.insert(k.person);
+            const int legate_contati = std::min(contati, static_cast<int>(dal_legame.size()));
+            const int mancano = arrivano - (contati - legate_contati);
             if (mancano <= 0) continue;   // B li conta gia': mai due volte
             const std::size_t dal = andata ? r : 0, al = andata ? kb.stops.size() - 1 : r;
             for (std::size_t j = dal; j < al && j < B.coinc.size(); ++j) {
                 B.coinc[j] += mancano;
                 int resto = mancano;
                 for (const auto& [codice, quanti] : da) {
+                    if (resto <= 0) break;
                     const int qui = std::min(quanti, resto);
-                    if (qui <= 0) break;
+                    if (qui <= 0) continue;   // K-042: una A ridotta a 0 si salta, non ferma le altre
                     B.fonti[j].push_back({codice, qui, true});
                     resto -= qui;
                 }
@@ -533,8 +572,9 @@ private:
             for (const auto& [codice, quanti] : da) schede += (schede.empty() ? "" : ", ") + codice;
             add(Check::SeatsCoincidence, andata ? 0 : 1, vb.v->src,
                 {card_param(*vb.s), number_param("versione", vb.v->number), ref_param("luogo", Element::Place, kb.stops[r].place),
-                 time_param("orario", kb.stops[r].time), text_param("schede", schede), number_param("arrivano", arrivano),
-                 number_param("contati", contati), number_param("mancano", mancano), days_param("giorni", d)});
+                 time_param("orario", kb.stops[r].time), text_param("schede", schede), number_param("arrivano", scritti),
+                 number_param("legate_arrivano", legate_arrivano), number_param("contati", contati),
+                 number_param("legate_contati", legate_contati), number_param("mancano", mancano), days_param("giorni", d)});
         }
     }
 
@@ -887,6 +927,7 @@ private:
     std::string only_;
     PointsCalendar cal_;
     LinkedRides legate_;                                                     // K-034
+    LinkedChains catene_;                                                    // K-042
     std::map<Code, const PersonCard*> schede_persona_;
     std::map<const CardVersion*, std::set<std::pair<Code, Code>>> attrezzate_;   // P13: persona e scheda persona attrezzata
     std::vector<Versione> versioni_;

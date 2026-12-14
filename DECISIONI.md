@@ -1137,3 +1137,33 @@ Formato: data - decisione - perche'.
   dei comandi che scrivono sulla scheda persona o sulla persona, mai in `kzero confronta-schede`; K-CTR-246 e K-CTR-248 anche in `kzero
   confronta-schede --scheda <scheda A>`, mai con la scheda B. Le frasi "Solo in `kzero controlla`" (docs/controlli.md, docs/formato-dati.md)
   erano sbagliate e sono corrette.
+- 2026-12-14 - K-042 - **La persona della catena e' anche sulla scheda B** (mandato, punto 1 a; P1): nei giorni in cui la parte B vale (anche
+  quelli da decidere e quelli bloccati, anche con K-CTR-246) la persona e' a bordo della versione B dalla riga dove sale a quella dove scende:
+  all'andata dal trasbordo al centro, al ritorno dal centro al trasbordo; mai prima del trasbordo, mai dopo il centro. Una volta per persona e
+  per tratto, tra le persone legate. Mai con l'altra ditta (dopo il trasbordo la persona non e' su nessuna scheda, nemmeno di un'altra ditta),
+  mai con la parte B che non vale, mai con il legame da completare. Una sola strada nel nucleo (`linked_on_board`): le corse delle persone
+  legate e le catene del giorno nascono insieme, e posti e confronto le leggono da li'. Perche': sulla B la persona c'e' davvero, e prima del
+  K-042 i posti la contavano solo con i numeri della scheda o con la coincidenza.
+- 2026-12-14 - K-042 - **La regola contro il doppio** (mandato, punto 1 b, la regola dell'arbitro; P2, P3): la coincidenza del K-028 non conta
+  una seconda volta chi e' gia' contato sulla B dal suo legame. Per ogni scheda A, da chi arriva (St. Scar. dell'ultima riga all'andata, St.
+  Car. della prima al ritorno) si tolgono le **persone** (non le schede persona) con la catena completa che scendono (salgono) da quella A
+  proprio alla riga che la coincidenza conta, anche nei giorni bloccati; mai sotto zero **per ogni A** (mai sulla somma). Su ogni B scelta, alla
+  riga della coincidenza, dai St. Car. (al ritorno St. Scar.) si tolgono **tutte** le persone che salgono (scendono) su quella versione a quella
+  riga dal loro legame quel giorno, da qualunque A e con l'attesa positiva o negativa (D2 = A, caso 16: mai due volte sullo stesso mezzo e
+  nessuno perso); mai sotto zero. La catena e' completa per la coincidenza con l'altra ditta o con la parte B che vale e l'attesa non negativa;
+  con K-CTR-246 non lo e', tranne quando la coincidenza sceglie per quella A proprio la B della persona (caso 11c; con piu' B alla pari, su
+  tutte: un limite). Il ciclo che divide chi manca tra le A salta una A ridotta a 0 e non si ferma (aggiunta dell'arbitro a P3). I casi
+  dell'arbitro (1 ... 16, 11b, 11c, 12b) sono uno per uno nelle prove (tests/test_posti_catena.cpp), con i numeri "scheda | punti | prudente".
+- 2026-12-14 - K-042 - **K-CTR-200 dice quanti sono contati dal legame** (D1 = A): nelle varianti 0 e 1 i numeri come sono scritti sulle schede
+  e, sugli arrivi e sui contati, ", di cui 1 contata dal suo legame" / ", di cui N contate dal loro legame" (la scelta a tre del catalogo: con
+  0 la frase di prima, identica). Il "di cui" dei contati comprende le persone arrivate da qualunque A, anche quando il messaggio nomina solo
+  le A della coincidenza (caso 16). La variante 2 (nessuna B) dice il numero gia' ridotto, e a 0 non esce. Perche': chi legge ritrova i
+  numeri della scheda del committente e vede da dove viene la differenza.
+- 2026-12-14 - K-042 - **Il confronto sulla B** (mandato, punto 1 d; D3 = A): `kzero confronta-schede --scheda <la B>` conta la persona che
+  sale al trasbordo e scende al centro (al ritorno il contrario). Dove la B scrive almeno 1 al trasbordo K-CTR-182 non esce piu' per lei; dove
+  scrive 0 esce K-CTR-181 variante 0 (una per versione, i passaggi). La variante 1 (la scuola di scarico) solo dove scendono (al ritorno
+  salgono) utenti dell'elenco per quella scuola: una persona legata che scende al centro conta nella variante 0, sulla A come sulla B. La frase
+  del mandato ("variante 1 se e' una riga di scuola") era imprecisa: vale questa lettura (arbitro).
+- 2026-12-14 - K-042 - **Uguale per ogni utente** (mandato, punto 1 e): la persona sulla B e la regola contro il doppio usano solo dati comuni
+  (il legame, la catena, i numeri delle schede): posti e confronto sono uguali con tutti i dati, con i soli personali e senza. La carrozzina
+  della persona (K-CTR-199 variante 1, dato particolare) esce anche sulla B. Nessuno schema cambia: le uscite hanno la stessa forma.

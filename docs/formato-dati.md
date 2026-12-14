@@ -2013,7 +2013,8 @@ versione 1](schema/decisione_giro.v1.schema.json)):
    utenti contati dal K-027 quel giorno, dal loro passaggio alla riga della loro scuola o al contrario; le persone diverse su ogni tratto: una
    doppia sullo stesso giro e' un posto, su giri diversi conta in ognuno; senza la riga della scuola fino alla fine o dall'inizio), piu' **da
    altre schede**: le schede con lo stesso mezzo riconosciuto che girano lo stesso giorno con tratti che si sovrappongono nel tempo, e la
-   **coincidenza** del K-023 non contata dalla scheda che prosegue (correzione dell'arbitro a P4, K-CTR-200). Separati: attivi, sospesi
+   **coincidenza** del K-023 non contata dalla scheda che prosegue (correzione dell'arbitro a P4, K-CTR-200; dal K-042 senza le persone della
+   catena, contate sulla scheda B dal loro legame: la regola contro il doppio, in "La catena A -> B"). Separati: attivi, sospesi
    sbloccati, doppie, accompagnatore, da altre schede. Le schede della stessa azienda sovrapposte senza mezzo riconosciuto: "a bordo forse
    incompleto" (K-CTR-193);
 3. **i posti** del mezzo della scheda (riconosciuto nella copia e ancora nel pacchetto, come K-CTR-171), con `fits()`; senza: "non
@@ -2593,7 +2594,8 @@ persona ne' un trasbordo autorizzato). Tutti con `--riferimento ... --data ... -
 
 **Nel confronto e nei posti** (`kzero confronta-schede`, `kzero posti-liberi`, `kzero controlla`): una persona legata con un legame valido
 **ha diritto al servizio** e si conta come chi ha il punto: sale e scende ai passaggi del legame (fino al trasbordo all'andata, dal trasbordo al
-ritorno), **una volta per persona** (il codice della persona che resta dopo un'unione), sui tratti di tutti i suoi legami validi, in un elenco
+ritorno; dal K-042 con la catena sulla scheda B che vale anche sulla B, dal trasbordo al centro e al ritorno dal centro al trasbordo),
+**una volta per persona** (il codice della persona che resta dopo un'unione), sui tratti di tutti i suoi legami validi, in un elenco
 suo (`persone_legate`), mai tra gli utenti dell'elenco, mai tra sbloccati o doppie. Due legami validi diversi della stessa persona nello
 stesso giorno e verso: K-CTR-244, "da decidere". Nei giorni in cui chi fa il viaggio e' da decidere il legame valido conta (il lato prudente).
 **Senza utenti dell'elenco** sulla scheda quel giorno, ma con l'elenco del committente: il conto "secondo i punti" e' completo con le sole
@@ -2640,14 +2642,38 @@ vale (K-CTR-238 varianti 8 ... 14, K-CTR-239 varianti 3 ... 5, con la scheda B n
 trasbordo. Una B che passa dal trasbordo prima della A: K-CTR-246. Un'attesa al trasbordo oltre un massimo: K-CTR-248 (sotto, "L'attesa
 massima al trasbordo"). Una catena su un trasbordo autorizzato solo a voce: K-CTR-247 (K-CTR-241 solo senza il completamento). Dal K-039, con la scheda B che vale, le finestre (K-035), l'ora diversa e il visto sull'ora (K-037) sono **sulla
 scheda B** (sopra, "Sulla scheda B della catena"); con l'altra ditta o la parte B che non vale restano "non controllabile" (perche':
-`altra_ditta`, `parte_b_non_vale`) e `kzero orario-visto` rifiuta (K-ERR-075). **Posti e confronto non cambiano** (K-042): la persona e'
-contata sulla A fino al (o dal) trasbordo, non sulla B. I **luoghi privati della parte B** (in tutta la storia) sono legati come quelli della
-A. `kzero legami-persona` mostra la catena per giorno e periodo: la A con la sua ora al trasbordo; la B con le ore al trasbordo e al centro e
+`altra_ditta`, `parte_b_non_vale`) e `kzero orario-visto` rifiuta (K-ERR-075). I **luoghi privati della parte B** (in tutta la storia) sono
+legati come quelli della A. `kzero legami-persona` mostra la catena per giorno e periodo: la A con la sua ora al trasbordo; la B con le
+ore al trasbordo e al centro e
 l'**attesa** in minuti (andata: la B meno la A; ritorno: la A meno la B; negativa quando la B passa prima della A) e, dal K-041, accanto
 all'attesa i **due massimi** (del committente, con il regolamento e la fonte; della ditta, con l'azienda; "nessuno" senza massimo) e
 l'avviso K-CTR-248 quando l'attesa li supera, oppure "consegnata a" (andata) o "ricevuta da" (ritorno) un'altra ditta, oppure perche' la
 parte B non vale quel giorno (con l'altra ditta e con la parte B che non vale nessuna attesa e nessun massimo); stati `catena` e
 `altra_ditta` accanto a `vale`, `da_completare`, `non_vale`, `nessun_legame`.
+
+**Posti e confronto con la catena** (K-042). Nei giorni in cui la parte B vale (anche quelli da decidere e quelli bloccati, anche con
+K-CTR-246) la persona e' a bordo anche della scheda B, dalla riga dove sale a quella dove scende: all'andata dal trasbordo al centro, al ritorno
+dal centro al trasbordo; mai prima del trasbordo, mai dopo il centro; una volta per persona e per tratto, tra le persone legate
+(`persone_legate` di `kzero posti-liberi`). Mai con l'altra ditta (dopo il trasbordo non e' su nessuna scheda, nemmeno di un'altra ditta), mai
+con la parte B che non vale o con il legame da completare (la persona resta sulla A fino al, o dal, trasbordo). In `kzero confronta-schede
+--scheda <la B>` sale al trasbordo e scende al centro (al ritorno il contrario): dove la B la scrive al trasbordo K-CTR-182 non esce per lei,
+dove scrive 0 esce K-CTR-181 variante 0 (la variante 1 solo dove scendono utenti dell'elenco per quella scuola). La carrozzina della persona
+(K-CTR-199 variante 1) esce anche sulla B. **La regola contro il doppio**: la coincidenza del K-028 (K-CTR-200) non conta una seconda volta chi
+e' gia' sulla B dal suo legame.
+- **Per ogni scheda A**: da chi arriva (St. Scar. dell'ultima riga all'andata, St. Car. della prima al ritorno) si tolgono le **persone** (non
+  le schede persona) con la catena completa che scendono (al ritorno salgono) da quella A proprio alla riga che la coincidenza conta (non a
+  un'altra riga dello stesso ultimo passaggio), anche nei giorni bloccati; **mai sotto zero per ogni A** (non sulla somma delle A). La catena e'
+  completa per la coincidenza con l'altra ditta o con la parte B che vale e l'attesa non negativa; con la B prima della A (K-CTR-246) no, salvo
+  quando la coincidenza sceglie per quella A proprio la B della persona.
+- **Su ogni scheda B scelta**, alla riga della coincidenza: dai St. Car. (al ritorno St. Scar.) si tolgono **tutte** le persone che salgono (al
+  ritorno scendono) su quella versione a quella riga dal loro legame quel giorno, da qualunque A, anche con la B prima della A; mai sotto
+  zero. Non a un'altra volta della stessa B, non su un'altra B.
+- Chi manca (arrivano meno contati) e' a bordo della B dal trasbordo alla fine (al ritorno dall'inizio al trasbordo), tra le altre schede, diviso
+  tra le A che ne portano (una A ridotta a 0 non ne porta). K-CTR-200 varianti 0 e 1 dicono i numeri come sono scritti e "di cui N contate dal
+  loro legame" sugli arrivi e sui contati (quello dei contati comprende anche persone arrivate da A che il messaggio non nomina); la variante 2
+  (nessuna B) il numero gia' ridotto, e a 0 non esce.
+Posti e confronto sono uguali per ogni utente (il legame e la catena sono dati comuni). I casi dell'arbitro, uno per uno, sono nelle prove
+(tests/test_posti_catena.cpp); le scelte in DECISIONI.md, i limiti in DIARIO.md.
 
 **L'attesa massima al trasbordo** (K-041). Quanto la persona puo' aspettare la scheda B al trasbordo lo dicono due massimi, tutti e due
 facoltativi e comuni, presi sempre dal **contratto della scheda persona**, mai da quello della scheda A o della B:
@@ -2669,8 +2695,8 @@ e in `catena.avviso` K-CTR-246 o K-CTR-248. Restano fuori (DIARIO.md, limiti): `
 `kzero lega-persona` non dice in quanti giorni l'attesa e' oltre.
 
 **Un limite noto** (DIARIO.md): un alunno dell'elenco che e' anche una persona legata si conta due volte, finche' un mandato non dira' come
-riconoscere la stessa persona tra l'elenco e le schede persona; sulla scheda B di una coincidenza l'avviso K-CTR-182 resta al punto di
-trasbordo e la persona della catena non e' contata sulla B (K-042).
+riconoscere la stessa persona tra l'elenco e le schede persona (anche sulla scheda B della catena, dove dal K-042 la persona e' contata:
+"Posti e confronto con la catena").
 
 Uscite: [proposte_legami versione 2](schema/proposte_legami.v2.schema.json) (`kzero proponi-legami`; dal K-038 le schede B dei legami da
 completare; la versione 1 tra quelle non piu' prodotte), [legami_persona versione 6](schema/legami_persona.v6.schema.json) (`kzero
