@@ -66,11 +66,13 @@ bool uno_con(const std::vector<std::string>& v, const std::string& x) {
     return std::any_of(v.begin(), v.end(), [&](const std::string& y) { return contiene(y, x); });
 }
 
-// I numeri di una riga di una scheda in un caso (la riga conta da 0; -1: come nel file).
+// I numeri di una riga di una scheda in un caso (la riga conta da 0; -1: come nel file), e l'ora se il caso la cambia (K-043: nullptr, come nel
+// file).
 struct Numeri {
     const char* nr;
     std::size_t riga;
     int car = -1, scar = -1;
+    const char* ora = nullptr;
 };
 
 // Le schede di tests/esempi/k042-posti che servono al caso, con i numeri del caso (i Totali alunni sono le salite).
@@ -92,6 +94,7 @@ kzero::prove::schede::Fogli fogli(std::initializer_list<const char*> quali, std:
                 if (x.at(0) == std::string(n.nr) + " / 1" && n.riga == r) {
                     if (n.car >= 0) x.at(4) = n.car > 0 ? "#" + std::to_string(n.car) : "";
                     if (n.scar >= 0) x.at(5) = n.scar > 0 ? "#" + std::to_string(n.scar) : "";
+                    if (n.ora) x.at(1) = n.ora;
                 }
             salite[x.at(0)] += x.at(4).empty() ? 0 : std::stoi(x.at(4).substr(1));
         }
@@ -387,6 +390,35 @@ TEST(PostiCatena, Caso8LaCoincidenzaSceglieUnAltraB) {
     EXPECT_EQ(conto(m, "SCH-4000987-1").scheda, 1);
     EXPECT_EQ(conto(m, "SCH-4000987-1").prudente, 1);
     EXPECT_TRUE(conto(m, "SCH-4000987-1").legate.empty());
+    EXPECT_TRUE(coincidenze(m).empty()) << tutti(coincidenze(m));
+}
+
+// X5 (K-043, il caso che mancava al K-042): l'attesa 0. La B della persona passa dal trasbordo alla stessa ora in cui la A arriva (06:21); la
+// coincidenza del K-028 sceglie un'altra B', che va alla scuola della A (l'infanzia; la B della persona va al centro). a = 1 (solo P, con la
+// catena completa), b' = 0 a quella riga: B 0 | 1 | 1, B' 0 | 0 | 0 senza persone in piu', nessun K-CTR-200. Sabotaggio: l'attesa 0 come catena
+// non completa ("wait > 0" in LinkedChain::complete_for_coincidence): P resta nella coincidenza, K-CTR-200 sulla B' con 1 persona e la B' a 1.
+TEST(PostiCatena, X5AttesaZero) {
+    const PacchettoInMemoria m = lega(con({"4000988", "4000986", "4000987"}, {{"4000988", 0, 1, -1},
+                                                                              {"4000988", 1, -1, 1},
+                                                                              {"4000986", 0, -1, -1, "06:21"},
+                                                                              {"4000987", 0, 0, -1},
+                                                                              {"4000987", 1, -1, 0}}),
+                                      "SP-000010", {andata("4000988", "4000986")});
+    {   // davvero l'attesa 0, con la parte B che vale
+        const Package p = pacchetto(m);
+        const Index idx(p);
+        const PointsCalendar cal(p, idx);
+        const LinkedOnBoard l = linked_on_board(p, idx, cal, DateRange{g(kLunedi), g(kLunedi)});
+        ASSERT_EQ(l.chains.count(g(kLunedi)), 1u);
+        ASSERT_EQ(l.chains.at(g(kLunedi)).size(), 1u);
+        EXPECT_NE(l.chains.at(g(kLunedi))[0].b, nullptr);
+        EXPECT_EQ(l.chains.at(g(kLunedi))[0].wait, 0);
+    }
+    EXPECT_EQ(corse(m, "SCH-4000986-1"), (std::vector<std::pair<std::size_t, std::size_t>>{{0, 1}}));
+    EXPECT_EQ(testo(conto(m, "SCH-4000986-1")), "0|1|1|PT-000007,");
+    const Conto b1 = conto(m, "SCH-4000987-1");
+    EXPECT_EQ(testo(b1), "0|0|0|");
+    EXPECT_TRUE(b1.altre.empty());
     EXPECT_TRUE(coincidenze(m).empty()) << tutti(coincidenze(m));
 }
 

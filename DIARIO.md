@@ -1849,6 +1849,15 @@
   libero in piu' nei giorni della persona (prima la coincidenza la metteva per sbaglio sulla nostra B). Documenti (punto 2):
   docs/formato-dati.md ("Posti e confronto con la catena", la regola contro il doppio), docs/controlli.md (K-CTR-181, 182, 199, 200),
   docs/comandi.md, DECISIONI.md (cinque scelte, con D1-D3 dell'arbitro), i limiti e l'idea qui sotto; nessuno schema cambia.
+- **2026-12-14 - K-043 - Il numero dei disabili della scheda servizio contro le schede utente legate** (ramo claude/quirky-noether-0hzr64,
+  proposta "K-043: numero dei disabili"). Prima del codice le domande e le proposte per l'arbitro (K-043-domande-per-l-arbitro.md: P1-P5,
+  D1-D6), con la verifica del punto 0 b fatta con il programma (K-CTR-199 senza --includi-dati-particolari in posti-liberi, limite-posti,
+  scelta-giro e lega-scheda-ditta).
+  **Punto 0 a** (la prova che mancava al K-042): PostiCatena.X5AttesaZero in tests/test_posti_catena.cpp, l'attesa 0 (la B della persona al
+  trasbordo alla stessa ora della A, 06:21) con la coincidenza del K-028 che sceglie un'altra B' (quella che va alla scuola della A): la B
+  0 | 1 | 1 con la persona, la B' 0 | 0 | 0 senza persone in piu', nessun K-CTR-200. Le righe dei casi possono cambiare anche l'ora (`Numeri`).
+  Sabotaggio `wait > 0` in `LinkedChain::complete_for_coincidence`: K-CTR-200 sulla B' con 1 persona e la B' a 1 (preso). Prove: da 1964 a
+  1965.
 
 ## Bug e limiti noti
 - (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del
