@@ -24,6 +24,8 @@
 // - 4000996/1 A2 (AA 102 AA): L-TRASB-PONTE 18:50 (1, la persona X) -> casa PAP-360 19:00;
 // - 4000997/1 (AA 107 AA): Lagobello, Lago 17:50 (1) -> casa PAP-361 18:00 (1) -> L-CENTRO 18:10 (1) -> L-TRASB-PONTE 18:30 (1): due giri;
 // - 4001002/1 A senza coincidenza (AA 103 AA): L-TRASB-PONTE 18:40 (1) -> Scuola infanzia Lagobello 18:45 (1) -> casa PAP-352 18:55 (2).
+// Le schede 4000999/1 e 4001000/1 (il caso del supervisore: la B dell'infanzia, con l'accompagnatore, al Ponte alle 08:25 e al ritorno alle
+// 16:30) e 4001003/1, 4001004/1, 4001005/1 (il caso 4 e l'altra ditta) sono per le prove sul programma (tests/programma/prepara_k042.cmake).
 // La persona P e' PT-000007 (casa PAP-352): SP-000010 all'andata, SP-000011 al ritorno (lunedi', mercoledi', giovedi'). Il giorno: lunedi'
 // 2026-09-14.
 #include <gtest/gtest.h>
@@ -491,6 +493,22 @@ TEST(PostiCatena, Caso13MaiSottoZeroPerOgniA) {
                                   "dalle schede SCH-4000985-1, SCH-4000989-1 (coincidenza), di cui 1 contata dal suo legame, e sulla scheda li' ne "
                                   "salgono 0: quella che manca e' contata a bordo dal trasbordo alla fine della scheda, tra le altre schede, il "
                                   "2026-09-14. Il programma non corregge la scheda."});
+}
+
+// Il plurale del "di cui" (D1): la A porta P, Q e X (a = 3); P e Q, con la catena, salgono sulla B, che li scrive (b = 2): arrivano 3, di cui 2
+// contate dal loro legame; contati 2, di cui 2: 3 | 3 | 3, manca 1 (X). Sabotaggio: il plurale scritto come il singolare nel catalogo.
+TEST(PostiCatena, IlPluraleDelDiCui) {
+    PacchettoInMemoria m = lega(con({"4000985", "4000986"}, {{"4000985", 0, 3, -1}, {"4000985", 1, -1, 3}, {"4000986", 0, 2, -1}, {"4000986", 1, -1, 2}}),
+                                "SP-000010", {andata("4000985", "4000986")});
+    m = le::scheda_nuova(m, "", "Sole, Ivo (inventato)", "andata", "casa", "L-CENTRO", "08:45");   // SP-000012, PT-000008
+    m = le::casa(m, "PT-000008", "PAP-352");
+    m = lega(m, "SP-000012", {andata("4000985", "4000986")});
+    EXPECT_EQ(testo(conto(m, "SCH-4000986-1")), "3|3|3|PT-000007,PT-000008,");
+    EXPECT_EQ(coincidenze(m), std::vector<std::string>{
+                                  "K-CTR-200 v0: Scheda SCH-4000986-1 (versione 1): al punto di trasbordo L-TRASB-PONTE (Ponte di Sorgenta, piazzale) (alle 06:25) arrivano 3 persone "
+                                  "dalle schede SCH-4000985-1 (coincidenza), di cui 2 contate dal loro legame, e sulla scheda li' ne salgono 2, di cui 2 "
+                                  "contate dal loro legame: quella che manca e' contata a bordo dal trasbordo alla fine della scheda, tra le altre "
+                                  "schede, il 2026-09-14. Il programma non corregge la scheda."});
 }
 
 // Caso 14 (P scende alla penultima riga dello stesso ultimo passaggio, X all'ultima: St. Scar. 1; b = 0): la coincidenza conta l'ultima riga,

@@ -1837,8 +1837,11 @@
   scritti piu' "di cui N contate dal loro legame" (sugli arrivi e sui contati, D1); la variante 2 con il numero ridotto, e a 0 nessun avviso.
   Il confronto (`kzero confronta-schede --scheda <la B>`) conta la persona sulla B dalle stesse corse. Dati inventati nuovi:
   tests/esempi/k042-posti (schede al Ponte di Sorgenta alle 06:xx e alle 18:xx, e le due dell'infanzia del caso del supervisore alle 08:25 e
-  alle 16:00). Prove: tests/test_posti_catena.cpp (22, PostiCatena.*: i casi 1-16, 11b, 11c, 12b della tabella dell'arbitro, il ritorno,
-  `kzero controlla`, il confronto, la carrozzina, uguali per ogni utente); nessuna prova di prima cambia esito. Prove: da 1931 a 1953.
+  alle 16:00, piu' il caso 4 e l'altra ditta alle 06:30 e alle 08:05). Prove: tests/test_posti_catena.cpp (23, PostiCatena.*: i casi 1-16,
+  11b, 11c, 12b della tabella dell'arbitro, il plurale del "di cui", il ritorno, `kzero controlla`, il confronto, la carrozzina, uguali per
+  ogni utente) e sul programma (tests/programma/prepara_k042.cmake, `programma.posti_catena_*`: il caso del supervisore andata e ritorno,
+  posti e confronto; il caso 2 sulla copia "catena" del K-038; il caso 4 in testo e JSON; l'altra ditta); nessuna prova di prima cambia
+  esito. Prove: da 1931 a 1964.
 
 ## Bug e limiti noti
 - (K-040) Chiuso: un luogo privato porta a porta che e' la partenza o l'arrivo di una versione di una scheda utente e' legato (anche il centro
