@@ -1820,6 +1820,25 @@
   massima, i quattro testi del parametro nuovo nella tabella dei testi liberi), docs/formato-dati.md (l'attesa con i due massimi, l'uscita
   versione 6), docs/comandi.md, docs/sicurezza.md (tutto comune, nessun rischio nuovo), DECISIONI.md (cinque scelte), i limiti qui sotto.
   Prove: da 1910 a 1931.
+- **2026-12-14 - K-042 - La persona della catena sulla scheda B nei posti e nel confronto** (ramo claude/loving-gauss-fccahb, proposta
+  "K-042: persona della catena nei posti"). Prima del codice le domande e le proposte per l'arbitro (K-042-domande-per-l-arbitro.md: P1-P9,
+  D1-D3); risposte dell'arbitro: D1, D2 e D3 tutte A, P1-P9 approvate, con le aggiunte (il ciclo delle fonti che salta l'A ridotta a 0, il
+  caso 16, i limiti e le idee qui sotto).
+  **Punto 1** (un solo commit: la persona sulla B e la regola contro il doppio insieme). Nel nucleo `linked_on_board` (legami_persona.cpp)
+  da' insieme le corse delle persone legate e le catene di ogni giorno (`LinkedChain`: la A e la sua riga, la B e la sua riga, l'attesa,
+  l'altra ditta); `linked_rides` ne prende le corse. Con la parte B che vale (anche nei giorni da decidere e bloccati, anche con K-CTR-246) la
+  persona e' sulla B dalla riga dove sale a quella dove scende (all'andata dal trasbordo al centro, al ritorno dal centro al trasbordo), una
+  volta per persona e per tratto; mai con l'altra ditta, mai con la parte B che non vale o con il legame da completare. Nei posti
+  (posti.cpp, `coincidenze`) la regola dell'arbitro: per ogni A gli "arrivano" meno le persone (non le schede persona) con la catena completa
+  che scendono da quella A alla riga che la coincidenza conta (al ritorno: salgono), mai sotto zero per ogni A; su ogni B scelta i "contati"
+  meno tutte le persone che salgono (al ritorno: scendono) su quella versione a quella riga dal loro legame, da qualunque A e con qualunque
+  attesa, mai sotto zero; con K-CTR-246 la catena non e' completa per la coincidenza, tranne quando la coincidenza sceglie proprio la B della
+  persona (caso 11c). Il ciclo delle fonti salta un'A ridotta a 0 e non si ferma. K-CTR-200 (catalogo): nelle varianti 0 e 1 i numeri come
+  scritti piu' "di cui N contate dal loro legame" (sugli arrivi e sui contati, D1); la variante 2 con il numero ridotto, e a 0 nessun avviso.
+  Il confronto (`kzero confronta-schede --scheda <la B>`) conta la persona sulla B dalle stesse corse. Dati inventati nuovi:
+  tests/esempi/k042-posti (schede al Ponte di Sorgenta alle 06:xx e alle 18:xx, e le due dell'infanzia del caso del supervisore alle 08:25 e
+  alle 16:00). Prove: tests/test_posti_catena.cpp (22, PostiCatena.*: i casi 1-16, 11b, 11c, 12b della tabella dell'arbitro, il ritorno,
+  `kzero controlla`, il confronto, la carrozzina, uguali per ogni utente); nessuna prova di prima cambia esito. Prove: da 1931 a 1953.
 
 ## Bug e limiti noti
 - (K-040) Chiuso: un luogo privato porta a porta che e' la partenza o l'arrivo di una versione di una scheda utente e' legato (anche il centro

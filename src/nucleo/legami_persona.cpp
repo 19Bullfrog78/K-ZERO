@@ -336,8 +336,13 @@ LinkDay person_link_day(const Package& p, const Index& idx, const PointsCalendar
 // --- Le persone legate a bordo ------------------------------------------------------------------------------------------------------
 
 LinkedRides linked_rides(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range) {
-    LinkedRides out;
-    if (!p.has_person_cards || p.person_links.empty()) return out;
+    return linked_on_board(p, idx, cal, range).rides;
+}
+
+LinkedOnBoard linked_on_board(const Package& p, const Index& idx, const PointsCalendar& cal, DateRange range) {
+    LinkedOnBoard tutto;
+    LinkedRides& out = tutto.rides;
+    if (!p.has_person_cards || p.person_links.empty()) return tutto;
     for (const PersonCard& c : p.person_cards) {
         if (!person_links_of(p, c.code)) continue;
         const Code chi = person_now(p, c.person);
@@ -345,8 +350,26 @@ LinkedRides linked_rides(const Package& p, const Index& idx, const PointsCalenda
             const LinkDay ld = person_link_day(p, idx, cal, c, d);
             if (!ld.valid) continue;
             out[{ld.card_version, d}].push_back(LinkedRide{chi, c.code, ld.board_row, ld.alight_row});
+            if (ld.chain == LinkChain::None) continue;
+            // K-042: la catena. Con la parte B che vale la persona e' anche sulla B, dalla riga dove sale a quella dove scende (andata: dal
+            // trasbordo al centro; ritorno: dal centro al trasbordo; controlla_scheda: la salita viene prima della discesa).
+            LinkedChain k;
+            k.person = chi;
+            k.card = c.code;
+            k.a = ld.card_version;
+            k.a_row = ld.version->content.direction == Direction::Outbound ? ld.alight_row : ld.board_row;
+            k.other_company = ld.chain == LinkChain::OtherCompany;
+            if (ld.chain == LinkChain::PartB && ld.valid_b) {
+                out[{ld.b.card_version, d}].push_back(LinkedRide{chi, c.code, ld.b.board_row, ld.b.alight_row});
+                k.b = ld.b.card_version;
+                k.b_row = ld.version->content.direction == Direction::Outbound ? ld.b.board_row : ld.b.alight_row;
+                k.wait = ld.wait;
+            }
+            tutto.chains[d].push_back(k);
         }
     }
+    for (auto& [d, v] : tutto.chains)
+        std::sort(v.begin(), v.end(), [](const LinkedChain& a, const LinkedChain& b) { return std::tie(a.person, a.card) < std::tie(b.person, b.card); });
     for (auto& [k, v] : out) {
         // In ordine di persona, poi di riga; due legami uguali della stessa persona una volta sola (la scheda persona con il codice piu' basso).
         std::sort(v.begin(), v.end(), [](const LinkedRide& a, const LinkedRide& b) {
@@ -358,7 +381,7 @@ LinkedRides linked_rides(const Package& p, const Index& idx, const PointsCalenda
                             }),
                 v.end());
     }
-    return out;
+    return tutto;
 }
 
 // --- La proposta --------------------------------------------------------------------------------------------------------------------
