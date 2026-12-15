@@ -1936,10 +1936,22 @@
   ai controlli dichiarati di posti-liberi (riga "non verificato"); per ogni versione i campi `disabili_scritti`, `persone_schede_utente` e
   `persone_schede_utente_insieme` (docs/schema/posti_liberi.v4.schema.json, obbligatori) e la riga del testo (`riga_disabili`, la tabella P5).
   Prove nuove sul programma (sulle copie del punto 1): numero_disabili_posti_liberi (le quattro righe e i due avvisi), _senza_opzione,
-  _json, _json_senza_opzione, _senza_permesso, _un_lunedi, _settimana, _senza_schede_utente, _ditta, _catena; Legami.PostiEConfrontoUgualiPerOgniUtente
+  _json, _json_senza_opzione, _senza_permesso, _un_lunedi, _settimana, _settimana_json, _senza_schede_utente, _ditta, _catena;
+  Legami.PostiEConfrontoUgualiPerOgniUtente
   esteso: TUTTE e INSIEME uguali per ogni utente e contati davvero (1 sulle due schede). Prove cambiate (il perche': K-CTR-249 e' tra i
   controlli dichiarati di posti-liberi, quindi nella riga fissa "non verificato"): ProblemiMostrati.PostiLiberiK171Particolare,
   PostiLiberiK171Variante0SenzaPermesso e NonVerificatoFissoPerComando (la riga e il JSON `non_verificato` finiscono con K-CTR-249).
+  Nessun'altra prova cambia (giro completo: 2020 prove verdi prima di _settimana_json). Prove: da 2008 a 2022.
+  Sabotaggi (caso -> prove che lo prendono; in build-sab): i conti sui giorni chiesti invece che su tutto il periodo del pacchetto ->
+  numero_disabili_posti_liberi_un_lunedi, _settimana; il numero mostrato senza l'opzione, in JSON -> _json_senza_opzione, in testo ->
+  _senza_opzione, _senza_permesso; "non scritto" (null) al posto di "riservato" senza l'opzione -> _json_senza_opzione; la parola "disabili"
+  senza l'opzione -> _senza_opzione, _senza_permesso; la riga senza l'opzione che c'e' o no secondo N -> _senza_opzione, _senza_permesso;
+  K-CTR-249 che non entra in posti-liberi -> numero_disabili_posti_liberi, _senza_opzione, _json, _json_senza_opzione, _ditta; K-CTR-249 non
+  dichiarato (il controllo fatto senza il permesso) -> _senza_permesso (e le tre di test_problemi_mostrati sulla riga fissa); TUTTE e INSIEME
+  solo per chi vede i dati particolari -> Legami.PostiEConfrontoUgualiPerOgniUtente, _json_senza_opzione; INSIEME scritto come TUTTE nel
+  testo -> _settimana, nel JSON -> _settimana_json (prima non preso: le prove JSON avevano TUTTE e INSIEME uguali; la prova e' nata per
+  questo); nessuna scheda utente detta "nessuna" persona -> _senza_schede_utente; nessuna persona detta "nessuna scheda utente" ->
+  numero_disabili_posti_liberi, _ditta; "non scritto" detto 0 -> numero_disabili_posti_liberi.
 
 ## Bug e limiti noti
 - (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del

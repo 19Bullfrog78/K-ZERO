@@ -4047,6 +4047,10 @@ kzero_k043(numero_disabili_posti_liberi_settimana settimana USCITA 0 FORMATO tes
            CONTIENE "  Disabili sulla scheda: 1. Persone delle schede utente legate: 2 (insieme al massimo 1).\n"
            NON_CONTIENE "K-CTR-249"
            ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001106-1 --dal 2026-09-14 --al 2026-09-14 --includi-dati-particolari)
+# Lo stesso in JSON, con TUTTE e INSIEME diversi (2 e 1): ogni campo il suo conto. Sabotaggio preso: INSIEME scritto come TUTTE nel JSON.
+kzero_k043(numero_disabili_posti_liberi_settimana_json settimana USCITA 0 FORMATO json SCHEMA posti_liberi
+           CONTIENE "\"disabili_scritti\": 1" "\"persone_schede_utente\": 2" "\"persone_schede_utente_insieme\": 1"
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001106-1 --dal 2026-09-14 --al 2026-09-14 --includi-dati-particolari --formato json)
 # Senza schede utente nel pacchetto: con il numero scritto, il perche' del nessun confronto (P3: nei giorni della scheda).
 kzero_k043(numero_disabili_posti_liberi_senza_schede_utente senza USCITA 0 FORMATO testo
            CONTIENE "  Disabili sulla scheda: 1. Nessuna scheda utente di questo committente nei giorni della scheda: nessun confronto.\n"
