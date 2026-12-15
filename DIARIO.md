@@ -1881,6 +1881,13 @@
   Cambiate (il perche': K-CTR-199 si conta soltanto): posti_liberi (la riga dei problemi contati al posto di K-CTR-199) e posti_liberi_json
   (`problemi_riservati` {0, 1}, `non_verificato` []). Nessuna prova di controlla, giornata, ore e dimostrazione cambia: le 1965 prove di prima
   tutte verdi con il codice nuovo. Prove: da 1965 a 1979.
+  Sabotaggi (caso -> prove che lo prendono): posti-liberi che mostra tutti i problemi (la regola di prima) -> 3 di test_problemi_mostrati,
+  posti_liberi, posti_liberi_json; un problema non verificabile mostrato -> PostiLiberiK171Particolare e PostiLiberiK171Variante0SenzaPermesso;
+  la riga "non verificato" ricavata dai problemi trovati -> anche NonVerificatoFissoPerComando; limite-posti e scelta-giro (stessa uscita) che
+  mostrano i problemi particolari -> posti_limite_particolari_contati e _testo; le scritture della ditta che li mostrano ->
+  ditta_particolari_contati e _contati_json; la funzione che non conta i problemi particolari (K-CTR-199, K-CTR-171 variante 2) -> 8 prove
+  (posti-liberi, limite-posti, ditta); un controllo fuori elenco in compute_seats, nei dati di giri.json o in check_company_cards -> non
+  compila (lo static_assert, con il suo messaggio).
 
 ## Bug e limiti noti
 - (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del
