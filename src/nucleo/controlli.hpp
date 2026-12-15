@@ -4,6 +4,7 @@
 // Codici K-CTR, livello (errore o avviso) e testi dei messaggi stanno nel catalogo dell'API
 // (src/api/controlli_catalogo.cpp e docs/controlli.md): qui non c'e' nessun testo da mostrare.
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -167,6 +168,7 @@ enum class Check {
     LinkChainBBeforeA,         // la scheda B passa dal trasbordo prima della scheda A (K-CTR-246)
     LinkChainVerbal,           // catena scritta su un trasbordo autorizzato solo a voce: manca il documento (K-CTR-247)
     LinkChainWaitOver,         // la persona aspetta sulla scheda B oltre il massimo del committente o della ditta (K-CTR-248, K-041)
+    DisabledCountMismatch,     // il numero dei disabili della scheda servizio non torna con le schede utente legate (K-CTR-249, K-043)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,
@@ -363,6 +365,16 @@ struct Problem {
     // tipi noti mai.
     bool unverified = false;
 };
+
+// K-043: l'elenco dei controlli che una funzione puo' dare sta accanto alla funzione (es. kSeatsReportChecks in posti.hpp), e il punto dove
+// nasce ogni suo problema lo verifica alla compilazione (has_check in uno static_assert). Serve alle uscite per la riga fissa "non verificato"
+// (src/api/problemi_mostrati.hpp), mai per filtrare i problemi.
+template <std::size_t N>
+constexpr bool has_check(const Check (&checks)[N], Check c) {
+    for (const Check x : checks)
+        if (x == c) return true;
+    return false;
+}
 
 // Controlli sul contenuto del pacchetto (dati gia' conformi agli schemi). Ordine dei problemi: quello dei dati.
 // I problemi uguali che succedono in giorni diversi (stesso controllo, stesso punto, stessi valori) diventano uno

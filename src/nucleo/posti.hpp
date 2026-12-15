@@ -29,6 +29,13 @@
 
 namespace kzero {
 
+// K-043: i controlli che compute_seats puo' dare (Posti li verifica alla compilazione: has_check) e quelli dei dati di giri.json che
+// check_seats aggiunge (ControlliGiri). Le uscite li usano per la riga fissa "non verificato" (src/api/problemi_mostrati.hpp).
+inline constexpr Check kSeatsReportChecks[] = {Check::SeatsGiriOdd,  Check::SeatsNotComputable,  Check::SeatsMaybeIncomplete,
+                                               Check::SeatsToDecide, Check::SeatsExtraOverLimit, Check::SeatsSerious,
+                                               Check::SeatsWheelchairs, Check::SeatsCoincidence};
+inline constexpr Check kGiriDataChecks[] = {Check::GiriDataInvalid, Check::GiriRefNotValid, Check::InvertedPeriod, Check::UnknownReference};
+
 // --- I giri di una scheda ---------------------------------------------------------------------------------------------------
 
 // Un giro: le righe dalla prima all'ultima (l'ultima riga di un giro e' la prima del giro dopo); i tratti del giro vanno dalla riga

@@ -9,6 +9,7 @@
 
 #include "controlli_catalogo.hpp"
 #include "lettore.hpp"
+#include "problemi_mostrati.hpp"
 
 namespace kzero::api {
 
@@ -56,10 +57,7 @@ struct Resoconto {
     // Cassaforte (K-010): per ogni classe che l'utente non puo' aprire, i controlli non verificati (in ordine di codice): quelli
     // che la richiedono (catalogo). Anche i problemi che starebbero nei dati di quella classe non si possono calcolare.
     // Nessun loro risultato e' nel resoconto, ne' tra i problemi ne' nei conteggi.
-    struct NonVerificati {
-        Classe classe = Classe::Personale;
-        std::vector<std::string> controlli;
-    };
+    using NonVerificati = api::NonVerificati;   // K-043: problemi_mostrati.hpp
     std::vector<NonVerificati> non_verificati;
 
     // Quanti elementi ci sono nel file: nessun valore se il file c'e' ma non e' stato letto per errori di forma.

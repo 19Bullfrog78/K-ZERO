@@ -1849,8 +1849,132 @@
   libero in piu' nei giorni della persona (prima la coincidenza la metteva per sbaglio sulla nostra B). Documenti (punto 2):
   docs/formato-dati.md ("Posti e confronto con la catena", la regola contro il doppio), docs/controlli.md (K-CTR-181, 182, 199, 200),
   docs/comandi.md, DECISIONI.md (cinque scelte, con D1-D3 dell'arbitro), i limiti e l'idea qui sotto; nessuno schema cambia.
+- **2026-12-14 - K-043 - Il numero dei disabili della scheda servizio contro le schede utente legate** (ramo claude/quirky-noether-0hzr64,
+  proposta "K-043: numero dei disabili"). Prima del codice le domande e le proposte per l'arbitro (K-043-domande-per-l-arbitro.md: P1-P5,
+  D1-D6), con la verifica del punto 0 b fatta con il programma (K-CTR-199 senza --includi-dati-particolari in posti-liberi, limite-posti,
+  scelta-giro e lega-scheda-ditta).
+  **Punto 0 a** (la prova che mancava al K-042): PostiCatena.X5AttesaZero in tests/test_posti_catena.cpp, l'attesa 0 (la B della persona al
+  trasbordo alla stessa ora della A, 06:21) con la coincidenza del K-028 che sceglie un'altra B' (quella che va alla scuola della A): la B
+  0 | 1 | 1 con la persona, la B' 0 | 0 | 0 senza persone in piu', nessun K-CTR-200. Le righe dei casi possono cambiare anche l'ora (`Numeri`).
+  Sabotaggio `wait > 0` in `LinkedChain::complete_for_coincidence`: K-CTR-200 sulla B' con 1 persona e la B' a 1 (preso). Prove: da 1964 a
+  1965.
+  **Punto 0 b** (i problemi sui dati particolari nelle uscite dei posti e delle schede della ditta; D1 ... D6 = A, P1 con il cambio
+  dell'arbitro): una funzione sola nell'API, `problemi_mostrati` (src/api/problemi_mostrati.hpp/.cpp), con la regola di kzero controlla, che ora
+  la usa anche lui (controllo.cpp: i problemi possibili dei turni del K-017 e il controllo di coerenza restano prima del filtro; gli errori del
+  piano tra i riservati come prima), e con lui giornata, ore e dimostrazione; poi posti-liberi, limite-posti, scelta-giro e le scritture delle
+  schede della ditta. In testo la riga "Problemi sui dati particolari (salute), non elencati uno per uno: ..." e la riga fissa "Non verificato
+  (servono i dati ...): ... I loro risultati non sono tra i problemi."; in JSON `problemi_riservati` {errori, avvisi} e `non_verificato` (nuove
+  versioni: posti_liberi 4, decisione_giro 2, scheda_ditta 2). I controlli dichiarati per comando stanno accanto alle funzioni che li producono
+  (`kSeatsReportChecks` e `kGiriDataChecks` in src/nucleo/posti.hpp, `kCompanyCardChecks` in src/nucleo/schede_ditta.hpp; posti-liberi aggiunge
+  K-CTR-171 in comando_posti.cpp). La protezione e' alla compilazione, non una prova: dove nascono i problemi (`Posti::add`, `ControlliGiri::add`
+  in posti.cpp, `add` in schede_ditta.cpp) il controllo e' un parametro del modello e uno `static_assert` vuole che sia nell'elenco: un controllo
+  fuori dall'elenco non compila. Copre ogni controllo del codice, non solo quelli che le prove fanno nascere (il limite della prova proposta
+  dall'arbitro). Il limite che resta: K-CTR-171 entra in posti-liberi da un filtro scritto a mano (`problemi_del_resoconto`, solo
+  CardEscortMissing), e un problema di un controllo non dichiarato (se un giorno qualcuno aggira il modello) si mostra lo stesso con le regole
+  del catalogo, senza la riga "non verificato".
+  Cambia per chi non ha il permesso dei dati particolari (accettato dall'arbitro, DECISIONI.md): in posti-liberi K-CTR-171 e K-CTR-199 vanno
+  nella riga "non verificato", anche la variante 0 di K-CTR-171, che prima si vedeva.
+  Prove: tests/test_problemi_mostrati.cpp (5: K-CTR-199 contato senza l'opzione e mostrato con l'opzione, anche in JSON; K-CTR-171 nella
+  variante particolare, con il regolamento cambiato dalla prova; la variante 0 senza il permesso, con nessun permesso e senza i soli
+  particolari; la riga fissa anche senza problemi; gli elenchi dichiarati) e sul programma posti_liberi_particolari_mostrati,
+  posti_limite_particolari_contati (con lo schema), _testo e _mostrati, ditta_particolari_contati, _contati_json (con lo schema) e _mostrati.
+  Cambiate (il perche': K-CTR-199 si conta soltanto): posti_liberi (la riga dei problemi contati al posto di K-CTR-199) e posti_liberi_json
+  (`problemi_riservati` {0, 1}, `non_verificato` []). Nessuna prova di controlla, giornata, ore e dimostrazione cambia: le 1965 prove di prima
+  tutte verdi con il codice nuovo. Prove: da 1965 a 1979.
+  Sabotaggi (caso -> prove che lo prendono): posti-liberi che mostra tutti i problemi (la regola di prima) -> 3 di test_problemi_mostrati,
+  posti_liberi, posti_liberi_json; un problema non verificabile mostrato -> PostiLiberiK171Particolare e PostiLiberiK171Variante0SenzaPermesso;
+  la riga "non verificato" ricavata dai problemi trovati -> anche NonVerificatoFissoPerComando; limite-posti e scelta-giro (stessa uscita) che
+  mostrano i problemi particolari -> posti_limite_particolari_contati e _testo; le scritture della ditta che li mostrano ->
+  ditta_particolari_contati e _contati_json; la funzione che non conta i problemi particolari (K-CTR-199, K-CTR-171 variante 2) -> 8 prove
+  (posti-liberi, limite-posti, ditta); un controllo fuori elenco in compute_seats, nei dati di giri.json o in check_company_cards -> non
+  compila (lo static_assert, con il suo messaggio).
+  **Punto 1** (K-CTR-249, il numero dei disabili della scheda servizio contro le schede utente legate; P2-P4 dell'arbitro, P3 con i due
+  cambi): una funzione del nucleo a parte, src/nucleo/numero_disabili.hpp/.cpp: `disabled_counts` (per ogni versione di scheda servizio,
+  del committente o della ditta, i due conti TUTTE e INSIEME con il primo giorno in cui INSIEME e' raggiunto; i giorni sono quelli di
+  `PointsCalendar::runs`, che comprende i conti delle schede della ditta, in cui e' in vigore almeno una versione di scheda utente dello stesso
+  committente e della stessa azienda del contratto; le persone da `linked_on_board`, come nei posti), `disabled_count_problems` (le due
+  varianti, un avviso per versione) e `check_disabled_count`, chiamata da check_package dopo check_seats (non dentro). Il controllo e'
+  dichiarato in `kDisabledCountChecks` e il suo `add` ha lo `static_assert` del punto 0 b. Catalogo: K-CTR-249, avviso, rivela un dato
+  particolare, richiede i dati particolari; docs/controlli.md (la riga e la tabella dei dati particolari).
+  Prove: tests/test_numero_disabili.cpp (12, i conti e le varianti sul nucleo: un legame, nessun legame, 0 con una persona, non scritto,
+  lunedi' e giovedi', fino a mercoledi' e da giovedi', fino a dicembre e da gennaio con due versioni, schede utente solo da gennaio,
+  nessuna scheda utente dello stesso committente o della stessa azienda, la stessa persona con due schede, un avviso per versione, le schede
+  della ditta) e sul programma (tests/programma/prepara_k043.cmake, schede inventate in tests/esempi/k043-disabili): numero_disabili_controlla
+  (testo e JSON), _senza_opzione, _senza_permesso, _mista (la scheda dell'infanzia con una persona per il centro), _giorni, _settimana, _catena, _altra_ditta,
+  _ditta, _senza_schede_utente e
+  _non_in_limite_posti, _non_in_scelta_giro, _non_in_riepilogo, _non_nelle_scritture_della_ditta.
+  Prove cambiate (il perche': K-CTR-249 richiede i dati particolari ed e' nell'elenco fisso "non verificato" di kzero controlla):
+  schede24_controlla_personali e persone_controlla_solo_personali (l'elenco finisce con "K-CTR-242, K-CTR-249)").
+  Nessun'altra prova cambia: nessuna prova di controlla, giornata, ore e dimostrazione cambia numero degli avvisi (i pacchetti di prova di
+  prima non hanno schede con il numero scritto e schede utente legate insieme); Controlli.catalogo_coperto conta 249 controlli. Prove: da
+  1979 a 2008 (12 del nucleo, 16 sul programma con la preparazione e lo schema, la prova del catalogo resta una).
+  Sabotaggi (caso -> prove che lo prendono; fatti in una cartella di costruzione a parte, build-sab): INSIEME come TUTTE ->
+  FinoAMercolediEDaGiovedi, FinoADicembreEDaGennaio, numero_disabili_settimana; INSIEME giorno per giorno sui soli giorni legati ->
+  LunediEGiovedi, StessaPersonaUnaVolta; INSIEME per settimane -> LunediEGiovedi, FinoAMercolediEDaGiovedi, UnAvvisoPerVersione,
+  numero_disabili_settimana; TUTTE giorno per giorno -> 4 del nucleo e numero_disabili_giorni; i giorni senza schede utente in vigore (primo
+  anno d'uso) -> SchedeUtenteSoloDaGennaio; le schede utente di un altro committente o di un'altra azienda ->
+  SenzaSchedeUtenteDelloStessoCommittenteEAzienda; nessuna scheda utente nel pacchetto, con N = 1 -> la stessa e
+  numero_disabili_senza_schede_utente; "non scritto" letto come 0 -> NonScrittoNessunAvviso, numero_disabili_controlla, _senza_opzione,
+  _catena; 0 letto come non scritto -> ZeroConUnaPersonaVariante1, numero_disabili_controlla, _controlla_json, _senza_opzione, _ditta; varianti
+  0 e 1 scambiate -> 7 del nucleo, numero_disabili_controlla, _controlla_json, _ditta; la stessa persona contata due volte (per scheda
+  utente) -> StessaPersonaUnaVolta; la persona della catena non contata sulla B -> numero_disabili_catena; la persona consegnata a
+  un'altra ditta non contata sulla A -> numero_disabili_altra_ditta; i giorni senza i conti delle schede della ditta (la scheda del
+  committente sostituita contata, la scheda della ditta non accettata confrontata: in `PointsCalendar::runs`, la sola regola) ->
+  SchedeDellaDitta, numero_disabili_ditta; i conti per scheda invece che per versione -> SchedeUtenteSoloDaGennaio, UnAvvisoPerVersione; due
+  avvisi per versione in controlla -> 7 del nucleo, numero_disabili_controlla_senza_opzione; l'avviso che rivela un dato comune (mostrato
+  senza l'opzione) -> numero_disabili_controlla_senza_opzione; il controllo fatto senza il permesso dei dati particolari ->
+  schede24_controlla_personali, persone_controlla_solo_personali, numero_disabili_controlla_senza_permesso; i conti solo dove il numero e'
+  scritto (dipendono da N) -> NonScrittoNessunAvviso; K-CTR-249 dentro check_seats -> numero_disabili_non_in_limite_posti,
+  _non_in_scelta_giro, _non_nelle_scritture_della_ditta, _controlla_senza_opzione; il parametro "scheda" che manca -> 7 del nucleo,
+  numero_disabili_controlla, _controlla_json, _ditta. Il legame che non vale contato: la protezione e' una sola, in `linked_on_board` (le
+  persone si prendono solo dai giorni in cui il legame vale), la stessa dei posti e del confronto, gia' presa dalle prove del K-034
+  (Legami.*); numero_disabili.cpp non ha una seconda copia della regola. riepilogo-scheda non mostra nessun problema: la prova
+  numero_disabili_non_in_riepilogo lo dice, ma non c'e' un sabotaggio che la prenda (dovrebbe aggiungere un'uscita dei problemi).
+  **Punto 2** (kzero posti-liberi con il numero e i conti; P5 dell'arbitro con lo scostamento previsto "nei giorni della scheda"):
+  src/api/comando_posti.cpp calcola i conti una volta per comando (`disabled_counts` sul periodo del pacchetto, con il calendario dei punti
+  dello stesso pacchetto), aggiunge K-CTR-249 ai problemi del resoconto (`disabled_count_problems`, poi `problemi_mostrati` come gli altri) e
+  ai controlli dichiarati di posti-liberi (riga "non verificato"); per ogni versione i campi `disabili_scritti`, `persone_schede_utente` e
+  `persone_schede_utente_insieme` (docs/schema/posti_liberi.v4.schema.json, obbligatori) e la riga del testo (`riga_disabili`, la tabella P5).
+  Prove nuove sul programma (sulle copie del punto 1): numero_disabili_posti_liberi (le quattro righe e i due avvisi), _senza_opzione,
+  _json, _json_senza_opzione, _senza_permesso, _un_lunedi, _settimana, _settimana_json, _senza_schede_utente, _ditta, _catena;
+  Legami.PostiEConfrontoUgualiPerOgniUtente
+  esteso: TUTTE e INSIEME uguali per ogni utente e contati davvero (1 sulle due schede). Prove cambiate (il perche': K-CTR-249 e' tra i
+  controlli dichiarati di posti-liberi, quindi nella riga fissa "non verificato"): ProblemiMostrati.PostiLiberiK171Particolare,
+  PostiLiberiK171Variante0SenzaPermesso e NonVerificatoFissoPerComando (la riga e il JSON `non_verificato` finiscono con K-CTR-249).
+  Nessun'altra prova cambia (giro completo: 2020 prove verdi prima di _settimana_json). Prove: da 2008 a 2022.
+  Sabotaggi (caso -> prove che lo prendono; in build-sab): i conti sui giorni chiesti invece che su tutto il periodo del pacchetto ->
+  numero_disabili_posti_liberi_un_lunedi, _settimana; il numero mostrato senza l'opzione, in JSON -> _json_senza_opzione, in testo ->
+  _senza_opzione, _senza_permesso; "non scritto" (null) al posto di "riservato" senza l'opzione -> _json_senza_opzione; la parola "disabili"
+  senza l'opzione -> _senza_opzione, _senza_permesso; la riga senza l'opzione che c'e' o no secondo N -> _senza_opzione, _senza_permesso;
+  K-CTR-249 che non entra in posti-liberi -> numero_disabili_posti_liberi, _senza_opzione, _json, _json_senza_opzione, _ditta; K-CTR-249 non
+  dichiarato (il controllo fatto senza il permesso) -> _senza_permesso (e le tre di test_problemi_mostrati sulla riga fissa); TUTTE e INSIEME
+  solo per chi vede i dati particolari -> Legami.PostiEConfrontoUgualiPerOgniUtente, _json_senza_opzione; INSIEME scritto come TUTTE nel
+  testo -> _settimana, nel JSON -> _settimana_json (prima non preso: le prove JSON avevano TUTTE e INSIEME uguali; la prova e' nata per
+  questo); nessuna scheda utente detta "nessuna" persona -> _senza_schede_utente; nessuna persona detta "nessuna scheda utente" ->
+  numero_disabili_posti_liberi, _ditta; "non scritto" detto 0 -> numero_disabili_posti_liberi.
 
 ## Bug e limiti noti
+- (K-043) Il numero dei disabili contro le schede utente legate (K-CTR-249): i limiti che restano.
+  - TUTTE non vede un disabile che manca solo in alcuni periodi: se la scheda scrive 2 e in tutto l'anno ci sono 2 persone diverse, ma da
+    gennaio ne resta una sola (l'altra ha lasciato e nessuno ha preso il suo posto), nessun avviso: la variante 0 guarda tutto il periodo.
+  - Una lunga assenza allarga il periodo: il periodo di una persona va dal primo all'ultimo giorno legato, anche se in mezzo non viaggia per
+    mesi; se un'altra prende il suo posto in quei mesi, INSIEME conta tutte e due e puo' dare una variante 1 falsa.
+  - I giorni "da decidere" e quelli bloccati contano (come nei posti): una persona che non viaggera' con noi in quei giorni allunga lo
+    stesso il suo periodo.
+  - Una persona sospesa per tutta la versione (nessun giorno legato) non si conta: con la scheda che la scrive, variante 0.
+  - Ogni persona di una scheda utente legata conta come disabile: le schede utente sono del servizio per i disabili, ma il programma non lo
+    controlla (il tipo della scheda utente non entra nel conto).
+  - Un numero scritto dopo, nella stessa versione, non entra nella copia (la rilettura aggiunge solo il mezzo, K-026); un numero vecchio
+    resta se nel file nuovo la cella e' vuota (una cella vuota e' "non scritto", la copia non cambia).
+  - "Stessa persona" tra l'elenco del committente e le schede utente e' ancora aperto: una persona nell'elenco e in una scheda utente non
+    si unisce, e K-CTR-249 conta solo le schede utente.
+  - Il primo anno d'uso: i giorni senza nessuna scheda utente in vigore dello stesso committente e della stessa azienda non contano; una
+    versione che finisce prima delle schede utente non ha conti (scelta dell'arbitro al posto di un limite).
+- (K-043) Chiuso: la prova X5 del K-042 (l'attesa 0 nella catena, PostiCatena.X5AttesaZero).
+- (K-043, punto 0 b) Il limite della protezione: lo `static_assert` copre ogni controllo che nasce dai punti `add` dei file dei posti, delle
+  schede della ditta e del numero dei disabili; K-CTR-171 entra in posti-liberi da un filtro scritto a mano (`problemi_del_resoconto`), e un
+  problema di un controllo non dichiarato (se un giorno qualcuno aggira il modello) si mostra lo stesso con le regole del catalogo, senza la
+  riga "non verificato".
 - (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del
   K-028 non la conta una seconda volta (la regola contro il doppio, DECISIONI.md). Sulla B, dove la scheda scrive la persona al trasbordo,
   K-CTR-182 non esce piu' per lei.

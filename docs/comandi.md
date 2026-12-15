@@ -77,6 +77,14 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   AAAA-MM-GG --utente CODICE [--scrivi <pacchetto chiuso>]`, oppure `--fino-al` (chiude) o `--togli --dal` (toglie). Prove con dati inventati:
   tests/esempi/k028-posti (nove schede, sedici utenti, un mezzo da 17 posti), tests/test_posti.cpp e le prove `posti_*` sul programma
   (tests/programma/prepara_k028.cmake).
+  Dal K-043 i problemi delle uscite dei posti e delle schede della ditta passano dalla regola di `kzero controlla` (src/api/problemi_mostrati.hpp):
+  i problemi sui dati particolari senza `--includi-dati-particolari` si contano soltanto ("Problemi sui dati particolari (salute), non
+  elencati uno per uno: ..."; JSON `problemi_riservati`); in `kzero posti-liberi`, senza il permesso dei dati particolari, i controlli che li
+  richiedono (K-CTR-171, K-CTR-199, K-CTR-249) stanno nella riga fissa "Non verificato" (JSON `non_verificato`). Per ogni versione il
+  resoconto dice il numero dei disabili della scheda (con `--includi-dati-particolari`) e le persone delle schede utente legate (TUTTE e,
+  tra parentesi, INSIEME), con l'avviso K-CTR-249 quando non tornano (docs/formato-dati.md, "Il numero dei disabili contro le schede utente
+  legate"). Prove: tests/test_numero_disabili.cpp, tests/test_problemi_mostrati.cpp e le prove `numero_disabili_*` sul programma
+  (tests/programma/prepara_k043.cmake, schede inventate in tests/esempi/k043-disabili).
 - Schede della ditta e proposte (K-029, docs/formato-dati.md `schede_ditta.json`): `./build/kzero nuova-scheda-ditta <pacchetto chiuso>
   --contratto CODICE [--copia SCHEDA [--versione N]]` (da zero i valori sull'ingresso standard, `campo: valore`, dopo la password),
   `./build/kzero cambia-scheda-ditta ... --scheda SD-000001 [--versione N]` (a pezzi; su una versione accettata, respinta o ritirata apre una

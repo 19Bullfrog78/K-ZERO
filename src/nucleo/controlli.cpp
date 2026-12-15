@@ -10,6 +10,7 @@
 #include "elenco.hpp"
 #include "finestre.hpp"
 #include "legami_persona.hpp"
+#include "numero_disabili.hpp"
 #include "schede.hpp"
 #include "schede_ditta.hpp"
 #include "schede_persona.hpp"
@@ -1403,6 +1404,7 @@ std::vector<Problem> check_package(const Package& p, const HoursRequest* request
     check_cards(p, idx, out);   // K-021: profili delle schede e registro delle schede
     check_points(p, idx, out);  // K-027: punti degli utenti dell'elenco e confronto con le schede
     check_seats(p, idx, out);   // K-028: limiti e scelte (giri.json) e posti liberi per giro
+    check_disabled_count(p, idx, out);   // K-043: il numero dei disabili contro le schede utente legate (fuori da check_seats)
     check_person_cards(p, idx, out);   // K-031: schede persona
     check_center_windows(p, idx, out);   // K-032: finestre dei centri e calendario delle schede persona
     check_person_homes(p, idx, out);     // K-033: la casa e il punto della persona

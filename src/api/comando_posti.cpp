@@ -28,7 +28,9 @@
 #include "elenco_scrittura.hpp"
 #include "errori.hpp"
 #include "esecutori.hpp"
+#include "numero_disabili.hpp"
 #include "posti.hpp"
+#include "problemi_mostrati.hpp"
 #include "riservatezza.hpp"
 #include "schede.hpp"
 
@@ -414,7 +416,14 @@ Json periodo_json(const kzero::SeatsPeriod& pe, const Nomi& nomi) {
 
 // I problemi del resoconto: quelli dei posti delle schede mostrate (giorni raggruppati) e K-CTR-171 di quelle schede (D7: l'accompagnatore
 // si conta come lo scrive la scheda; se il regolamento lo chiede e la scheda non lo scrive, l'avviso lo ricorda).
-std::vector<kzero::Problem> problemi_del_resoconto(const kzero::Package& p, const kzero::Index& idx, kzero::SeatsReport& r) {
+// K-043: i controlli che kzero posti-liberi puo' dare, per la riga "non verificato": quelli di compute_seats, K-CTR-171 e K-CTR-249 (il
+// numero dei disabili della scheda contro le schede utente legate, punto 2: i conti di tutto il periodo del pacchetto, "conti").
+constexpr kzero::Check kDalleSchede[] = {kzero::Check::CardEscortMissing};
+std::vector<kzero::Check> controlli_di_posti_liberi() {
+    return controlli_di(kzero::kSeatsReportChecks, kDalleSchede, kzero::kDisabledCountChecks);
+}
+std::vector<kzero::Problem> problemi_del_resoconto(const kzero::Package& p, const kzero::Index& idx, kzero::SeatsReport& r,
+                                                   const kzero::DisabledCounts& conti) {
     std::set<kzero::Code> schede;
     for (const kzero::SeatsVersion& v : r.versions) schede.insert(v.card->code);
     std::vector<kzero::Problem> tutti = std::move(r.problems);
@@ -422,6 +431,7 @@ std::vector<kzero::Problem> problemi_del_resoconto(const kzero::Package& p, cons
     kzero::check_cards(p, idx, registro);
     for (kzero::Problem& x : registro)
         if (x.check == kzero::Check::CardEscortMissing) tutti.push_back(std::move(x));
+    kzero::disabled_count_problems(p, conti, tutti);
     std::vector<kzero::Problem> out;
     for (kzero::Problem& x : kzero::group_by_days(std::move(tutti))) {
         bool suo = false;
@@ -429,6 +439,21 @@ std::vector<kzero::Problem> problemi_del_resoconto(const kzero::Package& p, cons
         if (suo) out.push_back(std::move(x));
     }
     return out;
+}
+
+// K-043 (P5): la riga del numero dei disabili della scheda e delle persone delle schede utente legate alla versione. Senza i dati particolari
+// la riga dipende solo dalle persone legate (TUTTE), mai dal numero, e non dice mai "disabili"; con il numero scritto e nessun conto, il perche'.
+std::string riga_disabili(const kzero::Card& k, const kzero::DisabledCount* c, bool particolari) {
+    const bool persone = c && c->all && *c->all > 0;
+    const std::string legate = persone ? "Persone delle schede utente legate: " + std::to_string(*c->all) + " (insieme al massimo " +
+                                             std::to_string(*c->together) + ")."
+                                       : std::string();
+    if (!particolari) return persone ? "  " + legate + "\n" : std::string();
+    if (!k.disabled) return persone ? "  Disabili sulla scheda: non scritto. " + legate + "\n" : std::string();
+    const std::string n = "  Disabili sulla scheda: " + std::to_string(*k.disabled) + ". ";
+    if (persone) return n + legate + "\n";
+    if (c && c->all) return n + "Persone delle schede utente legate: nessuna.\n";
+    return n + "Nessuna scheda utente di questo committente nei giorni della scheda: nessun confronto.\n";
 }
 
 }  // namespace
@@ -447,7 +472,17 @@ Risultato posti_liberi_su(const DefinizioneComando& comando, const Parametri& pa
     if (par.dal && par.al && *par.al < *par.dal) throw ErroreKZero(Errore::ValoreScrittoMale, "--al e' prima di --dal.");
     const kzero::DateRange periodo = par.dal ? kzero::DateRange{*par.dal, *par.al} : p.manifest.period;
     kzero::SeatsReport r = kzero::compute_seats(p, idx, periodo, par.scheda);
-    const std::vector<kzero::Problem> problemi = problemi_del_resoconto(p, idx, r);
+    // K-043: i conti delle schede utente legate su tutto il periodo del pacchetto, mai sul periodo chiesto: non dipendono dai giorni del comando,
+    // dal numero scritto o dall'utente (dati comuni). La stessa funzione di kzero controlla (src/nucleo/numero_disabili.hpp).
+    const kzero::PointsCalendar cal(p, idx);
+    const kzero::DisabledCounts conti = kzero::disabled_counts(p, idx, cal);
+    const auto conti_di = [&](const kzero::CardVersion* v) -> const kzero::DisabledCount* {
+        const auto it = conti.find(v);
+        return it == conti.end() ? nullptr : &it->second;
+    };
+    const std::vector<kzero::Problem> problemi = problemi_del_resoconto(p, idx, r, conti);
+    // K-043: la regola di kzero controlla (problemi_mostrati.hpp).
+    const ProblemiMostrati f = problemi_mostrati(problemi, controlli_di_posti_liberi(), lc.lettura, lc.visibilita);
     const Nomi nomi(lc.lettura, lc.visibilita);
     const Presentatore pr(&lc.lettura.pacchetto, &lc.lettura.versioni, lc.visibilita);
     if (par.formato == Formato::Json) {
@@ -459,6 +494,7 @@ Risultato posti_liberi_su(const DefinizioneComando& comando, const Parametri& pa
         Json vj = Json::array();
         for (const kzero::SeatsVersion& v : r.versions) {
             const kzero::Card& k = v.version->card;
+            const kzero::DisabledCount* c = conti_di(v.version);
             Json giri = Json::array();
             for (const kzero::SeatsGiro& g : v.per_giro) {
                 Json per = Json::array();
@@ -477,15 +513,20 @@ Risultato posti_liberi_su(const DefinizioneComando& comando, const Parametri& pa
                           {"nr", v.card->company() ? Json(nullptr) : Json(k.nr)}, {"versione", v.version->number},
                           {"verso", k.direction == kzero::Direction::Outbound ? "andata" : "ritorno"}, {"servizio", k.service_text},
                           {"dal", kzero::text_from_day(v.version->valid.from)}, {"al", kzero::text_from_day(v.version->valid.to)},
-                          {"mezzo", mezzo}, {"numeri_che_non_tornano", v.giri.numbers_wrong}, {"giri", giri}});
+                          {"mezzo", mezzo}, {"numeri_che_non_tornano", v.giri.numbers_wrong},
+                          {"disabili_scritti", !lc.visibilita.particolari ? Json("riservato") : k.disabled ? Json(*k.disabled) : Json(nullptr)},
+                          {"persone_schede_utente", c && c->all ? Json(*c->all) : Json(nullptr)},
+                          {"persone_schede_utente_insieme", c && c->together ? Json(*c->together) : Json(nullptr)}, {"giri", giri}});
         }
         j["versioni"] = vj;
         Json pj = Json::array();
-        for (const kzero::Problem& x : problemi) {
-            const DefinizioneControllo& d = definizione_controllo(x.check);
-            pj.push_back({{"codice", d.codice}, {"livello", nome_livello(d.livello)}, {"messaggio", pr.messaggio(x)}});
+        for (const std::size_t i : f.mostrati) {
+            const DefinizioneControllo& d = definizione_controllo(problemi[i].check);
+            pj.push_back({{"codice", d.codice}, {"livello", nome_livello(d.livello)}, {"messaggio", pr.messaggio(problemi[i])}});
         }
         j["problemi"] = pj;
+        j["problemi_riservati"] = problemi_riservati_json(f.errori_riservati, f.avvisi_riservati);
+        j["non_verificato"] = non_verificato_json(f.non_verificati);
         return {testo_json(j), 0};
     }
     std::string t = "Posti liberi per giro, dal " + kzero::text_from_day(periodo.from) + " al " + kzero::text_from_day(periodo.to) +
@@ -507,15 +548,18 @@ Risultato posti_liberi_su(const DefinizioneComando& comando, const Parametri& pa
                                                                                        : "mezzo della scheda non piu' nel pacchetto") +
                  ": posti non calcolabili.\n";
         if (v.giri.numbers_wrong) t += "  I numeri della scheda non tornano: un giro solo, a bordo i Totali alunni (K-CTR-191).\n";
+        t += riga_disabili(k, conti_di(v.version), lc.visibilita.particolari);
         for (const kzero::SeatsGiro& g : v.per_giro) {
             t += "  " + std::to_string(g.giro.number) + "o giro " + kzero::text_from_minutes(g.from) + "-" + kzero::text_from_minutes(g.to) + ":\n";
             for (const kzero::SeatsPeriod& pe : g.periods) t += periodo_righe(pe, nomi);
         }
     }
-    for (const kzero::Problem& x : problemi) {
-        const DefinizioneControllo& d = definizione_controllo(x.check);
-        t += std::string(d.livello == Livello::Errore ? "Errore " : "Avviso ") + d.codice + ": " + pr.messaggio(x) + "\n";
+    for (const std::size_t i : f.mostrati) {
+        const DefinizioneControllo& d = definizione_controllo(problemi[i].check);
+        t += std::string(d.livello == Livello::Errore ? "Errore " : "Avviso ") + d.codice + ": " + pr.messaggio(problemi[i]) + "\n";
     }
+    t += riga_problemi_riservati(f.errori_riservati, f.avvisi_riservati);
+    t += righe_non_verificati(f.non_verificati, false);
     if (!lc.visibilita.personali) t += "Nomi non mostrati: --includi-dati-personali.\n";
     return {t, 0};
 }
@@ -872,13 +916,18 @@ Risultato uscita(Azione azione, const DefinizioneComando& comando, const Paramet
     struct Problema {
         std::string codice, livello, messaggio;
     };
-    std::vector<Problema> problemi;
-    for (const kzero::Problem& p : tutti) {
+    std::vector<kzero::Problem> suoi;
+    for (kzero::Problem& p : tutti) {
         bool suo = p.where.file == kFileGiri;
         for (const kzero::Param& x : p.params) suo = suo || (x.name == "scheda" && c.schede.count(x.text));
-        if (!suo) continue;
-        const DefinizioneControllo& d = definizione_controllo(p.check);
-        problemi.push_back({d.codice, nome_livello(d.livello), pr.messaggio(p)});
+        if (suo) suoi.push_back(std::move(p));
+    }
+    // K-043: la regola di kzero controlla (problemi_mostrati.hpp), con i controlli di check_seats.
+    const ProblemiMostrati f = problemi_mostrati(suoi, controlli_di(kzero::kSeatsReportChecks, kzero::kGiriDataChecks), c.nuova, v);
+    std::vector<Problema> problemi;
+    for (const std::size_t i : f.mostrati) {
+        const DefinizioneControllo& d = definizione_controllo(suoi[i].check);
+        problemi.push_back({d.codice, nome_livello(d.livello), pr.messaggio(suoi[i])});
     }
     if (par.formato == Formato::Json) {
         Json j = documento(comando.schema);
@@ -898,6 +947,8 @@ Risultato uscita(Azione azione, const DefinizioneComando& comando, const Paramet
         Json pj = Json::array();
         for (const Problema& p : problemi) pj.push_back({{"codice", p.codice}, {"livello", p.livello}, {"messaggio", p.messaggio}});
         j["problemi"] = pj;
+        j["problemi_riservati"] = problemi_riservati_json(f.errori_riservati, f.avvisi_riservati);
+        j["non_verificato"] = non_verificato_json(f.non_verificati);
         Json av = Json::array();
         for (const accesso::AvvisoMostrato& a : avvisi)
             av.push_back({{"codice", a.codice.empty() ? Json(nullptr) : Json(a.codice)}, {"messaggio", a.messaggio}});
@@ -943,6 +994,8 @@ Risultato uscita(Azione azione, const DefinizioneComando& comando, const Paramet
              lista(g.dopo) + ".\n";
     }
     for (const Problema& p : problemi) t += (p.livello == "errore" ? "Errore " : "Avviso ") + p.codice + ": " + p.messaggio + "\n";
+    t += riga_problemi_riservati(f.errori_riservati, f.avvisi_riservati);
+    t += righe_non_verificati(f.non_verificati, false);
     t += "Cassaforte " + r.id + ", chiusura numero " + std::to_string(r.generazione) + "; registro degli accessi: " + std::to_string(voci) +
          (voci == 1 ? " voce.\n" : " voci.\n");
     for (const accesso::AvvisoMostrato& a : avvisi) t += "Avviso" + (a.codice.empty() ? "" : " " + a.codice) + ": " + a.messaggio + "\n";

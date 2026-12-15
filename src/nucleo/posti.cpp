@@ -345,8 +345,11 @@ private:
         std::string firma;
     };
 
-    void add(Check c, int variant, const Source& where, std::vector<Param> params) {
-        problemi_.push_back(Problem{c, variant, where, std::move(params)});
+    // K-043: ogni controllo dato qui sta in kSeatsReportChecks (posti.hpp), verificato alla compilazione.
+    template <Check C>
+    void add(int variant, const Source& where, std::vector<Param> params) {
+        static_assert(has_check(kSeatsReportChecks, C), "un controllo nuovo di compute_seats va in kSeatsReportChecks (posti.hpp)");
+        problemi_.push_back(Problem{C, variant, where, std::move(params)});
     }
 
     void prepara() {
@@ -525,7 +528,7 @@ private:
             if (scelte.empty()) {
                 // Nessuna B: il numero gia' ridotto; se nessuno resta (tutti contati sulla loro B o con l'altra ditta), nessun avviso.
                 if (arrivo.quanti() > 0)
-                    add(Check::SeatsCoincidence, 2, A.v->src,
+                    add<Check::SeatsCoincidence>(2, A.v->src,
                         {card_param(*A.s), number_param("versione", A.v->number), ref_param("luogo", Element::Place, A.coincidenza->place),
                          time_param("orario", qui.time), number_param("numero", arrivo.quanti()), number_param("verso", andata ? 0 : 1),
                          ref_param("scuola", Element::School, A.coincidenza->school), days_param("giorni", d)});
@@ -570,7 +573,7 @@ private:
             }
             std::string schede;
             for (const auto& [codice, quanti] : da) schede += (schede.empty() ? "" : ", ") + codice;
-            add(Check::SeatsCoincidence, andata ? 0 : 1, vb.v->src,
+            add<Check::SeatsCoincidence>(andata ? 0 : 1, vb.v->src,
                 {card_param(*vb.s), number_param("versione", vb.v->number), ref_param("luogo", Element::Place, kb.stops[r].place),
                  time_param("orario", kb.stops[r].time), text_param("schede", schede), number_param("arrivano", scritti),
                  number_param("legate_arrivano", legate_arrivano), number_param("contati", contati),
@@ -843,13 +846,13 @@ private:
             if (variante != 1) strade(par, r.prudent);
             if (variante >= 1) scelta(par);
             par.push_back(days_param("giorni", d));
-            add(Check::SeatsSerious, variante, x.v->src, std::move(par));
+            add<Check::SeatsSerious>(variante, x.v->src, std::move(par));
         } else if (r.reason == SeatsReason::ActiveOverLimit) {
             const int variante = deciso ? 1 : 0;
             if (variante == 0) strade(par, r.prudent);
             else scelta(par);
             par.push_back(days_param("giorni", d));
-            add(Check::SeatsToDecide, variante, x.v->src, std::move(par));
+            add<Check::SeatsToDecide>(variante, x.v->src, std::move(par));
         } else if (r.reason == SeatsReason::ExtraOverLimit) {
             const int variante = deciso ? 1 : 0;
             std::vector<Code> chi = r.unlocked_users;
@@ -863,7 +866,7 @@ private:
             par.push_back(text_param("utenti", utenti));
             if (variante == 1) scelta(par);
             par.push_back(days_param("giorni", d));
-            add(Check::SeatsExtraOverLimit, variante, x.v->src, std::move(par));
+            add<Check::SeatsExtraOverLimit>(variante, x.v->src, std::move(par));
         }
     }
 
@@ -871,23 +874,23 @@ private:
     // giorni con il conto forse incompleto (193).
     void per_versione(const Versione& x) {
         const Param sp = card_param(*x.s), vp = number_param("versione", x.v->number);
-        if (x.giri.numbers_wrong) add(Check::SeatsGiriOdd, 0, x.v->src, {sp, vp, number_param("totali", x.v->card.pupils)});
+        if (x.giri.numbers_wrong) add<Check::SeatsGiriOdd>(0, x.v->src, {sp, vp, number_param("totali", x.v->card.pupils)});
         for (const CardGiro& g : x.giri.giri)
             if (g.without_school)
-                add(Check::SeatsGiriOdd, 1, x.v->src,
+                add<Check::SeatsGiriOdd>(1, x.v->src,
                     {sp, vp, number_param("giro", g.number), time_param("partenza", x.v->card.stops[g.first_row].time),
                      time_param("arrivo", x.v->card.stops[g.last_row].time)});
         if (x.stato != SeatsVehicle::Recognized) {
             std::vector<Param> par{sp, vp};
             if (x.v->card.vehicle) par.push_back(text_param("targa", x.v->card.vehicle->written));
             if (x.stato == SeatsVehicle::Gone) par.push_back(text_param("codice", *x.v->card.vehicle->code));
-            add(Check::SeatsNotComputable, x.stato == SeatsVehicle::NotWritten ? 0 : x.stato == SeatsVehicle::NotRecognized ? 1 : 2, x.v->src, par);
+            add<Check::SeatsNotComputable>(x.stato == SeatsVehicle::NotWritten ? 0 : x.stato == SeatsVehicle::NotRecognized ? 1 : 2, x.v->src, par);
         }
-        if (x.v->card.equipped && *x.v->card.equipped) add(Check::SeatsWheelchairs, 0, x.v->src, {sp, vp});
+        if (x.v->card.equipped && *x.v->card.equipped) add<Check::SeatsWheelchairs>(0, x.v->src, {sp, vp});
         // P13 (K-034): una persona legata con la scheda persona attrezzata vale un posto; la sua carrozzina non e' contata.
         if (const auto a = attrezzate_.find(x.v); a != attrezzate_.end())
             for (const auto& [persona, scheda] : a->second)
-                add(Check::SeatsWheelchairs, 1, x.v->src, {sp, vp, text_param("persona", persona), text_param("scheda_persona", scheda)});
+                add<Check::SeatsWheelchairs>(1, x.v->src, {sp, vp, text_param("persona", persona), text_param("scheda_persona", scheda)});
         // K-CTR-193, giorno per giorno (raggruppati dopo).
         for (std::size_t k = 0; k < x.giri.giri.size(); ++k)
             for (const Periodo& pe : periodi_[indice_.at(x.v)][k])
@@ -895,7 +898,7 @@ private:
                     std::string schede;
                     for (const Code& c : pe.seats.unknown_cards) schede += (schede.empty() ? "" : ", ") + c;
                     for (Day d : pe.days)
-                        add(Check::SeatsMaybeIncomplete, 0, x.v->src,
+                        add<Check::SeatsMaybeIncomplete>(0, x.v->src,
                             {sp, vp, number_param("giro", x.giri.giri[k].number), text_param("schede", schede), days_param("giorni", d)});
                 }
     }
@@ -1022,25 +1025,28 @@ public:
     }
 
 private:
-    void add(Check c, const Source& where, std::vector<Param> params, int variant = 0) {
-        out_.push_back(Problem{c, variant, where, std::move(params)});
+    // K-043: ogni controllo dato qui sta in kGiriDataChecks (posti.hpp), verificato alla compilazione.
+    template <Check C>
+    void add(const Source& where, std::vector<Param> params, int variant = 0) {
+        static_assert(has_check(kGiriDataChecks, C), "un controllo nuovo dei giri va in kGiriDataChecks (posti.hpp)");
+        out_.push_back(Problem{C, variant, where, std::move(params)});
     }
 
     // Il giro scritto: il numero entro i giri (K-CTR-197 variante 2), la scheda nel registro e, versione per versione, lo stesso numero di
     // giri (K-CTR-198). Restituisce la scheda se c'e'.
     const ServiceCard* giro(const GiroRef& r, Day dal, std::optional<Day> al, bool limite) {
         const Param tipo = number_param("cosa", limite ? 0 : 1);
-        if (r.giro > r.giri) add(Check::GiriDataInvalid, r.src, {tipo, number_param("giro", r.giro), number_param("giri", r.giri)}, 2);
+        if (r.giro > r.giri) add<Check::GiriDataInvalid>(r.src, {tipo, number_param("giro", r.giro), number_param("giri", r.giri)}, 2);
         const ServiceCard* s = card_by_id(p_, r.card_id);
         if (!s) {
-            add(Check::GiriRefNotValid, r.src, {tipo, text_param("id", r.card_id), number_param("giro", r.giro)}, 1);
+            add<Check::GiriRefNotValid>(r.src, {tipo, text_param("id", r.card_id), number_param("giro", r.giro)}, 1);
             return nullptr;
         }
         for (const CardVersion& v : s->versions) {
             if (!periodi_in_comune(dal, al, v.valid.from, v.valid.to)) continue;
             const int giri = static_cast<int>(card_giri(v.card, idx_).giri.size());
             if (giri != r.giri)
-                add(Check::GiriRefNotValid, r.src,
+                add<Check::GiriRefNotValid>(r.src,
                     {tipo, ref_param("scheda", Element::ServiceCard, s->code), number_param("giro", r.giro), number_param("scritta", r.version),
                      number_param("giri_prima", r.giri), number_param("versione", v.number), number_param("giri", giri)},
                     0);
@@ -1049,12 +1055,12 @@ private:
     }
 
     void limite(const SeatLimit& l, std::size_t i) {
-        if (l.to && *l.to < l.from) add(Check::InvertedPeriod, l.src, {date_param("dal", l.from), date_param("al", *l.to)});
+        if (l.to && *l.to < l.from) add<Check::InvertedPeriod>(l.src, {date_param("dal", l.from), date_param("al", *l.to)});
         // Periodi che si sovrappongono per la stessa cosa (K-CTR-197 variante 1).
         for (std::size_t j = 0; j < i; ++j) {
             const SeatLimit& o = p_.seat_limits[j];
             if (chiave(o) == chiave(l) && periodi_in_comune(o.from, o.to, l.from, l.to)) {
-                add(Check::GiriDataInvalid, l.src, {number_param("cosa", 0)}, 1);
+                add<Check::GiriDataInvalid>(l.src, {number_param("cosa", 0)}, 1);
                 break;
             }
         }
@@ -1065,18 +1071,18 @@ private:
             std::vector<Param> par{number_param("limite", l.seats), ref_param("mezzo", Element::Vehicle, m.code), number_param("posti", m.seats),
                                    number_param("in_piedi", std::max(m.standing, 0))};
             if (s) par.push_back(ref_param("scheda", Element::ServiceCard, s->code));
-            add(Check::GiriDataInvalid, l.src, std::move(par), s ? 5 : 0);
+            add<Check::GiriDataInvalid>(l.src, std::move(par), s ? 5 : 0);
         };
         switch (l.level) {
             case SeatLimitLevel::Vehicle: {
                 const Vehicle* m = idx_.vehicle(l.vehicle.code);
-                if (!m) add(Check::UnknownReference, l.vehicle.src, {text_param("codice", l.vehicle.code), elements_param("elementi", Element::Vehicle)});
+                if (!m) add<Check::UnknownReference>(l.vehicle.src, {text_param("codice", l.vehicle.code), elements_param("elementi", Element::Vehicle)});
                 else sopra(*m, nullptr);
                 break;
             }
             case SeatLimitLevel::Service: {
                 if (!idx_.client(l.client.code))
-                    add(Check::UnknownReference, l.client.src, {text_param("codice", l.client.code), elements_param("elementi", Element::Client)});
+                    add<Check::UnknownReference>(l.client.src, {text_param("codice", l.client.code), elements_param("elementi", Element::Client)});
                 for (const ServiceCard& s : p_.service_cards) {
                     if (s.client.code != l.client.code) continue;
                     for (const CardVersion& v : s.versions) {
@@ -1101,24 +1107,24 @@ private:
     }
 
     void scelta(const GiroChoice& c, std::size_t i) {
-        if (c.to && *c.to < c.from) add(Check::InvertedPeriod, c.src, {date_param("dal", c.from), date_param("al", *c.to)});
+        if (c.to && *c.to < c.from) add<Check::InvertedPeriod>(c.src, {date_param("dal", c.from), date_param("al", *c.to)});
         for (std::size_t j = 0; j < i; ++j) {
             const GiroChoice& o = p_.giro_choices[j];
             if (o.giro.card_id == c.giro.card_id && o.giro.giro == c.giro.giro && o.giro.giri == c.giro.giri &&
                 periodi_in_comune(o.from, o.to, c.from, c.to)) {
-                add(Check::GiriDataInvalid, c.src, {number_param("cosa", 1)}, 1);
+                add<Check::GiriDataInvalid>(c.src, {number_param("cosa", 1)}, 1);
                 break;
             }
         }
         const ServiceCard* s = giro(c.giro, c.from, c.to, false);
         if (!c.vehicle) return;
         if (c.way != GiroWay::BiggerVehicle) {
-            add(Check::GiriDataInvalid, c.src, {ref_param("mezzo", Element::Vehicle, c.vehicle->code)}, 3);
+            add<Check::GiriDataInvalid>(c.src, {ref_param("mezzo", Element::Vehicle, c.vehicle->code)}, 3);
             return;
         }
         const Vehicle* m = idx_.vehicle(c.vehicle->code);
         if (!m) {
-            add(Check::UnknownReference, c.vehicle->src, {text_param("codice", c.vehicle->code), elements_param("elementi", Element::Vehicle)});
+            add<Check::UnknownReference>(c.vehicle->src, {text_param("codice", c.vehicle->code), elements_param("elementi", Element::Vehicle)});
             return;
         }
         const Contract* ct = s ? idx_.contract(s->contract.code) : nullptr;
@@ -1126,9 +1132,9 @@ private:
         bool prestito = false;
         for (const Loan& l : m->loans) prestito = prestito || l.company.code == ct->company.code;
         if (m->hypothetical)
-            add(Check::GiriDataInvalid, c.src, {ref_param("mezzo", Element::Vehicle, m->code)}, 6);
+            add<Check::GiriDataInvalid>(c.src, {ref_param("mezzo", Element::Vehicle, m->code)}, 6);
         else if (m->company.code != ct->company.code && !prestito)
-            add(Check::GiriDataInvalid, c.src, {ref_param("mezzo", Element::Vehicle, m->code), ref_param("azienda", Element::Company, ct->company.code)}, 4);
+            add<Check::GiriDataInvalid>(c.src, {ref_param("mezzo", Element::Vehicle, m->code), ref_param("azienda", Element::Company, ct->company.code)}, 4);
     }
 
     const Package& p_;

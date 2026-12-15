@@ -276,6 +276,7 @@ add_library(kzero_nucleo STATIC
   src/nucleo/pacchetto.cpp
   src/nucleo/punti.cpp
   src/nucleo/posti.cpp
+  src/nucleo/numero_disabili.cpp
   src/nucleo/ricerca.cpp
   src/nucleo/schede.cpp
   src/nucleo/schede_ditta.cpp
@@ -322,6 +323,7 @@ add_library(kzero_api STATIC
   src/api/comando_versione.cpp
   src/api/controlli_catalogo.cpp
   src/api/controllo.cpp
+  src/api/problemi_mostrati.cpp
   src/api/disco.cpp
   src/api/accesso.cpp
   src/api/cassaforte.cpp

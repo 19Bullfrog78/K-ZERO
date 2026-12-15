@@ -218,6 +218,10 @@ CardServiceNumber card_service_number_of(const Package& p, const ServiceCard& s,
 // --- Controlli (kzero controlla) ---------------------------------------------------------------------------------------------
 // K-CTR-201 (da decidere), 202 (schede_ditta.json incoerente), 203 (forse da legare: copia accettata senza legame negli stessi giorni del
 // suo originale), 204 (legame che non toglie niente).
+// K-043: i controlli che check_company_cards puo' dare (verificati alla compilazione dove nascono). Le uscite li usano per la riga fissa
+// "non verificato" (src/api/problemi_mostrati.hpp).
+inline constexpr Check kCompanyCardChecks[] = {Check::CompanyCardsToDecide, Check::CompanyCardsInvalid, Check::CompanyCardMaybeLink,
+                                               Check::CompanyCardLinkVoid};
 void check_company_cards(const Package& p, const Index& idx, std::vector<Problem>& out);
 
 }  // namespace kzero

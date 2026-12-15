@@ -32,6 +32,7 @@
 #include "errori.hpp"
 #include "esecutori.hpp"
 #include "posti.hpp"
+#include "problemi_mostrati.hpp"
 #include "punti.hpp"
 #include "riservatezza.hpp"
 #include "schede.hpp"
@@ -1190,13 +1191,19 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
     struct Problema {
         std::string codice, livello, messaggio;
     };
-    std::vector<Problema> problemi;
-    for (const kzero::Problem& p : tutti) {
+    std::vector<kzero::Problem> suoi;
+    for (kzero::Problem& p : tutti) {
         bool suo = false;
         for (const kzero::Param& x : p.params) suo = suo || ((x.name == "scheda" || x.name == "committente") && schede.count(x.text));
-        if (!suo) continue;
-        const DefinizioneControllo& d = definizione_controllo(p.check);
-        problemi.push_back({d.codice, nome_livello(d.livello), pr.messaggio(p)});
+        if (suo) suoi.push_back(std::move(p));
+    }
+    // K-043: la regola di kzero controlla (problemi_mostrati.hpp), con i controlli di check_company_cards e di check_seats.
+    const ProblemiMostrati f =
+        problemi_mostrati(suoi, controlli_di(kzero::kCompanyCardChecks, kzero::kSeatsReportChecks, kzero::kGiriDataChecks), c.nuova, v);
+    std::vector<Problema> problemi;
+    for (const std::size_t i : f.mostrati) {
+        const DefinizioneControllo& d = definizione_controllo(suoi[i].check);
+        problemi.push_back({d.codice, nome_livello(d.livello), pr.messaggio(suoi[i])});
     }
     if (par.formato == Formato::Json) {
         Json j = documento(comando.schema);
@@ -1229,6 +1236,8 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         Json pj = Json::array();
         for (const Problema& p : problemi) pj.push_back({{"codice", p.codice}, {"livello", p.livello}, {"messaggio", p.messaggio}});
         j["problemi"] = pj;
+        j["problemi_riservati"] = problemi_riservati_json(f.errori_riservati, f.avvisi_riservati);
+        j["non_verificato"] = non_verificato_json(f.non_verificati);
         Json av = Json::array();
         for (const accesso::AvvisoMostrato& a : avvisi) av.push_back({{"codice", a.codice.empty() ? Json(nullptr) : Json(a.codice)}, {"messaggio", a.messaggio}});
         j["avvisi"] = av;
@@ -1291,6 +1300,8 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
     for (const std::string& l : u.limiti) t += "Limite dei posti: " + l + ".\n";
     if (!u.suggerimento.empty()) t += "Suggerimento: " + u.suggerimento + "\n";
     for (const Problema& p : problemi) t += (p.livello == "errore" ? "Errore " : "Avviso ") + p.codice + ": " + p.messaggio + "\n";
+    t += riga_problemi_riservati(f.errori_riservati, f.avvisi_riservati);
+    t += righe_non_verificati(f.non_verificati, false);
     t += "Cassaforte " + r.id + ", chiusura numero " + std::to_string(r.generazione) + "; registro degli accessi: " + std::to_string(voci) +
          (voci == 1 ? " voce.\n" : " voci.\n");
     for (const accesso::AvvisoMostrato& a : avvisi) t += "Avviso" + (a.codice.empty() ? "" : " " + a.codice) + ": " + a.messaggio + "\n";

@@ -969,6 +969,16 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
                   "Scheda persona {scheda}: {viaggi:# viaggio|# viaggi} al ritorno con l'attesa al trasbordo oltre il massimo della ditta "
                   "{azienda}, sulla catena con la scheda A {scheda_servizio} e la scheda B {scheda_b}" + ora_quando + attesa_ritorno +
                       attesa_rimedio}});
+    // K-043: K-CTR-249, il numero dei disabili della scheda servizio (la voce "Disabili:") contro le persone delle schede utente legate
+    // (src/nucleo/numero_disabili.hpp): variante 0, il numero e' piu' delle persone legate in tutto il periodo (TUTTE); variante 1, e' meno di
+    // quelle legate nello stesso periodo (INSIEME), anche 0, dal primo giorno. Un avviso per versione, mai i codici delle persone. Rivela un
+    // dato particolare (il numero) e richiede i dati particolari, come K-CTR-177.
+    c.push_back({Check::DisabledCountMismatch, "K-CTR-249", A, PA, "Numero dei disabili della scheda che non torna con le schede utente legate",
+                 {"Scheda {scheda} (versione {versione}): la scheda scrive {disabili:# disabile|# disabili} a bordo, ma nelle schede utente "
+                  "K-Zero trova {persone:=nessuna persona legata|# persona legata|# persone legate} a questa versione, in tutto il periodo: "
+                  "forse manca un legame o una scheda utente.",
+                  "Scheda {scheda} (versione {versione}): dal {data} K-Zero trova {insieme:# persona legata|# persone legate} alla scheda "
+                  "nello stesso periodo, la scheda ne scrive {disabili}: forse la scheda e' vecchia o un legame e' sbagliato."}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
@@ -2148,6 +2158,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::WindowDerogationUseless, Q},
             // K-024: il numero dei disabili (copia della scheda) e il tipo del servizio, tutti e due particolari.
             {Check::CardDisabledMismatch, Q},
+            {Check::DisabledCountMismatch, Q},
             // K-028: la casella "Attrezzato" della copia della scheda (dato particolare).
             {Check::SeatsWheelchairs, Q},
             // K-031: i nomi delle persone delle schede (personali e legati: tutti e due i permessi) e le eccezioni alla consegna
