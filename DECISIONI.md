@@ -1186,3 +1186,26 @@ Formato: data - decisione - perche'.
   **Cosa cambia per chi non ha il permesso dei dati particolari** (accettato dall'arbitro: e' la regola di kzero controlla): in posti-liberi
   K-CTR-171 e K-CTR-199 passano tutti nella riga "non verificato", anche la variante 0 di K-CTR-171, che prima si vedeva. Nuove versioni delle
   uscite: posti_liberi 4, decisione_giro 2, scheda_ditta 2 (i due campi nuovi).
+- 2026-12-15 - K-043 - **Il numero dei disabili della scheda servizio si confronta con le schede utente legate** (mandato, punto 1; P2-P4
+  dell'arbitro): la fonte vera delle persone a bordo sono le schede utente legate alla scheda servizio, non il numero della voce "Disabili:"
+  che il committente scrive. Il controllo K-CTR-249 (avviso, particolare: rivela il numero, che e' un dato particolare, e richiede i dati
+  particolari, come K-CTR-177) confronta il numero N di ogni versione (del committente, o della ditta se conta) con le persone delle schede
+  utente legate a quella versione. **Una voce non scritta e' nessun confronto** (mai 0); il confronto c'e' solo dove l'azienda tiene le schede
+  utente: i giorni che contano sono quelli in cui la versione gira (`PointsCalendar::runs`, che comprende gia' i conti delle schede della
+  ditta) e in cui e' in vigore almeno una versione di scheda utente dello stesso committente e della stessa azienda del contratto
+  (`PersonCardVersion::valid`: il primo anno d'uso, scelta dell'arbitro); una versione senza nessun giorno cosi' non ha conti e nessun confronto.
+  **Due misure, entrambe indipendenti da N e dall'utente**: TUTTE, le persone diverse legate alla versione in almeno un giorno; INSIEME, per
+  ogni persona il periodo dal primo all'ultimo giorno in cui e' legata alla versione, e il massimo, giorno per giorno, dei periodi che si
+  sovrappongono. Le persone si prendono come nei posti (`linked_on_board`: i giorni "da decidere" e quelli bloccati compresi, sulla B della
+  catena quando la parte B vale, sulla A anche con un'altra ditta), una volta sola anche con due schede o unite. Variante 0 se N e' piu' di
+  TUTTE (manca un legame o una scheda utente: N persone non le trova mai); variante 1 se N e' meno di INSIEME, anche N = 0, con la data del
+  primo giorno in cui INSIEME e' raggiunto (la scheda e' vecchia o un legame e' sbagliato). Perche' due misure: un solo conto giorno per
+  giorno sbaglia con le persone che vanno in giorni diversi (P il lunedi', Q il giovedi': la scheda scrive 2 e ha ragione, ma ogni giorno ne
+  trova 1), un solo conto di tutte sbaglia con chi lascia il posto a un altro (P fino a mercoledi', Q da giovedi': la scheda scrive 1 e ha
+  ragione, ma in tutto sono 2); i periodi [primo, ultimo] dicono chi occupa il posto anche nei giorni in cui non viaggia. Un avviso per
+  versione (anche delle schede della ditta), con scheda, versione, N, il conto e la data: mai i codici delle persone. Nessun "visto" e nessun
+  confronto giorno per giorno; solo il numero, mai i nomi della voce "Disabili:" (non si leggono). Il controllo e' una funzione del nucleo a
+  parte (`check_disabled_count`, src/nucleo/numero_disabili.hpp), chiamata da check_package accanto a check_seats e non dentro, mai dentro
+  compute_seats o check_seats: K-CTR-249 esce solo in kzero controlla (e nei problemi di kzero posti-liberi, punto 2), mai in limite-posti,
+  scelta-giro, riepilogo-scheda e nelle scritture della ditta; nelle uscite passa da `problemi_mostrati` (punto 0 b), la funzione unica per i
+  dati particolari.

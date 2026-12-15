@@ -1042,5 +1042,7 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::LinkChainVerbal).codice, "K-CTR-247");
     // K-041: l'attesa al trasbordo oltre il massimo.
     EXPECT_EQ(api::definizione_controllo(Check::LinkChainWaitOver).codice, "K-CTR-248");
-    EXPECT_EQ(api::catalogo_controlli().size(), 248u);
+    // K-043: il numero dei disabili della scheda servizio contro le schede utente legate (le prove stanno in test_numero_disabili).
+    EXPECT_EQ(api::definizione_controllo(Check::DisabledCountMismatch).codice, "K-CTR-249");
+    EXPECT_EQ(api::catalogo_controlli().size(), 249u);
 }

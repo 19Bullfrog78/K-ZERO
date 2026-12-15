@@ -173,6 +173,12 @@ target_link_libraries(test_problemi_mostrati PRIVATE kzero_api GTest::gtest_main
 target_compile_options(test_problemi_mostrati PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_problemi_mostrati PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_problemi_mostrati PROPERTIES LABELS sicurezza)
+# K-043: il numero dei disabili della scheda servizio contro le schede utente legate (punto 1, K-CTR-249).
+add_executable(test_numero_disabili test_numero_disabili.cpp)
+target_link_libraries(test_numero_disabili PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_numero_disabili PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_numero_disabili PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_numero_disabili PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -1922,7 +1928,7 @@ kzero_schede24(schede24_controlla_personali USCITA 0 FORMATO testo UTENTE PERSON
                PREPARA leggi-schede ${KZERO_K024}/k024.xlsx @PACCHETTO@ ${K024_LEGGI} --scrivi @PACCHETTO@ --utente TITOLARE
                        --password-da-ingresso
                PREPARA_INGRESSO "${PW_K021}"
-               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236, K-CTR-242)"
+               CONTIENE "Cassaforte aperta dall'utente PERSONALI (dati personali)" "K-CTR-171, K-CTR-177, K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236, K-CTR-242, K-CTR-249)"
                NON_CONTIENE "Errore" "Avviso K-CTR-177" "RT-1" "disabile su"
                ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 # --- Rilettura delle schede (K-025): lo stesso pacchetto del K-024, il file delle quattro schede di tests/esempi/k025-schede -------------
@@ -2584,7 +2590,7 @@ kzero_persone(persone_controlla letto USCITA 0 FORMATO testo
               NON_CONTIENE "Errore" "K-CTR-214" "K-CTR-218" "Rossi" "Bianchi"
               ARGOMENTI controlla @PACCHETTO@)
 kzero_persone(persone_controlla_solo_personali letto UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
-              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236, K-CTR-242)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
+              CONTIENE "K-CTR-199, K-CTR-210, K-CTR-211, K-CTR-215, K-CTR-220, K-CTR-222, K-CTR-231, K-CTR-232, K-CTR-233, K-CTR-234, K-CTR-236, K-CTR-242, K-CTR-249)" "Avviso K-CTR-212 (schede_persona.json, /schede/3)"
               NON_CONTIENE "Errore" "Avviso K-CTR-210" "Rossi"
               ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
 # --- K-040: i luoghi ricordati delle schede utente sul programma (la copia "nonni" del K-031: SP-000001 con la versione a mano dal 2026-10-05
@@ -3876,6 +3882,115 @@ kzero_k042(posti_catena_altra_ditta ${KZERO_K042}/altra_ditta USCITA 0 FORMATO t
                     "Avviso K-CTR-200: Scheda SCH-4000999-1 (versione 1): al punto di trasbordo L-TRASB-PONTE (Ponte di Sorgenta, piazzale) (alle 08:25) arriva 1 persona dalle schede SCH-4001005-1 (coincidenza), e sulla scheda li' ne salgono 0: quella che manca e' contata a bordo dal trasbordo alla fine della scheda, tra le altre schede, in 2 giorni (2026-09-15, 2026-09-18)."
            NON_CONTIENE "PT-000007" "2026-09-14, dal 2026-09-16" ${K038_NOMI}
            ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4000999-1 --dal 2026-09-14 --al 2026-09-18)
+
+# --- Il numero dei disabili della scheda servizio contro le schede utente legate (K-043, K-CTR-249): alcune schede di
+# tests/esempi/k043-disabili lette con il programma sulle basi del K-029, del K-034 e del K-038; le copie "casi", "giorni", "settimana",
+# "catena", "altra_ditta", "mista", "ditta", "ditta_mandata" e "senza" (tests/programma/prepara_k043.cmake). K-CTR-249 e' particolare: solo in kzero controlla (e, dal
+# punto 2, nei problemi di kzero posti-liberi), con --includi-dati-particolari; senza, contato soltanto; senza il permesso, "non verificato".
+# Dati inventati.
+set(KZERO_K043 ${CMAKE_CURRENT_BINARY_DIR}/k043)
+add_test(NAME numero_disabili.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK029=${KZERO_K029} -DK034=${KZERO_K034}
+                 -DK038=${KZERO_K038} -DDISABILI=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k043-disabili -DUSCITA=${KZERO_K043}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k043.cmake)
+set_tests_properties(numero_disabili.prepara PROPERTIES FIXTURES_SETUP k043 FIXTURES_REQUIRED "k029;k034;k038" LABELS programma)
+function(kzero_k043 nome base)
+  cmake_parse_arguments(E "" "UTENTE;PW" "ARGOMENTI;RIGHE" ${ARGN})
+  if(NOT E_UTENTE)
+    set(E_UTENTE TITOLARE)
+    set(E_PW "${PW_K028}")
+  endif()
+  kzero_prova(${nome} BASE ${KZERO_K043}/${base} INGRESSO "${E_PW}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED "k043;k029;k034;k038")
+endfunction()
+set(K043_V0_4001102 "Avviso K-CTR-249 (schede_servizi.json, /schede/18/versioni/0): Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente.")
+set(K043_V1_4001103 "Avviso K-CTR-249 (schede_servizi.json, /schede/19/versioni/0): Scheda SCH-4001103-1 (versione 1): dal 2026-09-14 K-Zero trova 1 persona legata alla scheda nello stesso periodo, la scheda ne scrive 0: forse la scheda e' vecchia o un legame e' sbagliato.")
+# I casi: 4001101 "Disabili: 1" con SP-000001 legata, nessun avviso; 4001102 "Disabili: 1" senza legami, variante 0 (e K-CTR-240 per SP-000003,
+# che parte da PAP-342); 4001103 "Disabili: 0" con SP-000005 legata, variante 1; 4001104 senza la voce con SP-000007 legata, nessun avviso. Un
+# avviso per versione. Sabotaggi presi (tests/test_numero_disabili.cpp per i conti): v0/v1 scambiate; "non scritto" letto come 0; 0 letto come non
+# scritto; due avvisi per versione; il parametro "scheda" che manca.
+kzero_k043(numero_disabili_controlla casi USCITA 0 FORMATO testo
+           CONTIENE "${K043_V0_4001102}" "${K043_V1_4001103}"
+                    "Avviso K-CTR-240 (schede_persona.json, /schede/2): Scheda persona SP-000003 (persona PT-000002)"
+           NON_CONTIENE "K-CTR-249 (schede_servizi.json, /schede/17/" "K-CTR-249 (schede_servizi.json, /schede/20/" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+kzero_k043(numero_disabili_controlla_json casi USCITA 0 FORMATO json SCHEMA controlla
+           PROBLEMI "K-CTR-249|schede_servizi.json|/schede/18/versioni/0" "K-CTR-249|schede_servizi.json|/schede/19/versioni/0"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari --formato json)
+# Senza --includi-dati-particolari i due avvisi si contano soltanto (17 avvisi particolari di prima e i 2 nuovi), mai il numero o il testo;
+# senza il permesso dei dati particolari K-CTR-249 e' tra i controlli "non verificati" e non si conta. Sabotaggi presi: l'avviso mostrato senza
+# l'opzione; il controllo fatto senza il permesso (contato, fuori dall'elenco dei non verificati).
+kzero_k043(numero_disabili_controlla_senza_opzione casi USCITA 0 FORMATO testo
+           CONTIENE "Problemi sui dati particolari (salute), non elencati uno per uno: nessun errore e 19 avvisi."
+           NON_CONTIENE "K-CTR-249" "disabile a bordo" "la scheda ne scrive"
+           ARGOMENTI controlla @PACCHETTO@)
+kzero_k043(numero_disabili_controlla_senza_permesso casi UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+           CONTIENE "K-CTR-236, K-CTR-242, K-CTR-249). I loro risu"
+           NON_CONTIENE "Avviso K-CTR-249" "Problemi sui dati particolari"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
+# La scheda mista: 4001109 dell'infanzia (MATERNA) con una persona per il centro, "Disabili: 1", SP-000009 legata da Castelrovo, Alto al centro:
+# nessun K-CTR-249 (K-CTR-177 dice che la corsa e' di fatto promiscua, come prima).
+kzero_k043(numero_disabili_mista mista USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-177 (schede_servizi.json, /schede/17/versioni/0): Scheda SCH-4001109-1 (versione 1): a bordo ci sono 1 disabile su 9 persone"
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# I giorni: 4001105 "Disabili: 2" con SP-000001 il lunedi' e SP-000003 il giovedi' (2 persone in tutto, 1 insieme), nessun avviso; 4001106
+# "Disabili: 1" con SP-000001 fino a mercoledi' 16/09 e SP-000003 da giovedi' 17/09 (2 in tutto, 1 insieme), nessun avviso. Sabotaggi presi: TUTTE
+# contata giorno per giorno (variante 0 sulla 4001105); INSIEME come TUTTE (variante 1 su tutte e due); INSIEME per settimane (variante 1 sulla
+# 4001106).
+kzero_k043(numero_disabili_giorni giorni USCITA 0 FORMATO testo
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+kzero_k043(numero_disabili_settimana settimana USCITA 0 FORMATO testo
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# La catena: la B SCH-4001107-1 "Disabili: 1" con SP-000010 nella catena dalla A SCH-4000961-1: la persona conta sulla B, nessun avviso.
+# Sabotaggio preso: la persona della catena non contata sulla B (variante 0).
+kzero_k043(numero_disabili_catena catena USCITA 0 FORMATO testo
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# L'altra ditta: la A SCH-4001108-1 "Disabili: 1" con SP-000010 consegnata al Ponte a BETA: la persona conta sulla A, nessun avviso. Sabotaggio
+# preso: la persona consegnata a un'altra ditta non contata sulla A (variante 0).
+kzero_k043(numero_disabili_altra_ditta altra_ditta USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-208 (schede_persona.json, /schede/9): Scheda persona SP-000010"
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# La scheda della ditta SD-000001, copia della 4001102 con il numero, legata e accettata dal 14/09: la variante 0 sulla copia; la scheda del
+# committente non ha conti (prima del 14/09 nessuna scheda utente e' in vigore), nessun avviso. Sabotaggi presi: i giorni senza i conti delle
+# schede della ditta (la variante 0 anche sulla scheda del committente); le schede della ditta non confrontate.
+kzero_k043(numero_disabili_ditta ditta USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-249 (schede_ditta.json, /schede/0/versioni/0): Scheda SD-000001 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
+                    "${K043_V1_4001103}"
+           NON_CONTIENE "Scheda SCH-4001102-1 (versione 1): la scheda scrive" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# Nessuna scheda utente nel pacchetto (la base del K-029): nessun confronto, nessun avviso. Sabotaggio preso: il confronto senza schede utente
+# (la variante 0 con "Disabili: 1").
+kzero_k043(numero_disabili_senza_schede_utente senza USCITA 0 FORMATO testo
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# K-CTR-249 solo in kzero controlla (e, dal punto 2, in posti-liberi): mai in limite-posti, scelta-giro, riepilogo-scheda e nelle scritture della
+# ditta, anche con --includi-dati-particolari, sulle schede con l'avviso (la 4001102 e la sua copia SD-000001 sul mezzo ALFA-07). Sabotaggio
+# preso: K-CTR-249 dentro check_seats.
+kzero_k043(numero_disabili_non_in_limite_posti casi USCITA 0 FORMATO testo
+           RIGHE "posti: 10"
+           CONTIENE "Anteprima"
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-07 --dal 2026-09-14 ${K028_RIF} --includi-dati-particolari)
+kzero_k043(numero_disabili_non_in_scelta_giro casi USCITA 0 FORMATO testo
+           RIGHE "strada: salgono_tutti"
+           CONTIENE "Anteprima"
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI scelta-giro @PACCHETTO@ --scheda SCH-4001102-1 --giro 1 --dal 2026-09-14 ${K028_RIF} --includi-dati-particolari)
+kzero_k043(numero_disabili_non_in_riepilogo casi USCITA 0 FORMATO testo
+           CONTIENE "Scheda SCH-4001102-1 (del committente, Nr 4001102/1)"
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI riepilogo-scheda @PACCHETTO@ --scheda SCH-4001102-1 --dal 2026-09-14 --al 2026-09-18 --includi-dati-particolari)
+kzero_k043(numero_disabili_non_nelle_scritture_della_ditta ditta_mandata USCITA 0 FORMATO testo
+           CONTIENE "Scheda della ditta SD-000001, versione 1: da mandata a accettata."
+           NON_CONTIENE "K-CTR-249" "Errore"
+           ARGOMENTI stato-scheda-ditta @PACCHETTO@ --scheda SD-000001 --stato accettata --dal 2026-09-14 ${K028_RIF}
+                     --includi-dati-particolari)
 
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"

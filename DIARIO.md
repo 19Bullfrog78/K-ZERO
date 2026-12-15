@@ -1888,6 +1888,48 @@
   ditta_particolari_contati e _contati_json; la funzione che non conta i problemi particolari (K-CTR-199, K-CTR-171 variante 2) -> 8 prove
   (posti-liberi, limite-posti, ditta); un controllo fuori elenco in compute_seats, nei dati di giri.json o in check_company_cards -> non
   compila (lo static_assert, con il suo messaggio).
+  **Punto 1** (K-CTR-249, il numero dei disabili della scheda servizio contro le schede utente legate; P2-P4 dell'arbitro, P3 con i due
+  cambi): una funzione del nucleo a parte, src/nucleo/numero_disabili.hpp/.cpp: `disabled_counts` (per ogni versione di scheda servizio,
+  del committente o della ditta, i due conti TUTTE e INSIEME con il primo giorno in cui INSIEME e' raggiunto; i giorni sono quelli di
+  `PointsCalendar::runs`, che comprende i conti delle schede della ditta, in cui e' in vigore almeno una versione di scheda utente dello stesso
+  committente e della stessa azienda del contratto; le persone da `linked_on_board`, come nei posti), `disabled_count_problems` (le due
+  varianti, un avviso per versione) e `check_disabled_count`, chiamata da check_package dopo check_seats (non dentro). Il controllo e'
+  dichiarato in `kDisabledCountChecks` e il suo `add` ha lo `static_assert` del punto 0 b. Catalogo: K-CTR-249, avviso, rivela un dato
+  particolare, richiede i dati particolari; docs/controlli.md (la riga e la tabella dei dati particolari).
+  Prove: tests/test_numero_disabili.cpp (12, i conti e le varianti sul nucleo: un legame, nessun legame, 0 con una persona, non scritto,
+  lunedi' e giovedi', fino a mercoledi' e da giovedi', fino a dicembre e da gennaio con due versioni, schede utente solo da gennaio,
+  nessuna scheda utente dello stesso committente o della stessa azienda, la stessa persona con due schede, un avviso per versione, le schede
+  della ditta) e sul programma (tests/programma/prepara_k043.cmake, schede inventate in tests/esempi/k043-disabili): numero_disabili_controlla
+  (testo e JSON), _senza_opzione, _senza_permesso, _mista (la scheda dell'infanzia con una persona per il centro), _giorni, _settimana, _catena, _altra_ditta,
+  _ditta, _senza_schede_utente e
+  _non_in_limite_posti, _non_in_scelta_giro, _non_in_riepilogo, _non_nelle_scritture_della_ditta.
+  Prove cambiate (il perche': K-CTR-249 richiede i dati particolari ed e' nell'elenco fisso "non verificato" di kzero controlla):
+  schede24_controlla_personali e persone_controlla_solo_personali (l'elenco finisce con "K-CTR-242, K-CTR-249)").
+  Nessun'altra prova cambia: nessuna prova di controlla, giornata, ore e dimostrazione cambia numero degli avvisi (i pacchetti di prova di
+  prima non hanno schede con il numero scritto e schede utente legate insieme); Controlli.catalogo_coperto conta 249 controlli. Prove: da
+  1979 a 2008 (12 del nucleo, 16 sul programma con la preparazione e lo schema, la prova del catalogo resta una).
+  Sabotaggi (caso -> prove che lo prendono; fatti in una cartella di costruzione a parte, build-sab): INSIEME come TUTTE ->
+  FinoAMercolediEDaGiovedi, FinoADicembreEDaGennaio, numero_disabili_settimana; INSIEME giorno per giorno sui soli giorni legati ->
+  LunediEGiovedi, StessaPersonaUnaVolta; INSIEME per settimane -> LunediEGiovedi, FinoAMercolediEDaGiovedi, UnAvvisoPerVersione,
+  numero_disabili_settimana; TUTTE giorno per giorno -> 4 del nucleo e numero_disabili_giorni; i giorni senza schede utente in vigore (primo
+  anno d'uso) -> SchedeUtenteSoloDaGennaio; le schede utente di un altro committente o di un'altra azienda ->
+  SenzaSchedeUtenteDelloStessoCommittenteEAzienda; nessuna scheda utente nel pacchetto, con N = 1 -> la stessa e
+  numero_disabili_senza_schede_utente; "non scritto" letto come 0 -> NonScrittoNessunAvviso, numero_disabili_controlla, _senza_opzione,
+  _catena; 0 letto come non scritto -> ZeroConUnaPersonaVariante1, numero_disabili_controlla, _controlla_json, _senza_opzione, _ditta; varianti
+  0 e 1 scambiate -> 7 del nucleo, numero_disabili_controlla, _controlla_json, _ditta; la stessa persona contata due volte (per scheda
+  utente) -> StessaPersonaUnaVolta; la persona della catena non contata sulla B -> numero_disabili_catena; la persona consegnata a
+  un'altra ditta non contata sulla A -> numero_disabili_altra_ditta; i giorni senza i conti delle schede della ditta (la scheda del
+  committente sostituita contata, la scheda della ditta non accettata confrontata: in `PointsCalendar::runs`, la sola regola) ->
+  SchedeDellaDitta, numero_disabili_ditta; i conti per scheda invece che per versione -> SchedeUtenteSoloDaGennaio, UnAvvisoPerVersione; due
+  avvisi per versione in controlla -> 7 del nucleo, numero_disabili_controlla_senza_opzione; l'avviso che rivela un dato comune (mostrato
+  senza l'opzione) -> numero_disabili_controlla_senza_opzione; il controllo fatto senza il permesso dei dati particolari ->
+  schede24_controlla_personali, persone_controlla_solo_personali, numero_disabili_controlla_senza_permesso; i conti solo dove il numero e'
+  scritto (dipendono da N) -> NonScrittoNessunAvviso; K-CTR-249 dentro check_seats -> numero_disabili_non_in_limite_posti,
+  _non_in_scelta_giro, _non_nelle_scritture_della_ditta, _controlla_senza_opzione; il parametro "scheda" che manca -> 7 del nucleo,
+  numero_disabili_controlla, _controlla_json, _ditta. Il legame che non vale contato: la protezione e' una sola, in `linked_on_board` (le
+  persone si prendono solo dai giorni in cui il legame vale), la stessa dei posti e del confronto, gia' presa dalle prove del K-034
+  (Legami.*); numero_disabili.cpp non ha una seconda copia della regola. riepilogo-scheda non mostra nessun problema: la prova
+  numero_disabili_non_in_riepilogo lo dice, ma non c'e' un sabotaggio che la prenda (dovrebbe aggiungere un'uscita dei problemi).
 
 ## Bug e limiti noti
 - (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del

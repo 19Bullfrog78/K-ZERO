@@ -276,6 +276,7 @@ add_library(kzero_nucleo STATIC
   src/nucleo/pacchetto.cpp
   src/nucleo/punti.cpp
   src/nucleo/posti.cpp
+  src/nucleo/numero_disabili.cpp
   src/nucleo/ricerca.cpp
   src/nucleo/schede.cpp
   src/nucleo/schede_ditta.cpp
