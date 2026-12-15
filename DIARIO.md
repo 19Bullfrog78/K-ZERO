@@ -1954,6 +1954,27 @@
   numero_disabili_posti_liberi, _ditta; "non scritto" detto 0 -> numero_disabili_posti_liberi.
 
 ## Bug e limiti noti
+- (K-043) Il numero dei disabili contro le schede utente legate (K-CTR-249): i limiti che restano.
+  - TUTTE non vede un disabile che manca solo in alcuni periodi: se la scheda scrive 2 e in tutto l'anno ci sono 2 persone diverse, ma da
+    gennaio ne resta una sola (l'altra ha lasciato e nessuno ha preso il suo posto), nessun avviso: la variante 0 guarda tutto il periodo.
+  - Una lunga assenza allarga il periodo: il periodo di una persona va dal primo all'ultimo giorno legato, anche se in mezzo non viaggia per
+    mesi; se un'altra prende il suo posto in quei mesi, INSIEME conta tutte e due e puo' dare una variante 1 falsa.
+  - I giorni "da decidere" e quelli bloccati contano (come nei posti): una persona che non viaggera' con noi in quei giorni allunga lo
+    stesso il suo periodo.
+  - Una persona sospesa per tutta la versione (nessun giorno legato) non si conta: con la scheda che la scrive, variante 0.
+  - Ogni persona di una scheda utente legata conta come disabile: le schede utente sono del servizio per i disabili, ma il programma non lo
+    controlla (il tipo della scheda utente non entra nel conto).
+  - Un numero scritto dopo, nella stessa versione, non entra nella copia (la rilettura aggiunge solo il mezzo, K-026); un numero vecchio
+    resta se nel file nuovo la cella e' vuota (una cella vuota e' "non scritto", la copia non cambia).
+  - "Stessa persona" tra l'elenco del committente e le schede utente e' ancora aperto: una persona nell'elenco e in una scheda utente non
+    si unisce, e K-CTR-249 conta solo le schede utente.
+  - Il primo anno d'uso: i giorni senza nessuna scheda utente in vigore dello stesso committente e della stessa azienda non contano; una
+    versione che finisce prima delle schede utente non ha conti (scelta dell'arbitro al posto di un limite).
+- (K-043) Chiuso: la prova X5 del K-042 (l'attesa 0 nella catena, PostiCatena.X5AttesaZero).
+- (K-043, punto 0 b) Il limite della protezione: lo `static_assert` copre ogni controllo che nasce dai punti `add` dei file dei posti, delle
+  schede della ditta e del numero dei disabili; K-CTR-171 entra in posti-liberi da un filtro scritto a mano (`problemi_del_resoconto`), e un
+  problema di un controllo non dichiarato (se un giorno qualcuno aggira il modello) si mostra lo stesso con le regole del catalogo, senza la
+  riga "non verificato".
 - (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del
   K-028 non la conta una seconda volta (la regola contro il doppio, DECISIONI.md). Sulla B, dove la scheda scrive la persona al trasbordo,
   K-CTR-182 non esce piu' per lei.

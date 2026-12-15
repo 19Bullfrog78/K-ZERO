@@ -2026,6 +2026,36 @@ versione 1](schema/decisione_giro.v1.schema.json)):
    scelta), `dentro`, `non_calcolabili`. "Per ora salgono tutti" non vale oltre i posti del mezzo.
 I giorni della settimana con lo stesso risultato e le stesse settimane stanno in una riga sola (D9).
 
+**I problemi sui dati particolari** (K-043, punto 0 b). I problemi del resoconto dei posti, di `kzero limite-posti`, di `kzero
+scelta-giro` e delle scritture delle schede della ditta si mostrano con la regola di `kzero controlla` (src/api/problemi_mostrati.hpp):
+senza `--includi-dati-particolari` quelli che rivelano dati particolari (K-CTR-199, le varianti particolari di K-CTR-171, K-CTR-249) si
+contano soltanto (`problemi_riservati`); quelli che richiedono un permesso che l'utente non ha non si calcolano e il comando lo dice nella
+riga "Non verificato" (`non_verificato`), fissa per comando: i controlli che il comando dichiara, mai ricavati dai problemi trovati.
+Uscite: [posti_liberi versione 4](schema/posti_liberi.v4.schema.json) (anche il numero dei disabili e le persone delle schede utente
+legate, sotto), [decisione_giro versione 2](schema/decisione_giro.v2.schema.json) e [scheda_ditta versione
+2](schema/scheda_ditta.v2.schema.json); la versione 3 di posti_liberi e le versioni 1 delle altre due tra quelle non piu' prodotte.
+
+**Il numero dei disabili contro le schede utente legate** (K-043, K-CTR-249). Per ogni versione di scheda servizio (del committente, o della
+ditta quando conta) il numero della voce "Disabili:" (N, dato particolare; non scritto = nessun confronto, mai 0) si confronta con le persone
+delle schede utente legate alla versione, la fonte vera. I giorni che contano sono quelli in cui la versione gira (con i conti delle schede
+della ditta) **e** in cui e' in vigore almeno una versione di scheda utente dello stesso committente e della stessa azienda del contratto (il
+primo anno d'uso: prima delle schede utente nessun conto). Due misure, sempre di tutto il periodo del pacchetto, mai del periodo chiesto, e
+mai da N o dall'utente (dati comuni):
+- **TUTTE** (`persone_schede_utente`): le persone diverse legate alla versione in almeno un giorno (una persona con due schede o unita a
+  un'altra conta una volta; i giorni "da decidere" e quelli bloccati contano; sulla B della catena quando la parte B vale; sulla A anche con
+  un'altra ditta dopo il trasbordo);
+- **INSIEME** (`persone_schede_utente_insieme`): per ogni persona il periodo dal primo all'ultimo giorno in cui e' legata alla versione;
+  INSIEME e' il massimo, giorno per giorno, dei periodi che si sovrappongono.
+Esempi (inventati): P il lunedi' e Q il giovedi' tutto l'anno: TUTTE 2, INSIEME 2 (la scheda che scrive 2 ha ragione); P fino a mercoledi'
+16/09 e Q da giovedi' 17/09: TUTTE 2, INSIEME 1 (la scheda che scrive 1 ha ragione). Variante 0: N piu' di TUTTE (forse manca un legame o una
+scheda utente); variante 1: N meno di INSIEME, anche 0, dal primo giorno in cui INSIEME e' raggiunto (forse la scheda e' vecchia o un legame
+e' sbagliato). Un avviso per versione, mai i codici delle persone; solo in `kzero controlla` e nei problemi di `kzero posti-liberi`. Nel
+resoconto di `kzero posti-liberi` una riga per versione, sotto l'intestazione: con `--includi-dati-particolari` "Disabili sulla scheda: N."
+(o "non scritto") e le persone ("Persone delle schede utente legate: X (insieme al massimo Y)."; "nessuna" con le schede utente e nessun
+legame; "Nessuna scheda utente di questo committente nei giorni della scheda: nessun confronto." senza conti); senza, solo le persone, e solo
+se ce n'e' almeno una (la parola "disabili" mai). In JSON (versione 4) `disabili_scritti` (null se non scritto, "riservato" senza
+`--includi-dati-particolari`), `persone_schede_utente` e `persone_schede_utente_insieme` (null senza conti).
+
 ### schede_ditta.json
 
 (K-029) Le **schede della ditta**: la ditta scrive a mano le sue schede, per proporle al committente o perche' il committente (un privato, un

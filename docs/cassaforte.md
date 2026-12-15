@@ -57,8 +57,12 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
 - **Posti liberi per giro** (K-028): `kzero limite-posti` e `kzero scelta-giro` scrivono `giri.json` (tutto comune) nella cassaforte con la
   stessa scrittura e gli stessi permessi dei comandi dei punti (`elenco::permessi`, `elenco::scrivi`), con l'anteprima senza `--scrivi`; i
   valori (posti, nota, strada, mezzo) dall'ingresso standard dopo la password; la voce del registro ha il comando e il livello, mai i valori.
-  `kzero posti-liberi` legge con i permessi che l'utente ha (i nomi solo entro quelli, i conteggi sempre; l'avviso K-CTR-199, particolare,
-  solo con i dati particolari).
+  `kzero posti-liberi` legge con i permessi che l'utente ha (i nomi solo entro quelli, i conteggi sempre). Dal K-043 i problemi passano dalla
+  regola di `kzero controlla`: K-CTR-171, K-CTR-199 e K-CTR-249 si calcolano solo con il permesso dei dati particolari (senza, il comando
+  li nomina nella riga "non verificato"), e quelli che rivelano dati particolari, senza `--includi-dati-particolari`, si contano soltanto;
+  il numero dei disabili della scheda (dato particolare) si vede solo con `--includi-dati-particolari` (in JSON "riservato"), le persone
+  delle schede utente legate (conteggi comuni) sempre, uguali per ogni utente. La stessa regola in `kzero limite-posti`, `kzero
+  scelta-giro` e nelle scritture delle schede della ditta, che vogliono gia' i dati personali e particolari.
 - **Schede persona** (K-031): `kzero leggi-schede-persona` e i comandi a mano delle schede persona scrivono `schede_persona.json` nella
   cassaforte con la stessa scrittura dei comandi dell'elenco (`elenco::permessi`, `elenco::scrivi`), solo per chi ha i dati personali e
   particolari, con l'anteprima senza `--scrivi`; i valori dall'ingresso standard dopo la password, mai dagli argomenti; del file Excel si
