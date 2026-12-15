@@ -1176,7 +1176,7 @@ Formato: data - decisione - perche'.
   verificato" (JSON `non_verificato`) e' fissa per comando: i controlli che il comando dichiara e che richiedono una classe che l'utente non
   apre, mai ricavati dai problemi trovati, e non si scrive se non ce n'e'. I controlli dichiarati stanno accanto alle funzioni che li
   producono: `kSeatsReportChecks` (compute_seats) e `kGiriDataChecks` in src/nucleo/posti.hpp, `kCompanyCardChecks` in
-  src/nucleo/schede_ditta.hpp; posti-liberi dichiara quelli di compute_seats e K-CTR-171 (dal punto 1 anche K-CTR-249), limite-posti e
+  src/nucleo/schede_ditta.hpp; posti-liberi dichiara quelli di compute_seats e K-CTR-171 (dal punto 2 anche K-CTR-249), limite-posti e
   scelta-giro quelli di check_seats, le scritture della ditta quelli di check_company_cards e di check_seats, kzero controlla tutto il
   catalogo. Un problema di un controllo non dichiarato non ferma il comando (chi lavora deve poter lavorare): il filtro usa comunque le regole
   del catalogo; la dichiarazione serve solo alla riga fissa. Dove nascono i problemi (`Posti::add`, `ControlliGiri::add` in posti.cpp, `add`
@@ -1209,3 +1209,17 @@ Formato: data - decisione - perche'.
   compute_seats o check_seats: K-CTR-249 esce solo in kzero controlla (e nei problemi di kzero posti-liberi, punto 2), mai in limite-posti,
   scelta-giro, riepilogo-scheda e nelle scritture della ditta; nelle uscite passa da `problemi_mostrati` (punto 0 b), la funzione unica per i
   dati particolari.
+- 2026-12-15 - K-043 - **kzero posti-liberi mostra il numero dei disabili della scheda e le persone delle schede utente legate** (mandato,
+  punto 2; P5 dell'arbitro): per ogni versione, accanto ai numeri che non tornano, il numero N della voce "Disabili:" (dato particolare:
+  senza --includi-dati-particolari "riservato", nel JSON sempre "riservato", anche quando non e' scritto, cosi' la forma non dice se c'e') e
+  le persone delle schede utente legate, TUTTE e, tra parentesi, INSIEME (dati comuni: uguali per ogni utente, come i posti, perche' il
+  legame e' un dato comune dal K-034). Sono gli stessi conti di kzero controlla, dalla stessa funzione del nucleo (`disabled_counts`), sempre
+  sul periodo del pacchetto e mai sui giorni chiesti: un conto sui soli giorni chiesti direbbe 1 un lunedi' in cui la scheda ha ragione a
+  scrivere 2 (P il lunedi', Q il giovedi'). Senza l'opzione la riga c'e' solo se c'e' almeno una persona e non dice mai "disabili": c'e' o no
+  per TUTTE, mai per N (altrimenti la riga stessa direbbe qualcosa del numero). Con il numero scritto e nessun conto la riga dice il perche':
+  "Nessuna scheda utente di questo committente nei giorni della scheda: nessun confronto." Scostamento previsto dalla tabella P5, da spiegare
+  all'arbitro: "nei giorni della scheda" e' aggiunto per P3, perche' i conti ci sono solo nei giorni in cui e' in vigore una scheda utente
+  dello stesso committente e della stessa azienda: un pacchetto che ha schede utente, ma solo in altri giorni, non ha confronto, e senza
+  quelle parole la riga direbbe il falso. K-CTR-249 entra nei problemi di posti-liberi con la regola di kzero controlla (`problemi_mostrati`):
+  contato soltanto senza l'opzione, nella riga fissa "non verificato" (con K-CTR-171 e K-CTR-199) per chi non ha il permesso dei dati
+  particolari. Lo schema resta posti_liberi 4 (nato in questo mandato, al punto 0 b, non ancora su main): i tre campi nuovi sono obbligatori.

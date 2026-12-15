@@ -1930,6 +1930,16 @@
   persone si prendono solo dai giorni in cui il legame vale), la stessa dei posti e del confronto, gia' presa dalle prove del K-034
   (Legami.*); numero_disabili.cpp non ha una seconda copia della regola. riepilogo-scheda non mostra nessun problema: la prova
   numero_disabili_non_in_riepilogo lo dice, ma non c'e' un sabotaggio che la prenda (dovrebbe aggiungere un'uscita dei problemi).
+  **Punto 2** (kzero posti-liberi con il numero e i conti; P5 dell'arbitro con lo scostamento previsto "nei giorni della scheda"):
+  src/api/comando_posti.cpp calcola i conti una volta per comando (`disabled_counts` sul periodo del pacchetto, con il calendario dei punti
+  dello stesso pacchetto), aggiunge K-CTR-249 ai problemi del resoconto (`disabled_count_problems`, poi `problemi_mostrati` come gli altri) e
+  ai controlli dichiarati di posti-liberi (riga "non verificato"); per ogni versione i campi `disabili_scritti`, `persone_schede_utente` e
+  `persone_schede_utente_insieme` (docs/schema/posti_liberi.v4.schema.json, obbligatori) e la riga del testo (`riga_disabili`, la tabella P5).
+  Prove nuove sul programma (sulle copie del punto 1): numero_disabili_posti_liberi (le quattro righe e i due avvisi), _senza_opzione,
+  _json, _json_senza_opzione, _senza_permesso, _un_lunedi, _settimana, _senza_schede_utente, _ditta, _catena; Legami.PostiEConfrontoUgualiPerOgniUtente
+  esteso: TUTTE e INSIEME uguali per ogni utente e contati davvero (1 sulle due schede). Prove cambiate (il perche': K-CTR-249 e' tra i
+  controlli dichiarati di posti-liberi, quindi nella riga fissa "non verificato"): ProblemiMostrati.PostiLiberiK171Particolare,
+  PostiLiberiK171Variante0SenzaPermesso e NonVerificatoFissoPerComando (la riga e il JSON `non_verificato` finiscono con K-CTR-249).
 
 ## Bug e limiti noti
 - (K-042) Chiuso: con la parte B che vale la persona della catena e' contata sulla scheda B nei posti e nel confronto, e la coincidenza del
