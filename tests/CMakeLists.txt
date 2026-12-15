@@ -3992,6 +3992,75 @@ kzero_k043(numero_disabili_non_nelle_scritture_della_ditta ditta_mandata USCITA 
            ARGOMENTI stato-scheda-ditta @PACCHETTO@ --scheda SD-000001 --stato accettata --dal 2026-09-14 ${K028_RIF}
                      --includi-dati-particolari)
 
+# Punto 2: kzero posti-liberi con il numero dei disabili della scheda (dato particolare) e le persone delle schede utente legate (dati comuni:
+# TUTTE e, tra parentesi, INSIEME), e K-CTR-249 nei suoi problemi con la regola di kzero controlla. I conti sono sempre di tutto il periodo del
+# pacchetto, mai dei giorni chiesti. Le righe (P5): con --includi-dati-particolari "Disabili sulla scheda: N." (o "non scritto") e le persone;
+# senza, solo le persone e solo se ce n'e' almeno una (mai la parola "disabili"; la riga c'e' o no per le persone, mai per N).
+set(K043_PL_4001101 "Scheda SCH-4001101-1 (4001101/1, Andata Mattino), versione 1, dal 2026-09-14 al 2027-06-12: mezzo della scheda ALFA-06 (AA 106 AA), 14 posti a sedere.\n")
+set(K043_PL_4001102 "Scheda SCH-4001102-1 (4001102/1, Andata Mattino), versione 1, dal 2026-09-14 al 2027-06-12: mezzo della scheda ALFA-07 (AA 107 AA), 15 posti a sedere.\n")
+set(K043_PL_4001103 "Scheda SCH-4001103-1 (4001103/1, Andata Mattino), versione 1, dal 2026-09-14 al 2027-06-12: mezzo della scheda ALFA-03 (AA 103 AA), 12 posti a sedere.\n")
+set(K043_PL_4001104 "Scheda SCH-4001104-1 (4001104/1, Andata Mattino), versione 1, dal 2026-09-14 al 2027-06-12: mezzo della scheda ALFA-02 (AA 102 AA), 16 posti a sedere.\n")
+set(K043_PL_UNA "Persone delle schede utente legate: 1 (insieme al massimo 1).\n")
+# Con l'opzione: le quattro righe (1 con una persona; 1 con nessuna; 0 con una; non scritto con una) e i due avvisi. Sabotaggi presi: "non
+# scritto" detto 0; la riga senza i conti; K-CTR-249 che non entra in posti-liberi.
+kzero_k043(numero_disabili_posti_liberi casi USCITA 0 FORMATO testo
+           CONTIENE "${K043_PL_4001101}  Disabili sulla scheda: 1. ${K043_PL_UNA}"
+                    "${K043_PL_4001102}  Disabili sulla scheda: 1. Persone delle schede utente legate: nessuna.\n"
+                    "${K043_PL_4001103}  Disabili sulla scheda: 0. ${K043_PL_UNA}"
+                    "${K043_PL_4001104}  Disabili sulla scheda: non scritto. ${K043_PL_UNA}"
+                    "Avviso K-CTR-249: Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
+                    "Avviso K-CTR-249: Scheda SCH-4001103-1 (versione 1): dal 2026-09-14 K-Zero trova 1 persona legata alla scheda nello stesso periodo, la scheda ne scrive 0: forse la scheda e' vecchia o un legame e' sbagliato."
+           NON_CONTIENE "Errore" "Problemi sui dati particolari"
+           ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-09-14 --al 2026-09-18 --includi-dati-particolari)
+# Senza l'opzione: solo le persone, e niente per la 4001102 (nessuna persona legata); K-CTR-249 contato soltanto (i 2 avvisi e K-CTR-199 della
+# scheda attrezzata). Sabotaggi presi: il numero mostrato senza l'opzione; "non scritto" al posto di "riservato" (la riga della 4001104 diversa
+# dalle altre); la parola "disabili"; la riga che c'e' o no secondo N (la 4001102 con la riga "nessuna"); l'avviso mostrato.
+kzero_k043(numero_disabili_posti_liberi_senza_opzione casi USCITA 0 FORMATO testo
+           CONTIENE "${K043_PL_4001101}  ${K043_PL_UNA}" "${K043_PL_4001102}  1o giro" "${K043_PL_4001103}  ${K043_PL_UNA}"
+                    "${K043_PL_4001104}  ${K043_PL_UNA}"
+                    "Problemi sui dati particolari (salute), non elencati uno per uno: nessun errore e 3 avvisi."
+           NON_CONTIENE "isabili" "K-CTR-249" "legate: nessuna" "nessun confronto"
+           ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-09-14 --al 2026-09-18)
+kzero_k043(numero_disabili_posti_liberi_json casi USCITA 0 FORMATO json SCHEMA posti_liberi
+           CONTIENE "\"disabili_scritti\": 1" "\"disabili_scritti\": 0" "\"disabili_scritti\": null" "\"persone_schede_utente\": 0"
+                    "\"persone_schede_utente\": 1" "\"persone_schede_utente_insieme\": 1" "K-CTR-249"
+           ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-09-14 --al 2026-09-18 --includi-dati-particolari --formato json)
+kzero_k043(numero_disabili_posti_liberi_json_senza_opzione casi USCITA 0 FORMATO json SCHEMA posti_liberi
+           CONTIENE "\"disabili_scritti\": \"riservato\"" "\"persone_schede_utente\": 0" "\"persone_schede_utente_insieme\": 1"
+                    "\"problemi_riservati\": {\n    \"errori\": 0,\n    \"avvisi\": 3"
+           NON_CONTIENE "\"disabili_scritti\": 1" "\"disabili_scritti\": 0" "\"disabili_scritti\": null" "K-CTR-249"
+           ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-09-14 --al 2026-09-18 --formato json)
+# Senza il permesso dei dati particolari: le persone si vedono (dati comuni), K-CTR-249 nella riga "non verificato" con K-CTR-171 e K-CTR-199.
+# Sabotaggio preso: il controllo fatto senza il permesso.
+kzero_k043(numero_disabili_posti_liberi_senza_permesso casi UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+           CONTIENE "${K043_PL_4001101}  ${K043_PL_UNA}"
+                    "Non verificato (servono i dati particolari, che l'utente non puo' aprire): i controlli sui dati particolari stessi e quelli che li usano (K-CTR-171, K-CTR-199, K-CTR-249)."
+           NON_CONTIENE "isabili" "Avviso K-CTR-249" "Problemi sui dati particolari"
+           ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-09-14 --al 2026-09-18 --includi-dati-personali)
+# I conti non dipendono dai giorni chiesti: P il lunedi' e Q il giovedi', un lunedi' solo da' 2 (insieme 2), come tutta la settimana; P fino a
+# mercoledi' e Q da giovedi', il lunedi' da' 2 (insieme 1). Sabotaggi presi: i conti sul periodo del comando; INSIEME giorno per giorno sui soli
+# giorni legati (la 4001105 con insieme 1).
+kzero_k043(numero_disabili_posti_liberi_un_lunedi giorni USCITA 0 FORMATO testo
+           CONTIENE "  Disabili sulla scheda: 2. Persone delle schede utente legate: 2 (insieme al massimo 2).\n"
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001105-1 --dal 2026-09-14 --al 2026-09-14 --includi-dati-particolari)
+kzero_k043(numero_disabili_posti_liberi_settimana settimana USCITA 0 FORMATO testo
+           CONTIENE "  Disabili sulla scheda: 1. Persone delle schede utente legate: 2 (insieme al massimo 1).\n"
+           NON_CONTIENE "K-CTR-249"
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001106-1 --dal 2026-09-14 --al 2026-09-14 --includi-dati-particolari)
+# Senza schede utente nel pacchetto: con il numero scritto, il perche' del nessun confronto (P3: nei giorni della scheda).
+kzero_k043(numero_disabili_posti_liberi_senza_schede_utente senza USCITA 0 FORMATO testo
+           CONTIENE "  Disabili sulla scheda: 1. Nessuna scheda utente di questo committente nei giorni della scheda: nessun confronto.\n"
+           NON_CONTIENE "K-CTR-249"
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001101-1 --dal 2026-09-14 --al 2026-09-18 --includi-dati-particolari)
+# La copia della ditta con il numero copiato e nessun legame: "nessuna" e la variante 0. La B della catena: la persona contata.
+kzero_k043(numero_disabili_posti_liberi_ditta ditta USCITA 0 FORMATO testo
+           CONTIENE "  Disabili sulla scheda: 1. Persone delle schede utente legate: nessuna.\n"
+                    "Avviso K-CTR-249: Scheda SD-000001 (versione 1): la scheda scrive 1 disabile a bordo"
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SD-000001 --dal 2026-09-14 --al 2026-09-18 --includi-dati-particolari)
+kzero_k043(numero_disabili_posti_liberi_catena catena USCITA 0 FORMATO testo
+           CONTIENE "  Disabili sulla scheda: 1. Persone delle schede utente legate: 1 (insieme al massimo 1).\n"
+           NON_CONTIENE "K-CTR-249"
+           ARGOMENTI posti-liberi @PACCHETTO@ --scheda SCH-4001107-1 --dal 2026-09-14 --al 2026-09-18 --includi-dati-particolari)
 kzero_schede(schede_profilo_vecchio_avviso USCITA 0 FORMATO testo
              CONTIENE "Avviso K-CTR-178 (profili_schede.json, /profili/0): Il profilo delle schede PS-CVA e' in profili_schede.json alla versione 1"
              ARGOMENTI controlla @PACCHETTO@)

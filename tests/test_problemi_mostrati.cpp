@@ -99,7 +99,7 @@ const PacchettoInMemoria& k028() {
 const std::string kRiservati1 = "Problemi sui dati particolari (salute), non elencati uno per uno: nessun errore e 1 avviso. Per vederli: "
                                 "--includi-dati-particolari.";
 const std::string kNonVerificato = "Non verificato (servono i dati particolari, che l'utente non puo' aprire): i controlli sui dati particolari "
-                                   "stessi e quelli che li usano (K-CTR-171, K-CTR-199). I loro risultati non sono tra i problemi.";
+                                   "stessi e quelli che li usano (K-CTR-171, K-CTR-199, K-CTR-249). I loro risultati non sono tra i problemi.";
 
 }  // namespace
 
@@ -125,7 +125,7 @@ TEST(ProblemiMostrati, PostiLiberiK199SoloContatoSenzaOpzione) {
 
 // K-CTR-171 in una variante particolare (2: la condizione di R-TN con il tipo di centro, regolamento inventato dalla prova): con il permesso e
 // senza l'opzione si conta soltanto, con l'opzione si vede; senza il permesso dei dati particolari non si calcola e la riga "non verificato"
-// lo dice (con K-CTR-199). Sabotaggi: la variante particolare mostrata senza l'opzione; il problema non verificabile mostrato.
+// lo dice (con K-CTR-199 e, dal punto 2 del K-043, K-CTR-249). Sabotaggi: la variante particolare mostrata senza l'opzione; il problema non verificabile mostrato.
 TEST(ProblemiMostrati, PostiLiberiK171Particolare) {
     const PacchettoInMemoria m = assistente(k028(), JsonDati::parse(R"({"tipi_centro": ["diurno"]})"));
     const std::string con = posti_liberi(m, {true, true}, {true, true});
@@ -154,15 +154,15 @@ TEST(ProblemiMostrati, PostiLiberiK171Variante0SenzaPermesso) {
         EXPECT_TRUE(contiene(t, kNonVerificato)) << t;
         EXPECT_FALSE(contiene(t, "servono i dati personali")) << t;
         const JsonDati j = JsonDati::parse(posti_liberi(m, permessi, v, true));
-        EXPECT_EQ(j.at("non_verificato"), JsonDati::parse(R"([{"servono": "particolari", "controlli": ["K-CTR-171", "K-CTR-199"]}])"));
+        EXPECT_EQ(j.at("non_verificato"), JsonDati::parse(R"([{"servono": "particolari", "controlli": ["K-CTR-171", "K-CTR-199", "K-CTR-249"]}])"));
         EXPECT_EQ(j.at("problemi_riservati"), JsonDati::parse(R"({"errori": 0, "avvisi": 0})"));
         for (const JsonDati& p : j.at("problemi")) EXPECT_NE(p.at("codice"), "K-CTR-171") << p.dump();
     }
 }
 
 // La riga "non verificato" e' fissa per comando: la stessa con e senza problemi di quei controlli (mai ricavata dai problemi trovati). Senza
-// K-CTR-171 nei dati (nessuna condizione) e con la scheda attrezzata non leggibile, la riga dice lo stesso K-CTR-171 e K-CTR-199. Sabotaggio:
-// la riga fatta dai controlli dei problemi trovati (vuota).
+// K-CTR-171 nei dati (nessuna condizione), con la scheda attrezzata non leggibile e senza schede utente (nessun K-CTR-249 possibile), la riga
+// dice lo stesso K-CTR-171, K-CTR-199 e K-CTR-249. Sabotaggio: la riga fatta dai controlli dei problemi trovati (vuota).
 TEST(ProblemiMostrati, NonVerificatoFissoPerComando) {
     JsonDati r = JsonDati::parse(k028().file.at("regolamenti.json"));
     for (JsonDati& x : r.at("regolamenti")) x.at("parametri").erase("assistente_a_bordo");

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "kzero - posti_liberi, versione 4",
-  "description": "Uscita di 'kzero posti-liberi --formato json' (K-028): per ogni versione di scheda, giro, giorni della settimana e periodo, chi e' a bordo (secondo la scheda e secondo i punti), i posti del mezzo della scheda, il limite dell'azienda, i posti liberi (tutti e due e il piu' prudente, per la Provincia) e lo stato; poi gli avvisi. Il programma non cambia la scheda e non sceglie. I nomi solo con --includi-dati-personali, entro i permessi; dalla versione 2 (K-029) anche le schede della ditta accettate (origine 'ditta', senza Nr) e, per il limite del servizio, se vale attraverso il legame. Dalla versione 3 (K-034) le persone legate alle schede (schede persona): contano come gli attivi (mai come sbloccati o doppie) nel conto secondo i punti, una volta per persona, nell'elenco a parte 'persone_legate'; senza l'elenco del committente quel giorno i punti sono null con 'elenco_mancante' vero (un numero vuol dire sempre un conto completo) e, con persone legate nel giro, 'punti_almeno' conta solo loro; 'nessun_utente_elenco' dice che c'e' l'elenco ma nessun suo utente ha il punto sulla scheda. Dalla versione 4 (K-043) i problemi passano dalla regola di 'kzero controlla': quelli che rivelano un dato particolare (salute) senza --includi-dati-particolari non sono in 'problemi', si contano in 'problemi_riservati'; quelli dei controlli che richiedono una classe che l'utente non puo' aprire non si calcolano e i controlli sono in 'non_verificato'.",
+  "description": "Uscita di 'kzero posti-liberi --formato json' (K-028): per ogni versione di scheda, giro, giorni della settimana e periodo, chi e' a bordo (secondo la scheda e secondo i punti), i posti del mezzo della scheda, il limite dell'azienda, i posti liberi (tutti e due e il piu' prudente, per la Provincia) e lo stato; poi gli avvisi. Il programma non cambia la scheda e non sceglie. I nomi solo con --includi-dati-personali, entro i permessi; dalla versione 2 (K-029) anche le schede della ditta accettate (origine 'ditta', senza Nr) e, per il limite del servizio, se vale attraverso il legame. Dalla versione 3 (K-034) le persone legate alle schede (schede persona): contano come gli attivi (mai come sbloccati o doppie) nel conto secondo i punti, una volta per persona, nell'elenco a parte 'persone_legate'; senza l'elenco del committente quel giorno i punti sono null con 'elenco_mancante' vero (un numero vuol dire sempre un conto completo) e, con persone legate nel giro, 'punti_almeno' conta solo loro; 'nessun_utente_elenco' dice che c'e' l'elenco ma nessun suo utente ha il punto sulla scheda. Dalla versione 4 (K-043) i problemi passano dalla regola di 'kzero controlla': quelli che rivelano un dato particolare (salute) senza --includi-dati-particolari non sono in 'problemi', si contano in 'problemi_riservati'; quelli dei controlli che richiedono una classe che l'utente non puo' aprire non si calcolano e i controlli sono in 'non_verificato'. Per ogni versione (K-043, punto 2) il numero dei disabili che la scheda scrive nella voce 'Disabili:' ('disabili_scritti': null se la scheda non lo scrive; sempre 'riservato' senza --includi-dati-particolari) e le persone delle schede utente legate alla versione, dati comuni: 'persone_schede_utente' (le persone diverse legate in almeno un giorno, TUTTE) e 'persone_schede_utente_insieme' (il massimo, giorno per giorno, dei periodi dal primo all'ultimo giorno legato di ogni persona, INSIEME); null dove non ci sono conti (nessun giorno della versione con una scheda utente in vigore dello stesso committente e della stessa azienda). I conti sono sempre di tutto il periodo del pacchetto, mai del periodo chiesto, e non dipendono dal numero scritto ne' dall'utente.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -57,6 +57,9 @@
           "al",
           "mezzo",
           "numeri_che_non_tornano",
+          "disabili_scritti",
+          "persone_schede_utente",
+          "persone_schede_utente_insieme",
           "giri"
         ],
         "properties": {
@@ -147,6 +150,45 @@
           },
           "numeri_che_non_tornano": {
             "type": "boolean"
+          },
+          "disabili_scritti": {
+            "description": "Il numero della voce 'Disabili:' della scheda (dato particolare): null se non scritto, 'riservato' senza --includi-dati-particolari.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              },
+              {
+                "const": "riservato"
+              }
+            ]
+          },
+          "persone_schede_utente": {
+            "description": "TUTTE: le persone diverse delle schede utente legate alla versione in almeno un giorno del periodo del pacchetto; null senza conti.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "persone_schede_utente_insieme": {
+            "description": "INSIEME: il massimo, giorno per giorno, dei periodi [primo, ultimo giorno legato] delle persone; null senza conti.",
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "giri": {
             "type": "array",

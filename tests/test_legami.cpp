@@ -990,7 +990,9 @@ TEST(Legami, GiornoDiUnAltraDitta) {
 
 // Il legame e' un dato comune: posti e confronto uguali per ogni utente (tutti i dati, i soli personali, nessuno), anche per la persona che vuole
 // l'accompagnatore (SP-000009, dato particolare), contata una volta sola: l'accompagnatore e' quello della scheda, mai un posto in piu' della
-// persona. Sabotaggi: le persone legate contate solo da chi vede i dati particolari; l'accompagnatore della scheda persona contato due volte.
+// persona. Dal K-043 anche le persone delle schede utente legate di ogni versione in posti-liberi (TUTTE e INSIEME), contate davvero (1 sulle
+// due schede). Sabotaggi: le persone legate contate solo da chi vede i dati particolari; l'accompagnatore della scheda persona contato due
+// volte; (K-043) i conti delle schede utente solo per chi vede i dati particolari.
 TEST(Legami, PostiEConfrontoUgualiPerOgniUtente) {
     const PacchettoInMemoria m = lega(lega(base(), "SP-000009", "2026-09-21", {"regola: SCH-4000914-1 / F-CASTELROVO-ALTO -> L-CENTRO"}),
                                       "SP-000001", "2026-09-14", kCasaCentro);
@@ -1006,6 +1008,8 @@ TEST(Legami, PostiEConfrontoUgualiPerOgniUtente) {
         JsonDati out = JsonDati::array();
         for (const JsonDati& ver : j.at("versioni")) {
             if (comando == "posti-liberi") {
+                // K-043: le persone delle schede utente legate (TUTTE e INSIEME) sono dati comuni, uguali per ogni utente.
+                out.push_back(JsonDati::array({"conti", ver.at("persone_schede_utente"), ver.at("persone_schede_utente_insieme")}));
                 for (const JsonDati& gi : ver.at("giri"))
                     for (const JsonDati& pe : gi.at("periodi"))
                         out.push_back(JsonDati::array({pe.at("giorni"), pe.at("a_bordo"), pe.at("liberi"), pe.at("persone_legate"), pe.at("stato")}));
@@ -1025,9 +1029,18 @@ TEST(Legami, PostiEConfrontoUgualiPerOgniUtente) {
             EXPECT_EQ(conti(comando, scheda, {true, false}), tutti_i_dati) << comando << " " << scheda;
             EXPECT_EQ(conti(comando, scheda, {false, false}), tutti_i_dati) << comando << " " << scheda;
         }
+    // K-043: i conti delle schede utente ci sono (una persona su ognuna delle due schede), per ogni utente.
+    for (const char* scheda : {"SCH-4000914-1", "SCH-4000931-1"})
+        for (const kzero::api::Visibilita v : {kzero::api::Visibilita{true, true}, kzero::api::Visibilita{false, false}}) {
+            const JsonDati x = conti("posti-liberi", scheda, v).at(0);
+            ASSERT_EQ(x.at(0), "conti") << scheda << " " << x.dump();
+            EXPECT_EQ(x.at(1), 1) << scheda << " " << x.dump();
+            EXPECT_EQ(x.at(2), 1) << scheda << " " << x.dump();
+        }
     // SP-000009 (con l'accompagnatore) una persona sola nei posti della scheda dell'infanzia, nei giorni in cui viaggia.
     int con_la_persona = 0;
     for (const JsonDati& x : conti("posti-liberi", "SCH-4000914-1", {true, true})) {
+        if (x.at(0) == "conti") continue;
         EXPECT_LE(x.at(1).at("persone_legate").get<int>(), 1) << x.dump();
         if (x.at(1).at("persone_legate") == 1) {
             ++con_la_persona;
