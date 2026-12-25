@@ -1,0 +1,123 @@
+{
+  "descrizione": "K-044, prove: i limiti di accesso (e il nome e la nota di due case) che prepara_k044.cmake scrive sui luoghi del pacchetto di prova. Dati inventati.",
+  "luoghi": {
+    "F-CASTELROVO": {
+      "limiti_accesso": {
+        "altezza_massima_m": 2.5,
+        "altezza_massima_causa": "altezza_limitata"
+      }
+    },
+    "F-LAGOBELLO": {
+      "limiti_accesso": {
+        "altezza_massima_m": 2.6,
+        "altezza_massima_causa": "altezza_limitata"
+      },
+      "limiti_a_periodo": [
+        {
+          "periodi": [
+            {
+              "ogni_anno_dal": {
+                "giorno": 15,
+                "mese": 11
+              },
+              "ogni_anno_al": {
+                "giorno": 15,
+                "mese": 4
+              }
+            }
+          ],
+          "divieti": [
+            {
+              "categoria": "M2",
+              "motivo": "esperienza",
+              "causa": "strada_sterrata_o_ripida",
+              "nota": "Salita ghiacciata (inventato)."
+            }
+          ]
+        }
+      ]
+    },
+    "F-PRADELLO": {
+      "limiti_accesso": {
+        "divieti": [
+          {
+            "categoria": "M3",
+            "motivo": "cartello",
+            "causa": "strada_stretta"
+          }
+        ]
+      }
+    },
+    "F-CASTELROVO-ALTO": {
+      "limiti_a_periodo": [
+        {
+          "periodi": [
+            {
+              "dal": "2027-05-03",
+              "al": "2027-05-14"
+            }
+          ],
+          "divieti": [
+            {
+              "categoria": "M2",
+              "motivo": "altro",
+              "causa": "altro",
+              "nota": "Cantiere (inventato)."
+            }
+          ]
+        }
+      ]
+    },
+    "F-VALFONDA-PIAZZA": {
+      "limiti_accesso": {
+        "altezza_massima_m": 3.1,
+        "altezza_massima_causa": "altezza_limitata"
+      },
+      "limiti_a_periodo": [
+        {
+          "periodi": [
+            {
+              "ogni_anno_dal": {
+                "giorno": 15,
+                "mese": 11
+              },
+              "ogni_anno_al": {
+                "giorno": 15,
+                "mese": 4
+              }
+            }
+          ],
+          "altezza_massima_m": 3,
+          "altezza_massima_causa": "strada_dissestata"
+        }
+      ]
+    }
+  },
+  "luoghi_privati": {
+    "PAP-341": {
+      "nome": "Casa Inventata Uno",
+      "nota": "Cortile chiuso (inventato).",
+      "limiti_accesso": {
+        "divieti": [
+          {
+            "categoria": "M2",
+            "motivo": "esperienza",
+            "causa": "niente_spazio_per_girarsi"
+          }
+        ]
+      }
+    },
+    "PAP-343": {
+      "nome": "Casa Inventata Due",
+      "limiti_accesso": {
+        "divieti": [
+          {
+            "categoria": "M2",
+            "motivo": "esperienza",
+            "causa": "niente_spazio_per_girarsi"
+          }
+        ]
+      }
+    }
+  }
+}

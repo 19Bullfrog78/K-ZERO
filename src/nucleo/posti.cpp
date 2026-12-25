@@ -170,6 +170,13 @@ const GiroChoice* giro_choice_for(const Package& p, const ServiceCard& s, int gi
 
 // --- I mezzi piu' grandi -------------------------------------------------------------------------------------------------------
 
+bool vehicle_available_to(const Vehicle& m, const Code& company, const std::vector<Day>& days) {
+    if (m.company.code == company) return true;
+    return !days.empty() && std::all_of(days.begin(), days.end(), [&](Day d) {
+        return std::any_of(m.loans.begin(), m.loans.end(), [&](const Loan& l) { return l.company.code == company && l.covers(d); });
+    });
+}
+
 std::vector<const Vehicle*> bigger_vehicles(const Package& p, const Index& idx, const ServiceCard& s, const Vehicle* current, int needed,
                                             const std::vector<Day>& days) {
     std::vector<const Vehicle*> out;
@@ -178,12 +185,7 @@ std::vector<const Vehicle*> bigger_vehicles(const Package& p, const Index& idx, 
     const Code& azienda = ct->company.code;
     for (const Vehicle& m : p.vehicles) {
         if (m.hypothetical || (current && m.code == current->code)) continue;
-        bool usabile = m.company.code == azienda;
-        if (!usabile && !days.empty())
-            usabile = std::all_of(days.begin(), days.end(), [&](Day d) {
-                return std::any_of(m.loans.begin(), m.loans.end(), [&](const Loan& l) { return l.company.code == azienda && l.covers(d); });
-            });
-        if (!usabile) continue;
+        if (!vehicle_available_to(m, azienda, days)) continue;
         // La capienza: il suo limite di mezzo (il piu' basso in quei giorni), se c'e', o i posti a sedere.
         int capienza = m.seats;
         for (const SeatLimit& l : p.seat_limits)
