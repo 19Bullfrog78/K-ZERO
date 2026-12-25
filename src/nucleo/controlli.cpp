@@ -356,10 +356,15 @@ private:
     }
 
     void references() {
-        for (const Place& pl : p_.places)
+        // K-044: anche i luoghi privati (stanno insieme ai pubblici) e i limiti a periodo.
+        for (const Place& pl : p_.places) {
             if (pl.limits)
                 for (const AccessBan& b : pl.limits->bans)
                     if (b.vehicle) ref(*b.vehicle, Element::Vehicle);
+            for (const PeriodLimits& x : pl.period_limits)
+                for (const AccessBan& b : x.limits.bans)
+                    if (b.vehicle) ref(*b.vehicle, Element::Vehicle);
+        }
         for (const RoadSegment& s : p_.segments) {
             ref(s.from, Element::Place);
             ref(s.to, Element::Place);
@@ -570,6 +575,10 @@ private:
             dates(c.src, c.range.from, c.range.to);
             for (const Suspension& s : c.suspensions) dates(s.src, s.range.from, s.range.to);
         }
+        for (const Place& pl : p_.places)   // K-044: i periodi dei limiti con date precise (uno ripetuto ogni anno passa da capodanno)
+            for (const PeriodLimits& x : pl.period_limits)
+                for (const AccessPeriod& r : x.periods)
+                    if (!r.yearly) dates(r.src, r.from, r.to);
         for (const School& s : p_.schools)
             for (const Timetable& t : s.timetables) {
                 dates(t.src, t.period.from, t.period.to);

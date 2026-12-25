@@ -1775,6 +1775,8 @@ TEST(Unione, OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve) {
                 l["schema_versione"] = 3;
                 v3.file["luoghi.json"] = l.dump(2);
                 pacchetti.push_back({"k012-servizi-luoghi-v3", v3});
+                // K-044: la versione 4 aggiunge solo campi comuni (i limiti dei luoghi privati, senza note): le classi sono le stesse della 3.
+                EXPECT_EQ(riservati_di("luoghi", 4), riservati_di("luoghi", 3));
                 trovato = true;
             }
         EXPECT_TRUE(trovato);

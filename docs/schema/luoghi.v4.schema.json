@@ -1,0 +1,968 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - file di dati luoghi.json, versione 4",
+  "description": "Luoghi del pacchetto (file luoghi.json). I codici dei luoghi pubblici e privati sono unici insieme. Versione 2 (K-009): un luogo pubblico puo' essere segnato 'sensibile' (es. un centro diurno o di terapia). Versione 3 (K-033): l'indirizzo di un luogo privato a campi (via, civico, frazione, cap, insieme a comune e coordinate); il vecchio 'indirizzo' in un testo solo resta leggibile, mai insieme a via o civico. Versione 4 (K-044): i limiti di accesso anche sui luoghi privati (senza note: la spiegazione va nella nota del luogo), la causa di ogni divieto e di ogni misura massima, e i limiti che valgono solo in uno o piu' periodi (limiti_a_periodo). Le versioni 1, 2 e 3 si leggono ancora.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione"
+  ],
+  "properties": {
+    "schema": {
+      "const": "luoghi",
+      "x-kzero-classe": "comune"
+    },
+    "schema_versione": {
+      "const": 4,
+      "x-kzero-classe": "comune"
+    },
+    "luoghi": {
+      "description": "Luoghi pubblici.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/luogo_pubblico"
+      }
+    },
+    "luoghi_privati": {
+      "description": "Case di persone: dati personali.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/luogo_privato"
+      }
+    }
+  },
+  "definitions": {
+    "codice": {
+      "description": "Codice K-Zero: scelto da chi scrive i dati, unico per tipo di elemento. Lettere senza accenti, cifre, '-', '_' e '.'; inizia con una lettera o una cifra; al massimo 64 caratteri.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "testo": {
+      "description": "Testo di una riga, non vuoto (al massimo 300 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S"
+    },
+    "nota": {
+      "description": "Testo libero, non vuoto (al massimo 2000 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "\\S"
+    },
+    "data": {
+      "description": "Data AAAA-MM-GG che esiste nel calendario (es. 2026-09-14; il 29 febbraio solo negli anni bisestili).",
+      "type": "string",
+      "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$"
+    },
+    "orario": {
+      "description": "Orario HH:MM, ora locale del fuso del pacchetto. Dopo mezzanotte si continua a contare come in GTFS: 24:15 = 00:15 del giorno dopo; al massimo 47:59.",
+      "type": "string",
+      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+    },
+    "coordinate": {
+      "description": "Posizione WGS84 in gradi decimali.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lat",
+        "lon"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      }
+    },
+    "codici_esterni": {
+      "description": "Codici dello stesso elemento in altri sistemi (committenti, orari pubblici, piattaforme).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sistema",
+          "tipo",
+          "codice"
+        ],
+        "properties": {
+          "sistema": {
+            "$ref": "#/definitions/testo"
+          },
+          "tipo": {
+            "$ref": "#/definitions/testo"
+          },
+          "codice": {
+            "$ref": "#/definitions/testo"
+          }
+        }
+      }
+    },
+    "luogo_pubblico": {
+      "description": "Luogo pubblico: fermata, scuola, centro, rimessa, ricovero esterno, punto di sosta o di trasbordo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "tipo",
+        "nome",
+        "comune"
+      ],
+      "properties": {
+        "codice": {
+          "$ref": "#/definitions/codice",
+          "x-kzero-classe": "comune"
+        },
+        "tipo": {
+          "enum": [
+            "fermata",
+            "scuola",
+            "centro",
+            "rimessa",
+            "ricovero_esterno",
+            "punto_sosta",
+            "punto_trasbordo"
+          ],
+          "x-kzero-classe": "comune"
+        },
+        "nome": {
+          "description": "Nome ufficiale.",
+          "$ref": "#/definitions/testo",
+          "x-kzero-classe": "comune"
+        },
+        "nomi_alternativi": {
+          "description": "Altri nomi con cui il luogo compare (schede dei committenti, orari...).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/testo"
+          },
+          "x-kzero-classe": "comune"
+        },
+        "comune": {
+          "description": "Comune (obbligatorio: servira' a dividere il lavoro per zone).",
+          "$ref": "#/definitions/testo",
+          "x-kzero-classe": "comune"
+        },
+        "coordinate": {
+          "$ref": "#/definitions/coordinate",
+          "x-kzero-classe": "comune"
+        },
+        "codici_esterni": {
+          "$ref": "#/definitions/codici_esterni",
+          "x-kzero-classe": "comune"
+        },
+        "limiti_accesso": {
+          "$ref": "#/definitions/limiti",
+          "x-kzero-classe": "comune"
+        },
+        "limiti_a_periodo": {
+          "description": "Limiti di accesso che valgono solo in uno o piu' periodi.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/limiti_a_periodo"
+          },
+          "x-kzero-classe": "comune"
+        },
+        "trasbordo": {
+          "description": "Presente = punto di trasbordo autorizzato.",
+          "$ref": "#/definitions/autorizzazione",
+          "x-kzero-classe": "comune"
+        },
+        "sensibile": {
+          "description": "Luogo sensibile: dire che una persona ci va lascia capire un dato sulla salute (es. un centro diurno, un centro di terapia). Lo sceglie chi scrive i dati: un doposcuola, anch'esso di tipo 'centro', di solito non lo e'. Quando un'uscita mostra il nome di un passeggero o la sua casa (punto porta a porta) e non i dati particolari, il luogo sensibile diventa 'riservato' dove compare insieme a loro (docs/formato-dati.md, 'Luoghi sensibili').",
+          "type": "boolean",
+          "x-kzero-classe": "comune"
+        },
+        "nota": {
+          "$ref": "#/definitions/nota",
+          "x-kzero-classe": "comune"
+        }
+      },
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "punto_trasbordo"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "trasbordo"
+        ]
+      }
+    },
+    "luogo_privato": {
+      "description": "Luogo privato, cioe' la casa di una persona: punto di salita porta a porta oppure ricovero di un mezzo presso un'abitazione. Tutto tranne codice, tipo e limiti di accesso (versione 4) e' un dato personale (legato quando il luogo e' la casa o il punto di una persona delle schede persona, K-033); ammesso solo nei pacchetti di livello completo. Dalla versione 3 l'indirizzo a campi; il vecchio 'indirizzo' (un testo solo, mai diviso in pezzi dal programma) non va insieme a 'via' o 'civico', e il civico vuole la via.",
+      "type": "object",
+      "x-kzero-trasportato": "casa",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "tipo"
+      ],
+      "properties": {
+        "codice": {
+          "$ref": "#/definitions/codice",
+          "x-kzero-classe": "comune"
+        },
+        "tipo": {
+          "enum": [
+            "porta_a_porta",
+            "ricovero_esterno"
+          ],
+          "x-kzero-classe": "comune"
+        },
+        "nome": {
+          "$ref": "#/definitions/testo",
+          "x-kzero-classe": "personale"
+        },
+        "indirizzo": {
+          "$ref": "#/definitions/testo",
+          "x-kzero-classe": "personale",
+          "description": "Il vecchio indirizzo in un testo solo (versioni 1 e 2): resta leggibile, mai insieme a 'via' o 'civico'."
+        },
+        "via": {
+          "$ref": "#/definitions/testo",
+          "description": "La via (o la localita') della casa, senza il civico.",
+          "x-kzero-classe": "personale"
+        },
+        "civico": {
+          "$ref": "#/definitions/testo",
+          "description": "Il numero civico (anche con la lettera o la barra, es. 12/B).",
+          "x-kzero-classe": "personale"
+        },
+        "frazione": {
+          "$ref": "#/definitions/testo",
+          "x-kzero-classe": "personale"
+        },
+        "comune": {
+          "$ref": "#/definitions/testo",
+          "x-kzero-classe": "personale"
+        },
+        "cap": {
+          "$ref": "#/definitions/testo",
+          "description": "Il codice postale, come si scrive nel paese della casa.",
+          "x-kzero-classe": "personale"
+        },
+        "coordinate": {
+          "$ref": "#/definitions/coordinate",
+          "x-kzero-classe": "personale"
+        },
+        "codici_esterni": {
+          "$ref": "#/definitions/codici_esterni",
+          "x-kzero-classe": "personale"
+        },
+        "limiti_accesso": {
+          "$ref": "#/definitions/limiti_privati",
+          "x-kzero-classe": "comune"
+        },
+        "limiti_a_periodo": {
+          "description": "Limiti di accesso che valgono solo in uno o piu' periodi.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/limiti_a_periodo_privati"
+          },
+          "x-kzero-classe": "comune"
+        },
+        "nota": {
+          "$ref": "#/definitions/nota",
+          "x-kzero-classe": "personale"
+        }
+      },
+      "dependencies": {
+        "civico": [
+          "via"
+        ]
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "indirizzo",
+              "via"
+            ]
+          },
+          {
+            "required": [
+              "indirizzo",
+              "civico"
+            ]
+          }
+        ]
+      }
+    },
+    "causa": {
+      "description": "Che cosa limita l'accesso: strada stretta; curva o tornante stretto; niente spazio per girarsi; limite di peso (ponte, strada); altezza limitata (sottopasso, tetto, rami); strada sterrata o ripida; strada dissestata, impraticabile o pericolosa; altro.",
+      "enum": [
+        "strada_stretta",
+        "curva_stretta",
+        "niente_spazio_per_girarsi",
+        "limite_di_peso",
+        "altezza_limitata",
+        "strada_sterrata_o_ripida",
+        "strada_dissestata",
+        "altro"
+      ]
+    },
+    "limiti": {
+      "description": "Limiti di accesso: misure e massa massime, divieti per un mezzo o una categoria di mezzi; ognuno con la sua causa, facoltativa. Un divieto con la causa 'altro' vuole la nota.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lunghezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "lunghezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della lunghezza massima."
+        },
+        "larghezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "larghezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della larghezza massima."
+        },
+        "altezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "altezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa dell'altezza massima."
+        },
+        "massa_massima_t": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "massa_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della massa massima."
+        },
+        "divieti": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "motivo"
+            ],
+            "properties": {
+              "mezzo": {
+                "description": "Mezzo a cui e' vietato l'accesso...",
+                "$ref": "#/definitions/codice"
+              },
+              "categoria": {
+                "description": "...oppure categoria di mezzi a cui e' vietato.",
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3"
+                ]
+              },
+              "motivo": {
+                "enum": [
+                  "cartello",
+                  "esperienza",
+                  "altro"
+                ],
+                "description": "Come si sa del divieto: un cartello, l'esperienza degli autisti, altro."
+              },
+              "causa": {
+                "$ref": "#/definitions/causa",
+                "description": "Che cosa c'e' in quel luogo."
+              },
+              "nota": {
+                "$ref": "#/definitions/nota"
+              }
+            },
+            "if": {
+              "required": [
+                "mezzo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "categoria": false
+              }
+            },
+            "else": {
+              "required": [
+                "categoria"
+              ]
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "causa": {
+                      "const": "altro"
+                    }
+                  },
+                  "required": [
+                    "causa"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "nota"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "minProperties": 1,
+      "dependencies": {
+        "lunghezza_massima_causa": [
+          "lunghezza_massima_m"
+        ],
+        "larghezza_massima_causa": [
+          "larghezza_massima_m"
+        ],
+        "altezza_massima_causa": [
+          "altezza_massima_m"
+        ],
+        "massa_massima_causa": [
+          "massa_massima_t"
+        ]
+      }
+    },
+    "limiti_privati": {
+      "description": "Limiti di accesso di un luogo privato: come quelli dei luoghi pubblici, ma senza note (sono dati comuni: la spiegazione va nella nota del luogo, che e' personale).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lunghezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "lunghezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della lunghezza massima."
+        },
+        "larghezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "larghezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della larghezza massima."
+        },
+        "altezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "altezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa dell'altezza massima."
+        },
+        "massa_massima_t": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "massa_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della massa massima."
+        },
+        "divieti": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "motivo"
+            ],
+            "properties": {
+              "mezzo": {
+                "description": "Mezzo a cui e' vietato l'accesso...",
+                "$ref": "#/definitions/codice"
+              },
+              "categoria": {
+                "description": "...oppure categoria di mezzi a cui e' vietato.",
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3"
+                ]
+              },
+              "motivo": {
+                "enum": [
+                  "cartello",
+                  "esperienza",
+                  "altro"
+                ],
+                "description": "Come si sa del divieto: un cartello, l'esperienza degli autisti, altro."
+              },
+              "causa": {
+                "$ref": "#/definitions/causa",
+                "description": "Che cosa c'e' in quel luogo."
+              }
+            },
+            "if": {
+              "required": [
+                "mezzo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "categoria": false
+              }
+            },
+            "else": {
+              "required": [
+                "categoria"
+              ]
+            }
+          }
+        }
+      },
+      "minProperties": 1,
+      "dependencies": {
+        "lunghezza_massima_causa": [
+          "lunghezza_massima_m"
+        ],
+        "larghezza_massima_causa": [
+          "larghezza_massima_m"
+        ],
+        "altezza_massima_causa": [
+          "altezza_massima_m"
+        ],
+        "massa_massima_causa": [
+          "massa_massima_t"
+        ]
+      }
+    },
+    "limiti_a_periodo": {
+      "description": "Limiti di accesso che valgono solo nei loro periodi, insieme a quelli che valgono sempre: per ogni misura vale la piu' bassa, i divieti si uniscono.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "periodi"
+      ],
+      "properties": {
+        "periodi": {
+          "description": "I periodi in cui questi limiti valgono: basta che uno comprenda il giorno.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/periodo_dei_limiti"
+          }
+        },
+        "lunghezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "lunghezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della lunghezza massima."
+        },
+        "larghezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "larghezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della larghezza massima."
+        },
+        "altezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "altezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa dell'altezza massima."
+        },
+        "massa_massima_t": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "massa_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della massa massima."
+        },
+        "divieti": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "motivo"
+            ],
+            "properties": {
+              "mezzo": {
+                "description": "Mezzo a cui e' vietato l'accesso...",
+                "$ref": "#/definitions/codice"
+              },
+              "categoria": {
+                "description": "...oppure categoria di mezzi a cui e' vietato.",
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3"
+                ]
+              },
+              "motivo": {
+                "enum": [
+                  "cartello",
+                  "esperienza",
+                  "altro"
+                ],
+                "description": "Come si sa del divieto: un cartello, l'esperienza degli autisti, altro."
+              },
+              "causa": {
+                "$ref": "#/definitions/causa",
+                "description": "Che cosa c'e' in quel luogo."
+              },
+              "nota": {
+                "$ref": "#/definitions/nota"
+              }
+            },
+            "if": {
+              "required": [
+                "mezzo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "categoria": false
+              }
+            },
+            "else": {
+              "required": [
+                "categoria"
+              ]
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "causa": {
+                      "const": "altro"
+                    }
+                  },
+                  "required": [
+                    "causa"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "nota"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "minProperties": 2,
+      "dependencies": {
+        "lunghezza_massima_causa": [
+          "lunghezza_massima_m"
+        ],
+        "larghezza_massima_causa": [
+          "larghezza_massima_m"
+        ],
+        "altezza_massima_causa": [
+          "altezza_massima_m"
+        ],
+        "massa_massima_causa": [
+          "massa_massima_t"
+        ]
+      }
+    },
+    "limiti_a_periodo_privati": {
+      "description": "Limiti di accesso di un luogo privato che valgono solo nei loro periodi: come quelli dei luoghi pubblici, ma senza note.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "periodi"
+      ],
+      "properties": {
+        "periodi": {
+          "description": "I periodi in cui questi limiti valgono: basta che uno comprenda il giorno.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/periodo_dei_limiti"
+          }
+        },
+        "lunghezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "lunghezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della lunghezza massima."
+        },
+        "larghezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "larghezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della larghezza massima."
+        },
+        "altezza_massima_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "altezza_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa dell'altezza massima."
+        },
+        "massa_massima_t": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "massa_massima_causa": {
+          "$ref": "#/definitions/causa",
+          "description": "La causa della massa massima."
+        },
+        "divieti": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "motivo"
+            ],
+            "properties": {
+              "mezzo": {
+                "description": "Mezzo a cui e' vietato l'accesso...",
+                "$ref": "#/definitions/codice"
+              },
+              "categoria": {
+                "description": "...oppure categoria di mezzi a cui e' vietato.",
+                "enum": [
+                  "M1",
+                  "M2",
+                  "M3"
+                ]
+              },
+              "motivo": {
+                "enum": [
+                  "cartello",
+                  "esperienza",
+                  "altro"
+                ],
+                "description": "Come si sa del divieto: un cartello, l'esperienza degli autisti, altro."
+              },
+              "causa": {
+                "$ref": "#/definitions/causa",
+                "description": "Che cosa c'e' in quel luogo."
+              }
+            },
+            "if": {
+              "required": [
+                "mezzo"
+              ]
+            },
+            "then": {
+              "properties": {
+                "categoria": false
+              }
+            },
+            "else": {
+              "required": [
+                "categoria"
+              ]
+            }
+          }
+        }
+      },
+      "minProperties": 2,
+      "dependencies": {
+        "lunghezza_massima_causa": [
+          "lunghezza_massima_m"
+        ],
+        "larghezza_massima_causa": [
+          "larghezza_massima_m"
+        ],
+        "altezza_massima_causa": [
+          "altezza_massima_m"
+        ],
+        "massa_massima_causa": [
+          "massa_massima_t"
+        ]
+      }
+    },
+    "periodo_dei_limiti": {
+      "description": "Un periodo, in uno solo dei due modi: con date precise ('dal' e 'al', primo e ultimo giorno compresi) oppure ripetuto ogni anno ('ogni_anno_dal' e 'ogni_anno_al', anche a cavallo di capodanno).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dal": {
+          "$ref": "#/definitions/data"
+        },
+        "al": {
+          "$ref": "#/definitions/data"
+        },
+        "ogni_anno_dal": {
+          "$ref": "#/definitions/giorno_dell_anno"
+        },
+        "ogni_anno_al": {
+          "$ref": "#/definitions/giorno_dell_anno"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "dal",
+            "al"
+          ]
+        },
+        {
+          "required": [
+            "ogni_anno_dal",
+            "ogni_anno_al"
+          ]
+        }
+      ],
+      "maxProperties": 2
+    },
+    "giorno_dell_anno": {
+      "description": "Un giorno di ogni anno, con il giorno e il mese che esistono (es. il 15 novembre: giorno 15, mese 11). Il 29 febbraio e' ammesso: negli anni non bisestili un periodo che finisce il 29 febbraio finisce il 28, uno che comincia il 29 febbraio comincia il 1o marzo.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "giorno",
+        "mese"
+      ],
+      "properties": {
+        "giorno": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31
+        },
+        "mese": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "mese": {
+              "enum": [
+                1,
+                3,
+                5,
+                7,
+                8,
+                10,
+                12
+              ]
+            },
+            "giorno": {
+              "maximum": 31
+            }
+          }
+        },
+        {
+          "properties": {
+            "mese": {
+              "enum": [
+                4,
+                6,
+                9,
+                11
+              ]
+            },
+            "giorno": {
+              "maximum": 30
+            }
+          }
+        },
+        {
+          "properties": {
+            "mese": {
+              "enum": [
+                2
+              ]
+            },
+            "giorno": {
+              "maximum": 29
+            }
+          }
+        }
+      ]
+    },
+    "autorizzazione": {
+      "description": "Autorizzazione del committente a usare il luogo come punto di trasbordo: con il documento, oppure a voce.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "autorizzato_da",
+        "data"
+      ],
+      "properties": {
+        "autorizzato_da": {
+          "description": "Chi ha autorizzato (es. 'il consorzio, sentita la Provincia').",
+          "$ref": "#/definitions/testo"
+        },
+        "data": {
+          "$ref": "#/definitions/data"
+        },
+        "documento": {
+          "description": "Riferimento del documento di autorizzazione.",
+          "$ref": "#/definitions/testo"
+        },
+        "a_voce": {
+          "description": "true = autorizzato a voce (senza documento).",
+          "type": "boolean"
+        },
+        "nota": {
+          "$ref": "#/definitions/nota"
+        }
+      },
+      "if": {
+        "properties": {
+          "a_voce": {
+            "const": true
+          }
+        },
+        "required": [
+          "a_voce"
+        ]
+      },
+      "else": {
+        "required": [
+          "documento"
+        ]
+      }
+    }
+  }
+}

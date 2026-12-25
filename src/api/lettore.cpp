@@ -893,12 +893,30 @@ void manifesto(const JsonDati& d, Package& pk) {
     m.src = c.src("");
 }
 
+// La causa di un divieto o di una misura massima (luoghi.json versione 4, K-044); nessun valore se non e' scritta.
+std::optional<AccessCause> causa(const JsonDati& l, const char* campo) {
+    if (!l.contains(campo)) return std::nullopt;
+    return valore_di<AccessCause>({{"strada_stretta", AccessCause::NarrowRoad},
+                                   {"curva_stretta", AccessCause::TightBend},
+                                   {"niente_spazio_per_girarsi", AccessCause::NoTurningSpace},
+                                   {"limite_di_peso", AccessCause::WeightLimit},
+                                   {"altezza_limitata", AccessCause::LowHeight},
+                                   {"strada_sterrata_o_ripida", AccessCause::UnpavedOrSteep},
+                                   {"strada_dissestata", AccessCause::BadRoad},
+                                   {"altro", AccessCause::Other}},
+                                  l.at(campo).get<std::string>());
+}
+
 AccessLimits limiti(const JsonDati& l, const std::string& p, const Conversione& c) {
     AccessLimits a;
     a.max_length_m = c.decimale(l, "lunghezza_massima_m");
     a.max_width_m = c.decimale(l, "larghezza_massima_m");
     a.max_height_m = c.decimale(l, "altezza_massima_m");
     a.max_mass_t = c.decimale(l, "massa_massima_t");
+    a.length_cause = causa(l, "lunghezza_massima_causa");   // luoghi.json versione 4 (K-044)
+    a.width_cause = causa(l, "larghezza_massima_causa");
+    a.height_cause = causa(l, "altezza_massima_causa");
+    a.mass_cause = causa(l, "massa_massima_causa");
     const auto& divieti = c.elenco(l, "divieti");
     for (std::size_t k = 0; k < divieti.size(); ++k) {
         const std::string pd = indice(p + "/divieti", k);
@@ -907,11 +925,40 @@ AccessLimits limiti(const JsonDati& l, const std::string& p, const Conversione& 
         if (divieti[k].contains("categoria")) b.category = valore_di(kCategorie, divieti[k].at("categoria").get<std::string>());
         b.reason = valore_di<BanReason>({{"cartello", BanReason::Sign}, {"esperienza", BanReason::Experience}, {"altro", BanReason::Other}},
                                         divieti[k].at("motivo").get<std::string>());
+        b.cause = causa(divieti[k], "causa");
         b.note = c.testo(divieti[k], "nota");
         b.src = c.src(pd);
         a.bans.push_back(b);
     }
     return a;
+}
+
+// I limiti di un luogo, pubblico o privato: quelli che valgono sempre e quelli a periodo (luoghi.json versione 4, K-044).
+void limiti_del_luogo(const JsonDati& l, const std::string& p, const Conversione& c, Place& x) {
+    if (l.contains("limiti_accesso")) x.limits = limiti(l.at("limiti_accesso"), p + "/limiti_accesso", c);
+    const auto giorno = [](const JsonDati& g) { return YearDay{g.at("mese").get<int>(), g.at("giorno").get<int>()}; };
+    const auto& blocchi = c.elenco(l, "limiti_a_periodo");
+    for (std::size_t i = 0; i < blocchi.size(); ++i) {
+        const std::string pb = indice(p + "/limiti_a_periodo", i);
+        PeriodLimits b;
+        b.limits = limiti(blocchi[i], pb, c);
+        const auto& periodi = blocchi[i].at("periodi");
+        for (std::size_t k = 0; k < periodi.size(); ++k) {
+            AccessPeriod r;
+            r.yearly = periodi[k].contains("ogni_anno_dal");
+            if (r.yearly) {
+                r.yearly_from = giorno(periodi[k].at("ogni_anno_dal"));
+                r.yearly_to = giorno(periodi[k].at("ogni_anno_al"));
+            } else {
+                r.from = c.data(periodi[k].at("dal"));
+                r.to = c.data(periodi[k].at("al"));
+            }
+            r.src = c.src(indice(pb + "/periodi", k));
+            b.periods.push_back(r);
+        }
+        b.src = c.src(pb);
+        x.period_limits.push_back(b);
+    }
 }
 
 void aziende(const JsonDati& d, Package& pk) {
@@ -1074,7 +1121,7 @@ void luoghi(const JsonDati& d, Package& pk) {
         x.municipality = l.at("comune").get<std::string>();
         x.coord = c.coordinate_opz(l, "coordinate");
         x.external = c.esterni(l);
-        if (l.contains("limiti_accesso")) x.limits = limiti(l.at("limiti_accesso"), p + "/limiti_accesso", c);
+        limiti_del_luogo(l, p, c, x);
         if (l.contains("trasbordo")) {
             const auto& t = l.at("trasbordo");
             x.transfer = TransferAuthorization{t.at("autorizzato_da").get<std::string>(), c.data(t.at("data")),
@@ -1102,6 +1149,7 @@ void luoghi(const JsonDati& d, Package& pk) {
         x.postcode = c.testo(l, "cap");
         x.coord = c.coordinate_opz(l, "coordinate");
         x.external = c.esterni(l);
+        limiti_del_luogo(l, indice("/luoghi_privati", i), c, x);   // versione 4 (K-044), senza note
         x.note = c.testo(l, "nota");
         x.src = c.src(indice("/luoghi_privati", i));
         pk.places.push_back(x);

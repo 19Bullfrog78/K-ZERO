@@ -179,6 +179,12 @@ target_link_libraries(test_numero_disabili PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_numero_disabili PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_numero_disabili PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_numero_disabili PROPERTIES LABELS sicurezza)
+# K-044: l'accesso ai luoghi (luoghi.json versione 4 e il mezzo della scheda che non passa, K-CTR-250).
+add_executable(test_limiti_luoghi test_limiti_luoghi.cpp)
+target_link_libraries(test_limiti_luoghi PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_limiti_luoghi PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_limiti_luoghi PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_limiti_luoghi PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -4310,6 +4316,11 @@ add_test(NAME cassaforte.k012_chiudi_demo
                  -DPW_TIT=${PW_K012_TIT} -DPW_UFF=${PW_K012_UFF} -DPW_SAL=${PW_K012_SAL}
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/chiudi_k011.cmake)
 set_tests_properties(cassaforte.k012_chiudi_demo PROPERTIES FIXTURES_SETUP demo_chiuso_k012 LABELS "programma;sicurezza")
+# K-044: i limiti dei luoghi privati con la cassaforte vera (esporta, una modifica, richiudi).
+add_test(NAME cassaforte.limiti_dei_luoghi_privati
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCHIUSO=${DEMO_CHIUSO_K012} -DLAVORO=${CMAKE_CURRENT_BINARY_DIR}/k044-cassaforte
+                 -DPW=${PW_K012_TIT} -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/limiti_cassaforte.cmake)
+set_tests_properties(cassaforte.limiti_dei_luoghi_privati PROPERTIES FIXTURES_REQUIRED demo_chiuso_k012 LABELS "programma;sicurezza")
 function(kzero_k012_chiuso nome password)
   kzero_prova(${nome} BASE ${DEMO_CHIUSO_K012} INGRESSO "${password}" ${ARGN})
   set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED demo_chiuso_k012 LABELS "programma;sicurezza")

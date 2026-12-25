@@ -1960,6 +1960,14 @@
   **Punto 0** (X7 dell'arbitro): K-CTR-249 variante 0 con 0 persone dice "K-Zero non trova nessuna persona legata" (prima "trova nessuna
   persona legata"); con 1 o piu' persone il testo e' lo stesso di prima. Sabotaggio: il testo di prima (preso da
   NumeroDisabili.SenzaLegameVariante0 e da programma.numero_disabili_controlla, _ditta e _posti_liberi).
+  **Punto 1** (i dati, luoghi.json versione 4, docs/schema/luoghi.v4.schema.json): i limiti di accesso anche sui luoghi privati, senza note e
+  tutti comuni (restano nel file normale di un pacchetto chiuso); la causa di ogni divieto e di ogni misura, da un elenco fisso; i limiti a
+  periodo (`limiti_a_periodo`), con date precise o ripetuti ogni anno, anche a cavallo di capodanno. Nel nucleo `AccessCause`, `AccessPeriod` e
+  `PeriodLimits` (src/nucleo/domain_models.hpp). I mezzi dei divieti nuovi: K-CTR-010; un periodo con date precise rovesciato: K-CTR-012. Le
+  versioni 1, 2 e 3 si leggono ancora. I comandi del K-033 e la lettura delle schede non hanno avuto bisogno di codice nuovo (F5): le prove
+  dicono che la versione 4 e i limiti restano. In `massa_t` ora c'e' scritto quale massa e' (a pieno carico, libretto F.2): solo la descrizione.
+  `kzero descrivi`: una riga nuova tra gli schemi (luoghi versione 4), le versioni di luoghi.json (1, 2, 3, 4) e la sua descrizione. Prove:
+  tests/test_limiti_luoghi.cpp, tests/programma/limiti_cassaforte.cmake, tests/esempi/luoghi_v4_limiti.json, il seme del fuzzing.
 
 ## Bug e limiti noti
 - (K-043) Il numero dei disabili contro le schede utente legate (K-CTR-249): i limiti che restano.
