@@ -182,6 +182,12 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   seconda volta e K-CTR-200 dice "di cui N contate dal loro legame". Prove con dati inventati: tests/esempi/k042-posti,
   tests/test_posti_catena.cpp (sopra la base di tests/legami_prove.hpp) e le prove `posti_catena_*` sul programma
   (tests/programma/prepara_k042.cmake, sopra il pacchetto del K-038).
+- Accesso ai luoghi (K-044, docs/formato-dati.md "I limiti di accesso"): nessun comando nuovo. I limiti (misure massime, divieti, cause, periodi) si
+  scrivono a mano in luoghi.json versione 4, anche sui luoghi privati (in un pacchetto chiuso `kzero esporta`, la modifica, `kzero richiudi`).
+  `kzero controlla` da' K-CTR-250 quando il mezzo di una scheda servizio non passa in un luogo delle sue righe, o non si sa perche' manca una sua
+  misura, con i mezzi dell'azienda che passano; solo li' (non in posti-liberi, limite-posti, scelta-giro, riepilogo-scheda e nelle scritture della
+  ditta). Prove con dati inventati: tests/esempi/k044-accesso, tests/test_limiti_luoghi.cpp, le prove `accesso_*` sul programma
+  (tests/programma/prepara_k044.cmake) e tests/programma/limiti_cassaforte.cmake.
 - Eseguire le prove: `ctest --test-dir build --output-on-failure`
 - Controllo del deposito pubblico (K-015: i quattro nomi in nessun file, nessun file di dati ne' manifesto di un pacchetto
   fuori da tests/ ed esempi/; K-016: solo testi UTF-8 e binari ammessi, cartelle saltate uguali a quelle di .gitignore):
@@ -215,7 +221,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   `schede_persona.json`, e le caselle unite in `elenco-foglio`; dal K-032 le righe di `kzero deroga-persona` in `persone-campi`; dal K-033 le
   righe della casa, dell'indirizzo e del punto in `persone-campi` e i file `luoghi.json` e `schede_persona.json` alla versione 3; dal K-034 le
   righe dei legami in `persone-campi` e il file `schede_persona.json` alla versione 4; dal K-037 la riga del visto sull'ora in `persone-campi`
-  e il file `schede_persona.json` alla versione 5; nel
+  e il file `schede_persona.json` alla versione 5; dal K-044 il file `luoghi.json` alla versione 4; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).

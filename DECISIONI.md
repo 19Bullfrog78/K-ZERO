@@ -1223,3 +1223,45 @@ Formato: data - decisione - perche'.
   quelle parole la riga direbbe il falso. K-CTR-249 entra nei problemi di posti-liberi con la regola di kzero controlla (`problemi_mostrati`):
   contato soltanto senza l'opzione, nella riga fissa "non verificato" (con K-CTR-171 e K-CTR-199) per chi non ha il permesso dei dati
   particolari. Lo schema resta posti_liberi 4 (nato in questo mandato, al punto 0 b, non ancora su main): i tre campi nuovi sono obbligatori.
+- 2026-12-25 - K-044 - **I limiti di accesso valgono per il luogo, non per la persona, e sui luoghi privati sono dati comuni senza note**
+  (mandato, punto 1 a): un luogo privato ha gli stessi limiti di un luogo pubblico (misure e divieti), chiunque ci abiti. Senza note, e lo
+  schema le rifiuta: una nota libera su una casa ("la signora non puo' camminare") direbbe chi ci abita, e avrebbe bisogno della cassaforte; la
+  spiegazione va nella `nota` del luogo, gia' personale e legata. Cosi' i limiti restano nel file normale di un pacchetto chiuso, la
+  cassaforte non ha valori nuovi, e l'avviso si vede con qualunque permesso. Sui luoghi pubblici la nota dei divieti resta, comune. Il rischio
+  che resta e' in docs/sicurezza.md (sezione 4, F2 dell'arbitro).
+- 2026-12-25 - K-044 - **La causa dice che cosa c'e', il motivo come lo si sa** (mandato, punto 1 b; D2, P1-P3 dell'arbitro): ogni divieto e
+  ogni misura massima possono avere **una** causa, da un elenco fisso di otto; una per misura e non una lista per il blocco, perche' non si
+  saprebbe di quale misura e'. La forma: un campo accanto alla misura (`altezza_massima_causa`), cosi' la misura resta il numero di prima. Il
+  `motivo` (cartello, esperienza, altro) non cambia. Su un luogo pubblico un divieto con causa "altro" vuole la nota.
+- 2026-12-25 - K-044 - **I limiti a periodo, nei due modi** (mandato, punto 1 c; D2, P4): una lista di blocchi, ognuno con i suoi periodi; un
+  periodo e' ripetuto ogni anno (giorno e mese separati, anche a cavallo di capodanno) oppure con date precise; il primo e l'ultimo giorno
+  compresi. Un periodo con date precise rovesciato e' K-CTR-012, un errore, come gli altri periodi; uno ripetuto non e' mai rovesciato (passa da
+  capodanno). Il 29 febbraio e' ammesso (negli anni non bisestili: il 28/2 come fine, l'1/3 come inizio). In un giorno valgono insieme i limiti
+  "sempre" e quelli dei periodi che lo comprendono; per ogni misura la massima **piu' bassa**, con la sua causa; se la stessa massima e' scritta
+  piu' volte con cause diverse, o lo stesso divieto, vale una volta con tutte le cause diverse, nell'ordine fisso dell'elenco (D3).
+- 2026-12-25 - K-044 - **K-CTR-250: il mezzo di ogni versione di scheda servizio contro i limiti dei luoghi delle sue righe** (mandato, punto 2):
+  solo le schede servizio (del committente e della ditta) e solo nei giorni in cui la versione gira e conta (`PointsCalendar::runs`); non le
+  corse, i turni e i tratti di strada (mandati dopo). La casa o il punto di una persona legata e' gia' una riga della scheda.
+  **Il mezzo**: quello della versione, se riconosciuto (negli altri stati ci sono gia' altri avvisi); sulle righe di un giro con la scelta "mezzo
+  piu' grande" che vale quel giorno, il mezzo della scelta, anche ipotetico o di un'altra azienda (lo dicono gli avvisi del K-028), e anche se il
+  mezzo della versione non e' riconosciuto. Se la scelta non scrive il mezzo, o il mezzo non c'e', quel giro **non si controlla**: il mezzo non e'
+  deciso, e controllare quello della scheda darebbe un avviso su un mezzo che non ci andra'. Una scelta scritta per un altro numero di giri non vale
+  (`giro_ref_matches`); con i numeri che non tornano c'e' un giro solo, e vale solo una scelta scritta per 1 giro. **La riga di confine** tra due giri
+  si controlla con il mezzo di ogni giro che ne ha uno deciso: ci passano tutti e due.
+  **Non passa** con un divieto per il suo codice o la sua categoria, o con una misura oltre la massima (uguale passa). Una misura che il luogo
+  limita e il mezzo non ha e' **"non verificabile"**: ne' passa ne' non passa; da sola ha un testo suo ("non si sa se il mezzo ... passa"), con il
+  consiglio di scrivere la misura in mezzi.json (D5); insieme a un limite certo, l'avviso e' "non passa" con tutti e due nell'elenco.
+  **Un avviso per versione, luogo e mezzo**, per ogni gruppo di giorni con lo stesso elenco di limiti, anche nei valori e nelle cause (P6). L'elenco
+  e' un parametro di solo testo (`Param::Kind::AccessLimits`: codici e numeri, le parole nel catalogo), cosi' il raggruppamento finale di
+  `check_package`, che confronta gia' il testo, non riunisce estate e inverno (P8).
+- 2026-12-25 - K-044 - **I mezzi che passano, il consiglio e la riservatezza di K-CTR-250** (mandato, punto 2 f e g; D1, D4): i mezzi
+  dell'azienda del contratto (o in prestito a lei in tutti quei giorni; mai gli ipotetici, mai quello dell'avviso) che rispettano **tutti** i
+  limiti del luogo in **tutti** i giorni del gruppo, con le misure scritte: un mezzo senza la misura limitata non e' tra quelli che passano, perche'
+  non si sa. Dal piu' grande al piu' piccolo (posti, poi codice), al massimo 5 e poi il numero degli altri. I posti, la pedana e i turni non sono
+  guardati, e il testo lo dice: K-Zero avvisa, non decide. **Il consiglio e' fisso**: "un mezzo adatto", e per ogni luogo privato porta a porta
+  sempre anche "un punto di salita diverso (kzero assegna-punto o kzero punto-persona)", chiunque ci abiti: se comparisse solo per le case delle schede
+  utente, il testo direbbe che li' abita una persona di una scheda utente. **L'avviso e' comune** (codici, misure, cause, giorni): lo vede ogni utente;
+  mai le note, l'indirizzo o i codici delle persone; il nome del luogo solo con i permessi che servono (per una casa legata, i personali e i
+  particolari insieme). Esce **solo in `kzero controlla`**: una funzione a parte del nucleo (`check_access_limits`,
+  src/nucleo/limiti_luoghi.hpp) chiamata da `check_package`, mai dentro `check_seats`, con i suoi controlli dichiarati in `kAccessChecks` (la regola
+  del K-043); non in posti-liberi, limite-posti, scelta-giro, riepilogo-scheda e nelle scritture della ditta.

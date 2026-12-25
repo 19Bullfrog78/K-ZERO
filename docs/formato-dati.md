@@ -596,6 +596,10 @@ autorizzato). Tipi dei luoghi privati: `porta_a_porta` (la casa del passeggero, 
 - **Togliere un luogo toglie i suoi limiti**: il luogo privato di un punto che nessuno usa piu' (`kzero punto-persona --togli`) se ne va da
   luoghi.json con tutto quello che c'e' scritto.
 - Il mezzo di un divieto che non e' in mezzi.json: K-CTR-010, come sempre, anche nei luoghi privati e nei limiti a periodo.
+- **Chi li guarda**: `kzero controlla` (K-CTR-250, docs/controlli.md), per il mezzo di ogni versione di scheda servizio nei giorni in cui gira; sulle
+  righe di un giro con la scelta "mezzo piu' grande" (giri.json) il mezzo della scelta, e se la scelta non lo scrive nessun controllo su quel
+  giro. Per una misura limitata serve la misura del mezzo (`mezzi[].misure`): senza, l'avviso dice "non verificabile". Le corse, i turni e i
+  tratti di strada non sono controllati.
 
 ```json
 {

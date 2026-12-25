@@ -629,6 +629,14 @@ non ha una password; non protegge da tutto. Detto onestamente:
   differenza nuova serve. I due file cambiano versione (regolamenti.json 7, aziende.json 6): le versioni di prima si leggono come prima e il
   campo nuovo in una versione di prima e' fermato dallo schema; nuovi semi del fuzzing con il campo (tests/fuzz/semi). **Rischi che
   restano**: nessuno nuovo.
+- **I limiti di accesso dei luoghi** (K-044). I limiti di un luogo privato (misure, divieti, cause, periodi) sono dati **comuni** e restano nel file
+  normale di un pacchetto chiuso: dicono com'e' la strada, non dove sta la casa ne' chi ci abita. Lo schema rifiuta una nota nei limiti di un
+  luogo privato: la spiegazione va nella `nota` del luogo, personale e legata. K-CTR-250 e' comune: porta i codici della scheda, del luogo e dei
+  mezzi, le misure, le cause e i giorni, mai le note, l'indirizzo o il codice di una persona; il nome della casa legata solo con i dati personali e i
+  particolari insieme; il consiglio del punto di salita e' lo stesso per ogni luogo privato porta a porta, cosi' non dice se ci abita una persona
+  delle schede utente. **Rischi che restano**: i limiti comuni accanto al codice della casa, letti con le righe della scheda servizio (gli orari, i
+  luoghi pubblici prima e dopo), possono far riconoscere la strada a chi conosce la zona ("una strada stretta senza spazio per girarsi, cinque minuti
+  dopo la tale fermata"), e da li' la casa. Scrivere solo i limiti che servono al mezzo, e il codice della casa senza parole che la descrivono.
 - **Le librerie del sistema** (libreria C e C++ del compilatore) non sono nell'elenco dei componenti: le aggiorna il
   sistema operativo.
 
