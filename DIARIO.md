@@ -1952,6 +1952,14 @@
   testo -> _settimana, nel JSON -> _settimana_json (prima non preso: le prove JSON avevano TUTTE e INSIEME uguali; la prova e' nata per
   questo); nessuna scheda utente detta "nessuna" persona -> _senza_schede_utente; nessuna persona detta "nessuna scheda utente" ->
   numero_disabili_posti_liberi, _ditta; "non scritto" detto 0 -> numero_disabili_posti_liberi.
+- **2026-12-25 - K-044 - L'accesso ai luoghi: i limiti delle case e il mezzo della scheda che non passa** (ramo claude/k-044-accesso-luoghi,
+  proposta "K-044: accesso ai luoghi"). Il modello di questa sessione e' diverso da quello del mandato: lo ha deciso il supervisore. Prima
+  del codice le domande e le proposte per l'arbitro (K-044-domande-per-l-arbitro.md: F1-F5, D1-D5, P1-P12, idee I1-I2), con due richieste del
+  mandato provate sul programma e non fattibili com'erano scritte (un utente senza permessi non esiste; `kzero esporta` vuole tutti e due i
+  permessi: al loro posto le tre prove della D1). Risposte dell'arbitro: D1-D5 tutte A, P1-P12 accettate, F1-F5 confermate.
+  **Punto 0** (X7 dell'arbitro): K-CTR-249 variante 0 con 0 persone dice "K-Zero non trova nessuna persona legata" (prima "trova nessuna
+  persona legata"); con 1 o piu' persone il testo e' lo stesso di prima. Sabotaggio: il testo di prima (preso da
+  NumeroDisabili.SenzaLegameVariante0 e da programma.numero_disabili_controlla, _ditta e _posti_liberi).
 
 ## Bug e limiti noti
 - (K-043) Il numero dei disabili contro le schede utente legate (K-CTR-249): i limiti che restano.

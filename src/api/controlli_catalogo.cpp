@@ -975,8 +975,8 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
     // dato particolare (il numero) e richiede i dati particolari, come K-CTR-177.
     c.push_back({Check::DisabledCountMismatch, "K-CTR-249", A, PA, "Numero dei disabili della scheda che non torna con le schede utente legate",
                  {"Scheda {scheda} (versione {versione}): la scheda scrive {disabili:# disabile|# disabili} a bordo, ma nelle schede utente "
-                  "K-Zero trova {persone:=nessuna persona legata|# persona legata|# persone legate} a questa versione, in tutto il periodo: "
-                  "forse manca un legame o una scheda utente.",
+                  "K-Zero {persone:=non trova nessuna persona legata|trova # persona legata|trova # persone legate} a questa versione, in tutto "
+                  "il periodo: forse manca un legame o una scheda utente.",
                   "Scheda {scheda} (versione {versione}): dal {data} K-Zero trova {insieme:# persona legata|# persone legate} alla scheda "
                   "nello stesso periodo, la scheda ne scrive {disabili}: forse la scheda e' vecchia o un legame e' sbagliato."}});
 }

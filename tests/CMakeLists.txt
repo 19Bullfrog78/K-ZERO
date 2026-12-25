@@ -3904,7 +3904,7 @@ function(kzero_k043 nome base)
               ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
   set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED "k043;k029;k034;k038")
 endfunction()
-set(K043_V0_4001102 "Avviso K-CTR-249 (schede_servizi.json, /schede/18/versioni/0): Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente.")
+set(K043_V0_4001102 "Avviso K-CTR-249 (schede_servizi.json, /schede/18/versioni/0): Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero non trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente.")
 set(K043_V1_4001103 "Avviso K-CTR-249 (schede_servizi.json, /schede/19/versioni/0): Scheda SCH-4001103-1 (versione 1): dal 2026-09-14 K-Zero trova 1 persona legata alla scheda nello stesso periodo, la scheda ne scrive 0: forse la scheda e' vecchia o un legame e' sbagliato.")
 # I casi: 4001101 "Disabili: 1" con SP-000001 legata, nessun avviso; 4001102 "Disabili: 1" senza legami, variante 0 (e K-CTR-240 per SP-000003,
 # che parte da PAP-342); 4001103 "Disabili: 0" con SP-000005 legata, variante 1; 4001104 senza la voce con SP-000007 legata, nessun avviso. Un
@@ -3960,7 +3960,7 @@ kzero_k043(numero_disabili_altra_ditta altra_ditta USCITA 0 FORMATO testo
 # committente non ha conti (prima del 14/09 nessuna scheda utente e' in vigore), nessun avviso. Sabotaggi presi: i giorni senza i conti delle
 # schede della ditta (la variante 0 anche sulla scheda del committente); le schede della ditta non confrontate.
 kzero_k043(numero_disabili_ditta ditta USCITA 0 FORMATO testo
-           CONTIENE "Avviso K-CTR-249 (schede_ditta.json, /schede/0/versioni/0): Scheda SD-000001 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
+           CONTIENE "Avviso K-CTR-249 (schede_ditta.json, /schede/0/versioni/0): Scheda SD-000001 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero non trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
                     "${K043_V1_4001103}"
            NON_CONTIENE "Scheda SCH-4001102-1 (versione 1): la scheda scrive" "Errore"
            ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
@@ -4008,7 +4008,7 @@ kzero_k043(numero_disabili_posti_liberi casi USCITA 0 FORMATO testo
                     "${K043_PL_4001102}  Disabili sulla scheda: 1. Persone delle schede utente legate: nessuna.\n"
                     "${K043_PL_4001103}  Disabili sulla scheda: 0. ${K043_PL_UNA}"
                     "${K043_PL_4001104}  Disabili sulla scheda: non scritto. ${K043_PL_UNA}"
-                    "Avviso K-CTR-249: Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
+                    "Avviso K-CTR-249: Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero non trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
                     "Avviso K-CTR-249: Scheda SCH-4001103-1 (versione 1): dal 2026-09-14 K-Zero trova 1 persona legata alla scheda nello stesso periodo, la scheda ne scrive 0: forse la scheda e' vecchia o un legame e' sbagliato."
            NON_CONTIENE "Errore" "Problemi sui dati particolari"
            ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-09-14 --al 2026-09-18 --includi-dati-particolari)
