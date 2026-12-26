@@ -975,10 +975,23 @@ void aggiungi_legami(std::vector<DefinizioneControllo>& c) {
     // dato particolare (il numero) e richiede i dati particolari, come K-CTR-177.
     c.push_back({Check::DisabledCountMismatch, "K-CTR-249", A, PA, "Numero dei disabili della scheda che non torna con le schede utente legate",
                  {"Scheda {scheda} (versione {versione}): la scheda scrive {disabili:# disabile|# disabili} a bordo, ma nelle schede utente "
-                  "K-Zero trova {persone:=nessuna persona legata|# persona legata|# persone legate} a questa versione, in tutto il periodo: "
-                  "forse manca un legame o una scheda utente.",
+                  "K-Zero {persone:=non trova nessuna persona legata|trova # persona legata|trova # persone legate} a questa versione, in tutto "
+                  "il periodo: forse manca un legame o una scheda utente.",
                   "Scheda {scheda} (versione {versione}): dal {data} K-Zero trova {insieme:# persona legata|# persone legate} alla scheda "
                   "nello stesso periodo, la scheda ne scrive {disabili}: forse la scheda e' vecchia o un legame e' sbagliato."}});
+    // K-044: K-CTR-250, il mezzo di una versione di scheda servizio contro i limiti dei luoghi delle sue righe (src/nucleo/limiti_luoghi.hpp).
+    // Varianti 0 e 1 non passa, 2 e 3 non si sa (mancano solo misure del mezzo); 1 e 3 per un luogo privato porta a porta, sempre con il
+    // punto di salita (mai secondo chi ci abita). Comune: codici, misure, cause e giorni; mai le note o l'indirizzo.
+    const std::string mezzo_e_luogo = "il mezzo {mezzo}{scelto:=|, scelto per il giro,} ";
+    const std::string passano = " {passano:=Nessun mezzo dell'azienda con le misure scritte passa|Mezzi dell'azienda che passano: }{mezzi}"
+                                "{altri:=| e un altro| e altri #}{passano:=| (i posti, la pedana e i turni non sono guardati)}.";
+    const std::string non_passa = "Scheda {scheda} (versione {versione}): " + mezzo_e_luogo + "non passa nel luogo {luogo}, {giorni}: {limiti}. Serve "
+                                  "un mezzo adatto";
+    const std::string non_si_sa = "Scheda {scheda} (versione {versione}): non si sa se " + mezzo_e_luogo + "passa nel luogo {luogo}, {giorni}: {limiti}. "
+                                  "Scrivere la misura in mezzi.json, oppure un mezzo adatto";
+    const std::string punto = ", o un punto di salita diverso (kzero assegna-punto o kzero punto-persona)";
+    c.push_back({Check::VehicleOverPlaceLimits, "K-CTR-250", A, N, "Mezzo della scheda che non passa in un luogo",
+                 {non_passa + "." + passano, non_passa + punto + "." + passano, non_si_sa + "." + passano, non_si_sa + punto + "." + passano}});
 }
 
 // K-028: i posti liberi per giro (kzero controlla e kzero posti-liberi) e i dati di giri.json. Tutti dati comuni (schede, mezzi, numeri,
@@ -2401,6 +2414,57 @@ std::string testo_motivi(const std::string& codici, const Visibilita& v) {
     return t;
 }
 
+std::string decimale(double x);
+
+// I limiti di accesso non rispettati (K-044, Param::Kind::AccessLimits): "tipo:massima:valore del mezzo:cause" separati da ';', misure in
+// millesimi e cause con il loro numero (limits_text in src/nucleo/limiti_luoghi.cpp). Qui le parole.
+std::vector<std::string> spezza(const std::string& t, char separatore) {
+    std::vector<std::string> v{""};
+    for (const char c : t) {
+        if (c == separatore) v.push_back("");
+        else v.back() += c;
+    }
+    return v;
+}
+std::string testo_limiti(const std::string& codici) {
+    static const char* const kCause[] = {"strada stretta", "curva o tornante stretto", "niente spazio per girarsi", "limite di peso",
+                                         "altezza limitata", "strada sterrata o ripida", "strada dissestata, impraticabile o pericolosa", "altro"};
+    struct Misura {
+        const char *codice, *nome, *mezzo, *manca, *unita;
+    };
+    static const Misura kMisure[] = {{"lunghezza", "lunghezza massima", "il mezzo e' lungo", "la lunghezza del mezzo", "m"},
+                                     {"larghezza", "larghezza massima", "il mezzo e' largo", "la larghezza del mezzo", "m"},
+                                     {"altezza", "altezza massima", "il mezzo e' alto", "l'altezza del mezzo", "m"},
+                                     {"massa", "massa massima", "il mezzo a pieno carico pesa", "la massa a pieno carico del mezzo", "t"}};
+    std::string out;
+    for (const std::string& limite : spezza(codici, ';')) {
+        const std::vector<std::string> x = spezza(limite, ':');
+        if (x.size() != 4) throw std::logic_error("limite di accesso scritto male nel nucleo: " + limite);
+        std::string cause;
+        if (!x[3].empty())
+            for (const std::string& n : spezza(x[3], ',')) cause += (cause.empty() ? "" : "; ") + std::string(kCause[std::stoul(n)]);
+        if (!cause.empty()) cause = " (" + cause + ")";
+        const auto m = std::find_if(std::begin(kMisure), std::end(kMisure), [&](const Misura& y) { return x[0] == y.codice; });
+        std::string t;
+        if (m != std::end(kMisure)) {
+            const auto valore = [&](const std::string& millesimi) { return decimale(std::stod(millesimi) / 1000.0) + " " + m->unita; };
+            t = std::string(m->nome) + " " + valore(x[1]);
+            if (x[2].empty()) t += cause + ", " + m->manca + " non e' scritta: non verificabile";
+            else t += std::string(", ") + m->mezzo + " " + valore(x[2]) + cause;
+        } else if (x[0] == "mezzo") {
+            t = "divieto per questo mezzo" + cause;
+        } else {
+            // Le categorie scritte nel luogo; x[2] e' la categoria del mezzo quando il divieto vale perche' il mezzo e' piu' grande (M2 per un M3).
+            const std::vector<std::string> categorie = spezza(x[1], '+');
+            t = categorie.size() == 1 ? "divieto per la categoria " + x[1] : "divieto per le categorie " + categorie.front() + " e " + categorie.back();
+            if (!x[2].empty()) t += ", che vale anche per i mezzi piu' grandi, " + x[2];
+            t += cause;
+        }
+        out += (out.empty() ? "" : "; ") + t;
+    }
+    return out;
+}
+
 // 12.5 -> "12,5"; al massimo 3 decimali.
 std::string decimale(double x) {
     std::ostringstream o;
@@ -2652,6 +2716,7 @@ std::string Presentatore::messaggio(const kzero::Problem& p) const {
                 case kzero::Param::Kind::Days: valore = forma.empty() ? testo_giorni(it->days) : testo_inizi(it->days, forma); break;
                 case kzero::Param::Kind::Duration: valore = durata(it->number); break;
                 case kzero::Param::Kind::Reasons: valore = testo_motivi(it->text, dati_->visibilita); break;
+                case kzero::Param::Kind::AccessLimits: valore = testo_limiti(it->text); break;
             }
         }
         // Un valore che finisce con il punto, seguito dal punto della frase: un punto solo. Lo stesso per un valore che

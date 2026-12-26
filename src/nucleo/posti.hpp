@@ -163,6 +163,8 @@ SeatsReport compute_seats(const Package& p, const Index& idx, DateRange range, c
 // I mezzi piu' grandi per un giro (la strada "mezzo piu' grande"): i mezzi dell'azienda del contratto, e quelli in prestito a lei in tutti
 // quei giorni, mai gli ipotetici, ne' il mezzo della scheda, con capienza (il loro limite di mezzo, se c'e', o i posti a sedere) per
 // needed persone. Solo i posti: disponibilita' nei turni, pedana, usi e vincoli non si controllano.
+// Il mezzo e' dell'azienda, o in prestito a lei in tutti quei giorni (senza giorni: solo i suoi).
+bool vehicle_available_to(const Vehicle& m, const Code& company, const std::vector<Day>& days);
 std::vector<const Vehicle*> bigger_vehicles(const Package& p, const Index& idx, const ServiceCard& s, const Vehicle* current, int needed,
                                             const std::vector<Day>& days);
 

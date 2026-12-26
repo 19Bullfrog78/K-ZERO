@@ -68,7 +68,7 @@
               "lunghezza_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
               "larghezza_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
               "altezza_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
-              "massa_t": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+              "massa_t": { "description": "Massa complessiva a pieno carico, in tonnellate (libretto, F.2).", "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
               "sbalzo_posteriore_m": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }
             },
             "minProperties": 1,

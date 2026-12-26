@@ -110,7 +110,7 @@ TEST(NumeroDisabili, SenzaLegameVariante0) {
     const std::vector<std::string> a = avvisi(m);
     ASSERT_EQ(a.size(), 1u) << tutti(a);
     EXPECT_EQ(a[0],
-              "v0: Scheda SCH-4000933-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona "
+              "v0: Scheda SCH-4000933-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero non trova nessuna persona "
               "legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente.");
 }
 

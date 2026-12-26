@@ -15,6 +15,7 @@
 #include "controlli_catalogo.hpp"
 #include "esecutori.hpp"
 #include "legami_prove.hpp"
+#include "limiti_luoghi.hpp"
 #include "posti_prove.hpp"
 #include "problemi_mostrati.hpp"
 
@@ -172,6 +173,65 @@ TEST(ProblemiMostrati, NonVerificatoFissoPerComando) {
     EXPECT_FALSE(contiene(posti_liberi(m, {true, true}, {true, true}), "K-CTR-171"));
 }
 
+// K-044 (D1): K-CTR-250 e' comune. Con il pacchetto chiuso e nessuna classe leggibile (un utente cosi' oggi non esiste: la regola nel codice
+// tiene lo stesso) l'avviso sulla casa di una persona legata c'e', con la posizione sulla versione della scheda (un dato comune), tra i mostrati e
+// non tra i contati; lo stesso con i soli personali e con i soli particolari. Il nome della casa (legato) solo con tutti e due. Sabotaggi:
+// l'avviso nascosto a chi non ha permessi; il nome della casa mostrato con i soli personali o i soli particolari.
+TEST(ProblemiMostrati, AccessoAiLuoghiPerOgniUtente) {
+    PacchettoInMemoria m = le::base();
+    JsonDati d = JsonDati::parse(m.file.at("luoghi.json"));
+    d["schema_versione"] = 4;
+    bool scritto = false;
+    for (JsonDati& x : d.at("luoghi_privati"))
+        if (x.at("codice") == "PAP-341") {
+            x["nome"] = "Casa Inventata";
+            x["nota"] = "Cortile stretto (inventato).";
+            x["limiti_accesso"] = JsonDati::parse(R"({"divieti": [{"categoria": "M1", "motivo": "esperienza"}, {"categoria": "M2", "motivo": "esperienza"},
+                                                                  {"categoria": "M3", "motivo": "esperienza"}]})");
+            scritto = true;
+        }
+    ASSERT_TRUE(scritto);
+    m.file["luoghi.json"] = d.dump(2);
+    std::size_t con_tutto = 0;
+    for (const Visibilita& u : {Visibilita{true, true}, Visibilita{true, false}, Visibilita{false, true}, Visibilita{false, false}}) {
+        const std::string chi = std::string(u.personali ? "personali " : "") + (u.particolari ? "particolari" : "");
+        const Lettura l = lettura_con(m, u);
+        const std::vector<Problem> v = check_package(l.pacchetto);
+        const ProblemiMostrati x = problemi_mostrati(v, tutti_i_controlli(), l, u);
+        for (const NonVerificati& n : x.non_verificati) EXPECT_EQ(std::count(n.controlli.begin(), n.controlli.end(), "K-CTR-250"), 0) << chi;
+        const Presentatore pr(&l.pacchetto, &l.versioni, u);
+        std::size_t quanti = 0, tutti = 0, casa = 0;   // con quelli di F-MONTEBRINO, che ha gia' un limite nel pacchetto di prova
+        for (const Problem& p : v) tutti += p.check == Check::VehicleOverPlaceLimits;
+        for (const std::size_t i : x.mostrati) {
+            if (v[i].check != Check::VehicleOverPlaceLimits) continue;
+            ++quanti;
+            EXPECT_EQ(v[i].where.file, "schede_servizi.json");
+            const std::string t = pr.messaggio(v[i]);
+            EXPECT_FALSE(contiene(t, "Cortile")) << t;
+            if (!contiene(t, "PAP-341")) continue;
+            ++casa;
+            EXPECT_EQ(contiene(t, "Casa Inventata"), u.personali && u.particolari) << chi << t;
+        }
+        EXPECT_EQ(casa, 2u) << chi << ": SCH-4000931-1 (andata) e SCH-4000932-1 (ritorno), le schede che passano da PAP-341";
+        EXPECT_EQ(quanti, tutti) << chi;
+        if (!con_tutto) con_tutto = quanti;
+        EXPECT_EQ(quanti, con_tutto) << chi;
+    }
+    // Chi apre tutto ma non lo chiede (--includi-dati-...): il nome della casa solo chiedendo tutti e due i dati.
+    const Lettura l = lettura_con(m, {true, true});
+    for (const Visibilita& u : {Visibilita{true, true}, Visibilita{true, false}, Visibilita{false, true}, Visibilita{false, false}}) {
+        const Presentatore pr(&l.pacchetto, &l.versioni, u);
+        std::size_t casa = 0;
+        for (const Problem& p : check_package(l.pacchetto)) {
+            const std::string t = p.check == Check::VehicleOverPlaceLimits ? pr.messaggio(p) : "";
+            if (!contiene(t, "PAP-341")) continue;
+            ++casa;
+            EXPECT_EQ(contiene(t, "Casa Inventata"), u.personali && u.particolari) << u.personali << u.particolari << t;
+        }
+        EXPECT_EQ(casa, 2u);
+    }
+}
+
 // I controlli dichiarati per comando, accanto alle funzioni che li producono (la prova vera e' alla compilazione, has_check nei punti dove
 // nascono i problemi): quelli di compute_seats non comprendono i dati di giri.json, quelli delle schede della ditta sono i loro quattro.
 TEST(ProblemiMostrati, ControlliDichiarati) {
@@ -179,5 +239,6 @@ TEST(ProblemiMostrati, ControlliDichiarati) {
     EXPECT_TRUE(has_check(kSeatsReportChecks, Check::SeatsWheelchairs));
     EXPECT_FALSE(has_check(kSeatsReportChecks, Check::CardEscortMissing));
     EXPECT_EQ(controlli_di(kSeatsReportChecks, kGiriDataChecks, kCompanyCardChecks).size(), 8u + 4u + 4u);
+    for (const Check c : controlli_di(kSeatsReportChecks, kGiriDataChecks, kCompanyCardChecks)) EXPECT_FALSE(has_check(kAccessChecks, c));   // K-044
     EXPECT_EQ(tutti_i_controlli().size(), catalogo_controlli().size());
 }

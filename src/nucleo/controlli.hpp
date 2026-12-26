@@ -169,6 +169,8 @@ enum class Check {
     LinkChainVerbal,           // catena scritta su un trasbordo autorizzato solo a voce: manca il documento (K-CTR-247)
     LinkChainWaitOver,         // la persona aspetta sulla scheda B oltre il massimo del committente o della ditta (K-CTR-248, K-041)
     DisabledCountMismatch,     // il numero dei disabili della scheda servizio non torna con le schede utente legate (K-CTR-249, K-043)
+    // Accesso ai luoghi (K-044, limiti_luoghi.hpp): il mezzo di una versione di scheda servizio contro i limiti di un luogo delle sue righe.
+    VehicleOverPlaceLimits,    // non passa, o non si sa se passa (una misura del mezzo non scritta)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,
@@ -323,6 +325,8 @@ struct Param {
         Reasons,    // motivi di un avviso "da confermare" (K-011): codici separati da virgole, che il catalogo scrive in
                     // italiano filtrando ognuno secondo la sua classe (es. il rapporto e' personale, il tipo di servizio
                     // particolare)
+        AccessLimits,   // i limiti di un luogo che un mezzo non rispetta (K-044): codici e numeri in un testo solo (limits_text in
+                        // limiti_luoghi.hpp), che il catalogo scrive in italiano. Tutto comune.
     };
     // Classe del valore (docs/formato-dati.md). Un valore personale o particolare compare nel messaggio solo con
     // il parametro che lo permette (--includi-dati-personali, --includi-dati-particolari); altrimenti al suo posto

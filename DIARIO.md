@@ -1952,8 +1952,75 @@
   testo -> _settimana, nel JSON -> _settimana_json (prima non preso: le prove JSON avevano TUTTE e INSIEME uguali; la prova e' nata per
   questo); nessuna scheda utente detta "nessuna" persona -> _senza_schede_utente; nessuna persona detta "nessuna scheda utente" ->
   numero_disabili_posti_liberi, _ditta; "non scritto" detto 0 -> numero_disabili_posti_liberi.
+- **2026-12-25 - K-044 - L'accesso ai luoghi: i limiti delle case e il mezzo della scheda che non passa** (ramo claude/k-044-accesso-luoghi,
+  proposta "K-044: accesso ai luoghi"). Il modello di questa sessione e' diverso da quello del mandato: lo ha deciso il supervisore. Prima
+  del codice le domande e le proposte per l'arbitro (K-044-domande-per-l-arbitro.md: F1-F5, D1-D5, P1-P12, idee I1-I2), con due richieste del
+  mandato provate sul programma e non fattibili com'erano scritte (un utente senza permessi non esiste; `kzero esporta` vuole tutti e due i
+  permessi: al loro posto le tre prove della D1). Risposte dell'arbitro: D1-D5 tutte A, P1-P12 accettate, F1-F5 confermate.
+  **Punto 0** (X7 dell'arbitro): K-CTR-249 variante 0 con 0 persone dice "K-Zero non trova nessuna persona legata" (prima "trova nessuna
+  persona legata"); con 1 o piu' persone il testo e' lo stesso di prima. Sabotaggio: il testo di prima (preso da
+  NumeroDisabili.SenzaLegameVariante0 e da programma.numero_disabili_controlla, _ditta e _posti_liberi).
+  **Punto 1** (i dati, luoghi.json versione 4, docs/schema/luoghi.v4.schema.json): i limiti di accesso anche sui luoghi privati, senza note e
+  tutti comuni (restano nel file normale di un pacchetto chiuso); la causa di ogni divieto e di ogni misura, da un elenco fisso; i limiti a
+  periodo (`limiti_a_periodo`), con date precise o ripetuti ogni anno, anche a cavallo di capodanno. Nel nucleo `AccessCause`, `AccessPeriod` e
+  `PeriodLimits` (src/nucleo/domain_models.hpp). I mezzi dei divieti nuovi: K-CTR-010; un periodo con date precise rovesciato: K-CTR-012. Le
+  versioni 1, 2 e 3 si leggono ancora. I comandi del K-033 e la lettura delle schede non hanno avuto bisogno di codice nuovo (F5): le prove
+  dicono che la versione 4 e i limiti restano. In `massa_t` ora c'e' scritto quale massa e' (a pieno carico, libretto F.2): solo la descrizione.
+  `kzero descrivi`: una riga nuova tra gli schemi (luoghi versione 4), le versioni di luoghi.json (1, 2, 3, 4) e la sua descrizione. Prove:
+  tests/test_limiti_luoghi.cpp, tests/programma/limiti_cassaforte.cmake, tests/esempi/luoghi_v4_limiti.json, il seme del fuzzing.
+  **Punto 2** (il controllo, K-CTR-250, avviso comune, quattro varianti): il mezzo di ogni versione di scheda servizio contro i limiti dei luoghi
+  delle sue righe, giorno per giorno (src/nucleo/limiti_luoghi.hpp e .cpp, `check_access_limits`, `kAccessChecks`); solo in `kzero controlla`. In
+  posti.hpp `vehicle_available_to`, la regola "dell'azienda o in prestito in tutti quei giorni", ora usata anche da `bigger_vehicles` (nessun
+  cambio di risultato). Prove: MezziNeiLuoghi in tests/test_limiti_luoghi.cpp, ProblemiMostrati.AccessoAiLuoghiPerOgniUtente,
+  tests/programma/prepara_k044.cmake con i dati di tests/esempi/k044-accesso (i limiti scritti con esporta, modifica e richiudi) e le prove
+  programma.accesso_*.
+  **Sabotaggi** (in una copia a parte, un interruttore per volta), tutti presi tranne uno. Punto 1: la nota nei limiti privati, "altro" senza nota
+  (SchemaNoteECause); il 31 aprile (SchemaPeriodi); i limiti privati nella cassaforte (LimitiComuniNelPacchettoChiuso e
+  cassaforte.limiti_dei_luoghi_privati); il periodo a cavallo di capodanno vuoto, sempre valido, con date di un altro anno, senza il primo o
+  l'ultimo giorno (GiorniDelPeriodo); i limiti privati non letti, le cause scambiate (Lettura); un divieto a periodo o privato con un mezzo che non
+  c'e', un periodo rovesciato (RiferimentiEPeriodiRovesciati); la versione abbassata o i limiti persi (ComandiDellaCasaConservanoVersioneELimiti,
+  LetturaDelleSchedeConservaVersioneELimiti). Punto 2: i divieti (Divieti), ogni misura e il confronto (OgniMisura), la misura che manca
+  (MisuraMancante), i periodi e la piu' bassa (Periodi, StessaMisuraSempreEAPeriodo), il raggruppamento finale
+  (GruppiDopoIlRaggruppamentoFinale, programma.accesso_periodi), le scelte (SceltaSulSuoGiro, SceltaSenzaMezzo, SceltaNeiSuoiGiorni,
+  StatiDelMezzoENumeroDeiGiri, programma.accesso_misura_e_scelte), la riga di confine (RigaDiConfine), la scheda della ditta (SchedaDellaDitta),
+  i mezzi che passano (MezziChePassano), i luoghi privati, il consiglio e le note (LuoghiPrivatiETesti), l'avviso e il nome della casa per ogni
+  utente (ProblemiMostrati.AccessoAiLuoghiPerOgniUtente, programma.accesso_solo_*, accesso_nome_della_casa_*), K-CTR-250 negli altri comandi
+  (programma.accesso_non_*). Non puo' cambiare il risultato (F4): il mezzo dell'avviso tra quelli che passano; in ogni giorno del gruppo ha un
+  limite non rispettato o non verificabile, quindi e' gia' fuori.
+  **Cosa cambia nelle uscite di oggi** (F3): il limite di F-MONTEBRINO del demo (altezza massima 3,2 m) c'era gia', e nei pacchetti di prova del
+  K-028 e in quelli costruiti sopra due schede ci passano con mezzi senza misure: due avvisi "non verificabile" in piu', SCH-4000911-1 con
+  ALFA-17 e SCH-4000915-1 con ALFA-03 (tre o quattro nelle copie con una scheda della ditta che conta). Il limite resta. Nessuna prova di
+  oggi confrontava quel numero: ne cambia il risultato una sola, Controlli.catalogo_coperto (i controlli del catalogo sono 250, prima 249).
+  `kzero giornata` e `ore` cambiano solo nel numero degli avvisi (sulla base del K-034: 251, prima 249); `kzero dimostrazione` non cambia, perche'
+  il suo pacchetto e quelli di `esempi/` non hanno schede servizio; `kzero descrivi` ha in piu' K-CTR-250 nell'elenco dei controlli.
+  **Punto 3**: DECISIONI.md, docs/formato-dati.md ("I limiti di accesso"), docs/controlli.md (K-CTR-250 e "Non sono in questo catalogo"),
+  docs/sicurezza.md (il rischio che resta), docs/comandi.md, questo diario (limiti e idee).
+  **Correzione prima dell'unione** (2026-12-26, difetto trovato dall'arbitro): il confronto era sulla categoria uguale, quindi un divieto M2 non
+  fermava un M3. Con il divieto M2 su F-VALFONDA-PIAZZA, SCH-4000917-1 (ALFA-05, M3) non dava nessun avviso, e ALFA-05 era tra i mezzi che passano
+  per PAP-341, PAP-343 e F-CASTELROVO-ALTO. Regola del supervisore: M2 vale anche per M3; M1 solo per M1; M3 solo per M3. Nel codice
+  `category_ban_covers`, usata dall'avviso e dai mezzi che passano; in `LimitNotMet` le categorie scritte che valgono per il mezzo sono un insieme, e
+  un M3 con i divieti M2 e M3 ha una riga sola. Le prove di prima non lo prendevano perche' davano per giusto ALFA-05 tra i mezzi che passano: ora
+  programma.accesso_case dice "ALFA-04". Prove nuove: MezziNeiLuoghi.CategoriaPiuGrande (tutte le nove coppie di categorie, l'avviso e i mezzi
+  proposti), MezziNeiLuoghi.DivietiM2EM3Insieme, programma.accesso_categorie (la copia "categorie" di prepara_k044.cmake, con i limiti di
+  limiti-categorie.json); il testo in MezziNeiLuoghi.LuoghiPrivatiETesti. Cambia anche MezziNeiLuoghi.SceltaSulSuoGiro, che ha i
+  due divieti insieme: la riga dell'M3 ora ha le categorie M2 e M3.
+  Sabotaggi, tutti presi: la regola tolta (CategoriaPiuGrande, DivietiM2EM3Insieme, programma.accesso_categorie e accesso_case); tolta solo dai mezzi
+  che passano (CategoriaPiuGrande, accesso_case) o solo dall'avviso (CategoriaPiuGrande, accesso_categorie); M1 valido per i mezzi piu' grandi e M3
+  valido per un M2 (CategoriaPiuGrande, accesso_categorie); due righe per l'M3, le cause di un divieto perse (DivietiM2EM3Insieme,
+  accesso_categorie); il testo senza "vale anche per i mezzi piu' grandi" o con la categoria del mezzo al posto di quella scritta
+  (CategoriaPiuGrande, accesso_categorie).
 
 ## Bug e limiti noti
+- (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
+  - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
+  - Nessun comando scrive i limiti: si scrivono a mano nel JSON (per i luoghi privati con `esporta`, la modifica e `richiudi`).
+  - La scelta "mezzo piu' grande" senza mezzo non e' controllata: finche' il mezzo non e' deciso, su quel giro nessun avviso.
+  - I mezzi che passano non guardano i posti, la pedana ne' se il mezzo e' libero a quell'ora (il testo lo dice).
+  - La proposta dei mezzi piu' grandi del K-028 (`bigger_vehicles`, posti-liberi e controlla) non guarda i limiti dei luoghi: puo' proporre un mezzo
+    che non passa; scrivendolo nella scelta, `kzero controlla` lo dice.
+  - Un luogo con un limite di misura e tanti mezzi senza misure da' un avviso "non verificabile" per scheda, luogo e mezzo: finche' le misure
+    non sono in mezzi.json gli avvisi possono essere molti (idea I2).
+- (K-044) Chiuso: X7 (il testo di K-CTR-249 variante 0 con nessuna persona legata).
 - (K-043) Il numero dei disabili contro le schede utente legate (K-CTR-249): i limiti che restano.
   - TUTTE non vede un disabile che manca solo in alcuni periodi: se la scheda scrive 2 e in tutto l'anno ci sono 2 persone diverse, ma da
     gennaio ne resta una sola (l'altra ha lasciato e nessuno ha preso il suo posto), nessun avviso: la variante 0 guarda tutto il periodo.
@@ -2121,7 +2188,8 @@
   40 minuti, non ancora nel regolamento di esempio: da sistemare con il mandato sulla verifica delle regole.
 - Le regole dei regolamenti (attese sulle corse, posti a bordo, assistente, passeggeri in piedi, limiti di accesso
   dei mezzi) sono nei dati ma non sono ancora verificate sui giri: arriveranno con la verifica delle regole,
-  dopo il K-008.
+  dopo il K-008. (Dal K-044 i limiti di accesso dei luoghi sono verificati sulle schede servizio, K-CTR-250; non sulle
+  corse, sui turni e sui tratti.)
 - I nomi di scuole, centri, servizi, gruppi, corse, turni, calendari, le note e i codici sono dati comuni ma testi liberi:
   un nome come "Centro diurno" lascia intuire un dato sulla salute. Chi scrive i dati deve evitare nomi che rivelano dati
   personali o particolari (docs/sicurezza.md, con esempi). Il demo, scritto prima, ne ha (S-DIS, "Centro diurno,
@@ -2241,6 +2309,9 @@
   committente. Le schede della ditta non si leggono da un file Excel (D9: un mandato a parte, con un profilo della ditta).
 
 ## Idee
+- (K-044, I1) In K-CTR-250 mostrare anche il motivo del divieto (cartello, esperienza): dice quanto e' sicuro il divieto.
+- (K-044, I2) In `kzero controlla` una riga sola "N mezzi senza le misure che i luoghi limitano" con i loro codici, al posto di un avviso "non
+  verificabile" per ogni scheda e luogo.
 - (K-042, I1) Il conto "secondo la scheda" corretto con le persone legate oltre i St. Car. e St. Scar. scritti: nel caso 15 (la B che passa
   due volte dal trasbordo) il giro direbbe 2 e non 1. Cambia il conto di tutte le persone legate, non solo di quelle della catena: un mandato
   a parte.

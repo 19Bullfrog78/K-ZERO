@@ -536,12 +536,15 @@ anche i regimi sugli orari R-L138 (L. 138/1958), R-561 (Reg. CE 561/2006), R-234
 ### luoghi.json
 
 Tutti i luoghi: `luoghi` (pubblici) e `luoghi_privati` (case di persone, dati personali). Schema:
-[docs/schema/luoghi.v3.schema.json](schema/luoghi.v3.schema.json) (versione attuale, K-033: l'indirizzo dei luoghi privati a campi, `via`,
-`civico`, `frazione`, `cap`); la versione 2 ([docs/schema/luoghi.v2.schema.json](schema/luoghi.v2.schema.json)) e la versione 1
+[docs/schema/luoghi.v4.schema.json](schema/luoghi.v4.schema.json) (versione attuale, K-044: i limiti di accesso anche sui luoghi privati, la
+causa e i periodi: sotto, "I limiti di accesso"); la versione 3 ([docs/schema/luoghi.v3.schema.json](schema/luoghi.v3.schema.json), K-033:
+l'indirizzo dei luoghi privati a campi, `via`, `civico`, `frazione`, `cap`), la versione 2
+([docs/schema/luoghi.v2.schema.json](schema/luoghi.v2.schema.json)) e la versione 1
 ([docs/schema/luoghi.v1.schema.json](schema/luoghi.v1.schema.json), senza `sensibile`) si leggono ancora: per passare alla
-2 si scrive `"schema_versione": 2` e si segnano i luoghi sensibili; per passare alla 3 si cambia solo `"schema_versione"`. I comandi del K-033
-(`kzero casa-persona`, `kzero indirizzo-casa`, `kzero punto-persona` con un luogo nuovo) scrivono il file alla versione 3 solo quando un luogo
-privato ha un campo nuovo; altrimenti lo lasciano alla sua versione.
+2 si scrive `"schema_versione": 2` e si segnano i luoghi sensibili; per passare alla 3 o alla 4 si cambia solo `"schema_versione"`. I comandi del
+K-033 (`kzero casa-persona`, `kzero indirizzo-casa`, `kzero punto-persona` con un luogo nuovo) portano il file alla versione 3 solo quando un
+luogo privato ha l'indirizzo a campi; altrimenti lo lasciano alla sua versione. Nessun comando e nessuna lettura delle schede abbassa la
+versione o tocca i limiti degli altri luoghi.
 
 Tipi dei luoghi pubblici: `fermata` (fermata pubblica), `scuola`, `centro` (diurno, terapie, socio-educativo...),
 `rimessa`, `ricovero_esterno`, `punto_sosta` (dove il mezzo aspetta), `punto_trasbordo` (punto di trasbordo
@@ -557,8 +560,9 @@ autorizzato). Tipi dei luoghi privati: `porta_a_porta` (la casa del passeggero, 
 | `luoghi[].comune` | si' | comune | Comune: servira' a dividere il lavoro per zone |
 | `luoghi[].coordinate` | no | comune | Posizione (senza coordinate: avviso K-CTR-035) |
 | `luoghi[].codici_esterni[]` | no | comune | Codici del luogo in altri sistemi |
-| `luoghi[].limiti_accesso` | no | comune | Misure e massa massime (`lunghezza_massima_m`, `larghezza_massima_m`, `altezza_massima_m`, `massa_massima_t`) e `divieti[]` |
-| `luoghi[].limiti_accesso.divieti[]` | no | comune | Divieto per un `mezzo` (codice) oppure per una `categoria` (M1, M2, M3), con il `motivo` (`cartello`, `esperienza` dell'autista, `altro`) e una `nota` |
+| `luoghi[].limiti_accesso` | no | comune | I limiti che valgono sempre: misure e massa massime (`lunghezza_massima_m`, `larghezza_massima_m`, `altezza_massima_m`, `massa_massima_t`: la massa a pieno carico) e `divieti[]`. Dalla versione 4 la causa di ogni misura: `lunghezza_massima_causa`, `larghezza_massima_causa`, `altezza_massima_causa`, `massa_massima_causa`, facoltative e mai senza la loro misura |
+| `luoghi[].limiti_accesso.divieti[]` | no | comune | Divieto per un `mezzo` (codice) oppure per una `categoria` (M1, M2, M3; M2 vale anche per M3, sotto), con il `motivo` (`cartello`, `esperienza` dell'autista, `altro`), dalla versione 4 la `causa` (facoltativa) e una `nota` (obbligatoria con la causa `altro`) |
+| `luoghi[].limiti_a_periodo[]` | no | comune | Versione 4 (K-044): limiti che valgono solo nei loro `periodi[]`, con le stesse misure, cause e divieti di `limiti_accesso` (sotto, "I limiti di accesso") |
 | `luoghi[].trasbordo` | no | comune | Presente = punto di trasbordo autorizzato: `autorizzato_da` (es. "il consorzio, sentita la Provincia"), `data`, `documento` oppure `a_voce: true` (avviso K-CTR-043), `nota` |
 | `luoghi[].sensibile` | no | comune | Versione 2: `true` = luogo sensibile, cioe' dire che una persona ci va lascia capire un dato sulla salute (es. un centro diurno, un centro di terapia). Lo sceglie chi scrive i dati: un doposcuola, anch'esso di tipo `centro`, di solito non lo e' (sotto) |
 | `luoghi[].nota` | no | comune | Note |
@@ -570,7 +574,54 @@ autorizzato). Tipi dei luoghi privati: `porta_a_porta` (la casa del passeggero, 
 | `luoghi_privati[].comune` | no | personale | Comune |
 | `luoghi_privati[].coordinate` | no | personale | Posizione |
 | `luoghi_privati[].codici_esterni[]` | no | personale | Codici in altri sistemi |
+| `luoghi_privati[].limiti_accesso`, `luoghi_privati[].limiti_a_periodo[]` | no | comune | Versione 4 (K-044): come per i luoghi pubblici, ma **senza note** (lo schema le rifiuta): la spiegazione va nella `nota` del luogo, che e' personale |
 | `luoghi_privati[].nota` | no | personale | Note |
+
+**I limiti di accesso** (K-044, versione 4). Valgono per il luogo, non per la persona: chi ci abita non conta.
+- Il **motivo** di un divieto dice come lo si sa (`cartello`, `esperienza`, `altro`); la **causa** dice che cosa c'e'. L'elenco delle cause e'
+  fisso: `strada_stretta` (strada stretta), `curva_stretta` (curva o tornante stretto), `niente_spazio_per_girarsi`, `limite_di_peso` (ponte,
+  strada), `altezza_limitata` (sottopasso, tetto, rami), `strada_sterrata_o_ripida`, `strada_dissestata` (dissestata, impraticabile o
+  pericolosa), `altro`. Una causa per ogni divieto e una per ogni misura.
+- I limiti di `limiti_accesso` valgono sempre; quelli di un blocco di `limiti_a_periodo` solo nei suoi `periodi` (basta che uno comprenda il
+  giorno; il primo e l'ultimo giorno sono compresi). Un periodo e' in uno solo dei due modi: con date precise (`dal`, `al`; se `al` viene prima di
+  `dal`: errore K-CTR-012), oppure ripetuto ogni anno (`ogni_anno_dal`, `ogni_anno_al`, con `giorno` e `mese`), anche a cavallo di capodanno (dal
+  15/11 al 15/4). Un giorno che non esiste (31 aprile) lo rifiuta lo schema; il 29 febbraio e' ammesso: negli anni non bisestili un periodo che
+  finisce il 29/2 finisce il 28/2, uno che comincia il 29/2 comincia l'1/3.
+- In un giorno valgono insieme i limiti "sempre" e quelli dei periodi che lo comprendono: per ogni misura la massima **piu' bassa**, con la sua
+  causa (altezza 3,0 sempre e 2,5 d'inverno: d'inverno 2,5); i divieti si uniscono, e lo stesso divieto scritto due volte conta una volta.
+- **Un divieto per la categoria M2 vale anche per i mezzi M3**, piu' grandi: non serve scriverli tutti e due. Un divieto M1 vale solo per M1 (es. una
+  strada riservata agli autobus), un divieto M3 solo per M3. Con i divieti M2 e M3 insieme (es. per due cause diverse) un M3 ha una riga sola, con
+  tutte le cause. Per vietare un M2 ma non gli M3: un divieto per ogni `mezzo`.
+- Sui luoghi privati tutti i limiti sono **dati comuni**: non dicono dove sta la casa ne' chi ci abita. Restano nel file normale di un pacchetto
+  chiuso (docs/sicurezza.md, "Rischi che restano").
+- I limiti si scrivono **a mano nel JSON**: nessun comando li scrive. In un pacchetto chiuso: `kzero esporta`, la modifica, `kzero richiudi`, con un
+  utente che ha i dati personali e particolari.
+- **Togliere un luogo toglie i suoi limiti**: il luogo privato di un punto che nessuno usa piu' (`kzero punto-persona --togli`) se ne va da
+  luoghi.json con tutto quello che c'e' scritto.
+- Il mezzo di un divieto che non e' in mezzi.json: K-CTR-010, come sempre, anche nei luoghi privati e nei limiti a periodo.
+- **Chi li guarda**: `kzero controlla` (K-CTR-250, docs/controlli.md), per il mezzo di ogni versione di scheda servizio nei giorni in cui gira; sulle
+  righe di un giro con la scelta "mezzo piu' grande" (giri.json) il mezzo della scelta, e se la scelta non lo scrive nessun controllo su quel
+  giro. Per una misura limitata serve la misura del mezzo (`mezzi[].misure`): senza, l'avviso dice "non verificabile". Le corse, i turni e i
+  tratti di strada non sono controllati.
+
+```json
+{
+  "codice": "PAP-900",
+  "tipo": "porta_a_porta",
+  "limiti_accesso": { "altezza_massima_m": 3.0, "altezza_massima_causa": "altezza_limitata" },
+  "limiti_a_periodo": [
+    {
+      "periodi": [
+        { "ogni_anno_dal": { "giorno": 15, "mese": 11 }, "ogni_anno_al": { "giorno": 15, "mese": 4 } },
+        { "dal": "2027-05-03", "al": "2027-05-14" }
+      ],
+      "altezza_massima_m": 2.5,
+      "altezza_massima_causa": "strada_dissestata",
+      "divieti": [{ "categoria": "M2", "motivo": "esperienza", "causa": "niente_spazio_per_girarsi" }]
+    }
+  ]
+}
+```
 
 Un punto di trasbordo e' un luogo di tipo `punto_trasbordo`, oppure un altro luogo pubblico (es. un punto di
 sosta) con il blocco `trasbordo`. Una casa non e' mai un punto di trasbordo.
@@ -1096,7 +1147,7 @@ passeggeri.
 | `mezzi[].ausili_bagagliaio` | no | comune | Quanti ausili piegati entrano nel bagagliaio o nel baule (0 o assente = niente bagagliaio) |
 | `mezzi[].ausili_tra_i_sedili.posti_occupati` | no | comune | Presente = l'azienda ammette un ausilio piegato tra i sedili, legato e bloccato con cinghie o ancoraggi; ogni ausilio occupa questi posti (es. 2). Assente = non ammesso |
 | `mezzi[].rimorchio` | no | comune | Rimorchio |
-| `mezzi[].misure` | no | comune | `lunghezza_m`, `larghezza_m`, `altezza_m`, `massa_t`, `sbalzo_posteriore_m` |
+| `mezzi[].misure` | no | comune | `lunghezza_m`, `larghezza_m`, `altezza_m`, `massa_t` (massa complessiva a pieno carico: libretto, F.2), `sbalzo_posteriore_m` |
 | `mezzi[].alimentazione` | no | comune | `tipo` (`gasolio`, `benzina`, `metano`, `gpl`, `ibrido`, `elettrico`, `idrogeno`, `altro` con `descrizione`); per gli elettrici `batteria_kwh`, `consumo_kwh_km`, `carica_minima_percento` |
 | `mezzi[].costo_fisso_giornaliero` | no | comune | Assicurazione, bollo, ammortamento... per giorno (senza: avviso K-CTR-044) |
 | `mezzi[].costo_al_km` | no | comune | Costo per km |

@@ -179,6 +179,12 @@ target_link_libraries(test_numero_disabili PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_numero_disabili PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_numero_disabili PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_numero_disabili PROPERTIES LABELS sicurezza)
+# K-044: l'accesso ai luoghi (luoghi.json versione 4 e il mezzo della scheda che non passa, K-CTR-250).
+add_executable(test_limiti_luoghi test_limiti_luoghi.cpp)
+target_link_libraries(test_limiti_luoghi PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_limiti_luoghi PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_limiti_luoghi PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_limiti_luoghi PROPERTIES LABELS sicurezza)
 add_executable(test_schede_comandi test_schede_comandi.cpp)
 target_link_libraries(test_schede_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_comandi PRIVATE ${KZERO_WARNINGS})
@@ -3904,7 +3910,7 @@ function(kzero_k043 nome base)
               ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
   set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED "k043;k029;k034;k038")
 endfunction()
-set(K043_V0_4001102 "Avviso K-CTR-249 (schede_servizi.json, /schede/18/versioni/0): Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente.")
+set(K043_V0_4001102 "Avviso K-CTR-249 (schede_servizi.json, /schede/18/versioni/0): Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero non trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente.")
 set(K043_V1_4001103 "Avviso K-CTR-249 (schede_servizi.json, /schede/19/versioni/0): Scheda SCH-4001103-1 (versione 1): dal 2026-09-14 K-Zero trova 1 persona legata alla scheda nello stesso periodo, la scheda ne scrive 0: forse la scheda e' vecchia o un legame e' sbagliato.")
 # I casi: 4001101 "Disabili: 1" con SP-000001 legata, nessun avviso; 4001102 "Disabili: 1" senza legami, variante 0 (e K-CTR-240 per SP-000003,
 # che parte da PAP-342); 4001103 "Disabili: 0" con SP-000005 legata, variante 1; 4001104 senza la voce con SP-000007 legata, nessun avviso. Un
@@ -3960,7 +3966,7 @@ kzero_k043(numero_disabili_altra_ditta altra_ditta USCITA 0 FORMATO testo
 # committente non ha conti (prima del 14/09 nessuna scheda utente e' in vigore), nessun avviso. Sabotaggi presi: i giorni senza i conti delle
 # schede della ditta (la variante 0 anche sulla scheda del committente); le schede della ditta non confrontate.
 kzero_k043(numero_disabili_ditta ditta USCITA 0 FORMATO testo
-           CONTIENE "Avviso K-CTR-249 (schede_ditta.json, /schede/0/versioni/0): Scheda SD-000001 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
+           CONTIENE "Avviso K-CTR-249 (schede_ditta.json, /schede/0/versioni/0): Scheda SD-000001 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero non trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
                     "${K043_V1_4001103}"
            NON_CONTIENE "Scheda SCH-4001102-1 (versione 1): la scheda scrive" "Errore"
            ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
@@ -4008,7 +4014,7 @@ kzero_k043(numero_disabili_posti_liberi casi USCITA 0 FORMATO testo
                     "${K043_PL_4001102}  Disabili sulla scheda: 1. Persone delle schede utente legate: nessuna.\n"
                     "${K043_PL_4001103}  Disabili sulla scheda: 0. ${K043_PL_UNA}"
                     "${K043_PL_4001104}  Disabili sulla scheda: non scritto. ${K043_PL_UNA}"
-                    "Avviso K-CTR-249: Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
+                    "Avviso K-CTR-249: Scheda SCH-4001102-1 (versione 1): la scheda scrive 1 disabile a bordo, ma nelle schede utente K-Zero non trova nessuna persona legata a questa versione, in tutto il periodo: forse manca un legame o una scheda utente."
                     "Avviso K-CTR-249: Scheda SCH-4001103-1 (versione 1): dal 2026-09-14 K-Zero trova 1 persona legata alla scheda nello stesso periodo, la scheda ne scrive 0: forse la scheda e' vecchia o un legame e' sbagliato."
            NON_CONTIENE "Errore" "Problemi sui dati particolari"
            ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-09-14 --al 2026-09-18 --includi-dati-particolari)
@@ -4310,6 +4316,11 @@ add_test(NAME cassaforte.k012_chiudi_demo
                  -DPW_TIT=${PW_K012_TIT} -DPW_UFF=${PW_K012_UFF} -DPW_SAL=${PW_K012_SAL}
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/chiudi_k011.cmake)
 set_tests_properties(cassaforte.k012_chiudi_demo PROPERTIES FIXTURES_SETUP demo_chiuso_k012 LABELS "programma;sicurezza")
+# K-044: i limiti dei luoghi privati con la cassaforte vera (esporta, una modifica, richiudi).
+add_test(NAME cassaforte.limiti_dei_luoghi_privati
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCHIUSO=${DEMO_CHIUSO_K012} -DLAVORO=${CMAKE_CURRENT_BINARY_DIR}/k044-cassaforte
+                 -DPW=${PW_K012_TIT} -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/limiti_cassaforte.cmake)
+set_tests_properties(cassaforte.limiti_dei_luoghi_privati PROPERTIES FIXTURES_REQUIRED demo_chiuso_k012 LABELS "programma;sicurezza")
 function(kzero_k012_chiuso nome password)
   kzero_prova(${nome} BASE ${DEMO_CHIUSO_K012} INGRESSO "${password}" ${ARGN})
   set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED demo_chiuso_k012 LABELS "programma;sicurezza")
@@ -4433,6 +4444,132 @@ kzero_k011_chiuso(k011_chiuso_sal_ore SAL "${PW_K011_SAL}" USCITA 0 FORMATO test
                   NON_CONTIENE ${K011_PERSONALI}
                   ARGOMENTI ore @PACCHETTO@ --data 2026-11-26 --persona P-DICHIARA --utente SAL --password-da-ingresso
                             --includi-dati-particolari)
+
+# --- Accesso ai luoghi (K-044): i limiti dei luoghi e il mezzo della scheda che non passa (K-CTR-250) ------------------------------
+# I dati: tests/programma/prepara_k044.cmake, che scrive i limiti come li scrive una persona (esporta, modifica, richiudi). K-CTR-250 e' comune:
+# lo vede ogni utente, il nome della casa di una persona legata solo chi apre i dati personali e i particolari. Dati inventati.
+set(KZERO_K044 ${CMAKE_CURRENT_BINARY_DIR}/k044)
+set(PW_K044_SALUTE "una terza frase lunga per chi vede solo i dati particolari")
+add_test(NAME accesso_luoghi.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DCREA=$<TARGET_FILE:crea_xlsx> -DK034=${KZERO_K034}
+                 -DACCESSO=${CMAKE_CURRENT_SOURCE_DIR}/esempi/k044-accesso -DUSCITA=${KZERO_K044}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k044.cmake)
+set_tests_properties(accesso_luoghi.prepara PROPERTIES FIXTURES_SETUP k044 FIXTURES_REQUIRED k034 LABELS programma)
+function(kzero_k044 nome base)
+  cmake_parse_arguments(E "" "UTENTE;PW" "ARGOMENTI;RIGHE" ${ARGN})
+  if(NOT E_UTENTE)
+    set(E_UTENTE TITOLARE)
+    set(E_PW "${PW_K028}")
+  endif()
+  kzero_prova(${nome} BASE ${KZERO_K044}/${base} INGRESSO "${E_PW}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED "k044;k034")
+endfunction()
+set(K044_CASA "): divieto per la categoria M2 (niente spazio per girarsi). Serve un mezzo adatto, o un punto di salita diverso (kzero assegna-punto o kzero punto-persona). Mezzi dell'azienda che passano: ALFA-04 (i posti, la pedana e i turni non sono guardati).")
+# Le case: il minibus non passa da PAP-341 (la casa di una persona delle schede utente) e da PAP-343 (di nessuno), con lo stesso consiglio; l'auto
+# di SCH-4000931-1 passa. Mai le note o l'indirizzo. Sabotaggi presi: i limiti dei luoghi privati ignorati; il consiglio solo per le case delle
+# schede utente; la nota nel testo.
+kzero_k044(accesso_case casi USCITA 0 FORMATO testo
+           CONTIENE "Scheda SCH-4001201-1 (versione 1): il mezzo ALFA-01 (AA 101 AA) non passa nel luogo PAP-341 (Casa Inventata Uno), in 175 giorni"
+                    "Scheda SCH-4001201-1 (versione 1): il mezzo ALFA-01 (AA 101 AA) non passa nel luogo PAP-343 (Casa Inventata Due), in 175 giorni"
+                    "${K044_CASA}"
+           NON_CONTIENE "Scheda SCH-4000931-1 (versione 1): il mezzo" "Scheda SCH-4000931-1 (versione 1): non si sa" "Cortile chiuso" "Salita ghiacciata"
+                        "Cantiere (inventato)" "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali --includi-dati-particolari)
+# D1 (prova 2): chi apre solo i dati personali, o solo i particolari, vede lo stesso avviso, senza il nome della casa della persona legata, anche
+# chiedendo i dati che puo' vedere; K-CTR-250 mai tra i non verificati. Sabotaggi presi: l'avviso nascosto; il nome della casa con una classe sola.
+kzero_k044(accesso_solo_personali casi UTENTE PERSONALI PW "${PW_K031_PERSONALI}" USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-250 (schede_servizi.json, /schede/17/versioni/0): Scheda SCH-4001201-1 (versione 1): il mezzo ALFA-01 (AA 101 AA) non passa nel luogo PAP-341, in 175 giorni"
+                    "${K044_CASA}"
+           NON_CONTIENE "Casa Inventata Uno" "Cortile chiuso" "K-CTR-250)" "K-CTR-250," "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-personali)
+kzero_k044(accesso_solo_particolari casi UTENTE SALUTE PW "${PW_K044_SALUTE}" USCITA 0 FORMATO testo
+           CONTIENE "Avviso K-CTR-250 (schede_servizi.json, /schede/17/versioni/0): Scheda SCH-4001201-1 (versione 1): il mezzo ALFA-01 (AA 101 AA) non passa nel luogo PAP-341, in 175 giorni"
+                    "${K044_CASA}"
+           NON_CONTIENE "Casa Inventata Uno" "Cortile chiuso" "K-CTR-250)" "K-CTR-250," "Errore"
+           ARGOMENTI controlla @PACCHETTO@ --includi-dati-particolari)
+# Chi puo' aprire tutto ma non lo chiede: il nome della casa solo con --includi-dati-personali e --includi-dati-particolari insieme. Sabotaggi
+# presi: il nome del luogo sempre mostrato; mostrato con i soli particolari; il legame della casa ignorato (basta --includi-dati-personali).
+foreach(opzione nessuna personali particolari)
+  set(opzioni "")
+  if(NOT opzione STREQUAL "nessuna")
+    set(opzioni --includi-dati-${opzione})
+  endif()
+  kzero_k044(accesso_nome_della_casa_${opzione} casi USCITA 0 FORMATO testo
+             CONTIENE "il mezzo ALFA-01 (AA 101 AA) non passa nel luogo PAP-341, in 175 giorni"
+             NON_CONTIENE "Casa Inventata Uno" "Cortile chiuso" "Errore"
+             ARGOMENTI controlla @PACCHETTO@ ${opzioni})
+endforeach()
+# Estate e inverno, attraverso il raggruppamento finale di kzero controlla: due gruppi per F-LAGOBELLO (sempre l'altezza, dal 15/11 al 15/04 anche il
+# divieto) e per F-VALFONDA-PIAZZA (3,1 m sempre, 3 m d'inverno, ognuna con la sua causa); le date precise di maggio 2027. Sabotaggi presi: i due
+# gruppi riuniti; il periodo che vale tutto l'anno; 15/11 -> 15/04 vuoto; la misura piu' alta invece della piu' bassa.
+kzero_k044(accesso_periodi casi USCITA 0 FORMATO testo
+           CONTIENE "ALFA-01 (AA 101 AA) non passa nel luogo F-LAGOBELLO (Lagobello, Lago), in 79 giorni tra il 2026-09-21 e il 2027-06-11"
+                    "): altezza massima 2,6 m, il mezzo e' alto 2,7 m (altezza limitata). Serve un mezzo adatto."
+                    "ALFA-01 (AA 101 AA) non passa nel luogo F-LAGOBELLO (Lagobello, Lago), in 91 giorni tra il 2026-11-16 e il 2027-04-15"
+                    " divieto per la categoria M2 (strada sterrata o ripida). Serve un mezzo adatto."
+                    "nel luogo F-VALFONDA-PIAZZA (Valfonda, Piazza Grande), in 84 giorni tra il 2026-09-14 e il 2027-06-11"
+                    "): altezza massima 3,1 m, il mezzo e' alto 3,2 m (altezza limitata)."
+                    "nel luogo F-VALFONDA-PIAZZA (Valfonda, Piazza Grande), in 91 giorni tra il 2026-11-16 e il 2027-04-15"
+                    "): altezza massima 3 m, il mezzo e' alto 3,2 m (strada dissestata, impraticabile o pericolosa)."
+                    "Scheda SCH-4000913-1 (versione 1): il mezzo ALFA-01 (AA 101 AA) non passa nel luogo F-CASTELROVO-ALTO (Castelrovo, Alto), in 10 giorni (dal 2027-05-03 al 2027-05-07, dal 2027-05-10 al 2027-05-14): divieto per la categoria M2 (altro)."
+           NON_CONTIENE "Errore"
+           ARGOMENTI controlla @PACCHETTO@)
+# Un divieto M2 vale anche per i mezzi M3 (regola del supervisore), nell'avviso e tra i mezzi che passano; con i divieti M2 e M3 insieme un M3 ha una
+# riga sola; un divieto M3 non vale per un M2, un divieto M1 ne' per un M2 ne' per un M3. Sabotaggi presi: la regola tolta (SCH-4000917-1 senza
+# avviso, ALFA-05 tra i mezzi che passano); due righe per l'M3; il divieto M1 valido per i mezzi piu' grandi; il divieto M3 valido per un M2.
+kzero_k044(accesso_categorie categorie USCITA 0 FORMATO testo
+           CONTIENE "Scheda SCH-4000917-1 (versione 1): il mezzo ALFA-05 (AA 105 AA) non passa nel luogo F-VALFONDA-PIAZZA (Valfonda, Piazza Grande), in 175 giorni"
+                    "): divieto per la categoria M2, che vale anche per i mezzi piu' grandi, M3 (strada stretta). Serve un mezzo adatto. Mezzi dell'azienda che passano: ALFA-04 (i posti, la pedana e i turni non sono guardati)."
+                    "Scheda SCH-4000918-1 (versione 1): il mezzo ALFA-05 (AA 105 AA) non passa nel luogo F-LAGOBELLO (Lagobello, Lago), in 170 giorni"
+                    "): divieto per le categorie M2 e M3 (strada stretta"
+                    "Scheda SCH-4000912-1 (versione 1): il mezzo ALFA-01 (AA 101 AA) non passa nel luogo F-LAGOBELLO (Lagobello, Lago), in 170 giorni"
+                    "): divieto per la categoria M2 (niente spazio per girarsi). Serve un mezzo adatto. Mezzi dell'azienda che passano: ALFA-04 (i posti, la pedana e i turni non sono guardati)."
+           NON_CONTIENE "divieto per la categoria M3" "divieto per la categoria M1" "nel luogo F-PRADELLO" "nel luogo F-CASTELROVO" "passano: ALFA-05" "Errore"
+           ARGOMENTI controlla @PACCHETTO@)
+# La misura che manca sul mezzo ("non verificabile") e le scelte sui giri: ALFA-05 (M3) sul 3o giro di SCH-4000911-1 non passa da F-PRADELLO, e nei
+# giorni della scelta soltanto; la scelta senza mezzo sul 2o giro di SCH-4000915-1: nessun avviso per F-PRADELLO e F-MONTEBRINO, che ha solo quel
+# giro (sulla SCH-4000911-1 F-MONTEBRINO c'e'). Sabotaggi presi: il mezzo senza la misura che passa; la scelta ignorata, o applicata a tutti i giri; la
+# scelta senza mezzo controllata con il mezzo della scheda.
+kzero_k044(accesso_misura_e_scelte casi USCITA 0 FORMATO testo
+           CONTIENE "Scheda SCH-4000911-1 (versione 1): non si sa se il mezzo ALFA-17 (AA 117 AA) passa nel luogo F-CASTELROVO (Castelrovo, Bivio), in 175 giorni"
+                    "): altezza massima 2,5 m (altezza limitata), l'altezza del mezzo non e' scritta: non verificabile. Scrivere la misura in mezzi.json, oppure un mezzo adatto. Nessun mezzo dell'azienda con le misure scritte passa."
+                    "Scheda SCH-4000911-1 (versione 1): il mezzo ALFA-05 (AA 105 AA), scelto per il giro, non passa nel luogo F-PRADELLO (Pradello, Piazza), in 160 giorni tra il 2026-10-05 e il 2027-06-11"
+                    "): divieto per la categoria M3 (strada stretta). Serve un mezzo adatto. Mezzi dell'azienda che passano: ALFA-17, ALFA-01, ALFA-02, ALFA-07, ALFA-06 e altri 2 (i posti, la pedana e i turni non sono guardati)."
+                    "Scheda SCH-4000911-1 (versione 1): non si sa se il mezzo ALFA-17 (AA 117 AA) passa nel luogo F-MONTEBRINO"
+                    "Scheda SCH-4000915-1 (versione 1): non si sa se il mezzo ALFA-03 (AA 103 AA) passa nel luogo F-CASTELROVO"
+           NON_CONTIENE "ALFA-05 (AA 105 AA), scelto per il giro, non passa nel luogo F-LAGOBELLO"
+                        "ALFA-05 (AA 105 AA), scelto per il giro, non passa nel luogo F-CASTELROVO"
+                        "Scheda SCH-4000915-1 (versione 1): non si sa se il mezzo ALFA-03 (AA 103 AA) passa nel luogo F-MONTEBRINO" "Errore"
+           ARGOMENTI controlla @PACCHETTO@)
+kzero_k044(accesso_json casi USCITA 0 FORMATO json SCHEMA controlla
+           PROBLEMI "K-CTR-250|schede_servizi.json|/schede/17/versioni/0" "K-CTR-250|schede_servizi.json|/schede/6/versioni/0"
+           ARGOMENTI controlla @PACCHETTO@ --formato json)
+# K-CTR-250 solo in kzero controlla: sullo stesso pacchetto, per la scheda con l'avviso (SCH-4001201-1, mezzo ALFA-01), mai in posti-liberi,
+# limite-posti, scelta-giro, riepilogo-scheda e in una scrittura della ditta (SD-000001, la sua copia). Sabotaggio preso: K-CTR-250 dentro
+# check_seats.
+kzero_k044(accesso_non_in_posti_liberi casi USCITA 0 FORMATO testo
+           CONTIENE "Scheda SCH-4001201-1 (4001201/1, Andata Mattino), versione 1"
+           NON_CONTIENE "K-CTR-250" "non passa nel luogo" "Errore"
+           ARGOMENTI posti-liberi @PACCHETTO@ --dal 2026-09-14 --al 2026-09-18)
+kzero_k044(accesso_non_in_limite_posti casi USCITA 0 FORMATO testo
+           RIGHE "posti: 10"
+           CONTIENE "Anteprima"
+           NON_CONTIENE "K-CTR-250" "non passa nel luogo" "Errore"
+           ARGOMENTI limite-posti @PACCHETTO@ --mezzo ALFA-01 --dal 2026-09-14 ${K028_RIF})
+kzero_k044(accesso_non_in_scelta_giro casi USCITA 0 FORMATO testo
+           RIGHE "strada: salgono_tutti"
+           CONTIENE "Anteprima"
+           NON_CONTIENE "K-CTR-250" "non passa nel luogo" "Errore"
+           ARGOMENTI scelta-giro @PACCHETTO@ --scheda SCH-4001201-1 --giro 1 --dal 2026-09-14 ${K028_RIF})
+kzero_k044(accesso_non_in_riepilogo casi USCITA 0 FORMATO testo
+           CONTIENE "Scheda SCH-4001201-1 (del committente, Nr 4001201/1)"
+           NON_CONTIENE "K-CTR-250" "non passa nel luogo" "Errore"
+           ARGOMENTI riepilogo-scheda @PACCHETTO@ --scheda SCH-4001201-1 --dal 2026-09-14 --al 2026-09-18)
+kzero_k044(accesso_non_nelle_scritture_della_ditta ditta_mandata USCITA 0 FORMATO testo
+           CONTIENE "Scheda della ditta SD-000001, versione 1: da mandata a accettata."
+           NON_CONTIENE "K-CTR-250" "non passa nel luogo" "Errore"
+           ARGOMENTI stato-scheda-ditta @PACCHETTO@ --scheda SD-000001 --stato accettata --dal 2026-09-14 ${K028_RIF})
 
 # --- Documentazione e architettura --------------------------------------------------
 add_test(NAME documentazione.errori_e_schemi

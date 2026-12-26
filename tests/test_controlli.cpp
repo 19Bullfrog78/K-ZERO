@@ -1044,5 +1044,7 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::LinkChainWaitOver).codice, "K-CTR-248");
     // K-043: il numero dei disabili della scheda servizio contro le schede utente legate (le prove stanno in test_numero_disabili).
     EXPECT_EQ(api::definizione_controllo(Check::DisabledCountMismatch).codice, "K-CTR-249");
-    EXPECT_EQ(api::catalogo_controlli().size(), 249u);
+    // K-044: il mezzo della scheda servizio contro i limiti dei luoghi (le prove stanno in test_limiti_luoghi).
+    EXPECT_EQ(api::definizione_controllo(Check::VehicleOverPlaceLimits).codice, "K-CTR-250");
+    EXPECT_EQ(api::catalogo_controlli().size(), 250u);
 }

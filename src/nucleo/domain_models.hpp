@@ -16,6 +16,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tempo.hpp"
@@ -174,18 +175,59 @@ enum class PlaceType {
 
 enum class BanReason { Sign, Experience, Other };   // cartello, esperienza dell'autista, altro
 
+// Che cosa limita l'accesso (K-044, luoghi.json versione 4): l'elenco e' fisso, nell'ordine in cui le cause si mostrano. Il motivo di un
+// divieto (BanReason) dice come lo si sa, la causa dice che cosa c'e'.
+enum class AccessCause { NarrowRoad, TightBend, NoTurningSpace, WeightLimit, LowHeight, UnpavedOrSteep, BadRoad, Other };
+
 // Divieto di accesso per un mezzo preciso oppure per una categoria di mezzi.
 struct AccessBan {
     std::optional<Ref> vehicle;
     std::optional<VehicleCategory> category;
     BanReason reason = BanReason::Sign;
-    std::string note;
+    std::optional<AccessCause> cause;   // luoghi.json versione 4
+    std::string note;                   // mai sui luoghi privati (la spiegazione va nella nota del luogo)
     Source src;
 };
 
 struct AccessLimits {
     std::optional<double> max_length_m, max_width_m, max_height_m, max_mass_t;
+    // La causa di ogni misura massima (luoghi.json versione 4): mai senza la sua misura.
+    std::optional<AccessCause> length_cause, width_cause, height_cause, mass_cause;
     std::vector<AccessBan> bans;
+};
+
+// Un giorno di ogni anno (K-044): mese 1-12 e giorno.
+struct YearDay {
+    int month = 1, day = 1;
+};
+
+// Un periodo in cui valgono dei limiti (K-044), con il primo e l'ultimo giorno compresi: con due date precise (from, to) oppure ripetuto ogni
+// anno (yearly_from, yearly_to), anche a cavallo di capodanno (dal 15/11 al 15/4). Si confrontano mese e giorno: negli anni non bisestili un
+// periodo che finisce il 29/2 finisce il 28/2, uno che comincia il 29/2 comincia l'1/3.
+struct AccessPeriod {
+    bool yearly = false;
+    Day from = 0, to = 0;             // date precise
+    YearDay yearly_from, yearly_to;   // ogni anno
+    Source src;
+    bool covers(Day d) const {
+        if (!yearly) return from <= d && d <= to;
+        int y = 0, m = 0, g = 0;
+        ymd_from_day(d, y, m, g);
+        const std::pair<int, int> x{m, g}, a{yearly_from.month, yearly_from.day}, b{yearly_to.month, yearly_to.day};
+        return a <= b ? a <= x && x <= b : x >= a || x <= b;
+    }
+};
+
+// Limiti che valgono solo nei loro periodi, insieme a quelli che valgono sempre (K-044).
+struct PeriodLimits {
+    std::vector<AccessPeriod> periods;
+    AccessLimits limits;
+    Source src;
+    bool covers(Day d) const {
+        for (const AccessPeriod& x : periods)
+            if (x.covers(d)) return true;
+        return false;
+    }
 };
 
 // Autorizzazione di un punto di trasbordo: chi l'ha data, quando, con quale documento oppure "a voce".
@@ -211,7 +253,10 @@ struct Place {
     std::string street, number, hamlet, postcode;   // via, civico, frazione, cap
     std::optional<Coord> coord;
     std::vector<ExternalCode> external;
+    // I limiti di accesso (dalla versione 4 di luoghi.json, K-044, anche sui luoghi privati): quelli che valgono sempre e quelli a periodo.
+    // Valgono per il luogo, non per la persona; li confronta con i mezzi limiti_luoghi.hpp.
     std::optional<AccessLimits> limits;
+    std::vector<PeriodLimits> period_limits;
     std::optional<TransferAuthorization> transfer;   // presente = punto di trasbordo autorizzato
     // Luogo sensibile (K-009, scelta di chi scrive i dati): dire che una persona ci va lascia capire un dato sulla
     // salute (es. un centro diurno o di terapia). Nelle uscite che lasciano riconoscere un passeggero (il nome o la
