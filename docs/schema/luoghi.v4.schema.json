@@ -371,7 +371,7 @@
                 "$ref": "#/definitions/codice"
               },
               "categoria": {
-                "description": "...oppure categoria di mezzi a cui e' vietato.",
+                "description": "...oppure categoria di mezzi a cui e' vietato. M2 vale anche per M3, piu' grandi; M1 solo per M1, M3 solo per M3.",
                 "enum": [
                   "M1",
                   "M2",
@@ -502,7 +502,7 @@
                 "$ref": "#/definitions/codice"
               },
               "categoria": {
-                "description": "...oppure categoria di mezzi a cui e' vietato.",
+                "description": "...oppure categoria di mezzi a cui e' vietato. M2 vale anche per M3, piu' grandi; M1 solo per M1, M3 solo per M3.",
                 "enum": [
                   "M1",
                   "M2",
@@ -622,7 +622,7 @@
                 "$ref": "#/definitions/codice"
               },
               "categoria": {
-                "description": "...oppure categoria di mezzi a cui e' vietato.",
+                "description": "...oppure categoria di mezzi a cui e' vietato. M2 vale anche per M3, piu' grandi; M1 solo per M1, M3 solo per M3.",
                 "enum": [
                   "M1",
                   "M2",
@@ -764,7 +764,7 @@
                 "$ref": "#/definitions/codice"
               },
               "categoria": {
-                "description": "...oppure categoria di mezzi a cui e' vietato.",
+                "description": "...oppure categoria di mezzi a cui e' vietato. M2 vale anche per M3, piu' grandi; M1 solo per M1, M3 solo per M3.",
                 "enum": [
                   "M1",
                   "M2",

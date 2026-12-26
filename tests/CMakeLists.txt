@@ -4465,7 +4465,7 @@ function(kzero_k044 nome base)
               ARGOMENTI ${E_ARGOMENTI} --utente ${E_UTENTE} --password-da-ingresso)
   set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED "k044;k034")
 endfunction()
-set(K044_CASA "): divieto per la categoria M2 (niente spazio per girarsi). Serve un mezzo adatto, o un punto di salita diverso (kzero assegna-punto o kzero punto-persona). Mezzi dell'azienda che passano: ALFA-05, ALFA-04 (i posti, la pedana e i turni non sono guardati).")
+set(K044_CASA "): divieto per la categoria M2 (niente spazio per girarsi). Serve un mezzo adatto, o un punto di salita diverso (kzero assegna-punto o kzero punto-persona). Mezzi dell'azienda che passano: ALFA-04 (i posti, la pedana e i turni non sono guardati).")
 # Le case: il minibus non passa da PAP-341 (la casa di una persona delle schede utente) e da PAP-343 (di nessuno), con lo stesso consiglio; l'auto
 # di SCH-4000931-1 passa. Mai le note o l'indirizzo. Sabotaggi presi: i limiti dei luoghi privati ignorati; il consiglio solo per le case delle
 # schede utente; la nota nel testo.
@@ -4514,6 +4514,18 @@ kzero_k044(accesso_periodi casi USCITA 0 FORMATO testo
                     "): altezza massima 3 m, il mezzo e' alto 3,2 m (strada dissestata, impraticabile o pericolosa)."
                     "Scheda SCH-4000913-1 (versione 1): il mezzo ALFA-01 (AA 101 AA) non passa nel luogo F-CASTELROVO-ALTO (Castelrovo, Alto), in 10 giorni (dal 2027-05-03 al 2027-05-07, dal 2027-05-10 al 2027-05-14): divieto per la categoria M2 (altro)."
            NON_CONTIENE "Errore"
+           ARGOMENTI controlla @PACCHETTO@)
+# Un divieto M2 vale anche per i mezzi M3 (regola del supervisore), nell'avviso e tra i mezzi che passano; con i divieti M2 e M3 insieme un M3 ha una
+# riga sola; un divieto M3 non vale per un M2, un divieto M1 ne' per un M2 ne' per un M3. Sabotaggi presi: la regola tolta (SCH-4000917-1 senza
+# avviso, ALFA-05 tra i mezzi che passano); due righe per l'M3; il divieto M1 valido per i mezzi piu' grandi; il divieto M3 valido per un M2.
+kzero_k044(accesso_categorie categorie USCITA 0 FORMATO testo
+           CONTIENE "Scheda SCH-4000917-1 (versione 1): il mezzo ALFA-05 (AA 105 AA) non passa nel luogo F-VALFONDA-PIAZZA (Valfonda, Piazza Grande), in 175 giorni"
+                    "): divieto per la categoria M2, che vale anche per i mezzi piu' grandi, M3 (strada stretta). Serve un mezzo adatto. Mezzi dell'azienda che passano: ALFA-04 (i posti, la pedana e i turni non sono guardati)."
+                    "Scheda SCH-4000918-1 (versione 1): il mezzo ALFA-05 (AA 105 AA) non passa nel luogo F-LAGOBELLO (Lagobello, Lago), in 170 giorni"
+                    "): divieto per le categorie M2 e M3 (strada stretta"
+                    "Scheda SCH-4000912-1 (versione 1): il mezzo ALFA-01 (AA 101 AA) non passa nel luogo F-LAGOBELLO (Lagobello, Lago), in 170 giorni"
+                    "): divieto per la categoria M2 (niente spazio per girarsi). Serve un mezzo adatto. Mezzi dell'azienda che passano: ALFA-04 (i posti, la pedana e i turni non sono guardati)."
+           NON_CONTIENE "divieto per la categoria M3" "divieto per la categoria M1" "nel luogo F-PRADELLO" "nel luogo F-CASTELROVO" "passano: ALFA-05" "Errore"
            ARGOMENTI controlla @PACCHETTO@)
 # La misura che manca sul mezzo ("non verificabile") e le scelte sui giri: ALFA-05 (M3) sul 3o giro di SCH-4000911-1 non passa da F-PRADELLO, e nei
 # giorni della scelta soltanto; la scelta senza mezzo sul 2o giro di SCH-4000915-1: nessun avviso per F-PRADELLO e F-MONTEBRINO, che ha solo quel

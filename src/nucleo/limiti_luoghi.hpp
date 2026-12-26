@@ -9,8 +9,10 @@
 //   di confine tra due giri si controlla con il mezzo di tutti e due;
 // - in un giorno valgono insieme i limiti "sempre" e quelli a periodo che lo comprendono: per ogni misura la massima piu' bassa, con la sua
 //   causa (tutte, se la stessa misura e' scritta piu' volte); un divieto uguale conta una volta con tutte le sue cause;
-// - il mezzo non passa con un divieto per il suo codice o la sua categoria, o con una misura oltre la massima (uguale passa); una misura che il
-//   luogo limita e il mezzo non ha e' "non verificabile";
+// - il mezzo non passa con un divieto per il suo codice o che vale per la sua categoria, o con una misura oltre la massima (uguale passa); una
+//   misura che il luogo limita e il mezzo non ha e' "non verificabile";
+// - (regola del supervisore) un divieto M2 vale anche per i mezzi M3, piu' grandi; un divieto M1 solo per M1 (es. una strada riservata agli
+//   autobus) e un divieto M3 solo per M3. Con i divieti M2 e M3 insieme un M3 ha una riga sola, con le due categorie e tutte le cause;
 // - un avviso per versione, luogo e mezzo, per ogni gruppo di giorni con lo stesso elenco di limiti (anche nei valori e nelle cause), con i mezzi
 //   dell'azienda del contratto che in tutti quei giorni li rispettano tutti. I posti, la pedana e i turni non si guardano.
 // L'avviso e' comune: codici, misure, cause e giorni; mai le note, l'indirizzo del luogo o i codici delle persone.
@@ -49,13 +51,17 @@ struct PlaceLimits {
 };
 PlaceLimits place_limits_on(const Place& place, Day d);
 
+// Se un divieto scritto per una categoria vale per un mezzo di quella categoria "vehicle": per la stessa categoria, e M2 anche per M3.
+bool category_ban_covers(VehicleCategory banned, VehicleCategory vehicle);
+
 // Un limite che il mezzo non rispetta, o che non si puo' verificare (la misura del mezzo non e' scritta).
 struct LimitNotMet {
     std::optional<AccessMeasure> measure;       // una misura...
     double max = 0;
     std::optional<double> vehicle_value;        // nessun valore = non verificabile
     bool vehicle_ban = false;                   // ... oppure un divieto per il mezzo...
-    std::optional<VehicleCategory> category;    // ... o per la sua categoria
+    std::set<VehicleCategory> categories;       // ... o per la categoria: quelle scritte nel luogo che valgono per il mezzo (M2, M3 o tutte e due)...
+    std::optional<VehicleCategory> larger;      // ... e la categoria del mezzo, se non e' tra quelle scritte: vale perche' il mezzo e' piu' grande
     std::set<AccessCause> causes;
     bool certain() const { return !measure || vehicle_value.has_value(); }
 };

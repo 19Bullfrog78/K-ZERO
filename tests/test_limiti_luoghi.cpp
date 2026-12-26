@@ -480,6 +480,75 @@ TEST(MezziNeiLuoghi, Divieti) {
     EXPECT_EQ(v[0].limiti, "mezzo:::;categoria:M2::0,7");
 }
 
+// La regola del supervisore: un divieto M2 vale anche per i mezzi M3, piu' grandi; un divieto M1 solo per M1 (una strada riservata agli autobus), un
+// divieto M3 solo per M3. Tutte le coppie; poi le schede: SCH-4000917-1 con ALFA-05 (M3) non passa da un luogo con il solo divieto M2 (il caso
+// trovato dall'arbitro) e nessun M3 e' tra i mezzi che passano; SCH-4000911-1 con ALFA-17 (M2) passa con un divieto M3 o M1. Sabotaggi: la regola
+// tolta; il divieto M1 valido per i mezzi piu' grandi; il divieto M3 valido per un M2.
+TEST(MezziNeiLuoghi, CategoriaPiuGrande) {
+    const VehicleCategory tutte[] = {VehicleCategory::M1, VehicleCategory::M2, VehicleCategory::M3};
+    const bool vale[3][3] = {{true, false, false}, {false, true, true}, {false, false, true}};   // [divieto][mezzo]
+    for (std::size_t d = 0; d < 3; ++d)
+        for (std::size_t m = 0; m < 3; ++m) EXPECT_EQ(category_ban_covers(tutte[d], tutte[m]), vale[d][m]) << "divieto M" << d + 1 << ", mezzo M" << m + 1;
+    // M3 con il solo divieto M2: non passa, il testo sa che vale perche' il mezzo e' piu' grande; proposti solo gli M1.
+    Package p = k028_senza_limiti();
+    sempre(p, "F-VALFONDA-PIAZZA", vieta(VehicleCategory::M2, AccessCause::NarrowRoad));
+    std::vector<Avviso> v = avvisi(p, "");
+    ASSERT_EQ(coppie(v), "F-VALFONDA-PIAZZA/ALFA-05");
+    EXPECT_EQ(v[0].scheda, "SCH-4000917-1");
+    EXPECT_EQ(v[0].limiti, "categoria:M2:M3:0");
+    EXPECT_EQ(v[0].variante, 0);
+    EXPECT_EQ(v[0].passano, "ALFA-04");
+    EXPECT_EQ(v[0].altri, 0);
+    // M2 con il divieto M2: anche qui nessun M3 tra i mezzi che passano.
+    p = k028_senza_limiti();
+    sempre(p, "F-CASTELROVO", vieta(VehicleCategory::M2));
+    v = avvisi(p, k911);
+    ASSERT_EQ(v.size(), 1u);
+    EXPECT_EQ(v[0].limiti, "categoria:M2::");
+    EXPECT_EQ(v[0].passano, "ALFA-04");
+    // M2 con il divieto M3: passa; M3: non passa, e tra i mezzi che passano ci sono gli M2.
+    p = k028_senza_limiti();
+    for (const char* l : {"F-CASTELROVO", "F-VALFONDA-PIAZZA"}) sempre(p, l, vieta(VehicleCategory::M3));
+    v = avvisi(p, "");
+    ASSERT_EQ(coppie(v), "F-VALFONDA-PIAZZA/ALFA-05");
+    EXPECT_EQ(v[0].limiti, "categoria:M3::");
+    EXPECT_EQ(v[0].passano, "ALFA-17, ALFA-01, ALFA-02, ALFA-07, ALFA-06");
+    EXPECT_EQ(v[0].altri, 2);
+    // M2 e M3 con il divieto M1: passano tutti e due.
+    p = k028_senza_limiti();
+    for (const char* l : {"F-CASTELROVO", "F-VALFONDA-PIAZZA"}) sempre(p, l, vieta(VehicleCategory::M1));
+    EXPECT_TRUE(avvisi(p, "").empty());
+}
+
+// I divieti M2 e M3 insieme, in qualunque ordine: per un M3 una riga sola con le due categorie e tutte le cause, nell'ordine fisso; per un M2 solo la
+// sua. Il divieto M3 sempre e M2 d'inverno: due gruppi, perche' d'estate gli M2 passano e d'inverno no. Sabotaggi: due righe per l'M3; le cause di
+// un divieto perse.
+TEST(MezziNeiLuoghi, DivietiM2EM3Insieme) {
+    AccessLimits m2 = vieta(VehicleCategory::M2, AccessCause::NoTurningSpace), m3 = vieta(VehicleCategory::M3, AccessCause::NarrowRoad);
+    for (const bool prima_m3 : {false, true}) {
+        Package p = k028_senza_limiti();
+        AccessLimits a = prima_m3 ? m3 : m2;
+        a.bans.push_back((prima_m3 ? m2 : m3).bans[0]);
+        for (const char* l : {"F-CASTELROVO", "F-VALFONDA-PIAZZA"}) sempre(p, l, a);
+        std::vector<Avviso> v = avvisi(p, "SCH-4000917-1");
+        ASSERT_EQ(v.size(), 1u);
+        EXPECT_EQ(v[0].limiti, "categoria:M2+M3::0,2");
+        EXPECT_EQ(v[0].passano, "ALFA-04");
+        v = avvisi(p, k911);
+        ASSERT_EQ(v.size(), 1u);
+        EXPECT_EQ(v[0].limiti, "categoria:M2::2");
+    }
+    Package p = k028_senza_limiti();
+    sempre(p, "F-VALFONDA-PIAZZA", m3);
+    a_periodo(p, "F-VALFONDA-PIAZZA", ogni_anno(15, 11, 15, 4), m2);
+    const std::vector<Avviso> v = letti(check_package(p), "SCH-4000917-1");
+    ASSERT_EQ(v.size(), 2u);
+    EXPECT_EQ(v[0].limiti, "categoria:M3::0");
+    EXPECT_TRUE(contiene(v[0].passano, "ALFA-17"));
+    EXPECT_EQ(v[1].limiti, "categoria:M2+M3::0,2");
+    EXPECT_EQ(v[1].passano, "ALFA-04");
+}
+
 // Le misure (2e): ognuna con la sua (quattro valori tutti diversi), uguale alla massima passa, appena sopra no. Sabotaggi: una misura
 // confrontata con quella di un'altra; >= al posto di >; la causa di una misura attaccata a un'altra.
 TEST(MezziNeiLuoghi, OgniMisura) {
@@ -636,7 +705,7 @@ TEST(MezziNeiLuoghi, SceltaSulSuoGiro) {
     EXPECT_EQ(coppie(v), "F-CASTELROVO/ALFA-17 F-LAGOBELLO/ALFA-17 F-PRADELLO/ALFA-05 F-PRADELLO/ALFA-17");
     for (const Avviso& x : v) {
         EXPECT_EQ(x.scelto, x.mezzo == "ALFA-05" ? 1 : 0);
-        EXPECT_EQ(x.limiti, x.mezzo == "ALFA-05" ? "categoria:M3::" : "categoria:M2::");
+        EXPECT_EQ(x.limiti, x.mezzo == "ALFA-05" ? "categoria:M2+M3::" : "categoria:M2::");
     }
     Package u = p;
     scelta(u, k911, 3, GiroWay::BiggerVehicle, "ALFA-17");
@@ -892,6 +961,11 @@ TEST(MezziNeiLuoghi, ParoleDelCatalogo) {
                             "girarsi); divieto per la categoria M3 (strada dissestata, impraticabile o pericolosa; altro).")) << t;
     EXPECT_TRUE(contiene(t, "Mezzi dell'azienda che passano: ALFA-04, ALFA-05 e altri 3 (i posti, la pedana e i turni non sono guardati).")) << t;
     EXPECT_TRUE(contiene(testo("mezzo:::", 0, "ALFA-04", 1), "ALFA-04 e un altro (i posti")) << testo("mezzo:::", 0, "ALFA-04", 1);
+    // Un divieto M2 per un mezzo M3, e i divieti M2 e M3 insieme: la categoria scritta nel luogo, e che vale anche per i mezzi piu' grandi.
+    const std::string m3 = testo("categoria:M2:M3:2", 0, "ALFA-04", 0);
+    EXPECT_TRUE(contiene(m3, ": divieto per la categoria M2, che vale anche per i mezzi piu' grandi, M3 (niente spazio per girarsi). Serve")) << m3;
+    const std::string insieme = testo("categoria:M2+M3::0,2", 0, "ALFA-04", 0);
+    EXPECT_TRUE(contiene(insieme, ": divieto per le categorie M2 e M3 (strada stretta; niente spazio per girarsi). Serve")) << insieme;
     const std::string n = testo("lunghezza:7500::;larghezza:2100::;altezza:3000::;massa:3500::", 0, "", 0);
     EXPECT_TRUE(contiene(n, "la lunghezza del mezzo non e' scritta: non verificabile; larghezza massima 2,1 m, la larghezza del mezzo non e' scritta: non "
                             "verificabile; altezza massima 3 m, l'altezza del mezzo non e' scritta: non verificabile; massa massima 3,5 t, la massa a "

@@ -561,7 +561,7 @@ autorizzato). Tipi dei luoghi privati: `porta_a_porta` (la casa del passeggero, 
 | `luoghi[].coordinate` | no | comune | Posizione (senza coordinate: avviso K-CTR-035) |
 | `luoghi[].codici_esterni[]` | no | comune | Codici del luogo in altri sistemi |
 | `luoghi[].limiti_accesso` | no | comune | I limiti che valgono sempre: misure e massa massime (`lunghezza_massima_m`, `larghezza_massima_m`, `altezza_massima_m`, `massa_massima_t`: la massa a pieno carico) e `divieti[]`. Dalla versione 4 la causa di ogni misura: `lunghezza_massima_causa`, `larghezza_massima_causa`, `altezza_massima_causa`, `massa_massima_causa`, facoltative e mai senza la loro misura |
-| `luoghi[].limiti_accesso.divieti[]` | no | comune | Divieto per un `mezzo` (codice) oppure per una `categoria` (M1, M2, M3), con il `motivo` (`cartello`, `esperienza` dell'autista, `altro`), dalla versione 4 la `causa` (facoltativa) e una `nota` (obbligatoria con la causa `altro`) |
+| `luoghi[].limiti_accesso.divieti[]` | no | comune | Divieto per un `mezzo` (codice) oppure per una `categoria` (M1, M2, M3; M2 vale anche per M3, sotto), con il `motivo` (`cartello`, `esperienza` dell'autista, `altro`), dalla versione 4 la `causa` (facoltativa) e una `nota` (obbligatoria con la causa `altro`) |
 | `luoghi[].limiti_a_periodo[]` | no | comune | Versione 4 (K-044): limiti che valgono solo nei loro `periodi[]`, con le stesse misure, cause e divieti di `limiti_accesso` (sotto, "I limiti di accesso") |
 | `luoghi[].trasbordo` | no | comune | Presente = punto di trasbordo autorizzato: `autorizzato_da` (es. "il consorzio, sentita la Provincia"), `data`, `documento` oppure `a_voce: true` (avviso K-CTR-043), `nota` |
 | `luoghi[].sensibile` | no | comune | Versione 2: `true` = luogo sensibile, cioe' dire che una persona ci va lascia capire un dato sulla salute (es. un centro diurno, un centro di terapia). Lo sceglie chi scrive i dati: un doposcuola, anch'esso di tipo `centro`, di solito non lo e' (sotto) |
@@ -589,6 +589,9 @@ autorizzato). Tipi dei luoghi privati: `porta_a_porta` (la casa del passeggero, 
   finisce il 29/2 finisce il 28/2, uno che comincia il 29/2 comincia l'1/3.
 - In un giorno valgono insieme i limiti "sempre" e quelli dei periodi che lo comprendono: per ogni misura la massima **piu' bassa**, con la sua
   causa (altezza 3,0 sempre e 2,5 d'inverno: d'inverno 2,5); i divieti si uniscono, e lo stesso divieto scritto due volte conta una volta.
+- **Un divieto per la categoria M2 vale anche per i mezzi M3**, piu' grandi: non serve scriverli tutti e due. Un divieto M1 vale solo per M1 (es. una
+  strada riservata agli autobus), un divieto M3 solo per M3. Con i divieti M2 e M3 insieme (es. per due cause diverse) un M3 ha una riga sola, con
+  tutte le cause. Per vietare un M2 ma non gli M3: un divieto per ogni `mezzo`.
 - Sui luoghi privati tutti i limiti sono **dati comuni**: non dicono dove sta la casa ne' chi ci abita. Restano nel file normale di un pacchetto
   chiuso (docs/sicurezza.md, "Rischi che restano").
 - I limiti si scrivono **a mano nel JSON**: nessun comando li scrive. In un pacchetto chiuso: `kzero esporta`, la modifica, `kzero richiudi`, con un

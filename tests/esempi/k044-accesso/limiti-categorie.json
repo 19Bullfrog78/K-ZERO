@@ -1,0 +1,54 @@
+{
+  "descrizione": "K-044, prove: i divieti per categoria che prepara_k044.cmake scrive nella copia \"categorie\". Dati inventati.",
+  "luoghi": {
+    "F-VALFONDA-PIAZZA": {
+      "limiti_accesso": {
+        "divieti": [
+          {
+            "categoria": "M2",
+            "motivo": "esperienza",
+            "causa": "strada_stretta"
+          }
+        ]
+      }
+    },
+    "F-LAGOBELLO": {
+      "limiti_accesso": {
+        "divieti": [
+          {
+            "categoria": "M3",
+            "motivo": "esperienza",
+            "causa": "strada_stretta"
+          },
+          {
+            "categoria": "M2",
+            "motivo": "esperienza",
+            "causa": "niente_spazio_per_girarsi"
+          }
+        ]
+      }
+    },
+    "F-PRADELLO": {
+      "limiti_accesso": {
+        "divieti": [
+          {
+            "categoria": "M3",
+            "motivo": "esperienza",
+            "causa": "strada_stretta"
+          }
+        ]
+      }
+    },
+    "F-CASTELROVO": {
+      "limiti_accesso": {
+        "divieti": [
+          {
+            "categoria": "M1",
+            "motivo": "cartello"
+          }
+        ]
+      }
+    }
+  },
+  "luoghi_privati": {}
+}

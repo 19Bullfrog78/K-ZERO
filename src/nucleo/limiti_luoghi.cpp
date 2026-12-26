@@ -69,6 +69,10 @@ PlaceLimits place_limits_on(const Place& place, Day d) {
     return out;
 }
 
+bool category_ban_covers(VehicleCategory banned, VehicleCategory vehicle) {
+    return banned == vehicle || (banned == VehicleCategory::M2 && vehicle == VehicleCategory::M3);
+}
+
 std::vector<LimitNotMet> limits_not_met(const PlaceLimits& limits, const Vehicle& vehicle) {
     std::vector<LimitNotMet> out;
     for (const AccessMeasure x : kAccessMeasures) {
@@ -83,22 +87,31 @@ std::vector<LimitNotMet> limits_not_met(const PlaceLimits& limits, const Vehicle
         n.causes = m->causes;
         out.push_back(std::move(n));
     }
-    // Prima il divieto per il mezzo, poi quello per la sua categoria: l'ordine non dipende da come sono scritti.
-    for (const bool mezzo : {true, false})
-        for (const BanOfDay& b : limits.bans) {
-            if (b.vehicle.has_value() != mezzo) continue;
-            if (mezzo ? *b.vehicle != vehicle.code : b.category != vehicle.category) continue;
-            LimitNotMet n;
-            n.vehicle_ban = mezzo;
-            if (!mezzo) n.category = b.category;
-            n.causes = b.causes;
-            out.push_back(std::move(n));
+    // Prima il divieto per il mezzo, poi quello per la categoria (uno solo, con tutte le categorie scritte che valgono per il mezzo e le loro
+    // cause): l'ordine non dipende da come sono scritti.
+    LimitNotMet del_mezzo, della_categoria;
+    del_mezzo.vehicle_ban = true;
+    bool vietato = false;
+    for (const BanOfDay& b : limits.bans) {
+        if (b.vehicle && *b.vehicle == vehicle.code) {
+            vietato = true;
+            del_mezzo.causes.insert(b.causes.begin(), b.causes.end());
+        } else if (b.category && category_ban_covers(*b.category, vehicle.category)) {
+            della_categoria.categories.insert(*b.category);
+            della_categoria.causes.insert(b.causes.begin(), b.causes.end());
         }
+    }
+    if (vietato) out.push_back(std::move(del_mezzo));
+    if (!della_categoria.categories.empty()) {
+        if (!della_categoria.categories.count(vehicle.category)) della_categoria.larger = vehicle.category;
+        out.push_back(std::move(della_categoria));
+    }
     return out;
 }
 
-// Un limite: tipo, massima, valore del mezzo (vuoto = non scritto) o categoria, cause (i numeri di AccessCause), separati da ':'; i limiti
-// separati da ';'. Es. "altezza:2500:2700:6;categoria:M2::2".
+// Un limite: tipo, massima, valore del mezzo (vuoto = non scritto), cause (i numeri di AccessCause), separati da ':'; i limiti separati da
+// ';'. Per un divieto di categoria al posto della massima le categorie scritte nel luogo (con '+') e al posto del valore la categoria del mezzo,
+// solo se il divieto vale perche' il mezzo e' piu' grande. Es. "altezza:2500:2700:6;categoria:M2::2", "categoria:M2:M3:2", "categoria:M2+M3::0,2".
 std::string limits_text(const std::vector<LimitNotMet>& limits) {
     static const char* const kMisure[] = {"lunghezza", "larghezza", "altezza", "massa"};
     static const char* const kCategorie[] = {"M1", "M2", "M3"};
@@ -110,8 +123,12 @@ std::string limits_text(const std::vector<LimitNotMet>& limits) {
                  (n.vehicle_value ? millesimi(*n.vehicle_value) : std::string());
         else if (n.vehicle_ban)
             t += "mezzo::";
-        else
-            t += std::string("categoria:") + kCategorie[static_cast<std::size_t>(*n.category)] + ":";
+        else {
+            t += "categoria:";
+            for (auto it = n.categories.begin(); it != n.categories.end(); ++it)
+                t += (it == n.categories.begin() ? "" : "+") + std::string(kCategorie[static_cast<std::size_t>(*it)]);
+            t += ":" + (n.larger ? std::string(kCategorie[static_cast<std::size_t>(*n.larger)]) : std::string());
+        }
         t += ':';
         for (auto it = n.causes.begin(); it != n.causes.end(); ++it) t += (it == n.causes.begin() ? "" : ",") + std::to_string(static_cast<int>(*it));
     }

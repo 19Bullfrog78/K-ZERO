@@ -1248,7 +1248,8 @@ Formato: data - decisione - perche'.
   deciso, e controllare quello della scheda darebbe un avviso su un mezzo che non ci andra'. Una scelta scritta per un altro numero di giri non vale
   (`giro_ref_matches`); con i numeri che non tornano c'e' un giro solo, e vale solo una scelta scritta per 1 giro. **La riga di confine** tra due giri
   si controlla con il mezzo di ogni giro che ne ha uno deciso: ci passano tutti e due.
-  **Non passa** con un divieto per il suo codice o la sua categoria, o con una misura oltre la massima (uguale passa). Una misura che il luogo
+  **Non passa** con un divieto per il suo codice o che vale per la sua categoria (la regola e' nella decisione del 2026-12-26, qui sotto), o con una
+  misura oltre la massima (uguale passa). Una misura che il luogo
   limita e il mezzo non ha e' **"non verificabile"**: ne' passa ne' non passa; da sola ha un testo suo ("non si sa se il mezzo ... passa"), con il
   consiglio di scrivere la misura in mezzi.json (D5); insieme a un limite certo, l'avviso e' "non passa" con tutti e due nell'elenco.
   **Un avviso per versione, luogo e mezzo**, per ogni gruppo di giorni con lo stesso elenco di limiti, anche nei valori e nelle cause (P6). L'elenco
@@ -1265,3 +1266,10 @@ Formato: data - decisione - perche'.
   particolari insieme). Esce **solo in `kzero controlla`**: una funzione a parte del nucleo (`check_access_limits`,
   src/nucleo/limiti_luoghi.hpp) chiamata da `check_package`, mai dentro `check_seats`, con i suoi controlli dichiarati in `kAccessChecks` (la regola
   del K-043); non in posti-liberi, limite-posti, scelta-giro, riepilogo-scheda e nelle scritture della ditta.
+- 2026-12-26 - K-044 - **Un divieto M2 vale anche per i mezzi M3** (regola del supervisore, dopo un difetto trovato dall'arbitro): dove non passa
+  un minibus non passa un autobus piu' grande. Un divieto M1 vale solo per M1 (es. una strada riservata agli autobus) e un divieto M3 solo per
+  M3. La regola e' una sola, `category_ban_covers` (src/nucleo/limiti_luoghi.hpp), usata sia per l'avviso K-CTR-250 sia per i mezzi che passano:
+  prima i due confrontavano la categoria uguale, e a una casa con il divieto M2 veniva proposto un M3. Il testo dice la categoria **scritta nel
+  luogo** e, se il mezzo e' di una categoria piu' grande, che il divieto vale anche per quella. Con i divieti M2 e M3 insieme un M3 ha **una riga
+  sola**, con le due categorie e tutte le cause. I dati non cambiano: chi vuole vietare solo gli M2 non puo' scriverlo con la categoria, scrive i
+  divieti per mezzo. I limiti dei tratti di strada (tratti.json) non sono ancora controllati: questa regola e' decisa per i luoghi.

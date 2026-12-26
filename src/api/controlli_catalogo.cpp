@@ -2454,7 +2454,11 @@ std::string testo_limiti(const std::string& codici) {
         } else if (x[0] == "mezzo") {
             t = "divieto per questo mezzo" + cause;
         } else {
-            t = "divieto per la categoria " + x[1] + cause;
+            // Le categorie scritte nel luogo; x[2] e' la categoria del mezzo quando il divieto vale perche' il mezzo e' piu' grande (M2 per un M3).
+            const std::vector<std::string> categorie = spezza(x[1], '+');
+            t = categorie.size() == 1 ? "divieto per la categoria " + x[1] : "divieto per le categorie " + categorie.front() + " e " + categorie.back();
+            if (!x[2].empty()) t += ", che vale anche per i mezzi piu' grandi, " + x[2];
+            t += cause;
         }
         out += (out.empty() ? "" : "; ") + t;
     }

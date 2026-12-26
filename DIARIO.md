@@ -1995,6 +1995,20 @@
   il suo pacchetto e quelli di `esempi/` non hanno schede servizio; `kzero descrivi` ha in piu' K-CTR-250 nell'elenco dei controlli.
   **Punto 3**: DECISIONI.md, docs/formato-dati.md ("I limiti di accesso"), docs/controlli.md (K-CTR-250 e "Non sono in questo catalogo"),
   docs/sicurezza.md (il rischio che resta), docs/comandi.md, questo diario (limiti e idee).
+  **Correzione prima dell'unione** (2026-12-26, difetto trovato dall'arbitro): il confronto era sulla categoria uguale, quindi un divieto M2 non
+  fermava un M3. Con il divieto M2 su F-VALFONDA-PIAZZA, SCH-4000917-1 (ALFA-05, M3) non dava nessun avviso, e ALFA-05 era tra i mezzi che passano
+  per PAP-341, PAP-343 e F-CASTELROVO-ALTO. Regola del supervisore: M2 vale anche per M3; M1 solo per M1; M3 solo per M3. Nel codice
+  `category_ban_covers`, usata dall'avviso e dai mezzi che passano; in `LimitNotMet` le categorie scritte che valgono per il mezzo sono un insieme, e
+  un M3 con i divieti M2 e M3 ha una riga sola. Le prove di prima non lo prendevano perche' davano per giusto ALFA-05 tra i mezzi che passano: ora
+  programma.accesso_case dice "ALFA-04". Prove nuove: MezziNeiLuoghi.CategoriaPiuGrande (tutte le nove coppie di categorie, l'avviso e i mezzi
+  proposti), MezziNeiLuoghi.DivietiM2EM3Insieme, programma.accesso_categorie (la copia "categorie" di prepara_k044.cmake, con i limiti di
+  limiti-categorie.json); il testo in MezziNeiLuoghi.LuoghiPrivatiETesti. Cambia anche MezziNeiLuoghi.SceltaSulSuoGiro, che ha i
+  due divieti insieme: la riga dell'M3 ora ha le categorie M2 e M3.
+  Sabotaggi, tutti presi: la regola tolta (CategoriaPiuGrande, DivietiM2EM3Insieme, programma.accesso_categorie e accesso_case); tolta solo dai mezzi
+  che passano (CategoriaPiuGrande, accesso_case) o solo dall'avviso (CategoriaPiuGrande, accesso_categorie); M1 valido per i mezzi piu' grandi e M3
+  valido per un M2 (CategoriaPiuGrande, accesso_categorie); due righe per l'M3, le cause di un divieto perse (DivietiM2EM3Insieme,
+  accesso_categorie); il testo senza "vale anche per i mezzi piu' grandi" o con la categoria del mezzo al posto di quella scritta
+  (CategoriaPiuGrande, accesso_categorie).
 
 ## Bug e limiti noti
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
