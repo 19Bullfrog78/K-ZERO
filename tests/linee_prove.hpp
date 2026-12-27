@@ -11,6 +11,8 @@
 #include "chiusura.hpp"
 #include "controlli_catalogo.hpp"
 #include "controllo.hpp"
+#include "errori.hpp"
+#include "esecutori.hpp"
 #include "formato_dati.hpp"
 #include "linee.hpp"
 #include "linee_scrittura.hpp"
@@ -191,5 +193,111 @@ inline Controllo controlla(const Lettura& l) {
     return c;
 }
 inline Controllo controlla(const PacchettoInMemoria& m) { return controlla(lettura(m)); }
+
+// --- I comandi sul pacchetto in memoria (linea_su) ---------------------------------------------------------------------------------
+
+struct Passo {
+    PacchettoInMemoria m;
+    std::string uscita;
+};
+inline kzero::api::Parametri par(const char* data = "2026-09-03") {
+    kzero::api::Parametri p;
+    p.riferimento = "mail di prova";
+    p.data_sblocco = giorno(data);
+    p.utente = "TITOLARE";
+    p.includi_dati_personali = p.includi_dati_particolari = true;
+    return p;
+}
+using Cambia = std::function<void(kzero::api::Parametri&)>;
+inline Passo passo(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-09-03") {
+    kzero::api::Parametri p = par(data);
+    if (f) f(p);
+    const kzero::api::LineaSu x = kzero::api::linea_su(*kzero::api::trova_comando(comando), p, lettura(m), righe);
+    return {da_lettura(x.nuova), x.uscita.uscita};
+}
+// "K-ERR-076: ..." (vuoto se il comando e' andato).
+inline std::string errore(const std::function<void()>& f) {
+    try {
+        f();
+    } catch (const kzero::api::ErroreKZero& e) {
+        return e.definizione().codice + ": " + e.messaggio();
+    }
+    return std::string();
+}
+inline std::string errore(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-09-03") {
+    return errore([&] { passo(m, comando, f, righe, data); });
+}
+inline std::string elenco(const PacchettoInMemoria& m, const Cambia& f = {}, bool json = false) {
+    kzero::api::Parametri p = par();
+    if (f) f(p);
+    if (json) p.formato = kzero::api::Formato::Json;
+    kzero::api::accesso::LetturaPerComando lc;
+    lc.lettura = lettura(m);
+    lc.visibilita = {true, true};
+    return kzero::api::linee_su(*kzero::api::trova_comando("linee"), p, std::move(lc)).uscita;
+}
+
+// La corsa di linea che gira quel giorno (il codice in corse.json; vuoto: nessuna). Due versioni lo stesso giorno sono un errore della prova.
+inline std::string gira(const Lettura& l, const std::string& corsa, Day d) {
+    const Index idx(l.pacchetto);
+    std::string out;
+    for (const LineTripVersion& v : l.pacchetto.line_register.trip(corsa)->versions)
+        if (calendar_active(*idx.calendar(v.calendar), d, idx)) {
+            if (!out.empty()) throw std::logic_error("due versioni della corsa " + corsa + " il " + text_from_day(d));
+            out = v.trip;
+        }
+    return out;
+}
+inline std::map<Day, std::string> giorni_della_corsa(const Lettura& l, const std::string& corsa) {
+    std::map<Day, std::string> out;
+    for (Day d = giorno("2026-09-01"); d <= giorno("2027-08-31"); ++d)
+        if (const std::string c = gira(l, corsa, d); !c.empty()) out[d] = c;
+    return out;
+}
+inline std::string ora_di_partenza(const Lettura& l, const std::string& corsa, Day d) {
+    const std::string c = gira(l, corsa, d);
+    return c.empty() ? "" : text_from_minutes(Index(l.pacchetto).trip(c)->passages.front().time);
+}
+inline bool contiene(const std::string& t, const std::string& x) { return t.find(x) != std::string::npos; }
+
+// Un turno da autista con le corse date (il mezzo da assegnare), fatto sempre dalla persona P-LN, copia di P-A senza rotazione.
+inline PacchettoInMemoria con_turno(PacchettoInMemoria m, const std::string& turno, const std::vector<std::string>& corse, const std::string& calendario = "CAL-FERIALI") {
+    cambia(m, "turni.json", [&](JsonDati& d) {
+        JsonDati e = JsonDati::array();
+        for (const std::string& c : corse) e.push_back({{"corsa", c}});
+        d["turni"].push_back({{"codice", turno}, {"azienda", "ALFA"}, {"ruolo", "autista"}, {"calendario", calendario}, {"mezzo", {{"modo", "da_assegnare"}}},
+                              {"inizio", "F-STAZIONE"}, {"fine", "F-PRADELLO"}, {"elementi", e}});
+    });
+    cambia(m, "persone.json", [&](JsonDati& d) {
+        for (const JsonDati& x : d["persone"])
+            if (x.at("codice") == "P-LN") return;
+        JsonDati p = per_codice_json(d["persone"], "P-A");
+        p["codice"] = "P-LN";
+        p["nome"] = "Verdi Lino";
+        d["persone"].push_back(p);
+    });
+    cambia(m, "servizi_fissi.json", [&](JsonDati& d) {
+        d["servizi_fissi"].push_back({{"codice", "SF-" + turno}, {"turno", turno}, {"persona", "P-LN"}, {"calendario", calendario}});
+    });
+    return m;
+}
+
+// Il pacchetto delle prove dei comandi, scritto con i comandi: la linea 1 (B-C, lunedi' - venerdi') nel lotto LOTTO-A, la linea 2 (A-B) fuori, e la
+// corsa del sabato A-B-C che fa tutte e due.
+inline const std::vector<std::string> kRigheBC = {"nome: La linea delle 6.03", "lotto: LOTTO-A", "codice esterno: Trasporti di prova / linea / B12", "corsa: B-C delle 6.03",
+                                                  "dal: 2026-09-14", "al: 2027-06-10", "calendario: CAL-FERIALI", "giorni: lunedi, martedi, mercoledi, giovedi, venerdi",
+                                                  "fermata: 06:03 / F-STAZIONE", "fermata: 06:08 / F-VALFONDA-PIAZZA / transito", "fermata: 06:20 / F-CASTELROVO-ALTO / km 8,4",
+                                                  "fermata: 06:27 / F-PRADELLO / km 5,1", "km totali: pieni 13,5 / vuoti 0"};
+inline const std::vector<std::string> kRigheABC = {"corsa: A-B-C del sabato", "linea: LN-000002 / da F-LAGOBELLO / a F-STAZIONE", "linea: LN-000001 / da F-STAZIONE / a F-PRADELLO",
+                                                   "dal: 2026-09-19", "al: 2027-06-05", "calendario: CAL-FERIALI", "giorni: sabato", "fermata: 05:50 / F-LAGOBELLO",
+                                                   "fermata: 06:05 / F-STAZIONE / km 7", "fermata: 06:22 / F-CASTELROVO-ALTO / km 8,4", "fermata: 06:29 / F-PRADELLO / km 5,1"};
+inline PacchettoInMemoria con_una_linea(const PacchettoInMemoria& m) {
+    PacchettoInMemoria x = passo(m, "lotto-linee", [](auto& p) { p.lotto = "LOTTO-A"; p.contratto = "CT-LIN"; }, {"nome: Lotto A", "nota: Affidato a settembre."}).m;
+    return passo(x, "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; }, kRigheBC).m;
+}
+inline PacchettoInMemoria con_due_linee(const PacchettoInMemoria& m) {
+    const PacchettoInMemoria x = passo(con_una_linea(m), "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; }, {"nome: Pezzo Lagobello - Stazione del sabato"}).m;
+    return passo(x, "nuova-corsa-linea", {}, kRigheABC).m;
+}
 
 }  // namespace kzero::prove::linee

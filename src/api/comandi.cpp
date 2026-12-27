@@ -1060,6 +1060,183 @@ std::vector<DefinizioneComando> comandi_ditta() {
     return c;
 }
 
+// K-045: le linee. Come i comandi delle schede della ditta (pacchetto chiuso, i permessi dei dati personali e particolari, i valori
+// sull'ingresso standard, --riferimento e --data obbligatori, anteprima senza --scrivi); l'elenco legge soltanto.
+std::vector<DefinizioneComando> comandi_linee() {
+    std::vector<DefinizioneComando> c;
+    const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
+    const Schema uscita{"linea", 1};
+    const auto scrittura = [](const std::string& di_che) {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa dell'argomento: con --scrivi si scrive; senza, si "
+                                                  "vede soltanto (anteprima).");
+        s.obbligatorio = false;
+        p.push_back(s);
+        DefinizioneParametro r;
+        r.nome = "--riferimento";
+        r.tipo = TipoParametro::Valore;
+        r.forma = FormaValore::Testo;
+        r.obbligatorio = true;
+        r.descrizione = "Il riferimento " + di_che + " (es. la mail, la riunione, la telefonata). Dato comune: senza nomi di persone.";
+        r.applica = [](Parametri& par, const std::string& v) { par.riferimento = v; };
+        p.push_back(r);
+        p.push_back(parametro_data_valore("--data", true, "La data di oggi, scritta dall'utente (il programma non usa l'orologio): i giorni prima sono \"gia' "
+                                          "passati\".",
+                                          [](Parametri& par, const std::string& v) { par.data_sblocco = kzero::day_from_text(v); }));
+        return p;
+    };
+    const auto corsa = [] {
+        return parametro_codice("--corsa", "La corsa di linea (codice, es. CL-000001).", true, [](Parametri& par, const std::string& v) { par.corsa = v; });
+    };
+    const auto linea = [](bool obbligatorio, std::string descrizione) {
+        return parametro_codice("--linea", std::move(descrizione), obbligatorio, [](Parametri& par, const std::string& v) { par.linea = v; });
+    };
+    const auto lotto = [](bool obbligatorio, std::string descrizione) {
+        return parametro_codice("--lotto", std::move(descrizione), obbligatorio, [](Parametri& par, const std::string& v) { par.lotto = v; });
+    };
+    const auto contratto = [](bool obbligatorio, std::string descrizione) {
+        return parametro_codice("--contratto", std::move(descrizione), obbligatorio, [](Parametri& par, const std::string& v) { par.contratto = v; });
+    };
+    const auto versione = [](std::string descrizione) {
+        return parametro_codice("--versione", std::move(descrizione), false, [](Parametri& par, const std::string& v) {
+            const bool cifre = !v.empty() && v.size() <= 5 && std::all_of(v.begin(), v.end(), [](char x) { return x >= '0' && x <= '9'; });
+            par.versione = cifre ? std::stoi(v) : -1;
+            if (par.versione == 0) par.versione = -1;
+        });
+    };
+    const auto togli = [](std::string descrizione, std::vector<std::string> incompatibili) {
+        DefinizioneParametro t;
+        t.nome = "--togli";
+        t.tipo = TipoParametro::Interruttore;
+        t.incompatibili = std::move(incompatibili);
+        t.descrizione = std::move(descrizione);
+        t.applica = [](Parametri& par, const std::string&) { par.togli = true; };
+        return t;
+    };
+    const std::string anteprima = " Serve chi ha i dati personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.";
+    {
+        auto p = scrittura("della linea nuova");
+        p.push_back(contratto(true, "Il contratto della linea (contratti.json); poi non si cambia."));
+        c.push_back({"nuova-linea",
+                     "Scrive una linea affidata dal committente (codice LN-000001, dato dal programma), dentro un contratto e, se serve, un lotto che c'e' "
+                     "gia'. Sull'ingresso \"nome: ...\", \"lotto: ...\", \"codice esterno: sistema / tipo / codice\". Con anche le righe della corsa "
+                     "(\"corsa: ...\", \"dal\", \"al\", \"calendario\", \"giorni\", una \"fermata: HH:MM / LUOGO\" per fermata) scrive insieme la sua corsa di "
+                     "linea (CL-000001), e ne nascono il servizio, la corsa e i calendari." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("della corsa nuova");
+        c.push_back({"nuova-corsa-linea",
+                     "Scrive una corsa di linea nuova su una o piu' linee gia' scritte: \"linea: LN-000001\", e con piu' linee il pezzo di ognuna (\"linea: "
+                     "LN-000001 / da LUOGO / a LUOGO\"; la volta dopo il luogo se la corsa ci passa piu' volte). Ogni tratto della corsa sta in un pezzo, e in "
+                     "uno solo. Le altre righe come kzero nuova-linea." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("del cambio");
+        p.push_back(corsa());
+        p.push_back(parametro_data_valore("--dal", true, "Il primo giorno del cambio (anche prima di --data: l'uscita dice quante giornate passate cambiano).",
+                                          [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); }));
+        c.push_back({"cambia-corsa-linea",
+                     "Cambia una corsa di linea da una data: una versione nuova, dal contenuto di quella che vale quel giorno (che finisce il giorno prima), con "
+                     "solo le cose che cambiano sull'ingresso (\"orario: LUOGO HH:MM\", \"togli fermata\", \"aggiungi fermata dopo LUOGO\", \"sposta fermata\", "
+                     "\"km\", \"giorni\", \"linea\"...). I giorni prima della data non cambiano mai, e una versione che comincia dopo resta dov'e'. Senza \"al\" "
+                     "tiene la fine di prima. Dice i giorni che restano scoperti e cosa aggiungere nei turni, che non cambiano da soli." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("della correzione");
+        p.push_back(corsa());
+        p.push_back(versione("La versione da correggere (contenuto, \"dal\" e \"al\"). Senza, si correggono il nome e i codici della corsa."));
+        c.push_back({"correggi-corsa-linea",
+                     "Corregge una versione di una corsa di linea scritta male, senza farne un'altra e con lo stesso codice della corsa, anche nei giorni gia' "
+                     "passati (l'uscita dice quali cambiano); la correzione resta scritta con la data, il riferimento e l'utente. Mai sopra un'altra versione. "
+                     "Se il pacchetto avrebbe un errore nuovo nei dati si ferma e lo dice; un errore nuovo sugli orari di lavoro lo dice e basta." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("della correzione");
+        p.push_back(linea(true, "La linea (codice, es. LN-000001)."));
+        c.push_back({"correggi-linea",
+                     "Corregge una linea: il nome, i codici del committente (\"codice esterno: ...\", o \"nessuno\") e il lotto (\"lotto: CODICE\" o \"nessuno\"). "
+                     "Il contratto non si cambia: si toglie la linea e si rifa'. La correzione resta scritta." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("della fine");
+        DefinizioneParametro l;
+        l.nome = "--linee";
+        l.tipo = TipoParametro::Valore;
+        l.forma = FormaValore::Testo;
+        l.incompatibili = {"--lotto"};
+        l.descrizione = "Una o piu' linee, separate da \";\" (es. \"LN-000001;LN-000002\").";
+        l.applica = [](Parametri& par, const std::string& v) { par.linee = v; };
+        p.push_back(l);
+        DefinizioneParametro lo = lotto(false, "Tutte le linee del lotto.");
+        lo.incompatibili = {"--linee"};
+        p.push_back(lo);
+        DefinizioneParametro d = parametro_data_valore("--dal", false, "Il primo giorno in cui le linee non si fanno piu'.",
+                                                       [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); });
+        d.incompatibili = {"--togli"};
+        p.push_back(d);
+        DefinizioneParametro x = parametro_codice("--decisa-da", "Chi ha deciso la fine: committente o azienda (qui e' solo scritto).", false,
+                                                  [](Parametri& par, const std::string& v) { par.decisa_da = v; });
+        x.incompatibili = {"--togli"};
+        p.push_back(x);
+        p.push_back(togli("Annulla la fine: le corse riprendono la fine che avevano, se nessuno l'ha cambiata dopo.", {"--dal", "--decisa-da"}));
+        c.push_back({"fine-linee",
+                     "Scrive la fine di una linea, di piu' linee o di un lotto intero, da un giorno (--dal) e decisa da qualcuno (--decisa-da). La versione di corsa "
+                     "che attraversa quel giorno finisce il giorno prima. Si rifiuta, con l'elenco, se una corsa da quel giorno fa anche una linea che non finisce, "
+                     "o se una versione comincia da quel giorno in poi: mai tagliare fermate da solo. Dopo la fine nessun comando aggiunge o allunga una versione "
+                     "di quella linea. Con --togli la annulla." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("del togliere");
+        p.push_back(linea(true, "La linea (codice, es. LN-000001)."));
+        c.push_back({"togli-linea",
+                     "Toglie una linea scritta per errore, con le sue corse (per una linea persa c'e' kzero fine-linee). Si rifiuta se una versione di corsa la fa insieme "
+                     "a un'altra linea, o se un suo elemento e' usato da altro (un turno, un blocco, il modo delle corse, un calendario). Il codice non si da' piu'." +
+                         anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("del togliere");
+        p.push_back(corsa());
+        p.push_back(versione("La versione da togliere: quella che aveva accorciato riprende la sua fine. Senza, tutta la corsa."));
+        c.push_back({"togli-corsa-linea",
+                     "Toglie una versione di una corsa di linea, o tutta la corsa, scritta per errore. La versione accorciata riprende la sua fine, se nessuno l'ha "
+                     "cambiata dopo, mai oltre la fine di una linea e mai sopra un'altra versione. Si rifiuta se un suo elemento e' usato da altro." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("del lotto");
+        p.push_back(lotto(true, "Il lotto (il codice lo sceglie l'utente; lo stesso del gruppo in gruppi_servizi.json, se c'e' gia')."));
+        DefinizioneParametro x = contratto(false, "Per un lotto nuovo, obbligatorio: il suo contratto (poi non si cambia).");
+        x.incompatibili = {"--togli"};
+        p.push_back(x);
+        p.push_back(togli("Toglie il lotto dal registro, se non ha linee; un gruppo di servizi con altri servizi resta com'e'.", {"--contratto"}));
+        c.push_back({"lotto-linee",
+                     "Scrive un lotto (linee affidate insieme): nuovo, con --contratto; copiato, se il codice c'e' gia' in gruppi_servizi.json; oppure ne corregge il nome "
+                     "e la nota, anche nel gruppo di servizi (\"nome: ...\", \"nota: ...\" sull'ingresso)." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
+                                            parametro_dati_personali(), parametro_dati_particolari()};
+        p.push_back(contratto(false, "Solo le linee di questo contratto."));
+        p.push_back(lotto(false, "Solo le linee di questo lotto."));
+        p.push_back(linea(false, "Solo questa linea."));
+        c.push_back({"linee",
+                     "L'elenco delle linee, lotto per lotto: il contratto, lo stato (senza corse; gira o non gira nel periodo del pacchetto; da quando finisce e chi "
+                     "l'ha deciso) e ogni versione delle sue corse con il periodo, i giorni, la prima e l'ultima fermata con l'ora, il pezzo della linea e i km come li "
+                     "ha scritti il committente (o \"non scritti\"). Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_linee", 1}, esegui_linee});
+    }
+    return c;
+}
+
 // --- Schede persona (K-031) --------------------------------------------------------------------------------------------
 
 std::vector<DefinizioneComando> comandi_persone() {
@@ -1577,6 +1754,7 @@ std::vector<DefinizioneComando> crea_comandi() {
     for (DefinizioneComando& x : comandi_punti()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_posti()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_ditta()) c.push_back(std::move(x));
+    for (DefinizioneComando& x : comandi_linee()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_persone()) c.push_back(std::move(x));
     for (auto& comando : c)
         std::sort(comando.parametri.begin(), comando.parametri.end(),

@@ -322,6 +322,7 @@ add_library(kzero_api STATIC
   src/api/comando_punti.cpp
   src/api/comando_posti.cpp
   src/api/comando_schede_ditta.cpp
+  src/api/comando_linee.cpp
   src/api/comando_schede_persona.cpp
   src/api/comando_versione.cpp
   src/api/controlli_catalogo.cpp

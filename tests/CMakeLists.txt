@@ -102,7 +102,7 @@ target_compile_options(test_schede_ditta PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
 # K-045: le linee (registro, elementi, pezzi, comandi, controlli).
-add_executable(test_linee test_linee.cpp)
+add_executable(test_linee test_linee.cpp test_linee_comandi.cpp)
 target_link_libraries(test_linee PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -4715,6 +4715,87 @@ set_tests_properties(programma.scala_ore_auto_ncc PROPERTIES FIXTURES_REQUIRED s
 kzero_prova(scala_giornata_persona USCITA 0 FORMATO json SCHEMA giornata CONTIENE "\"turni\": 1,"
             ARGOMENTI giornata ${CMAKE_CURRENT_BINARY_DIR}/scala --data 2026-10-15 --persona P-03-007 --formato json)
 set_tests_properties(programma.scala_giornata_persona PROPERTIES FIXTURES_REQUIRED scala LABELS "programma;scala")
+
+# --- Le linee (K-045): il demo chiuso ("vuoto") e, con i comandi del programma, un lotto, due linee e la corsa del sabato che le fa tutte e due
+# ("due"). Dati inventati.
+set(KZERO_K045 ${CMAKE_CURRENT_BINARY_DIR}/k045)
+set(PW_K045 "una frase lunga per le linee di prova")
+add_test(NAME linee.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DDEMO=${KZERO_DEMO} -DUSCITA=${KZERO_K045}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k045.cmake)
+set_tests_properties(linee.prepara PROPERTIES FIXTURES_SETUP k045 LABELS "programma;linee")
+function(kzero_linee nome base)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${KZERO_K045}/${base} INGRESSO "${PW_K045}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k045 LABELS "programma;linee")
+endfunction()
+set(K045_RIF --riferimento "mail del 20/1" --data 2027-01-20)
+kzero_linee(linee_nuova_anteprima vuoto USCITA 0 FORMATO testo
+            RIGHE "nome: Estiva del lago" "corsa: Estiva delle 9" "dal: 2027-06-14" "al: 2027-08-27" "calendario: CAL-FERIALI" "giorni: tutti"
+                  "fermata: 09:00 / F-STAZIONE" "fermata: 09:35 / F-LAGOBELLO"
+            CONTIENE "Anteprima (niente e' stato scritto: per scrivere, --scrivi)."
+                     "Linea nuova: LN-000001 (Estiva del lago), contratto CT-LIN, con la corsa CL-000001."
+                     "CL-000001 versione 1: nuova, dal 2027-06-14 al 2027-08-27; corsa C-CL-000001."
+            NON_CONTIENE "Errore"
+            ARGOMENTI nuova-linea @PACCHETTO@ --contratto CT-LIN ${K045_RIF})
+kzero_linee(linee_nuova_corsa_json due USCITA 0 FORMATO json SCHEMA linea
+            RIGHE "corsa: C-B delle 6.40" "linea: LN-000001" "dal: 2027-02-01" "al: 2027-06-10" "calendario: CAL-FERIALI" "giorni: sabato"
+                  "fermata: 06:40 / F-PRADELLO" "fermata: 07:05 / F-STAZIONE"
+            CONTIENE "\"azione\": \"corsa_nuova\"" "\"corsa\": \"CL-000003\"" "\"scritto\": true" "\"elemento\": \"C-CL-000003\""
+            ARGOMENTI nuova-corsa-linea @PACCHETTO@ ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_linee(linee_cambia due USCITA 0 FORMATO testo RIGHE "orario: F-STAZIONE 06:01"
+            CONTIENE "Corsa di linea CL-000001 (B-C delle 6.03) cambiata dal 2027-02-01: versione 2, dal contenuto della versione 1. I giorni prima del 2027-02-01 non cambiano."
+                     "CL-000001 versione 1: accorciata, dal 2026-09-14 al 2027-01-31 (prima dal 2026-09-14 al 2027-06-10); corsa C-CL-000001."
+            NON_CONTIENE "Anteprima" "ERRORI NUOVI" "gia' passati"
+            ARGOMENTI cambia-corsa-linea @PACCHETTO@ --corsa CL-000001 --dal 2027-02-01 ${K045_RIF} --scrivi @PACCHETTO@)
+kzero_linee(linee_cambia_json due USCITA 0 FORMATO json SCHEMA linea RIGHE "orario: F-STAZIONE 06:01" "al: 2027-05-31"
+            CONTIENE "\"azione\": \"corsa_cambiata\"" "\"scritto\": false" "\"giornata_ferma\": false" "\"stato\": \"accorciata\""
+            ARGOMENTI cambia-corsa-linea @PACCHETTO@ --corsa CL-000001 --dal 2027-01-04 ${K045_RIF} --formato json)
+kzero_linee(linee_correggi_json due USCITA 0 FORMATO json SCHEMA linea RIGHE "orario: F-PRADELLO 06:28"
+            CONTIENE "\"azione\": \"versione_corretta\"" "\"cosa_cambia\""
+            ARGOMENTI correggi-corsa-linea @PACCHETTO@ --corsa CL-000001 --versione 1 ${K045_RIF} --formato json)
+kzero_linee(linee_correggi_linea due USCITA 0 FORMATO testo RIGHE "lotto: LOTTO-A"
+            CONTIENE "Linea LN-000002: corretta (Pezzo Lagobello - Stazione del sabato, lotto LOTTO-A)."
+            ARGOMENTI correggi-linea @PACCHETTO@ --linea LN-000002 ${K045_RIF} --scrivi @PACCHETTO@)
+kzero_linee(linee_fine_rifiutata due USCITA 2 FORMATO testo ERRORE K-ERR-076
+            CONTIENE "la versione 1 della corsa CL-000002 (dal 2026-09-19 al 2027-06-05) fa anche LN-000001" "Niente e' cambiato."
+            ARGOMENTI fine-linee @PACCHETTO@ --linee LN-000002 --dal 2027-05-01 --decisa-da committente ${K045_RIF} --scrivi @PACCHETTO@)
+kzero_linee(linee_fine_json due USCITA 0 FORMATO json SCHEMA linea
+            CONTIENE "\"azione\": \"fine_scritta\"" "\"LN-000001\"" "\"lotto\": \"LOTTO-A\""
+            PREPARA togli-corsa-linea @PACCHETTO@ --corsa CL-000002 ${K045_RIF} --utente TITOLARE --password-da-ingresso --scrivi @PACCHETTO@
+            PREPARA_INGRESSO "${PW_K045}"
+            ARGOMENTI fine-linee @PACCHETTO@ --lotto LOTTO-A --dal 2027-05-01 --decisa-da azienda ${K045_RIF} --formato json)
+kzero_linee(linee_fine_senza_quali due USCITA 2 FORMATO testo ERRORE K-ERR-013 CONTIENE "Serve --linee"
+            ARGOMENTI fine-linee @PACCHETTO@ --dal 2027-05-01 --decisa-da azienda ${K045_RIF})
+kzero_linee(linee_togli_json due USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"corsa_tolta\"" "\"stato\": \"tolta\""
+            ARGOMENTI togli-corsa-linea @PACCHETTO@ --corsa CL-000002 ${K045_RIF} --formato json)
+kzero_linee(linee_togli_linea due USCITA 0 FORMATO testo CONTIENE "Linea LN-000002" "tolta; il codice non si da' piu'."
+            PREPARA togli-corsa-linea @PACCHETTO@ --corsa CL-000002 ${K045_RIF} --utente TITOLARE --password-da-ingresso --scrivi @PACCHETTO@
+            PREPARA_INGRESSO "${PW_K045}"
+            ARGOMENTI togli-linea @PACCHETTO@ --linea LN-000002 ${K045_RIF} --scrivi @PACCHETTO@)
+kzero_linee(linee_non_trovata due USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-077 CONTIENE "LN-000009"
+            ARGOMENTI togli-linea @PACCHETTO@ --linea LN-000009 ${K045_RIF} --formato json)
+kzero_linee(linee_lotto_json due USCITA 0 FORMATO json SCHEMA linea RIGHE "nome: Lotto B" CONTIENE "\"azione\": \"lotto_scritto\"" "\"lotto\": \"LOTTO-B\""
+            ARGOMENTI lotto-linee @PACCHETTO@ --lotto LOTTO-B --contratto CT-LIN ${K045_RIF} --formato json)
+kzero_linee(linee_elenco due USCITA 0 FORMATO testo
+            CONTIENE "Lotto LOTTO-A (Lotto A), contratto CT-LIN:" "Fuori dai lotti:"
+                     "km pieni 20,5 (somma delle righe, totale non scritto), km vuoti 0 (somma delle righe, totale non scritto)."
+            NON_CONTIENE "Errore" "Rossi"
+            ARGOMENTI linee @PACCHETTO@)
+kzero_linee(linee_elenco_json due USCITA 0 FORMATO json SCHEMA elenco_linee CONTIENE "\"stato\": \"gira\"" "\"da\": \"righe\""
+            ARGOMENTI linee @PACCHETTO@ --formato json)
+kzero_linee(linee_righe_scritte_male due USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-050 RIGHE "orario: F-STAZIONE 25:61" CONTIENE "riga 1"
+            ARGOMENTI cambia-corsa-linea @PACCHETTO@ --corsa CL-000001 --dal 2027-02-01 ${K045_RIF} --formato json)
+# Il pacchetto con le linee e' in ordine, e kzero giornata lo legge: la corsa del sabato fa le due linee.
+kzero_linee(linee_controlla due USCITA 0 FORMATO testo CONTIENE "; 0 errori" NON_CONTIENE "K-CTR-251" "K-CTR-252" "K-CTR-015"
+            ARGOMENTI controlla @PACCHETTO@)
+kzero_linee(linee_giornata due USCITA 0 FORMATO testo NON_CONTIENE "Errore"
+            ARGOMENTI giornata @PACCHETTO@ --data 2026-10-03)
+# Scrivono solo in un pacchetto chiuso.
+kzero_prova(linee_pacchetto_in_chiaro USCITA 2 FORMATO testo ERRORE K-ERR-031 BASE ${KZERO_DEMO} INGRESSO "nome: Una linea"
+            ARGOMENTI nuova-linea @PACCHETTO@ --contratto CT-LIN --utente TITOLARE ${K045_RIF})
+kzero_prova(linee_elenco_in_chiaro USCITA 0 FORMATO testo BASE ${KZERO_DEMO} CONTIENE "Il registro delle linee e' vuoto" ARGOMENTI linee @PACCHETTO@)
 
 # --- Schemi: validi per JSON Schema draft-07; esempi e pacchetti di esempio conformi -----
 if(KZERO_CHECK_JSONSCHEMA)

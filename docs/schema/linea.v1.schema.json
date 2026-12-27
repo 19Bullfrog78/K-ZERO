@@ -1,0 +1,416 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - uscita di un comando che scrive le linee (kzero nuova-linea, nuova-corsa-linea, cambia-corsa-linea, correggi-corsa-linea, correggi-linea, fine-linee, togli-linea, togli-corsa-linea, lotto-linee), versione 1",
+  "description": "Cosa cambia nel registro delle linee (linee.json), nei giorni e per chi usa le corse (K-045). Solo codici, date e testi comuni.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "utente",
+    "azione",
+    "scritto",
+    "riferimento",
+    "data",
+    "linee",
+    "corsa",
+    "versione",
+    "lotto",
+    "cosa_cambia",
+    "versioni",
+    "giornate_tolte",
+    "giornate_prima_della_data",
+    "da_aggiornare_a_mano",
+    "informazioni",
+    "errori_nuovi",
+    "giornata_ferma",
+    "problemi",
+    "avvisi",
+    "cassaforte"
+  ],
+  "properties": {
+    "schema": {
+      "const": "linea"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "type": "string"
+    },
+    "utente": {
+      "type": "string"
+    },
+    "azione": {
+      "enum": [
+        "linea_nuova",
+        "corsa_nuova",
+        "corsa_cambiata",
+        "versione_corretta",
+        "corsa_corretta",
+        "linea_corretta",
+        "fine_scritta",
+        "fine_annullata",
+        "linea_tolta",
+        "versione_tolta",
+        "corsa_tolta",
+        "lotto_scritto",
+        "lotto_tolto"
+      ]
+    },
+    "scritto": {
+      "type": "boolean",
+      "description": "false = anteprima: niente e' stato scritto."
+    },
+    "riferimento": {
+      "type": "string"
+    },
+    "data": {
+      "$ref": "#/definitions/data"
+    },
+    "linee": {
+      "type": "array",
+      "description": "Le linee del comando (LN-000001).",
+      "items": {
+        "type": "string"
+      }
+    },
+    "corsa": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "La corsa di linea (CL-000001)."
+    },
+    "versione": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "lotto": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "cosa_cambia": {
+      "type": "array",
+      "description": "Quali cose cambiano (nome, orari, fermate, km...).",
+      "items": {
+        "type": "string"
+      }
+    },
+    "versioni": {
+      "type": "array",
+      "description": "Le versioni di corsa toccate.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "corsa",
+          "versione",
+          "stato",
+          "prima",
+          "dopo",
+          "elemento"
+        ],
+        "properties": {
+          "corsa": {
+            "type": "string"
+          },
+          "versione": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "stato": {
+            "enum": [
+              "nuova",
+              "accorciata",
+              "allungata",
+              "corretta",
+              "tolta"
+            ]
+          },
+          "prima": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Il periodo di prima (null: non c'era).",
+            "additionalProperties": false,
+            "required": [
+              "dal",
+              "al"
+            ],
+            "properties": {
+              "dal": {
+                "$ref": "#/definitions/data"
+              },
+              "al": {
+                "$ref": "#/definitions/data"
+              }
+            }
+          },
+          "dopo": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Il periodo di adesso (null: tolta).",
+            "additionalProperties": false,
+            "required": [
+              "dal",
+              "al"
+            ],
+            "properties": {
+              "dal": {
+                "$ref": "#/definitions/data"
+              },
+              "al": {
+                "$ref": "#/definitions/data"
+              }
+            }
+          },
+          "elemento": {
+            "type": "string",
+            "description": "La corsa in corse.json."
+          }
+        }
+      }
+    },
+    "giornate_tolte": {
+      "type": "object",
+      "description": "I giorni di servizio in cui la corsa girava e adesso no (un cambio con una fine piu' corta li lascia scoperti).",
+      "additionalProperties": false,
+      "required": [
+        "quante",
+        "periodi"
+      ],
+      "properties": {
+        "quante": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "periodi": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "dal",
+              "al"
+            ],
+            "properties": {
+              "dal": {
+                "$ref": "#/definitions/data"
+              },
+              "al": {
+                "$ref": "#/definitions/data"
+              }
+            }
+          }
+        }
+      }
+    },
+    "giornate_prima_della_data": {
+      "type": "object",
+      "description": "I giorni di servizio prima di --data (gia' passati) in cui qualcosa cambia.",
+      "additionalProperties": false,
+      "required": [
+        "quante",
+        "periodi"
+      ],
+      "properties": {
+        "quante": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "periodi": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "dal",
+              "al"
+            ],
+            "properties": {
+              "dal": {
+                "$ref": "#/definitions/data"
+              },
+              "al": {
+                "$ref": "#/definitions/data"
+              }
+            }
+          }
+        }
+      }
+    },
+    "da_aggiornare_a_mano": {
+      "type": "array",
+      "description": "Chi usa la corsa: il programma non cambia i turni da solo.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cosa",
+          "elemento",
+          "corsa",
+          "corsa_nuova",
+          "dove",
+          "messaggio"
+        ],
+        "properties": {
+          "cosa": {
+            "enum": [
+              "turno",
+              "assegnazioni",
+              "blocco",
+              "modo_corse"
+            ]
+          },
+          "elemento": {
+            "type": "string",
+            "description": "Il turno, il blocco o l'azienda."
+          },
+          "corsa": {
+            "type": "string",
+            "description": "La corsa di prima (corse.json)."
+          },
+          "corsa_nuova": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "La corsa da aggiungere, se c'e'."
+          },
+          "dove": {
+            "enum": [
+              "prima",
+              "dopo",
+              null
+            ],
+            "description": "Per un turno: prima o dopo la corsa di prima, in ordine di orario."
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "informazioni": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "errori_nuovi": {
+      "type": "array",
+      "description": "Gli errori di kzero controlla che prima non c'erano.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "piano",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "piano": {
+            "type": "boolean",
+            "description": "true = un errore sugli orari di lavoro: si dice e non ferma niente."
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "giornata_ferma": {
+      "type": "boolean",
+      "description": "true = c'e' un errore nuovo nei dati: kzero giornata resta ferma finche' non si sistema."
+    },
+    "problemi": {
+      "type": "array",
+      "description": "Gli avvisi del registro sulle versioni toccate.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "avvisi": {
+      "type": "array",
+      "description": "Gli avvisi dell'apertura della cassaforte.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "K-CTR-nnn, o null se e' un'indicazione del comando."
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cassaforte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "generazione",
+        "voci_registro"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generazione": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "voci_registro": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "definitions": {
+    "data": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "ora": {
+      "type": "string",
+      "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+    }
+  }
+}

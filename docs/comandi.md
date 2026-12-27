@@ -95,6 +95,14 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   schede-ditta <cartella>` e `./build/kzero riepilogo-scheda <cartella> --scheda SCHEDA [--versione N] [--confronta SCHEDA [--versione-confronto
   N]] [--dal ... --al ...]` (il testo da copiare; `--includi-dati-personali` per i nomi). Prove con dati inventati: tests/esempi/k029-ditta (un
   comune inventato con il suo contratto, sul pacchetto del K-028), tests/test_schede_ditta.cpp e le prove `ditta_*` sul programma.
+- Linee (K-045, docs/formato-dati.md `linee.json`, "I comandi delle linee"): `./build/kzero lotto-linee <pacchetto chiuso> --lotto CODICE
+  [--contratto CODICE | --togli]`, `nuova-linea ... --contratto CODICE`, `nuova-corsa-linea ...`, `cambia-corsa-linea ... --corsa CL-000001 --dal
+  AAAA-MM-GG`, `correggi-corsa-linea ... --corsa CL-000001 [--versione N]`, `correggi-linea ... --linea LN-000001`, `fine-linee ... (--linee
+  "LN-000001;LN-000002" | --lotto CODICE) (--dal AAAA-MM-GG --decisa-da committente|azienda | --togli)`, `togli-linea ... --linea LN-000001`,
+  `togli-corsa-linea ... --corsa CL-000001 [--versione N]`, sempre con `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <pacchetto
+  chiuso>]` e i valori sull'ingresso standard dopo la password; legge soltanto: `./build/kzero linee <cartella> [--contratto CODICE] [--lotto
+  CODICE] [--linea LN-000001]`. Prove con dati inventati: tests/test_linee.cpp, tests/test_linee_comandi.cpp e le prove `linee_*` sul programma
+  (tests/programma/prepara_k045.cmake); solo quest'area: `ctest --test-dir build -L linee`.
 - Schede persona (K-031, docs/formato-dati.md `profili_schede_persona.json` e `schede_persona.json`): `./build/kzero leggi-schede-persona
   <file.xlsx> <pacchetto chiuso> --profilo CODICE --contratto CODICE --data AAAA-MM-GG --riferimento "..." --utente CODICE [--validita ...]
   [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi <pacchetto chiuso>]` (senza

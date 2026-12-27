@@ -72,6 +72,16 @@ SchedaDittaSu scheda_ditta_su(const DefinizioneComando& comando, const Parametri
 // K-029: kzero riepilogo-scheda e kzero schede-ditta su un pacchetto gia' letto.
 Risultato riepilogo_scheda_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 Risultato schede_ditta_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
+// K-045: le linee (comando_linee.cpp): i comandi che scrivono linee.json, e l'elenco.
+Risultato esegui_linea(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_linee(const DefinizioneComando& c, const Parametri& p);
+// Gli stessi su un pacchetto gia' letto (le prove interne: un pacchetto in memoria, senza cassaforte). righe: i valori dell'ingresso standard.
+struct LineaSu {
+    Lettura nuova;
+    Risultato uscita;
+};
+LineaSu linea_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe);
+Risultato linee_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 // K-031: le schede persona (comando_schede_persona.cpp).
 Risultato esegui_leggi_schede_persona(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_scheda_persona(const DefinizioneComando& c, const Parametri& p);   // i comandi a mano che scrivono schede_persona.json

@@ -74,6 +74,12 @@ struct Parametri {
     std::string punto;                    // --punto: il punto fuori casa (PU-000001) da completare, togliere o accorciare
     // Visto sull'ora (K-037)
     std::string giorno;                   // --giorno: il giorno della settimana del visto (lunedi ... domenica)
+    // Linee (K-045)
+    std::string corsa;                    // --corsa: la corsa di linea (CL-000001)
+    std::string linea;                    // --linea: la linea affidata (LN-000001)
+    std::string linee;                    // --linee: una o piu' linee, separate da ";"
+    std::string lotto;                    // --lotto: il lotto
+    std::string decisa_da;                // --decisa-da: chi ha deciso la fine (committente, azienda)
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };
 

@@ -2017,6 +2017,12 @@
   controlli); nell'API gli elementi (src/api/linee_scrittura.hpp e .cpp): si scrivono solo quelli che cambiano, e quello che il registro non
   conosce resta. K-CTR-015 non guarda i calendari del registro. I pezzi delle righe "campo: valore" sono ora in comune tra le schede della ditta e
   le linee (src/nucleo/righe_campi.hpp), senza cambi di risultato.
+  **Punto 2** (i comandi, src/api/comando_linee.cpp): lotto-linee, nuova-linea, nuova-corsa-linea, cambia-corsa-linea, correggi-corsa-linea,
+  correggi-linea, fine-linee, togli-linea, togli-corsa-linea e l'elenco kzero linee (uscite linea ed elenco_linee, versione 1; errori K-ERR-076,
+  077 e 078). Un cambio da una data non tocca mai i giorni prima; una regola sola rida' le fini tagliate; i turni non cambiano, l'uscita dice cosa
+  aggiungere e dove; gli errori di kzero controlla si confrontano prima e dopo: uno nuovo nei dati ferma "correggi" e "togli", uno degli orari di
+  lavoro si dice e basta. Diverso dalla proposta P2: la fine tagliata di una linea sta sulla versione (`al_prima_della_fine`), non in un elenco
+  sulla linea, cosi' segue la versione che la eredita (P12). L'ingresso standard di questi comandi arriva a 200 righe (gli altri 64).
 
 ## Bug e limiti noti
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
