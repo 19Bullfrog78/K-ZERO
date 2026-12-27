@@ -998,8 +998,11 @@ struct Comando {
                 seguiti.push_back({v.trip, t.code, 0, {x, prima.to}, false});
             }
         u.titolo = (u.lotto.empty() ? std::string("Fine") : "Fine del lotto " + u.lotto) + " dal " + data(x) + ", decisa " +
-                   (par.decisa_da == "azienda" ? "dall'azienda" : "dal committente") + ": " + elenco_di(u.linee) + ". Dal " + data(x) + " nessuna corsa la fa" +
-                   (std::any_of(u.linee.begin(), u.linee.end(), [&](const Code& c) { return linea_di(r, c).lot.has_value(); }) ? "; nel lotto resta." : ".");
+                   (par.decisa_da == "azienda" ? "dall'azienda" : "dal committente") + ": " + elenco_di(u.linee) + ". Dal " + data(x) + " nessuna corsa " +
+                   (u.linee.size() > 1 ? "le" : "la") + " fa" +
+                   (std::any_of(u.linee.begin(), u.linee.end(), [&](const Code& c) { return linea_di(r, c).lot.has_value(); })
+                        ? (u.linee.size() > 1 ? "; nel loro lotto restano." : "; nel suo lotto resta.")
+                        : ".");
         nota = "fine di linee: " + elenco_di(u.linee);
     }
     void fine_annullata() {

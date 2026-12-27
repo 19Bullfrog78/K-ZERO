@@ -1040,7 +1040,7 @@ void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
     const std::string corsa = "Corsa di linea {corsa} (versione {versione}): ";
     const std::string comandi = " Il file lo scrivono i comandi (kzero linee, kzero nuova-linea e gli altri): va rimesso com'era.";
     c.push_back({Check::LineElementChanged, "K-CTR-251", A, N, "Elemento di una linea diverso dal registro",
-                 {"{di}: {cosa} {codice} non e' piu' quello del registro delle linee: e' diverso il campo \"{campo}\". Il registro (linee.json) "
+                 {"{di}: {cosa} {codice} non e' piu' come nel registro delle linee: e' diverso il campo \"{campo}\". Il registro (linee.json) "
                   "e' la fonte: le modifiche si fanno con i comandi (kzero cambia-corsa-linea, correggi-corsa-linea, correggi-linea).",
                   "{di}: {cosa} {codice} non c'e' nel pacchetto. Il registro (linee.json) e' la fonte: rimettere l'elemento com'era.",
                   "{di}: nel gruppo di servizi {lotto} (gruppi_servizi.json) manca il servizio {codice}, che nel registro e' di quel lotto.",
@@ -1050,8 +1050,8 @@ void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
                  {corsa + "vale dal {dal} al {al}, tutto dentro il periodo del pacchetto, ma non gira in nessun giorno: i giorni della settimana "
                           "e il calendario di base {calendario} non danno nessun giorno in quel periodo."}});
     c.push_back({Check::LineVersionOutsideContract, "K-CTR-253", A, N, "Corsa di linea fuori dalle date del contratto",
-                 {corsa + "vale dal {dal} al {al}, ma il contratto {contratto} vale {periodo}: una parte della versione e' fuori dalle date del "
-                          "contratto."}});
+                 {corsa + "vale dal {dal} al {al}, ma il contratto {contratto} vale {periodo}: la versione e' fuori dalle date del "
+                          "contratto, tutta o in parte."}});
     const std::string pezzi = "{motivo:=|c'e' solo uno tra \"da\" e \"a\"|una linea non ha il suo pezzo|la corsa non passa da li'|la corsa ci "
                               "passa piu' volte: serve la volta|il confine di un pezzo e' un transito|un pezzo finisce prima di cominciare|due "
                               "pezzi hanno lo stesso tratto|un tratto non e' in nessun pezzo|la stessa linea c'e' due volte}{dove}";
