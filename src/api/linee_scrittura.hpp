@@ -1,0 +1,36 @@
+#pragma once
+// K-Zero API - le linee (K-045): come il registro (linee.json) diventa servizi, gruppi, corse, calendari e gruppi di servizi nei file del
+// pacchetto, il registro come documento, e il confronto degli elementi del pacchetto con quelli che il registro da' (K-CTR-251, in kzero
+// controlla). Una regola sola, usata per scrivere e per controllare.
+
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "lettore.hpp"
+#include "linee.hpp"
+
+namespace kzero::api::linee {
+
+inline constexpr const char* kFile = "linee.json";
+
+// Gli elementi che il registro da', nell'ordine del registro (codice, elemento). Una linea senza versioni di corsa non ha elementi.
+struct Elementi {
+    std::vector<std::pair<kzero::Code, JsonDati>> servizi, corse, calendari;
+    // Per ogni lotto del registro i servizi delle sue linee (vuoto: in gruppi_servizi.json non c'e' niente da scrivere).
+    std::map<kzero::Code, std::vector<kzero::Code>> lotti;
+};
+Elementi elementi(const kzero::LineRegister& r);
+
+// linee.json.
+JsonDati registro(const kzero::LineRegister& r);
+
+// I file che cambiano passando dal registro "prima" al registro "dopo": linee.json e gli elementi diversi. Quello che il registro non conosce
+// (es. i posti minimi scritti a mano sul servizio, i servizi di un lotto che non sono linee) non si tocca mai.
+std::map<std::string, JsonDati> documenti_dopo(const Lettura& vecchia, const kzero::LineRegister& prima, const kzero::LineRegister& dopo);
+
+// K-CTR-251: gli elementi del pacchetto diversi da quelli del registro, o mancanti. Solo i dati comuni: mai il tipo (K-017).
+std::vector<kzero::Problem> controlla_elementi(const Lettura& l);
+
+}  // namespace kzero::api::linee

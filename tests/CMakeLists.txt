@@ -101,6 +101,12 @@ target_link_libraries(test_schede_ditta PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_schede_ditta PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
+# K-045: le linee (registro, elementi, pezzi, comandi, controlli).
+add_executable(test_linee test_linee.cpp)
+target_link_libraries(test_linee PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_linee PROPERTIES LABELS "linee;sicurezza")
 
 # K-031: le schede persona (tests/esempi/k031-persone).
 add_executable(test_schede_persona test_schede_persona.cpp)

@@ -1,0 +1,487 @@
+// K-Zero API - le linee: elementi, registro, confronto (vedi linee_scrittura.hpp).
+#include "linee_scrittura.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <optional>
+#include <set>
+
+namespace kzero::api::linee {
+
+namespace {
+
+const char* kGiorni[] = {"lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"};
+
+double km(double v) { return std::round(v * 1000.0) / 1000.0; }
+
+JsonDati giorni_json(const kzero::Weekdays& w) {
+    JsonDati g = JsonDati::array();
+    for (int i = 0; i < 7; ++i)
+        if (w.has(static_cast<kzero::Weekday>(i))) g.push_back(kGiorni[i]);
+    return g;
+}
+JsonDati esterni_json(const std::vector<kzero::ExternalCode>& v) {
+    JsonDati a = JsonDati::array();
+    for (const kzero::ExternalCode& e : v) a.push_back({{"sistema", e.system}, {"tipo", e.type}, {"codice", e.code}});
+    return a;
+}
+JsonDati coincidenze_json(const std::vector<kzero::Connection>& v) {
+    JsonDati a = JsonDati::array();
+    for (const kzero::Connection& c : v)
+        a.push_back({{"luogo", c.place.code}, {"servizio_esterno", c.external_service}, {"orario", kzero::text_from_minutes(c.time)},
+                     {"tipo", c.kind == kzero::ConnectionKind::WaitArrival ? "aspettare_arrivo" : "garantire_partenza"}});
+    return a;
+}
+
+JsonDati corsa(const kzero::LineRegister& r, const kzero::LineTrip& t, const kzero::LineTripVersion& v) {
+    JsonDati c = {{"codice", v.trip}, {"nome", t.name}};
+    if (!t.external.empty()) c["codici_esterni"] = esterni_json(t.external);
+    JsonDati servizi = JsonDati::array();
+    for (const kzero::LinePart& p : v.lines)   // tutte le linee della versione, nell'ordine dei pezzi
+        if (const kzero::ServiceLine* l = r.line(p.line.code)) servizi.push_back(l->service);
+    c["servizi"] = servizi;
+    c["calendario"] = v.calendar;
+    JsonDati ps = JsonDati::array();
+    for (const kzero::LineStop& s : v.stops) {
+        JsonDati x = {{"luogo", s.place}, {"orario", kzero::text_from_minutes(s.time)}};
+        if (s.departure) x["partenza"] = kzero::text_from_minutes(*s.departure);
+        if (s.transit) x["transito"] = true;
+        if (s.loaded_km || s.empty_km) {
+            JsonDati m = JsonDati::object();
+            if (s.loaded_km) m["pieni"] = km(*s.loaded_km);
+            if (s.empty_km) m["vuoti"] = km(*s.empty_km);
+            x["km"] = m;
+        }
+        ps.push_back(x);
+    }
+    c["passaggi"] = ps;
+    // I km totali solo se il committente li ha scritti tutti e due (D5): con uno solo, il conto dei 50 km degli orari di lavoro (route_km)
+    // conterebbe 0 l'altro. Quello che manca resta "non scritto", nel registro e nell'elenco.
+    if (v.total_loaded_km && v.total_empty_km) c["km_totali"] = {{"pieni", km(*v.total_loaded_km)}, {"vuoti", km(*v.total_empty_km)}};
+    if (!v.connections.empty()) c["coincidenze"] = coincidenze_json(v.connections);
+    if (!v.display_text.empty()) c["testo_esposto"] = v.display_text;
+    if (!v.note.empty()) c["nota"] = v.note;
+    return c;
+}
+JsonDati calendario_della_versione(const kzero::LineTrip& t, const kzero::LineTripVersion& v) {
+    return {{"codice", v.calendar},
+            {"nome", "Corsa di linea " + t.code + (v.number > 1 ? " (versione " + std::to_string(v.number) + ")" : std::string())},
+            {"base", v.base},
+            {"dal", kzero::text_from_day(v.valid.from)},
+            {"al", kzero::text_from_day(v.valid.to)},
+            {"giorni", giorni_json(v.days)}};
+}
+
+// Il servizio e il calendario di una linea, dalle versioni di tutte le corse che la fanno (in ordine di corsa e di "dal").
+void servizio(const kzero::LineRegister& r, const kzero::ServiceLine& l, Elementi& e) {
+    JsonDati calendari = JsonDati::array(), fermate = JsonDati::array();
+    std::set<kzero::Code> luoghi;
+    std::optional<kzero::DateRange> periodo;
+    for (const kzero::LineTrip& t : r.trips)
+        for (const kzero::LineTripVersion* v : kzero::line_versions_by_date(t)) {
+            if (!v->does(l.code)) continue;
+            calendari.push_back(v->calendar);
+            periodo = periodo ? kzero::DateRange{std::min(periodo->from, v->valid.from), std::max(periodo->to, v->valid.to)} : v->valid;
+            // La domanda: i luoghi del suo pezzo, senza i transiti, ognuno una volta sola (due volte sarebbe K-CTR-175).
+            const kzero::LinePartsResolved p = kzero::resolve_line_parts(*v);
+            for (std::size_t i = 0; i < p.range.size() && i < v->lines.size(); ++i) {
+                if (v->lines[i].line.code != l.code) continue;
+                for (std::size_t k = p.range[i].first; k <= p.range[i].second; ++k)
+                    if (!v->stops[k].transit && luoghi.insert(v->stops[k].place).second) fermate.push_back({{"luogo", v->stops[k].place}});
+            }
+        }
+    if (!periodo || l.service.empty()) return;
+    JsonDati g = {{"codice", l.group}, {"tipo", "utenti_linea"}, {"verso", "andata"}, {"conteggi", "non_noti"}, {"fermate", fermate}};
+    JsonDati s = {{"codice", l.service}, {"nome", l.name}};
+    if (!l.external.empty()) s["codici_esterni"] = esterni_json(l.external);
+    s["tipo"] = "linea";
+    s["contratto"] = l.contract.code;
+    s["calendario"] = l.calendar;
+    s["liberta_oraria"] = {{"tipo", "fissa"}};
+    s["domanda"] = {{"gruppi", JsonDati::array({g})}};
+    e.servizi.push_back({l.service, s});
+    e.calendari.push_back({l.calendar, JsonDati{{"codice", l.calendar},
+                                                {"nome", "Linea " + l.code},
+                                                {"dal", kzero::text_from_day(periodo->from)},
+                                                {"al", kzero::text_from_day(periodo->to)},
+                                                {"giorni", JsonDati::array()},
+                                                {"aggiunge", {{"calendari", calendari}}}}});
+}
+
+}  // namespace
+
+Elementi elementi(const kzero::LineRegister& r) {
+    Elementi e;
+    for (const kzero::LineTrip& t : r.trips)
+        for (const kzero::LineTripVersion* v : kzero::line_versions_by_date(t)) {
+            e.corse.push_back({v->trip, corsa(r, t, *v)});
+            e.calendari.push_back({v->calendar, calendario_della_versione(t, *v)});
+        }
+    for (const kzero::ServiceLine& l : r.lines) servizio(r, l, e);
+    for (const kzero::LineLot& x : r.lots) {
+        std::vector<kzero::Code>& v = e.lotti[x.code];
+        for (const kzero::ServiceLine& l : r.lines)   // anche una linea finita resta nel suo lotto
+            if (l.lot && l.lot->code == x.code && !l.service.empty()) v.push_back(l.service);
+    }
+    return e;
+}
+
+// --- Il registro come documento ------------------------------------------------------------------------------------------------
+
+namespace {
+
+JsonDati segno(const kzero::LineMark& m) {
+    return {{"data", kzero::text_from_day(m.mark.date)}, {"riferimento", m.mark.reference}, {"utente", m.user}};
+}
+void con_correzioni(JsonDati& j, const std::vector<kzero::LineEdit>& v) {
+    if (v.empty()) return;
+    JsonDati a = JsonDati::array();
+    for (const kzero::LineEdit& e : v) {
+        JsonDati x = segno(e.mark);
+        x["cosa"] = e.what;
+        a.push_back(x);
+    }
+    j["correzioni"] = a;
+}
+JsonDati passaggio(const kzero::LinePoint& p) {
+    JsonDati x = {{"luogo", p.place}};
+    if (p.occurrence) x["volta"] = p.occurrence;
+    return x;
+}
+JsonDati versione_json(const kzero::LineTripVersion& v) {
+    JsonDati j = {{"numero", v.number}, {"dal", kzero::text_from_day(v.valid.from)}, {"al", kzero::text_from_day(v.valid.to)}, {"scritta", segno(v.mark)}};
+    con_correzioni(j, v.edits);
+    if (v.shortens) {
+        JsonDati a = {{"versione", v.shortens->version}, {"al_prima", kzero::text_from_day(v.shortens->previous_end)},
+                      {"al", kzero::text_from_day(v.shortens->end)}};
+        if (v.shortens->before_line_end) a["fine_annullabile"] = kzero::text_from_day(*v.shortens->before_line_end);
+        j["accorcia"] = a;
+    }
+    if (v.before_line_end) j["al_prima_della_fine"] = kzero::text_from_day(*v.before_line_end);
+    JsonDati linee = JsonDati::array();
+    for (const kzero::LinePart& p : v.lines) {
+        JsonDati x = {{"linea", p.line.code}};
+        if (p.from) x["da"] = passaggio(*p.from);
+        if (p.to) x["a"] = passaggio(*p.to);
+        linee.push_back(x);
+    }
+    j["linee"] = linee;
+    j["calendario_base"] = v.base;
+    j["giorni"] = giorni_json(v.days);
+    JsonDati fermate = JsonDati::array();
+    for (const kzero::LineStop& s : v.stops) {
+        JsonDati x = {{"orario", kzero::text_from_minutes(s.time)}, {"luogo", s.place}};
+        if (s.departure) x["partenza"] = kzero::text_from_minutes(*s.departure);
+        if (s.transit) x["transito"] = true;
+        if (s.loaded_km) x["km_pieni"] = km(*s.loaded_km);
+        if (s.empty_km) x["km_vuoti"] = km(*s.empty_km);
+        fermate.push_back(x);
+    }
+    j["fermate"] = fermate;
+    if (v.total_loaded_km || v.total_empty_km) {
+        JsonDati t = JsonDati::object();
+        if (v.total_loaded_km) t["pieni"] = km(*v.total_loaded_km);
+        if (v.total_empty_km) t["vuoti"] = km(*v.total_empty_km);
+        j["km_totali"] = t;
+    }
+    if (!v.connections.empty()) j["coincidenze"] = coincidenze_json(v.connections);
+    if (!v.display_text.empty()) j["testo_esposto"] = v.display_text;
+    if (!v.note.empty()) j["nota"] = v.note;
+    j["elementi"] = {{"corsa", v.trip}, {"calendario", v.calendar}};
+    return j;
+}
+
+}  // namespace
+
+JsonDati registro(const kzero::LineRegister& r) {
+    JsonDati d = {{"schema", "linee"}, {"schema_versione", 1}, {"ultimo_numero_linea", r.last_line}, {"ultimo_numero_corsa", r.last_trip}};
+    if (!r.lots.empty()) {
+        JsonDati a = JsonDati::array();
+        for (const kzero::LineLot& x : r.lots) {
+            JsonDati j = {{"codice", x.code}};
+            if (!x.name.empty()) j["nome"] = x.name;
+            j["contratto"] = x.contract.code;
+            if (!x.note.empty()) j["nota"] = x.note;
+            j["scritta"] = segno(x.mark);
+            con_correzioni(j, x.edits);
+            a.push_back(j);
+        }
+        d["lotti"] = a;
+    }
+    JsonDati linee = JsonDati::array();
+    for (const kzero::ServiceLine& l : r.lines) {
+        JsonDati j = {{"codice", l.code}, {"nome", l.name}, {"contratto", l.contract.code}};
+        if (l.lot) j["lotto"] = l.lot->code;
+        if (!l.external.empty()) j["codici_esterni"] = esterni_json(l.external);
+        j["scritta"] = segno(l.mark);
+        con_correzioni(j, l.edits);
+        if (l.end) {
+            JsonDati f = segno(l.end->mark);
+            f["dal"] = kzero::text_from_day(l.end->from);
+            f["decisa_da"] = l.end->by == kzero::LineEndBy::Company ? "azienda" : "committente";
+            j["fine"] = f;
+        }
+        if (!l.service.empty()) j["elementi"] = {{"servizio", l.service}, {"gruppo", l.group}, {"calendario", l.calendar}};
+        linee.push_back(j);
+    }
+    d["linee"] = linee;
+    JsonDati corse = JsonDati::array();
+    for (const kzero::LineTrip& t : r.trips) {
+        JsonDati j = {{"codice", t.code}, {"nome", t.name}};
+        if (!t.external.empty()) j["codici_esterni"] = esterni_json(t.external);
+        j["scritta"] = segno(t.mark);
+        con_correzioni(j, t.edits);
+        JsonDati v = JsonDati::array();
+        for (const kzero::LineTripVersion* x : kzero::line_versions_by_date(t)) v.push_back(versione_json(*x));
+        j["versioni"] = v;
+        corse.push_back(j);
+    }
+    d["corse"] = corse;
+    if (!r.removed.empty()) {
+        JsonDati a = JsonDati::array();
+        for (const kzero::RemovedLine& x : r.removed) {
+            JsonDati j = segno(x.mark);
+            j["elemento"] = x.code;
+            if (!x.versions.empty()) j["versioni"] = x.versions;
+            a.push_back(j);
+        }
+        d["tolte"] = a;
+    }
+    return d;
+}
+
+// --- I file che cambiano ---------------------------------------------------------------------------------------------------------
+
+namespace {
+
+// I campi del registro nell'elemento che c'e' gia': gli altri (scritti a mano) restano.
+void metti(JsonDati& x, const JsonDati& atteso, const std::vector<const char*>& campi) {
+    for (const char* c : campi) {
+        if (atteso.contains(c)) x[c] = atteso.at(c);
+        else x.erase(c);
+    }
+}
+void unisci_servizio(JsonDati& x, const JsonDati& atteso) {
+    metti(x, atteso, {"nome", "codici_esterni", "tipo", "contratto", "calendario", "liberta_oraria"});
+    const JsonDati& g = atteso.at("domanda").at("gruppi").at(0);
+    for (JsonDati& y : x["domanda"]["gruppi"])
+        if (y.at("codice") == g.at("codice")) {
+            metti(y, g, {"tipo", "verso", "conteggi", "fermate"});
+            return;
+        }
+    x["domanda"]["gruppi"].push_back(g);
+}
+void unisci_calendario(JsonDati& x, const JsonDati& atteso) { metti(x, atteso, {"nome", "base", "dal", "al", "giorni", "aggiunge"}); }
+void unisci_corsa(JsonDati& x, const JsonDati& atteso) { x = atteso; }
+
+std::map<kzero::Code, const JsonDati*> per_codice(const std::vector<std::pair<kzero::Code, JsonDati>>& v) {
+    std::map<kzero::Code, const JsonDati*> m;
+    for (const auto& [c, x] : v) m.emplace(c, &x);
+    return m;
+}
+
+}  // namespace
+
+std::map<std::string, JsonDati> documenti_dopo(const Lettura& vecchia, const kzero::LineRegister& prima, const kzero::LineRegister& dopo) {
+    std::map<std::string, JsonDati> out;
+    const Elementi a = elementi(prima), b = elementi(dopo);
+    const auto doc = [&](const std::string& file, const char* schema, int versione, const char* elenco) -> JsonDati& {
+        const auto it = out.find(file);
+        if (it != out.end()) return it->second;
+        const auto v = vecchia.documenti.find(file);
+        JsonDati& d = out[file] = v != vecchia.documenti.end() ? v->second : JsonDati{{"schema", schema}, {"schema_versione", versione}, {elenco, JsonDati::array()}};
+        if (!d.contains(elenco)) d[elenco] = JsonDati::array();
+        return d;
+    };
+    // Solo gli elementi che cambiano: quelli di un'altra linea, o cambiati a mano e non toccati da questo comando, restano com'erano.
+    const auto aggiorna = [&](const char* file, const char* schema, int versione, const std::vector<std::pair<kzero::Code, JsonDati>>& va,
+                              const std::vector<std::pair<kzero::Code, JsonDati>>& vb, void (*unisci)(JsonDati&, const JsonDati&)) {
+        const auto ma = per_codice(va), mb = per_codice(vb);
+        std::set<kzero::Code> via;
+        for (const auto& [c, x] : ma)
+            if (!mb.count(c)) via.insert(c);
+        std::vector<std::pair<kzero::Code, const JsonDati*>> cambiati;
+        for (const auto& [c, x] : vb) {
+            const auto it = ma.find(c);
+            if (it == ma.end() || *it->second != x) cambiati.push_back({c, &x});
+        }
+        if (via.empty() && cambiati.empty()) return;
+        JsonDati& elenco = doc(file, schema, versione, schema)[schema];
+        JsonDati resta = JsonDati::array();
+        for (JsonDati& x : elenco)
+            if (!via.count(x.at("codice").get<std::string>())) resta.push_back(std::move(x));
+        for (const auto& [c, x] : cambiati) {
+            const auto it = std::find_if(resta.begin(), resta.end(), [&](const JsonDati& y) { return y.at("codice").get<std::string>() == c; });
+            if (it == resta.end()) resta.push_back(*x);
+            else unisci(*it, *x);
+        }
+        elenco = std::move(resta);
+    };
+    aggiorna("servizi.json", "servizi", 4, a.servizi, b.servizi, unisci_servizio);
+    aggiorna("corse.json", "corse", 1, a.corse, b.corse, unisci_corsa);
+    aggiorna("calendari.json", "calendari", 2, a.calendari, b.calendari, unisci_calendario);
+    // "aggiunge" c'e' dalla versione 2 di calendari.json (la 2 contiene la 1).
+    if (const auto it = out.find("calendari.json"); it != out.end() && it->second.at("schema_versione").get<int>() < 2)
+        for (const JsonDati& c : it->second.at("calendari"))
+            if (c.contains("aggiunge") || c.contains("toglie")) {
+                it->second["schema_versione"] = 2;
+                break;
+            }
+    // I lotti: si toccano solo i servizi delle linee; il gruppo sparisce solo quando non ne ha piu' nessuno.
+    std::set<kzero::Code> lotti;
+    for (const auto* e : {&a, &b})
+        for (const auto& [c, v] : e->lotti) lotti.insert(c);
+    for (const kzero::Code& c : lotti) {
+        const auto ia = a.lotti.find(c), ib = b.lotti.find(c);
+        const std::vector<kzero::Code> vuoto;
+        const std::vector<kzero::Code>& sa = ia == a.lotti.end() ? vuoto : ia->second;
+        const std::vector<kzero::Code>& sb = ib == b.lotti.end() ? vuoto : ib->second;
+        const kzero::LineLot* la = prima.lot(c);
+        const kzero::LineLot* lb = dopo.lot(c);
+        const bool testi = la && lb && (la->name != lb->name || la->note != lb->note);
+        if (sa == sb && !testi) continue;
+        JsonDati& gruppi = doc("gruppi_servizi.json", "gruppi_servizi", 1, "gruppi_servizi")["gruppi_servizi"];
+        auto g = std::find_if(gruppi.begin(), gruppi.end(), [&](const JsonDati& x) { return x.at("codice").get<std::string>() == c; });
+        if (g == gruppi.end()) {
+            if (sb.empty()) continue;   // nessun gruppo da scrivere: nome e nota restano nel registro
+            gruppi.push_back({{"codice", c}, {"contratto", lb->contract.code}, {"servizi", JsonDati::array()}});
+            g = gruppi.end() - 1;
+        }
+        if (lb && (testi || (*g).at("servizi").empty())) {
+            if (lb->name.empty()) (*g).erase("nome");
+            else (*g)["nome"] = lb->name;
+            if (lb->note.empty()) (*g).erase("nota");
+            else (*g)["nota"] = lb->note;
+        }
+        JsonDati servizi = JsonDati::array();
+        for (const JsonDati& s : (*g).at("servizi")) {
+            const std::string x = s.get<std::string>();
+            const bool della_linea = std::find(sa.begin(), sa.end(), x) != sa.end();
+            if (!della_linea || std::find(sb.begin(), sb.end(), x) != sb.end()) servizi.push_back(x);
+        }
+        for (const kzero::Code& x : sb)
+            if (std::find(servizi.begin(), servizi.end(), JsonDati(x)) == servizi.end()) servizi.push_back(x);
+        if (servizi.empty()) gruppi.erase(g);
+        else (*g)["servizi"] = servizi;
+    }
+    out[kFile] = registro(dopo);
+    return out;
+}
+
+// --- K-CTR-251 -----------------------------------------------------------------------------------------------------------------------
+
+namespace {
+
+JsonDati solo(const JsonDati& x, const std::vector<const char*>& campi) {
+    JsonDati o = JsonDati::object();
+    for (const char* c : campi)
+        if (x.contains(c)) o[c] = x.at(c);
+    return o;
+}
+JsonDati servizio_comune(const JsonDati& s, const kzero::Code& gruppo) {
+    JsonDati o = solo(s, {"nome", "codici_esterni", "contratto", "calendario", "liberta_oraria"});
+    if (s.contains("domanda"))
+        for (const JsonDati& g : s.at("domanda").at("gruppi")) {
+            if (g.at("codice").get<std::string>() != gruppo) continue;
+            JsonDati y = solo(g, {"codice", "verso", "conteggi"});
+            y["fermate"] = JsonDati::array();
+            for (const JsonDati& f : g.at("fermate")) y["fermate"].push_back(solo(f, {"luogo", "salgono", "scendono"}));
+            o["gruppo"] = y;
+        }
+    return o;
+}
+JsonDati calendario_comune(const JsonDati& c) {
+    return solo(c, {"nome", "base", "dal", "al", "giorni", "date_aggiunte", "date_tolte", "sospensioni", "aggiunge", "toglie"});
+}
+const JsonDati* trova(const Lettura& l, const std::string& file, const char* elenco, const kzero::Code& codice) {
+    const auto it = l.documenti.find(file);
+    if (it == l.documenti.end() || !it->second.contains(elenco)) return nullptr;
+    for (const JsonDati& x : it->second.at(elenco))
+        if (x.contains("codice") && x.at("codice") == codice) return &x;
+    return nullptr;
+}
+// Il primo campo diverso, in ordine di nome (vuoto = uguali).
+std::string primo_diverso(const JsonDati& a, const JsonDati& b) {
+    std::set<std::string> chiavi;
+    for (const JsonDati* x : {&a, &b})
+        for (const auto& [k, v] : x->items()) chiavi.insert(k);
+    for (const std::string& k : chiavi)
+        if (!a.contains(k) || !b.contains(k) || a.at(k) != b.at(k)) return k;
+    return std::string();
+}
+
+}  // namespace
+
+std::vector<kzero::Problem> controlla_elementi(const Lettura& l) {
+    std::vector<kzero::Problem> out;
+    const kzero::LineRegister& r = l.pacchetto.line_register;
+    if (!r.present) return out;
+    const kzero::Index idx(l.pacchetto);
+    std::vector<kzero::Problem> scarto;   // i problemi del registro li da' il nucleo: qui serve sapere di chi parlano
+    const kzero::LineReported detti = kzero::check_line_register(l.pacchetto, idx, scarto);
+    const Elementi e = elementi(r);
+    const auto servizi = per_codice(e.servizi), corse = per_codice(e.corse), calendari = per_codice(e.calendari);
+    const auto problema = [&](int variante, const kzero::Source& dove, std::vector<kzero::Param> p) {
+        out.push_back(kzero::Problem{kzero::Check::LineElementChanged, variante, dove, std::move(p)});
+    };
+    const auto confronta = [&](const std::string& di, const kzero::Source& dove, const char* cosa, const char* file, const char* elenco,
+                               const kzero::Code& codice, kzero::Element tipo, const JsonDati& atteso,
+                               const std::function<JsonDati(const JsonDati&)>& comuni) {
+        std::vector<kzero::Param> p = {kzero::text_param("di", di), kzero::text_param("cosa", cosa), kzero::ref_param("codice", tipo, codice)};
+        const JsonDati* x = trova(l, file, elenco, codice);
+        if (!x) return problema(1, dove, std::move(p));
+        const std::string d = primo_diverso(comuni(atteso), comuni(*x));
+        if (d.empty()) return;
+        p.push_back(kzero::text_param("campo", d));
+        problema(0, dove, std::move(p));
+    };
+    const auto intero = [](const JsonDati& x) { return x; };
+    for (const kzero::ServiceLine& x : r.lines) {
+        // Una linea con una versione di cui il registro dice gia' un errore: i suoi elementi dipendono da quella, niente avvisi in piu'.
+        bool detta = detti.lines.count(x.code) > 0;
+        for (const kzero::LineTrip& t : r.trips)
+            for (const kzero::LineTripVersion& v : t.versions) detta = detta || (v.does(x.code) && detti.versions.count({t.code, v.number}) > 0);
+        if (detta) continue;
+        const std::string di = "Linea " + x.code;
+        const bool con_corse = std::any_of(r.trips.begin(), r.trips.end(), [&](const kzero::LineTrip& t) {
+            return std::any_of(t.versions.begin(), t.versions.end(), [&](const kzero::LineTripVersion& v) { return v.does(x.code); });
+        });
+        if (!con_corse) continue;   // nessuna corsa: nessun elemento
+        const auto s = servizi.find(x.service);
+        if (s == servizi.end()) {   // una corsa la fa, ma il registro non dice i suoi elementi
+            problema(1, x.src, {kzero::text_param("di", di), kzero::text_param("cosa", "il servizio"), kzero::text_param("codice", "della linea")});
+            continue;
+        }
+        confronta(di, x.src, "il servizio", "servizi.json", "servizi", x.service, kzero::Element::Service, *s->second,
+                  [&](const JsonDati& y) { return servizio_comune(y, x.group); });
+        confronta(di, x.src, "il calendario", "calendari.json", "calendari", x.calendar, kzero::Element::Calendar, *calendari.at(x.calendar), calendario_comune);
+        if (!x.lot) continue;
+        // Il lotto: il servizio nel suo gruppo, e il gruppo con il nome, la nota e il contratto del registro (una volta per lotto).
+        const JsonDati* g = trova(l, "gruppi_servizi.json", "gruppi_servizi", x.lot->code);
+        const bool c_e = g && std::any_of(g->at("servizi").begin(), g->at("servizi").end(), [&](const JsonDati& y) { return y == x.service; });
+        if (!c_e)
+            problema(2, x.src, {kzero::text_param("di", di), kzero::text_param("lotto", x.lot->code), kzero::ref_param("codice", kzero::Element::Service, x.service)});
+    }
+    for (const kzero::LineLot& x : r.lots) {
+        const auto it = e.lotti.find(x.code);
+        const JsonDati* g = trova(l, "gruppi_servizi.json", "gruppi_servizi", x.code);
+        if (!g || it == e.lotti.end() || it->second.empty()) continue;
+        JsonDati atteso = {{"contratto", x.contract.code}};
+        if (!x.name.empty()) atteso["nome"] = x.name;
+        if (!x.note.empty()) atteso["nota"] = x.note;
+        const std::string d = primo_diverso(atteso, solo(*g, {"nome", "nota", "contratto"}));
+        if (!d.empty())
+            problema(3, x.src, {kzero::text_param("di", "Lotto " + x.code), kzero::text_param("lotto", x.code), kzero::text_param("campo", d)});
+    }
+    for (const kzero::LineTrip& t : r.trips)
+        for (const kzero::LineTripVersion& v : t.versions) {
+            if (detti.versions.count({t.code, v.number})) continue;
+            const std::string di = "Corsa di linea " + t.code + " (versione " + std::to_string(v.number) + ")";
+            confronta(di, v.src, "la corsa", "corse.json", "corse", v.trip, kzero::Element::Trip, *corse.at(v.trip), intero);
+            confronta(di, v.src, "il calendario", "calendari.json", "calendari", v.calendar, kzero::Element::Calendar, *calendari.at(v.calendar), calendario_comune);
+        }
+    return out;
+}
+
+}  // namespace kzero::api::linee

@@ -2009,6 +2009,14 @@
   valido per un M2 (CategoriaPiuGrande, accesso_categorie); due righe per l'M3, le cause di un divieto perse (DivietiM2EM3Insieme,
   accesso_categorie); il testo senza "vale anche per i mezzi piu' grandi" o con la categoria del mezzo al posto di quella scritta
   (CategoriaPiuGrande, accesso_categorie).
+- **2026-12-27 - K-045 - Le linee: il registro e i comandi di base** (ramo claude/k045-linee, proposta "K-045: le linee"). Prima del codice le
+  domande e le proposte per l'arbitro (K-045-domande-per-l-arbitro.md: D1-D5, P1-P18, idee I1-I2), con quattro punti del mandato che non
+  tornavano, provati sul programma. Risposte: D1-D5 tutte A, P1-P18 accettate con delle aggiunte.
+  **Punto 1** (i dati, linee.json versione 1, docs/schema/linee.v1.schema.json): lotti, linee affidate e corse di linea con le loro versioni; nel
+  nucleo `LineRegister` (src/nucleo/domain_models.hpp) e le regole in src/nucleo/linee.hpp e .cpp (i pezzi, il contenuto che torna, i giorni, i km, i
+  controlli); nell'API gli elementi (src/api/linee_scrittura.hpp e .cpp): si scrivono solo quelli che cambiano, e quello che il registro non
+  conosce resta. K-CTR-015 non guarda i calendari del registro. I pezzi delle righe "campo: valore" sono ora in comune tra le schede della ditta e
+  le linee (src/nucleo/righe_campi.hpp), senza cambi di risultato.
 
 ## Bug e limiti noti
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
