@@ -311,10 +311,10 @@ std::map<std::string, JsonDati> documenti_dopo(const Lettura& vecchia, const kze
         JsonDati resta = JsonDati::array();
         for (JsonDati& x : elenco)
             if (!via.count(x.at("codice").get<std::string>())) resta.push_back(std::move(x));
-        for (const auto& [c, x] : cambiati) {
-            const auto it = std::find_if(resta.begin(), resta.end(), [&](const JsonDati& y) { return y.at("codice").get<std::string>() == c; });
-            if (it == resta.end()) resta.push_back(*x);
-            else unisci(*it, *x);
+        for (const auto& nuovo : cambiati) {
+            const auto it = std::find_if(resta.begin(), resta.end(), [&](const JsonDati& y) { return y.at("codice").get<std::string>() == nuovo.first; });
+            if (it == resta.end()) resta.push_back(*nuovo.second);
+            else unisci(*it, *nuovo.second);
         }
         elenco = std::move(resta);
     };
