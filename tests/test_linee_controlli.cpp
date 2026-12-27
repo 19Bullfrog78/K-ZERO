@@ -26,7 +26,8 @@ PacchettoInMemoria con(const std::string& file, const std::function<void(JsonDat
 // I problemi delle linee: "K-CTR-251 v0 x2; K-CTR-254 v3 x1".
 std::string delle_linee(const PacchettoInMemoria& m) {
     std::string t;
-    for (const auto& [k, n] : controlla(m).codici)
+    const Controllo c = controlla(m);
+    for (const auto& [k, n] : c.codici)
         if (k.rfind("K-CTR-25", 0) == 0 && k.substr(0, 9) != "K-CTR-250") t += (t.empty() ? "" : "; ") + k + " x" + std::to_string(n);
     return t;
 }
@@ -190,7 +191,8 @@ TEST(LineeControlli, IlTipoDelServizioNonSiConosceDalRegistro) {
     const Lettura altro = senza_particolari(con("servizi.json", [](JsonDati& d) { per_codice_json(d["servizi"], "S-LN-000001")["tipo"] = "ncc"; }), b);
     const auto resoconto = [](const Lettura& x) {
         std::string t;
-        for (const kzero::api::ProblemaPresentato& p : kzero::api::controlla_lettura(x, {true, false}).problemi) t += p.codice + " " + p.messaggio + "\n";
+        const kzero::api::Resoconto r = kzero::api::controlla_lettura(x, {true, false});
+        for (const kzero::api::ProblemaPresentato& p : r.problemi) t += p.codice + " " + p.messaggio + "\n";
         kzero::api::accesso::LetturaPerComando lc;
         lc.lettura = x;
         lc.visibilita = {true, false};

@@ -19,7 +19,8 @@ JsonDati elemento(const PacchettoInMemoria& m, const std::string& file, const ch
     return per_codice_json(d.at(elenco), codice);
 }
 bool c_e(const PacchettoInMemoria& m, const std::string& file, const char* elenco, const std::string& codice) {
-    for (const JsonDati& x : documento(m, file).at(elenco))
+    const JsonDati d = documento(m, file);   // con un nome: in un for il documento provvisorio sarebbe gia' liberato
+    for (const JsonDati& x : d.at(elenco))
         if (x.at("codice") == codice) return true;
     return false;
 }
