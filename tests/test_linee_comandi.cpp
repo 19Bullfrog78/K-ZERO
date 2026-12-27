@@ -203,6 +203,47 @@ TEST(LineeComandi, CambiaIlPrimoGiornoIBuchiEIGiorniScoperti) {
     ERRORE_CON(errore(una(), "cambia-corsa-linea", corsa("CL-000009", "2027-02-01"), {}), "K-ERR-077", "La corsa di linea 'CL-000009' non c'e'");
 }
 
+// Anche quella di prima, accorciata, deve girare almeno un giorno se e' tutta dentro il periodo del pacchetto.
+TEST(LineeComandi, QuellaDiPrimaAccorciataSenzaGiorni) {
+    // Dal sabato 12/6/2027, dal lunedi' al venerdi': accorciata al 13/6 non girerebbe mai.
+    const std::vector<std::string> righe = {"nome: Estiva", "corsa: Estiva", "dal: 2027-06-12", "al: 2027-08-27", "calendario: CAL-FERIALI", "giorni: lunedi, martedi",
+                                            "fermata: 09:00 / F-STAZIONE", "fermata: 09:35 / F-LAGOBELLO"};
+    const PacchettoInMemoria m = passo(una(), "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; }, righe).m;
+    ERRORE_CON(errore(m, "cambia-corsa-linea", corsa("CL-000002", "2027-06-14"), {"orario: F-STAZIONE 08:58"}), "K-ERR-076",
+               "la versione 1 della corsa CL-000002 (dal 2027-06-12 al 2027-06-13) non girerebbe in nessun giorno");
+    EXPECT_EQ(errore(m, "cambia-corsa-linea", corsa("CL-000002", "2027-06-15"), {"orario: F-STAZIONE 08:58"}), "");
+    ERRORE_CON(errore(m, "fine-linee", fine("LN-000002", "2027-06-14")), "K-ERR-076", "non girerebbe in nessun giorno");
+}
+
+// Un codice gia' usato da un altro elemento non si sovrascrive mai: si salta.
+TEST(LineeComandi, UnCodiceGiaUsatoDaAltriSiSalta) {
+    PacchettoInMemoria m = pacchetto_demo();
+    cambia(m, "servizi.json", [](JsonDati& d) {
+        JsonDati s = per_codice_json(d["servizi"], "S-LIN-B610");
+        s["codice"] = "S-LN-000001";   // scritto a mano, non del registro
+        s["domanda"]["gruppi"][0]["codice"] = "G-SCRITTO-A-MANO";
+        d["servizi"].push_back(s);
+    });
+    cambia(m, "corse.json", [](JsonDati& d) {
+        JsonDati c = per_codice_json(d["corse"], "C-LIN-533");
+        c["codice"] = "C-CL-000001";
+        c["servizi"] = {"S-LN-000001"};
+        c.erase("codici_esterni");
+        d["corse"].push_back(c);
+    });
+    const Lettura prima = lettura(m), dopo = lettura(con_una_linea(m));
+    const LineRegister& r = dopo.pacchetto.line_register;
+    EXPECT_EQ(r.lines[0].service, "S-LN-000001-2");
+    EXPECT_EQ(r.trips[0].versions[0].trip, "C-CL-000001-2");
+    const auto elemento = [](const Lettura& l, const char* file, const char* elenco, const char* codice) {
+        JsonDati d = l.documenti.at(file);
+        return per_codice_json(d[elenco], codice);
+    };
+    EXPECT_EQ(elemento(prima, "servizi.json", "servizi", "S-LN-000001"), elemento(dopo, "servizi.json", "servizi", "S-LN-000001"));
+    EXPECT_EQ(elemento(prima, "corse.json", "corse", "C-CL-000001"), elemento(dopo, "corse.json", "corse", "C-CL-000001"));
+    EXPECT_EQ(controlla(dopo).quanti("K-CTR-251"), 0) << controlla(dopo).testo();
+}
+
 // D2: il giorno del cambio prima di --data (la lettera arriva tardi). Sabotaggio: "cambia" con X passato che tocca un giorno prima di X.
 TEST(LineeComandi, CambiaDaUnGiornoGiaPassato) {
     const Passo x = passo(una(), "cambia-corsa-linea", corsa("CL-000001", "2027-01-04"), {"orario: F-STAZIONE 06:01"}, "2027-01-11");
@@ -338,7 +379,8 @@ TEST(LineeComandi, FineDiUnaLineaEIlSuoAnnullamento) {
     const ServiceLine& s = *l.pacchetto.line_register.line("LN-000001");
     ASSERT_TRUE(s.end);
     EXPECT_EQ(s.end->by, LineEndBy::Client);
-    EXPECT_EQ(s.lot->code, "LOTTO-A") << "una linea finita resta nel lotto";
+    ASSERT_EQ(s.lot->code, "LOTTO-A") << "una linea finita resta nel lotto";
+    ASSERT_NE(Index(l.pacchetto).lot("LOTTO-A"), nullptr);
     EXPECT_EQ(Index(l.pacchetto).lot("LOTTO-A")->services.size(), 1u);
     EXPECT_TRUE(contiene(elenco(x.m), "finisce dal 2027-05-03, decisa dal committente"));
     EXPECT_EQ(controlla(l).errori_nei_dati, 0) << controlla(l).testo();
@@ -467,6 +509,9 @@ TEST(LineeComandi, TogliereEChiUsaGliElementi) {
     ERRORE_CON(con("aziende.json", [](JsonDati& d) { d["aziende"][0]["modo_corse"]["servizi"] = JsonDati::array({{{"servizio", "S-LN-000001"}, {"modo", "out"}}}); }), "K-ERR-076",
                "il servizio S-LN-000001 e' usato dal modo");
     ERRORE_CON(con("turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-RISERVA")["calendario"] = "CAL-LN-000001"; }), "K-ERR-076", "il calendario CAL-LN-000001 e' usato dal turno");
+    ERRORE_CON(con("turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-PRIMO")["elementi"][0]["calendario"] = "CAL-CL-000001"; }), "K-ERR-076", "da un'attivita' del turno T-PRIMO");
+    ERRORE_CON(con("calendari.json", [](JsonDati& d) { per_codice_json(d["calendari"], "CAL-LV-FER")["aggiunge"] = {{"calendari", {"CAL-LN-000001"}}}; }), "K-ERR-076",
+               "il calendario CAL-LN-000001 e' usato dal calendario CAL-LV-FER");
     ERRORE_CON(con("servizi_fissi.json", [](JsonDati& d) { d["servizi_fissi"][0]["calendario"] = "CAL-CL-000001"; }), "K-ERR-076", "dal servizio fisso SF-MER");
     ERRORE_CON(con("calendari.json", [](JsonDati& d) { per_codice_json(d["calendari"], "CAL-LV-FER")["base"] = "CAL-CL-000001"; }), "K-ERR-076", "dal calendario CAL-LV-FER");
     ERRORE_CON(con("corse.json", [](JsonDati& d) { per_codice_json(d["corse"], "C-LIN-533")["servizi"].push_back("S-LN-000001"); }), "K-ERR-076", "dalla corsa C-LIN-533");
