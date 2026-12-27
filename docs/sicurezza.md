@@ -179,7 +179,9 @@ nuova-scheda-persona`, `cambia-scheda-persona`, `cambia-persona`, `orario-person
 autorizzata: stesso bersaglio `persone-campi`); dal K-033 i valori di `kzero casa-persona`, `indirizzo-casa` e `punto-persona` (la casa,
 le righe dell'indirizzo, il verso, il luogo, i giorni, il documento, chi l'ha autorizzato, la consegna: stesso bersaglio `persone-campi`,
 mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando); dal K-034 le righe di `kzero lega-persona` e le righe pronte di
-`kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`). Resta
+`kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`); dal K-045 le righe dei comandi delle
+linee (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`, `correggi-linea`, `lotto-linee`: bersaglio
+`linee-campi`), fino a 200 righe invece di 64, perche' una fermata e' una riga. Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -220,7 +222,7 @@ A ogni proposta, oltre alle prove normali:
 - **sanitizer**: il programma e tutte le prove compilati con AddressSanitizer (errori di memoria: letture e scritture
   fuori posto, memoria usata dopo averla liberata, perdite) e UndefinedBehaviorSanitizer (operazioni dal risultato non
   definito); il primo problema ferma la prova;
-- **fuzzing** (prove con dati casuali e deformati, libFuzzer): 32 bersagli, cioe' ogni tipo di file del pacchetto (il demo
+- **fuzzing** (prove con dati casuali e deformati, libFuzzer): 52 bersagli (docs/comandi.md), cioe' ogni tipo di file del pacchetto (il demo
   con quel file sostituito: lettura, controlli, messaggi), la riga di comando, date e orari e, dal K-010, il file della
   cassaforte, il testo decifrato delle sue sezioni, il file e il testo del registro, le password (per non calcolare
   Argon2id a ogni caso questi bersagli usano parametri leggeri che il programma kzero non accetta); partono dai file del demo e

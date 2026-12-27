@@ -1273,3 +1273,32 @@ Formato: data - decisione - perche'.
   luogo** e, se il mezzo e' di una categoria piu' grande, che il divieto vale anche per quella. Con i divieti M2 e M3 insieme un M3 ha **una riga
   sola**, con le due categorie e tutte le cause. I dati non cambiano: chi vuole vietare solo gli M2 non puo' scriverlo con la categoria, scrive i
   divieti per mezzo. I limiti dei tratti di strada (tratti.json) non sono ancora controllati: questa regola e' decisa per i luoghi.
+- 2026-12-27 - K-045 - **La linea affidata e la corsa di linea sono due cose** (mandato, punto 1): il committente affida e paga una linea, il mezzo
+  fa una corsa. Le linee che una corsa fa, ognuna con il suo pezzo, stanno nella **versione** della corsa: cosi' un pezzo aggiunto dopo (A-B il
+  sabato) non tocca i mesi prima. Una linea che cambia orario resta la stessa linea, con lo stesso servizio; ogni versione e' una corsa in
+  corse.json con un codice suo, perche' turni e blocchi puntano alle corse. Perche' non una versione per giorno o un orario "dal": i dati di
+  corse.json non hanno un periodo, e cambiarli riscriverebbe il passato.
+- 2026-12-27 - K-045 - **Il registro e' la fonte, i file ne sono fatti** (mandato, punto 1): servizi, gruppi, corse, calendari e lotti delle
+  linee nascono da linee.json. I comandi scrivono solo gli elementi che cambiano e lasciano quello che il registro non conosce (posti minimi,
+  competenze); una modifica a mano e' un avviso (K-CTR-251), un registro che non torna un errore (K-CTR-254) che ferma anche i comandi.
+- 2026-12-27 - K-045 - **K-CTR-015 non guarda i calendari del registro** (mandato; P4 dell'arbitro): il registro tiene gli anni passati e le
+  linee che riprendono, e un calendario senza giorni nel periodo fermerebbe kzero giornata. Per una versione tutta dentro il periodo c'e'
+  l'avviso K-CTR-252. Per ogni altro calendario K-CTR-015 resta un errore.
+- 2026-12-27 - K-045 - **Gli errori nuovi: quelli nei dati fermano "correggi" e "togli", quelli del piano no** (D1, decisa dal supervisore): i
+  comandi confrontano kzero controlla prima e dopo. La distinzione e' quella che c'e' gia' nel catalogo (`piano`), non una lista nuova: l'orario
+  lo decide il committente, e un turno troppo lungo si dice in evidenza, non impedisce di scrivere l'orario vero.
+- 2026-12-27 - K-045 - **Una data gia' passata e' ammessa** (D2), per "cambia" e per "fine": la lettera del committente arriva tardi. I giorni prima
+  di quella data non cambiano mai, e l'uscita dice quante giornate passate rispetto a --data cambiano.
+- 2026-12-27 - K-045 - **I lotti** (D3): il codice lo sceglie l'utente ed e' lo stesso del gruppo in gruppi_servizi.json; il contratto non si cambia;
+  un lotto che non c'e' non si crea da solo (un codice scritto male farebbe un lotto in piu'); un gruppo scritto a mano si copia, e i suoi servizi che
+  non sono linee non si toccano mai.
+- 2026-12-27 - K-045 - **I km: un totale che manca e' "non scritto", una riga con i soli pieni e' tutta a pieno** (D5): in corse.json i totali ci sono
+  solo se ci sono tutti e due, se no `route_km` conterebbe 0 quello che manca. Per la riga i vuoti a 0 sono voluti.
+- 2026-12-27 - K-045 - **Una regola sola per ridare una fine tagliata** (mandato; P12): vale per la versione tolta e per la fine annullata; mai oltre la
+  fine di una linea, mai sopra un'altra versione, mai se qualcuno l'ha cambiata dopo (il comando si ferma: il programma non sa quale fine e' giusta).
+  La traccia della fine di una linea sta sulla versione tagliata, non in un elenco sulla linea (diverso dalla proposta P2): la segue da sola la
+  versione nuova che eredita quella fine, e torna a quella di prima se la nuova si toglie.
+- 2026-12-27 - K-045 - **I turni non cambiano da soli, e il consiglio e' "aggiungi", mai "sostituisci"** (mandato; P9): la corsa di prima serve ai
+  giorni prima del cambio. L'uscita dice in quale turno, e prima o dopo quale corsa, perche' gli elementi di un turno vanno in ordine di orario.
+- 2026-12-27 - K-045 - **Il tipo del servizio non si ricava mai dal registro** (mandato; K-017): che un servizio di linee.json sia di linea lo capisce
+  chiunque legga il file (docs/sicurezza.md), ma il programma lo tratta come non noto per chi non ha il permesso, come per ogni altro servizio.

@@ -102,7 +102,7 @@ target_compile_options(test_schede_ditta PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
 # K-045: le linee (registro, elementi, pezzi, comandi, controlli).
-add_executable(test_linee test_linee.cpp test_linee_comandi.cpp)
+add_executable(test_linee test_linee.cpp test_linee_comandi.cpp test_linee_controlli.cpp)
 target_link_libraries(test_linee PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -4787,11 +4787,51 @@ kzero_linee(linee_elenco_json due USCITA 0 FORMATO json SCHEMA elenco_linee CONT
             ARGOMENTI linee @PACCHETTO@ --formato json)
 kzero_linee(linee_righe_scritte_male due USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-050 RIGHE "orario: F-STAZIONE 25:61" CONTIENE "riga 1"
             ARGOMENTI cambia-corsa-linea @PACCHETTO@ --corsa CL-000001 --dal 2027-02-01 ${K045_RIF} --formato json)
+# Le righe dell'ingresso: fino a 200 (P8; gli altri comandi 64). Una navetta con 100 fermate si scrive, 201 righe no.
+set(K045_FERMATE "")
+foreach(i RANGE 1 100)
+  math(EXPR minuti "300 + ${i} * 5")
+  math(EXPR ore "${minuti} / 60")
+  math(EXPR resto "${minuti} % 60")
+  if(resto LESS 10)
+    set(resto "0${resto}")
+  endif()
+  if(ore LESS 10)
+    set(ore "0${ore}")
+  endif()
+  math(EXPR pari "${i} % 2")
+  if(pari)
+    list(APPEND K045_FERMATE "fermata: ${ore}:${resto} / F-STAZIONE")
+  else()
+    list(APPEND K045_FERMATE "fermata: ${ore}:${resto} / F-PRADELLO")
+  endif()
+endforeach()
+set(K045_NAVETTA "corsa: Navetta tutto il giorno" "linea: LN-000001" "dal: 2027-02-01" "al: 2027-06-10" "calendario: CAL-FERIALI" "giorni: sabato")
+kzero_linee(linee_cento_fermate due USCITA 0 FORMATO testo RIGHE ${K045_NAVETTA} ${K045_FERMATE} CONTIENE "Corsa di linea nuova: CL-000003"
+            ARGOMENTI nuova-corsa-linea @PACCHETTO@ ${K045_RIF})
+kzero_linee(linee_troppe_righe due USCITA 2 FORMATO testo ERRORE K-ERR-050 RIGHE ${K045_NAVETTA} ${K045_FERMATE} ${K045_FERMATE}
+            CONTIENE "ci sono piu' righe del massimo (200)" ARGOMENTI nuova-corsa-linea @PACCHETTO@ ${K045_RIF})
 # Il pacchetto con le linee e' in ordine, e kzero giornata lo legge: la corsa del sabato fa le due linee.
 kzero_linee(linee_controlla due USCITA 0 FORMATO testo CONTIENE "; 0 errori" NON_CONTIENE "K-CTR-251" "K-CTR-252" "K-CTR-015"
             ARGOMENTI controlla @PACCHETTO@)
 kzero_linee(linee_giornata due USCITA 0 FORMATO testo NON_CONTIENE "Errore"
             ARGOMENTI giornata @PACCHETTO@ --data 2026-10-03)
+# Un orario cambiato a mano in corse.json: un avviso, la giornata non si ferma. Un registro che non torna: un errore, e la giornata si ferma.
+kzero_linee(linee_corsa_cambiata_a_mano due USCITA 0 FORMATO testo CONTIENE "K-CTR-251" "la corsa C-CL-000001" "e' diverso il campo \"nome\"" "0 errori"
+            MODIFICA SOSTITUISCI "corse.json" "B-C delle 6.03" "B-C delle 6.04"
+            ARGOMENTI controlla @PACCHETTO@)
+kzero_linee(linee_registro_incoerente due USCITA 1 FORMATO testo RESOCONTO CONTIENE "Errore K-CTR-254" "va rimesso com'era"
+            MODIFICA SOSTITUISCI "linee.json" "\"ultimo_numero_corsa\": 2" "\"ultimo_numero_corsa\": 1"
+            ARGOMENTI controlla @PACCHETTO@)
+# linee.json e la cassaforte (esporta, chiudi, richiudi); le uscite delle schede, dei posti, dei punti e dei legami identiche con e senza linee.
+add_test(NAME programma.linee_cassaforte
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK045=${KZERO_K045} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k045-cassaforte
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/cassaforte_k045.cmake)
+set_tests_properties(programma.linee_cassaforte PROPERTIES FIXTURES_REQUIRED k045 LABELS "programma;linee;sicurezza")
+add_test(NAME programma.linee_differenza
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK034=${KZERO_K034} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k045-differenza
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/differenza_k045.cmake)
+set_tests_properties(programma.linee_differenza PROPERTIES FIXTURES_REQUIRED k034 LABELS "programma;linee")
 # Scrivono solo in un pacchetto chiuso.
 kzero_prova(linee_pacchetto_in_chiaro USCITA 2 FORMATO testo ERRORE K-ERR-031 BASE ${KZERO_DEMO} INGRESSO "nome: Una linea"
             ARGOMENTI nuova-linea @PACCHETTO@ --contratto CT-LIN --utente TITOLARE ${K045_RIF})

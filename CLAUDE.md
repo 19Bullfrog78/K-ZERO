@@ -299,6 +299,10 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   (`kzero orario-visto`) spegne soltanto K-CTR-245, per un giorno della settimana, e finisce al primo cambio (cercato anche prima del periodo
   del pacchetto) senza rivivere mai; il motivo e' particolare, "riservato" sempre nella stessa forma, e `--togli` lo toglie anche dalla
   cassaforte; i periodi non si spezzano mai sul motivo.
+- Linee (K-045): linee.json e' la fonte e i file ne sono fatti (mai cambiare a mano gli elementi `-LN-` e `-CL-`); la linea affidata e la corsa di
+  linea sono due cose; un cambio non tocca mai i giorni prima della sua data e un passaggio si indica con luogo e volta; i turni non cambiano da soli
+  (la corsa nuova si aggiunge, quella di prima resta); km non scritti mai 0; K-CTR-015 non guarda i calendari del registro; il tipo del servizio non
+  si ricava mai da li'.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

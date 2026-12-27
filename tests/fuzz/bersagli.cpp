@@ -42,6 +42,8 @@
 #include "schede_ditta.hpp"
 #include "schede_persona.hpp"
 #include "legami_persona.hpp"
+#include "linee.hpp"
+#include "linee_scrittura.hpp"
 #include "punti.hpp"
 #include "../xlsx_prove.hpp"
 
@@ -1365,6 +1367,133 @@ int prova_semi_ditta() {
     return n;
 }
 
+// --- K-045: le righe dei comandi delle linee --------------------------------------------------------------------------------------
+
+namespace {
+// Il demo con il registro del seme (tests/fuzz/semi/pacchetto-linee.json), letto una volta sola: due linee, tre versioni di corsa.
+const std::string kSemeLinee = "/tests/fuzz/semi/pacchetto-linee.json/seme-k045.json";
+const Lettura& base_linee() {
+    static const Lettura base = [] {
+        Lettura l = base_senza("linee.json");
+        leggi_file("linee.json", testo_di(std::string(KZERO_SORGENTI) + kSemeLinee), l);
+        if (!l.usato("linee.json")) guasto("il seme di linee.json non si legge");
+        return l;
+    }();
+    return base;
+}
+std::string registro_scritto(const kzero::LineRegister& r) { return linee::registro(r).dump(); }
+}  // namespace
+
+void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
+    const campi::Righe r = campi::leggi_testo(std::string(reinterpret_cast<const char*>(dati), n));
+    if (r.motivo != campi::Motivo::Nessuno) {
+        if (r.riga < 1) guasto("riga fuori dai limiti senza numero");
+        return;
+    }
+    const int righe = static_cast<int>(r.righe.size());
+    const Lettura& base = base_linee();
+    const kzero::Index idx(base.pacchetto);
+    using Modo = kzero::LineInputMode;
+    for (const Modo modo : {Modo::NewLine, Modo::NewTrip, Modo::ChangeTrip, Modo::CorrectVersion, Modo::CorrectTrip, Modo::CorrectLine, Modo::Lot}) {
+        const kzero::LineInput a = kzero::parse_line_input(r.righe, modo);
+        const kzero::LineInput b = kzero::parse_line_input(r.righe, modo);
+        if (a.fault != b.fault || a.line != b.line || a.field != b.field || a.edits.size() != b.edits.size() || a.stops.has_value() != b.stops.has_value())
+            guasto("le stesse righe delle linee lette in due modi diversi");
+        if (a.line < 0 || a.line > righe) guasto("riga del problema fuori dalle righe");
+        if (a.fault != kzero::LineInputFault::None) continue;
+        const bool versione = modo != Modo::CorrectTrip && modo != Modo::CorrectLine && modo != Modo::Lot;
+        if (!versione && (a.from || a.to || a.lines || a.base || a.days || a.stops || !a.edits.empty() || a.connections || a.totals_set))
+            guasto("valori della versione in un comando che non la cambia");
+        if ((modo == Modo::NewLine || modo == Modo::NewTrip) && !a.edits.empty()) guasto("modifiche a pezzi in una corsa nuova");
+        if (modo == Modo::ChangeTrip && a.from) guasto("\"dal\" sull'ingresso di un cambio: il giorno e' un parametro");
+        if (modo != Modo::NewLine && modo != Modo::CorrectLine && (a.lot_set || a.external)) guasto("lotto o codici della linea in un altro comando");
+        if (a.stops && !a.edits.empty()) guasto("fermate intere e modifiche a pezzi accettate insieme");
+        if ((a.name && a.name->size() > 300) || (a.trip_name && a.trip_name->size() > 300) || (a.note && a.note->size() > 2000)) guasto("testo troppo lungo accettato");
+        if (!versione) continue;
+        const bool nuova = modo == Modo::NewLine || modo == Modo::NewTrip;
+        // Da zero, o su ogni versione del seme: una versione accettata torna, rispetta lo schema e si rilegge uguale; se rifiutata non cambia niente.
+        for (std::size_t t = 0; t < base.pacchetto.line_register.trips.size(); ++t)
+            for (std::size_t k = 0; k < base.pacchetto.line_register.trips[t].versions.size(); ++k) {
+                if (nuova && (t || k)) continue;
+                kzero::LineRegister reg = base.pacchetto.line_register;
+                kzero::LineTripVersion& v = reg.trips[t].versions[k];
+                if (nuova) {
+                    if (!a.from || !a.to || *a.to < *a.from) continue;
+                    kzero::LineTripVersion vuota;
+                    vuota.number = v.number;
+                    vuota.valid = {*a.from, *a.to};
+                    vuota.mark = v.mark;
+                    vuota.trip = v.trip;
+                    vuota.calendar = v.calendar;
+                    if (modo == Modo::NewLine) vuota.lines = {kzero::LinePart{kzero::Ref{"LN-000001", {}}, std::nullopt, std::nullopt, {}}};
+                    v = vuota;
+                }
+                const std::string prima = nuova ? std::string() : registro_scritto(reg);
+                const kzero::LineApply x = kzero::apply_line_input(v, a, nuova, reg, idx);
+                if (x.refusal != kzero::LineApply::Refusal::None) {
+                    if (!nuova && registro_scritto(reg) != prima) guasto("versione cambiata anche se rifiutata");
+                    if (nuova && !v.stops.empty()) guasto("versione nuova riempita anche se rifiutata");
+                    continue;
+                }
+                if (kzero::line_content_fault(v, reg, idx).fault != kzero::LineContentFault::None) guasto("versione che non torna accettata");
+                if (!nuova && x.what.empty() != (registro_scritto(reg) == prima)) guasto("quello che cambia non e' quello che il comando dice");
+                const std::string dopo = registro_scritto(reg);
+                Lettura riletta = base_senza("linee.json");
+                leggi_file("linee.json", dopo, riletta);
+                if (!riletta.usato("linee.json")) guasto("il registro scritto non rispetta lo schema");
+                if (registro_scritto(riletta.pacchetto.line_register) != dopo) guasto("il registro scritto non si rilegge uguale");
+                (void)linee::elementi(reg);
+                if (kzero::line_loaded_km(v).km < 0 || kzero::line_empty_km(v).km < 0) guasto("km negativi");
+            }
+    }
+}
+
+void scrivi_semi_linee(const std::string& cartella) {
+    namespace fs = std::filesystem;
+    const auto scrivi = [&](const std::string& nome, const std::string& testo) {
+        fs::create_directories(fs::path(cartella) / "linee-campi");
+        std::ofstream(fs::path(cartella) / "linee-campi" / nome, std::ios::binary) << testo;
+    };
+    // Le righe dei comandi, come nelle prove (dati inventati: luoghi e calendari del demo).
+    scrivi("seme-linea", "nome: Una linea\nlotto: LOTTO-A\ncodice esterno: Trasporti di prova / linea / B12\ncorsa: B-C\ndal: 2026-09-14\nal: 2027-06-10\n"
+                         "calendario: CAL-FERIALI\ngiorni: lunedi, martedi\nfermata: 06:03 / F-STAZIONE\nfermata: 06:08 / F-VALFONDA-PIAZZA / transito\n"
+                         "fermata: 06:20 / F-CASTELROVO-ALTO / parte 06:21 / km 8,4\nfermata: 06:27 / F-PRADELLO / km 5,1 / km vuoti 0,5\nkm totali: pieni 13,5 / vuoti 0\n");
+    scrivi("seme-corsa", "corsa: A-B-C\nlinea: LN-000002 / da F-LAGOBELLO / a F-STAZIONE\nlinea: LN-000001 / da F-STAZIONE / a F-PRADELLO\ndal: 2026-09-19\n"
+                         "al: 2027-06-05\ncalendario: CAL-FERIALI\ngiorni: sabato\nfermata: 05:50 / F-LAGOBELLO\nfermata: 06:05 / F-STAZIONE / km 7\n"
+                         "fermata: 06:29 / F-PRADELLO / km 13,5\ncoincidenza: F-STAZIONE / aspettare_arrivo 06:00 / treno n. 3\ncodice esterno corsa: nessuno\n");
+    scrivi("seme-a-pezzi", "orario: F-STAZIONE 06:00\naggiungi fermata dopo F-STAZIONE: 06:05 / F-CASTELROVO / km 1\ntogli fermata: F-VALFONDA-PIAZZA\n"
+                           "parte: F-CASTELROVO-ALTO -\nkm: F-PRADELLO vuoti -\nkm totali: non scritti\ngiorni: tutti\nal: 2027-05-01\n");
+    scrivi("seme-sposta", "sposta fermata: F-CASTELROVO-ALTO prima F-VALFONDA-PIAZZA\norario: F-CASTELROVO-ALTO 06:06\ntransito: F-VALFONDA-PIAZZA no\ncoincidenza: nessuna\n");
+    scrivi("seme-anello", "togli fermata: F-STAZIONE/2\nlinea: LN-000001 / da F-STAZIONE / a F-PRADELLO\nlinea: LN-000002 / da F-PRADELLO / a F-LAGOBELLO\nnota: prova\n");
+    scrivi("seme-lotto", "nome: Lotto A\nnota: Affidato a settembre.\n");
+}
+
+int prova_semi_linee() {
+    namespace fs = std::filesystem;
+    const fs::path cartella = fs::temp_directory_path() / ("kzero-semi-linee-" + std::to_string(::getpid()));
+    scrivi_semi_linee(cartella.string());
+    int n = 0;
+    for (const auto& x : fs::directory_iterator(cartella / "linee-campi")) {
+        const std::string t = testo_di(x.path().string());
+        prova("linee-campi", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+        ++n;
+    }
+    std::error_code ec;
+    fs::remove_all(cartella, ec);
+    // Le righe a pezzi del seme si applicano davvero alla prima versione (non solo "nessun guasto").
+    kzero::LineRegister reg = base_linee().pacchetto.line_register;
+    const kzero::Index idx(base_linee().pacchetto);
+    const kzero::LineInput in = kzero::parse_line_input(campi::leggi_testo("orario: F-STAZIONE 06:00\ntogli fermata: F-VALFONDA-PIAZZA\n").righe, kzero::LineInputMode::ChangeTrip);
+    if (in.fault != kzero::LineInputFault::None ||
+        kzero::apply_line_input(reg.trips.at(0).versions.at(0), in, false, reg, idx).refusal != kzero::LineApply::Refusal::None)
+        guasto("il seme delle linee non si applica come atteso");
+    // Il seme di linee.json nel bersaglio del pacchetto.
+    const std::string t = testo_di(std::string(KZERO_SORGENTI) + kSemeLinee);
+    prova("pacchetto-linee.json", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+    if (reg.lines.size() != 2 || reg.trips.size() != 2) guasto("il seme di linee.json non si legge come atteso");
+    return n + 1;
+}
+
 // --- K-031: le schede persona ------------------------------------------------------------------------------------------------------
 
 namespace {
@@ -1789,6 +1918,7 @@ bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n
     else if (bersaglio == "giri-campi") prova_giri_campi(dati, n);
     else if (bersaglio == "ditta-campi") prova_ditta_campi(dati, n);
     else if (bersaglio == "persone-righe") prova_persone_righe(dati, n);
+    else if (bersaglio == "linee-campi") prova_linee_campi(dati, n);
     else if (bersaglio == "persone-campi") prova_persone_campi(dati, n);
     else if (bersaglio.rfind("pacchetto-", 0) == 0 && file_dati_per_nome(bersaglio.substr(10)))
         prova_file_del_pacchetto(bersaglio.substr(10), dati, n);

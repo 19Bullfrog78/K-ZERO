@@ -110,7 +110,7 @@ LineKm line_loaded_km(const LineTripVersion& v);
 LineKm line_empty_km(const LineTripVersion& v);
 
 // --- L'ingresso standard ----------------------------------------------------------------------------------------------------------
-// Una riga per valore, "campo: valore" (docs/formato-dati.md, "Linee: i valori sull'ingresso").
+// Una riga per valore, "campo: valore" (docs/formato-dati.md, "I comandi delle linee").
 
 enum class LineInputMode {
     NewLine,        // kzero nuova-linea: la linea e, se ci sono righe della corsa, la sua corsa

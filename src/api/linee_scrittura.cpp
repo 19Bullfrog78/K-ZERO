@@ -437,11 +437,18 @@ std::vector<kzero::Problem> controlla_elementi(const Lettura& l) {
         problema(0, dove, std::move(p));
     };
     const auto intero = [](const JsonDati& x) { return x; };
+    std::set<kzero::Code> calendari_detti;   // delle versioni di cui il registro dice gia' un errore
+    for (const kzero::LineTrip& t : r.trips)
+        for (const kzero::LineTripVersion& v : t.versions)
+            if (detti.versions.count({t.code, v.number})) calendari_detti.insert(v.calendar);
     for (const kzero::ServiceLine& x : r.lines) {
         // Una linea con una versione di cui il registro dice gia' un errore: i suoi elementi dipendono da quella, niente avvisi in piu'.
         bool detta = detti.lines.count(x.code) > 0;
         for (const kzero::LineTrip& t : r.trips)
             for (const kzero::LineTripVersion& v : t.versions) detta = detta || (v.does(x.code) && detti.versions.count({t.code, v.number}) > 0);
+        // ... e nemmeno se nel file il suo calendario aggiunge quello di una versione detta (es. li' la linea e' scritta con un altro codice).
+        if (const kzero::Calendar* k = idx.calendar(x.calendar))
+            for (const kzero::CalendarLink& a : k->adds) detta = detta || calendari_detti.count(a.ref.code) > 0;
         if (detta) continue;
         const std::string di = "Linea " + x.code;
         const bool con_corse = std::any_of(r.trips.begin(), r.trips.end(), [&](const kzero::LineTrip& t) {
@@ -467,6 +474,8 @@ std::vector<kzero::Problem> controlla_elementi(const Lettura& l) {
         const auto it = e.lotti.find(x.code);
         const JsonDati* g = trova(l, "gruppi_servizi.json", "gruppi_servizi", x.code);
         if (!g || it == e.lotti.end() || it->second.empty()) continue;
+        // Il contratto diverso da quello di una sua linea lo dice gia' K-CTR-254: niente avviso in piu' sullo stesso lotto.
+        if (std::any_of(r.lines.begin(), r.lines.end(), [&](const kzero::ServiceLine& y) { return y.lot && y.lot->code == x.code && detti.lines.count(y.code); })) continue;
         JsonDati atteso = {{"contratto", x.contract.code}};
         if (!x.name.empty()) atteso["nome"] = x.name;
         if (!x.note.empty()) atteso["nota"] = x.note;

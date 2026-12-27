@@ -161,7 +161,8 @@ TEST(LineeComandi, CambiaDaUnaDataNonToccaIGiorniPrima) {
     EXPECT_EQ(b.count(giorno("2027-02-02")), 1u);
     // La linea e' la stessa: stesso servizio, gruppo e calendario; il calendario del servizio aggiunge tutte e tre le versioni.
     EXPECT_EQ(prima.pacchetto.services.size(), dopo.pacchetto.services.size());
-    EXPECT_EQ(dopo.pacchetto.line_register.lines[0].service, "S-LN-000001");
+    ASSERT_EQ(dopo.pacchetto.line_register.lines[0].service, "S-LN-000001");
+    ASSERT_NE(Index(dopo.pacchetto).calendar("CAL-LN-000001"), nullptr);
     EXPECT_EQ(Index(dopo.pacchetto).calendar("CAL-LN-000001")->adds.size(), 3u);
     EXPECT_EQ(controlla(dopo).errori_nei_dati, 0) << controlla(dopo).testo();
     EXPECT_EQ(controlla(dopo).quanti("K-CTR-251"), 0) << controlla(dopo).testo();
