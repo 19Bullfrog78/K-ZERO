@@ -2322,7 +2322,8 @@ scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea vers
 | `km totali` | `pieni N`, `vuoti N`, tutti e due separati da `/`, o `non scritti`. Quello che non si scrive resta "non scritto" |
 | `coincidenza` | `LUOGO / aspettare_arrivo HH:MM / treno n. 533`, o `garantire_partenza`; `nessuna` le toglie |
 | `linea` | `LN-000001`, e con piu' linee il pezzo `/ da LUOGO / a LUOGO`; la volta dopo il luogo (`F-STAZIONE/2`) se la corsa ci passa piu' volte |
-| `testo esposto`, `nota`, `codice esterno corsa` | Come in `corse.json` (`sistema / tipo / codice`; `nessuno` li toglie) |
+| `testo esposto`, `nota` | Come in `corse.json`; vuoti, si tolgono |
+| `codice esterno corsa` | `SISTEMA / TIPO / CODICE`, una riga per codice; `nessuno` li toglie |
 
 *Le modifiche a pezzi* (cambia-corsa-linea, correggi-corsa-linea `--versione`), sempre sulle fermate com'erano prima del comando e mai insieme alle
 righe `fermata`: `togli fermata: LUOGO`, `aggiungi fermata dopo LUOGO: HH:MM / LUOGO ...` (o `prima`), `sposta fermata: LUOGO dopo LUOGO`, `orario:

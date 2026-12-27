@@ -2027,6 +2027,9 @@
   contratto) e 254 (registro che non torna, errore), un problema solo per fatto; cassaforte (esporta, chiudi e richiudi tengono linee.json), uscite
   delle schede, dei posti, dei punti e dei legami identiche con e senza linee, fuzzing (linee.json e le righe dei comandi, `linee-campi`),
   documenti. Prove: tests/test_linee.cpp, test_linee_comandi.cpp, test_linee_controlli.cpp e le prove `linee_*` sul programma.
+  Prove: da 2068 a 2157. Di quelle di prima cambia solo Controlli.catalogo_coperto (i controlli nel catalogo da 250 a 254). Le prove hanno trovato
+  due avvisi K-CTR-251 in piu' sullo stesso fatto di un K-CTR-254 (una linea sconosciuta in una versione; un lotto di un altro contratto): tolti.
+  Sabotaggi su copie separate, mai sul ramo; l'elenco caso -> prova e' nel resoconto per l'arbitro.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
@@ -2041,6 +2044,8 @@
   - Il contratto di una linea non cambia: un rinnovo con un contratto nuovo e' una linea nuova.
   - Il tipo cambiato a mano sul servizio di una linea (servizi.json): nessun avviso, perche' il tipo e' un dato particolare e K-CTR-251 lo
     direbbe anche a chi non puo' leggerlo.
+  - (K-029, trovato qui e non toccato) Nelle schede della ditta un orario oltre le 47:59 scritto a mano da' un errore interno (K-ERR-009) invece di un
+    messaggio chiaro; niente si scrive. Nelle linee e' rifiutato (K-ERR-050).
   - Non ancora: deviazioni e interruzioni per un periodo, date in piu', spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-046).
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
