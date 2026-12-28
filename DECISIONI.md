@@ -1334,3 +1334,17 @@ Formato: data - decisione - perche'.
   l'utente ha scritto nell'ingresso di quel comando si puo' dire.
 - 2026-12-28 - K-046 - **`togli-scheda` e `nuova-scheda-ditta` senza `--includi-dati-*`** (D2 = A): non mostrano mai dati protetti, e un'opzione che non
   fa niente promette il falso. Se un giorno ne mostreranno, l'opzione torna con quel mandato.
+- 2026-12-28 - K-046 - **I cambi temporanei stanno nella corsa di linea, non in una versione nuova** (mandato, punto 1; proposte P1-P4): deviazioni (di una
+  versione), interruzioni e date aggiunte (della corsa) in linee.json versione 2. La versione non si taglia e il codice della sua corsa non cambia: i turni
+  restano com'erano, e finito il cambio si torna da soli al percorso normale. I giorni veri di una deviazione si ricavano dal periodo della versione e non si
+  riscrivono: cosi' annullare la fine di una linea la rimette com'era senza nessuna traccia.
+- 2026-12-28 - K-046 - **Una regola sola per il giorno** (P3): cosa fa la corsa un giorno lo dice `LineDays` nel nucleo; i conti dei comandi, l'elenco, i
+  rifiuti e gli elementi passano da li'. Una prova confronta la regola con i calendari scritti nei file, ogni giorno, su 60 registri. Interruzioni in tutti i
+  calendari della corsa (scritta solo in quello della deviazione farebbe tornare la corsa di prima proprio quel giorno); una data aggiunta in uno solo (vince su
+  `toglie`: nel calendario sbagliato la corsa girerebbe due volte).
+- 2026-12-28 - K-046 - **Due deviazioni non prendono mai lo stesso giorno, anche se la corsa quel giorno non gira** (D4 = A): una data aggiunta non e' mai
+  ambigua e un cambio del calendario di base non crea doppi. Il prezzo: per il mercato del giovedi' durante dei lavori, i giorni si scrivono anche nella
+  deviazione dei lavori. Il confronto e' fino alla fine che la versione riavrebbe, se l'ha tagliata la fine di una linea.
+- 2026-12-28 - K-046 - **Quello che e' scritto a mano in un calendario del registro non si perde in silenzio** (D3 = A; difetto del K-045: una sospensione per neve
+  scritta a mano spariva con "cambia", e quella di prima restava fuori periodo). Si guarda giorno per giorno: ci si ferma solo se in un giorno la corsa farebbe altro
+  da quello che dice il file oggi. Due corse lo stesso giorno, scritte a mano, sono un errore, non una scelta: togliendone una non ci si ferma.

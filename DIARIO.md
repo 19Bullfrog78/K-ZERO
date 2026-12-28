@@ -2062,6 +2062,14 @@
   `LineeRiservatezza.IRifiutiDiconoSoloCodici` (adesso `UnRifiutoSegueLeOpzioni`). La prova di test_uscite_elenco.cpp non lancia piu' `togli-scheda`
   con le opzioni, che non ha piu'. Quattro prove sul programma aspettano la frase senza il dato, perche' girano senza le opzioni:
   `programma.punto_completa_gia_scritto`, `punto_togli_con_eccezione`, `consegna_accorciata_prima_del_dal`, `consegna_allungata`.
+  **Punto 1, i dati.** linee.json versione 2 (schema linee.v2; la 1 si legge ancora, un comando scrive sempre la 2): deviazioni, interruzioni e date aggiunte
+  di ogni corsa di linea. Nel nucleo la regola del giorno (`LineDays`), usata da tutti i conti; gli elementi delle deviazioni (`C-CL-000001-D1`), le
+  sospensioni e le date tagliate sul periodo di ogni calendario; K-CTR-251 guarda anche loro. I comandi del K-045 tengono conto dei cambi temporanei: le giornate
+  tolte e passate sono quelle vere; "cambia" si ferma se una deviazione vale ancora; "correggi" se una deviazione resterebbe fuori, senza giorni o con altre
+  linee; "togli" una versione con deviazioni; la fine di una linea taglia le deviazioni da sola e annullata le rida'. Quello che e' scritto a mano nei calendari
+  del registro non si perde piu' in silenzio (D3). Prove: tests/test_linee_temporanei.cpp (13). Cambia risultato `Linee.ICampiScrittiAManoRestano`: una
+  sospensione scritta a mano in un calendario del registro non resta piu' quando il calendario si riscrive (D3); un comando si ferma prima, se si perderebbe un
+  giorno.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.

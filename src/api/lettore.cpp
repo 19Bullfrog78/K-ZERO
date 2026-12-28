@@ -2716,6 +2716,50 @@ std::vector<LineEdit> correzioni_linea(const Conversione& c, const JsonDati& o) 
     return v;
 }
 
+// Quello che la corsa fa, in una versione o in una deviazione (pv: la sua posizione).
+void contenuto_linea(const Conversione& c, const JsonDati& w, const std::string& pv, LineTripBody& y) {
+    const auto punto = [&](const JsonDati& q, const char* k) -> std::optional<LinePoint> {
+        if (!q.contains(k)) return std::nullopt;
+        return LinePoint{q.at(k).at("luogo").get<std::string>(), c.intero(q.at(k), "volta").value_or(0)};
+    };
+    const auto& pezzi = w.at("linee");
+    for (std::size_t q = 0; q < pezzi.size(); ++q) {
+        const std::string pq = indice(pv + "/linee", q);
+        y.lines.push_back({c.ref(pezzi[q], "linea", pq), punto(pezzi[q], "da"), punto(pezzi[q], "a"), c.src(pq)});
+    }
+    const auto& fermate = w.at("fermate");
+    for (std::size_t q = 0; q < fermate.size(); ++q) {
+        const auto& f = fermate[q];
+        LineStop z;
+        z.place = f.at("luogo").get<std::string>();
+        z.time = c.orario(f.at("orario"));
+        z.departure = c.orario_opz(f, "partenza");
+        z.transit = c.vero(f, "transito");
+        z.loaded_km = c.decimale(f, "km_pieni");
+        z.empty_km = c.decimale(f, "km_vuoti");
+        z.src = c.src(indice(pv + "/fermate", q));
+        y.stops.push_back(std::move(z));
+    }
+    if (w.contains("km_totali")) {
+        y.total_loaded_km = c.decimale(w.at("km_totali"), "pieni");
+        y.total_empty_km = c.decimale(w.at("km_totali"), "vuoti");
+    }
+    const auto& coinc = c.elenco(w, "coincidenze");
+    for (std::size_t q = 0; q < coinc.size(); ++q) {
+        const std::string pc = indice(pv + "/coincidenze", q);
+        y.connections.push_back({c.ref(coinc[q], "luogo", pc), coinc[q].at("servizio_esterno").get<std::string>(),
+                                 c.orario(coinc[q].at("orario")),
+                                 coinc[q].at("tipo").get<std::string>() == "aspettare_arrivo" ? ConnectionKind::WaitArrival
+                                                                                              : ConnectionKind::GuaranteeDeparture,
+                                 c.src(pc)});
+    }
+    y.display_text = c.testo(w, "testo_esposto");
+    y.note = c.testo(w, "nota");
+    y.trip = w.at("elementi").at("corsa").get<std::string>();
+    y.calendar = w.at("elementi").at("calendario").get<std::string>();
+    y.src = c.src(pv);
+}
+
 void linee(const JsonDati& d, Package& pk) {
     const Conversione c("linee.json");
     LineRegister& r = pk.line_register;
@@ -2786,50 +2830,44 @@ void linee(const JsonDati& d, Package& pk) {
                 y.shortens = LineShortened{a.at("versione").get<int>(), c.data(a.at("al_prima")), c.data(a.at("al")), c.data_opz(a, "fine_annullabile")};
             }
             y.before_line_end = c.data_opz(w, "al_prima_della_fine");
-            const auto punto = [&](const JsonDati& q, const char* k) -> std::optional<LinePoint> {
-                if (!q.contains(k)) return std::nullopt;
-                return LinePoint{q.at(k).at("luogo").get<std::string>(), c.intero(q.at(k), "volta").value_or(0)};
-            };
-            const auto& pezzi = w.at("linee");
-            for (std::size_t q = 0; q < pezzi.size(); ++q) {
-                const std::string pq = indice(pv + "/linee", q);
-                y.lines.push_back({c.ref(pezzi[q], "linea", pq), punto(pezzi[q], "da"), punto(pezzi[q], "a"), c.src(pq)});
-            }
             y.base = w.at("calendario_base").get<std::string>();
             y.days = c.giorni(w.at("giorni"));
-            const auto& fermate = w.at("fermate");
-            for (std::size_t q = 0; q < fermate.size(); ++q) {
-                const auto& f = fermate[q];
-                LineStop z;
-                z.place = f.at("luogo").get<std::string>();
-                z.time = c.orario(f.at("orario"));
-                z.departure = c.orario_opz(f, "partenza");
-                z.transit = c.vero(f, "transito");
-                z.loaded_km = c.decimale(f, "km_pieni");
-                z.empty_km = c.decimale(f, "km_vuoti");
-                z.src = c.src(indice(pv + "/fermate", q));
-                y.stops.push_back(std::move(z));
-            }
-            if (w.contains("km_totali")) {
-                y.total_loaded_km = c.decimale(w.at("km_totali"), "pieni");
-                y.total_empty_km = c.decimale(w.at("km_totali"), "vuoti");
-            }
-            const auto& coinc = c.elenco(w, "coincidenze");
-            for (std::size_t q = 0; q < coinc.size(); ++q) {
-                const std::string pc = indice(pv + "/coincidenze", q);
-                y.connections.push_back({c.ref(coinc[q], "luogo", pc), coinc[q].at("servizio_esterno").get<std::string>(),
-                                         c.orario(coinc[q].at("orario")),
-                                         coinc[q].at("tipo").get<std::string>() == "aspettare_arrivo" ? ConnectionKind::WaitArrival
-                                                                                                      : ConnectionKind::GuaranteeDeparture,
-                                         c.src(pc)});
-            }
-            y.display_text = c.testo(w, "testo_esposto");
-            y.note = c.testo(w, "nota");
-            y.trip = w.at("elementi").at("corsa").get<std::string>();
-            y.calendar = w.at("elementi").at("calendario").get<std::string>();
-            y.src = c.src(pv);
+            contenuto_linea(c, w, pv, y);
             x.versions.push_back(std::move(y));
         }
+        // I cambi temporanei (K-046, versione 2).
+        const auto& deviazioni = c.elenco(o, "deviazioni");
+        for (std::size_t j = 0; j < deviazioni.size(); ++j) {
+            const auto& w = deviazioni[j];
+            LineDeviation y;
+            y.number = w.at("numero").get<int>();
+            y.version = w.at("versione").get<int>();
+            y.from = c.data(w.at("dal"));
+            y.to = c.data_opz(w, "al");
+            if (w.contains("giorni")) y.days = c.giorni(w.at("giorni"));
+            y.reason = c.testo(w, "motivo");
+            y.mark = segno_linea(c, w.at("scritta"));
+            y.edits = correzioni_linea(c, w);
+            contenuto_linea(c, w, indice(p + "/deviazioni", j), y);
+            x.deviations.push_back(std::move(y));
+        }
+        const auto& interruzioni = c.elenco(o, "interruzioni");
+        for (std::size_t j = 0; j < interruzioni.size(); ++j) {
+            const auto& w = interruzioni[j];
+            const std::string da = w.at("decisa_da").get<std::string>();
+            LineInterruption y;
+            y.from = c.data(w.at("dal"));
+            y.to = c.data_opz(w, "al");
+            y.by = da == "azienda" ? LineStopBy::Company : da == "causa_esterna" ? LineStopBy::External : LineStopBy::Client;
+            y.reason = c.testo(w, "motivo");
+            y.mark = segno_linea(c, w.at("scritta"));
+            y.edits = correzioni_linea(c, w);
+            y.src = c.src(indice(p + "/interruzioni", j));
+            x.interruptions.push_back(std::move(y));
+        }
+        const auto& date = c.elenco(o, "date_aggiunte");
+        for (std::size_t j = 0; j < date.size(); ++j)
+            x.extra_days.push_back({c.data(date[j].at("data")), c.testo(date[j], "motivo"), segno_linea(c, date[j].at("scritta")), c.src(indice(p + "/date_aggiunte", j))});
         x.src = c.src(p);
         r.trips.push_back(std::move(x));
     }
@@ -2837,6 +2875,9 @@ void linee(const JsonDati& d, Package& pk) {
         RemovedLine x;
         x.code = o.at("elemento").get<std::string>();
         for (const auto& n : c.elenco(o, "versioni")) x.versions.push_back(n.get<int>());
+        for (const auto& n : c.elenco(o, "deviazioni")) x.deviations.push_back(n.get<int>());
+        for (const auto& g : c.elenco(o, "interruzioni")) x.interruptions.push_back(c.data(g));
+        for (const auto& g : c.elenco(o, "date_aggiunte")) x.extra_days.push_back(c.data(g));
         x.mark = segno_linea(c, o);
         r.removed.push_back(std::move(x));
     }

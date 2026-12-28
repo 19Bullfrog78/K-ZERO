@@ -9,7 +9,9 @@
 // - ogni tratto della corsa sta in un pezzo e in uno solo; un passaggio si indica con il luogo e la volta, mai con il solo luogo;
 // - le versioni di una corsa non si sovrappongono mai; un buco e' ammesso (la corsa non gira); si ordinano per "dal", non per numero;
 // - i km che il committente non ha scritto sono "non scritti", mai 0;
-// - K-CTR-015 (calendario senza giorni) non guarda mai i calendari del registro: il registro tiene anche gli anni passati e futuri.
+// - K-CTR-015 (calendario senza giorni) non guarda mai i calendari del registro: il registro tiene anche gli anni passati e futuri;
+// - i cambi temporanei (K-046): deviazioni (di una versione), interruzioni e date aggiunte (della corsa). Cosa fa la corsa un giorno lo dice una
+//   regola sola, LineDays: tutti i conti passano da li'.
 
 #include <optional>
 #include <set>
@@ -30,17 +32,62 @@ std::string line_code(int number);
 std::string line_trip_code(int number);
 std::optional<int> line_code_number(const std::string& prefix, const Code& code);
 
-// I calendari fatti dal registro (delle versioni e dei servizi): K-CTR-015 non li guarda; un calendario di base non puo' essere uno di questi.
+// I calendari fatti dal registro (delle versioni, delle deviazioni e dei servizi): K-CTR-015 non li guarda; un calendario di base non puo' essere uno di questi.
 std::set<Code> line_calendars(const LineRegister& r);
-// Il calendario fatto da una versione: la base, i giorni della settimana, il suo periodo.
+// Il calendario di una versione senza i cambi temporanei: la base, i giorni della settimana, il suo periodo.
 Calendar line_version_calendar(const LineTripVersion& v);
-// Quanti giorni gira la versione dentro un periodo.
+// Quanti giorni avrebbe la versione dentro un periodo, senza i cambi temporanei.
 int line_version_days(const LineTripVersion& v, DateRange within, const Index& idx);
 // La versione che vale quel giorno (nullptr = nessuna, un buco) e l'ultima che finisce prima.
 const LineTripVersion* line_version_on(const LineTrip& t, Day d);
 const LineTripVersion* line_version_before(const LineTrip& t, Day d);
 // Le versioni in ordine di "dal".
 std::vector<const LineTripVersion*> line_versions_by_date(const LineTrip& t);
+
+// --- I cambi temporanei (K-046) ---------------------------------------------------------------------------------------------
+
+// La versione con quel numero (nullptr: non c'e'). Le deviazioni di una versione, e le interruzioni e le date aggiunte, in ordine di giorno.
+const LineTripVersion* line_version(const LineTrip& t, int number);
+std::vector<const LineDeviation*> line_deviations_of(const LineTrip& t, int version);
+std::vector<const LineInterruption*> line_interruptions_by_date(const LineTrip& t);
+std::vector<const LineExtraDay*> line_extra_days_by_date(const LineTrip& t);
+// I giorni veri di una deviazione: dal - al dentro il periodo della versione, mai riscritti (to < from: nessuno).
+DateRange line_deviation_range(const LineTripVersion& v, const LineDeviation& d);
+// La deviazione prende quel giorno: e' nel suo periodo e, se ha i giorni scritti, e' uno di quelli. Anche se quel giorno la corsa non gira.
+bool line_deviation_takes(const LineTripVersion& v, const LineDeviation& d, Day day);
+// Il primo giorno in cui finisce una delle linee della versione (vuoto: nessuna ha una fine).
+std::optional<Day> line_first_end(const LineRegister& r, const LineTripVersion& v);
+// La fine della versione o, se l'ha tagliata la fine di una linea, quella che riprenderebbe annullandola: con questa si confrontano le deviazioni, se no
+// un taglio renderebbe sbagliato quello che era giusto.
+Day line_version_full_end(const LineRegister& r, const LineTripVersion& v);
+// Il primo giorno che prenderebbero tutte e due, fino a "fine" (line_version_full_end). Vuoto: nessuno.
+std::optional<Day> line_deviations_meet(const LineDeviation& a, const LineDeviation& b, Day fine);
+// La deviazione vista come una versione: il contenuto e i codici suoi, i giorni suoi o della versione, la base della versione, il periodo tagliato.
+LineTripVersion line_deviation_as_version(const LineTripVersion& v, const LineDeviation& d);
+
+// Cosa fa la corsa un giorno. UNA REGOLA per tutti (kzero linee, i conti dei comandi, i rifiuti, gli elementi), nell'ordine:
+// 1. nessuna versione: non gira; 2. un'interruzione: non gira; 3. una data aggiunta: gira; 4. un giorno della settimana della versione in cui vale il
+// calendario di base: gira; se no non gira. Se gira, il contenuto e' della deviazione che prende quel giorno, se c'e'; se no della versione.
+struct LineDay {
+    const LineTripVersion* version = nullptr;
+    const LineDeviation* deviation = nullptr;          // quella che prende il giorno, anche se la corsa non gira
+    const LineInterruption* interruption = nullptr;
+    const LineExtraDay* extra = nullptr;
+    bool planned = false;                              // punto 4, senza guardare interruzioni e date aggiunte
+    bool would_run() const { return version && (extra || planned); }   // senza guardare le interruzioni
+    bool runs() const { return would_run() && !interruption; }
+};
+class LineDays {
+public:
+    LineDays(const LineTrip& t, const Index& idx);     // t e idx devono restare
+    LineDay on(Day d) const;
+private:
+    const LineTrip& trip_;
+    const Index& idx_;
+    std::vector<Calendar> calendars_;                  // uno per versione, senza i cambi temporanei
+};
+// Il periodo di tutte le versioni della corsa (vuoto: nessuna).
+std::optional<DateRange> line_trip_range(const LineTrip& t);
 
 // --- I pezzi ------------------------------------------------------------------------------------------------------------------
 

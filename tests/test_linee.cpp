@@ -145,7 +145,9 @@ TEST(Linee, IKmTotaliScrittiAMetaNonDiventanoZero) {
     EXPECT_DOUBLE_EQ(line_empty_km(s).km, 0.0);
 }
 
-// P6: quello che il registro non conosce (i posti minimi, le sospensioni) resta quando gli elementi cambiano.
+// P6: quello che il registro non conosce (i posti minimi) resta quando gli elementi cambiano. Dal K-046 (D3) le sospensioni di un calendario sono del
+// registro: una scritta a mano resta finche' il calendario non si riscrive, poi non piu'; un comando si ferma prima, se un giorno si perderebbe
+// (LineeTemporanei.UnaSospensioneScrittaAManoNonSiPerde).
 TEST(Linee, ICampiScrittiAManoRestano) {
     LineRegister r = due_linee();
     PacchettoInMemoria m = con_registro(base(), r);
@@ -156,6 +158,8 @@ TEST(Linee, ICampiScrittiAManoRestano) {
     EXPECT_EQ(controlla(m).quanti("K-CTR-251"), 1) << "solo il calendario: i posti minimi non danno avvisi";
     LineRegister r2 = lettura(m).pacchetto.line_register;
     r2.lines[0].name = "Un altro nome";
+    m = con_registro(m, r2);
+    EXPECT_EQ(elemento(m, "calendari.json", "calendari", "CAL-CL-000001").at("sospensioni").size(), 1u);
     r2.trips[0].versions[0].valid.to = giorno("2027-06-03");
     m = con_registro(m, r2);
     const JsonDati s = elemento(m, "servizi.json", "servizi", "S-LN-000001");
@@ -163,7 +167,7 @@ TEST(Linee, ICampiScrittiAManoRestano) {
     EXPECT_EQ(s.at("regole").at("posti_minimi"), 30);
     const JsonDati k = elemento(m, "calendari.json", "calendari", "CAL-CL-000001");
     EXPECT_EQ(k.at("al"), "2027-06-03");
-    EXPECT_EQ(k.at("sospensioni").size(), 1u);
+    EXPECT_FALSE(k.contains("sospensioni"));
 }
 
 // --- I lotti ---------------------------------------------------------------------------------------------------------------------

@@ -2700,16 +2700,9 @@ struct LineShortened {
     Day end = 0;                           // la fine messa dal comando
     std::optional<Day> before_line_end;    // se la sua fine era gia' tagliata dalla fine di una linea: la fine ancora prima
 };
-struct LineTripVersion {
-    int number = 1;
-    DateRange valid;
-    LineMark mark;
-    std::vector<LineEdit> edits;
-    std::optional<LineShortened> shortens;
-    std::optional<Day> before_line_end;    // accorciata dalla fine di una linea: la fine che aveva (la "traccia" della fine tagliata)
+// Quello che la corsa fa, in una versione o in una sua deviazione.
+struct LineTripBody {
     std::vector<LinePart> lines;
-    Code base;                             // il calendario di base
-    Weekdays days;
     std::vector<LineStop> stops;
     std::optional<double> total_loaded_km, total_empty_km;   // vuoti = non scritti
     std::vector<Connection> connections;
@@ -2722,6 +2715,45 @@ struct LineTripVersion {
         return false;
     }
 };
+struct LineTripVersion : LineTripBody {
+    int number = 1;
+    DateRange valid;
+    LineMark mark;
+    std::vector<LineEdit> edits;
+    std::optional<LineShortened> shortens;
+    std::optional<Day> before_line_end;    // accorciata dalla fine di una linea: la fine che aveva (la "traccia" della fine tagliata)
+    Code base;                             // il calendario di base
+    Weekdays days;
+};
+// I cambi temporanei di una corsa (K-046). Una deviazione e' di UNA versione, che non si taglia e non cambia codice: per un po' la corsa fa un altro
+// percorso o altri orari. Le linee e il calendario di base sono sempre quelli della versione.
+struct LineDeviation : LineTripBody {
+    int number = 1;                        // dentro la corsa, mai riusato
+    int version = 1;
+    Day from = 0;
+    std::optional<Day> to;                 // vuoto = aperta: fino alla fine della versione
+    std::optional<Weekdays> days;          // vuoti = quelli della versione
+    std::string reason;
+    LineMark mark;
+    std::vector<LineEdit> edits;
+};
+enum class LineStopBy { Client, Company, External };   // chi ha deciso un'interruzione: il committente, l'azienda, una causa esterna
+struct LineInterruption {                  // la corsa non si fa: vale per tutte le versioni e le deviazioni, anche scritte dopo
+    Day from = 0;                          // la riconosce: due della stessa corsa non si sovrappongono
+    std::optional<Day> to;                 // vuoto = aperta
+    LineStopBy by = LineStopBy::Client;
+    std::string reason;
+    LineMark mark;
+    std::vector<LineEdit> edits;
+    Source src;
+    bool covers(Day d) const { return from <= d && (!to || d <= *to); }
+};
+struct LineExtraDay {                      // un giorno in cui la corsa si fa anche se non sarebbe uno dei suoi
+    Day date = 0;
+    std::string reason;
+    LineMark mark;
+    Source src;
+};
 struct LineTrip {
     Code code;                             // CL-000001
     std::string name;
@@ -2729,6 +2761,9 @@ struct LineTrip {
     LineMark mark;
     std::vector<LineEdit> edits;
     std::vector<LineTripVersion> versions;
+    std::vector<LineDeviation> deviations;         // K-046, dalla versione 2 di linee.json
+    std::vector<LineInterruption> interruptions;
+    std::vector<LineExtraDay> extra_days;
     Source src;
 };
 enum class LineEndBy { Client, Company };  // la fine decisa dal committente o dall'azienda
@@ -2758,10 +2793,13 @@ struct LineLot {
     std::vector<LineEdit> edits;
     Source src;
 };
-struct RemovedLine {                       // tolto perche' scritto per errore: una linea, un lotto, o le versioni di una corsa
+struct RemovedLine {                       // tolto perche' scritto per errore: una linea, un lotto, o qualcosa di una corsa
     Code code;
     std::vector<int> versions;
     LineMark mark;
+    std::vector<int> deviations = {};      // K-046: i loro numeri non si danno piu'
+    std::vector<Day> interruptions = {};   // il primo giorno di ognuna
+    std::vector<Day> extra_days = {};
 };
 struct LineRegister {
     bool present = false;                  // linee.json c'e'

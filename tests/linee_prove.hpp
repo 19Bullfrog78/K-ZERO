@@ -2,6 +2,7 @@
 // K-Zero - strumenti delle prove delle linee (K-045): il pacchetto dimostrativo in memoria con un registro delle linee costruito nella prova.
 // Dati inventati: B = F-STAZIONE, C = F-PRADELLO, A = F-LAGOBELLO; il contratto CT-LIN (ALFA) vale dal 2026-09-01 al 2027-08-31, come il
 // periodo del pacchetto; CAL-FERIALI (lunedi - sabato senza le feste) finisce con il pacchetto.
+#include <algorithm>
 #include <functional>
 #include <initializer_list>
 #include <map>
@@ -164,6 +165,52 @@ inline LineRegister due_linee() {
                                      sabato(), fermate_abc())})});
 }
 
+// --- I cambi temporanei (K-046), scritti nel registro senza passare dai comandi ----------------------------------------------------------
+
+inline LineTrip& corsa_del(LineRegister& r, const std::string& corsa) {
+    for (LineTrip& t : r.trips)
+        if (t.code == corsa) return t;
+    throw std::logic_error("corsa non trovata: " + corsa);
+}
+// Una deviazione dal contenuto della sua versione (al vuoto: aperta).
+inline LineDeviation deviazione(const LineTrip& t, int numero, int versione, const char* dal, const char* al, const std::function<void(LineDeviation&)>& cambia = {}) {
+    LineDeviation d;
+    static_cast<LineTripBody&>(d) = *line_version(t, versione);
+    d.number = numero;
+    d.version = versione;
+    d.from = giorno(dal);
+    if (al && *al) d.to = giorno(al);
+    d.reason = "Lavori sulla strada";
+    d.mark = segno();
+    d.trip = "C-" + t.code + "-D" + std::to_string(numero);
+    d.calendar = "CAL-" + t.code + "-D" + std::to_string(numero);
+    if (cambia) cambia(d);
+    else d.stops.erase(d.stops.begin() + 1);   // una fermata saltata
+    return d;
+}
+inline LineInterruption interruzione(const char* dal, const char* al, LineStopBy chi = LineStopBy::External, const std::string& motivo = "Neve") {
+    LineInterruption i;
+    i.from = giorno(dal);
+    if (al && *al) i.to = giorno(al);
+    i.by = chi;
+    i.reason = motivo;
+    i.mark = segno();
+    return i;
+}
+inline LineExtraDay data_aggiunta(const char* quando, const std::string& motivo = "Fiera") {
+    LineExtraDay e;
+    e.date = giorno(quando);
+    e.reason = motivo;
+    e.mark = segno();
+    return e;
+}
+// Il pacchetto con il registro cambiato, e i suoi elementi.
+inline PacchettoInMemoria con_cambi(const PacchettoInMemoria& m, const std::function<void(LineRegister&)>& f) {
+    LineRegister r = lettura(m).pacchetto.line_register;
+    f(r);
+    return con_registro(m, r);
+}
+
 // I problemi di kzero controlla: "K-CTR-251 v0", con il livello; e i messaggi.
 struct Controllo {
     std::map<std::string, int> codici;
@@ -237,14 +284,18 @@ inline std::string elenco(const PacchettoInMemoria& m, const Cambia& f = {}, boo
     return kzero::api::linee_su(*kzero::api::trova_comando("linee"), p, std::move(lc)).uscita;
 }
 
-// La corsa di linea che gira quel giorno (il codice in corse.json; vuoto: nessuna). Due versioni lo stesso giorno sono un errore della prova.
+// La corsa di linea che gira quel giorno (il codice in corse.json; vuoto: nessuna). Due volte lo stesso giorno (due versioni, o una versione e la sua deviazione) e' un errore.
 inline std::string gira(const Lettura& l, const std::string& corsa, Day d) {
     const Index idx(l.pacchetto);
     std::string out;
-    for (const LineTripVersion& v : l.pacchetto.line_register.trip(corsa)->versions)
-        if (calendar_active(*idx.calendar(v.calendar), d, idx)) {
-            if (!out.empty()) throw std::logic_error("due versioni della corsa " + corsa + " il " + text_from_day(d));
-            out = v.trip;
+    const LineTrip& t = *l.pacchetto.line_register.trip(corsa);
+    std::vector<const LineTripBody*> tutte(t.versions.size());
+    std::transform(t.versions.begin(), t.versions.end(), tutte.begin(), [](const LineTripVersion& v) { return &v; });
+    for (const LineDeviation& x : t.deviations) tutte.push_back(&x);
+    for (const LineTripBody* v : tutte)
+        if (const Calendar* k = idx.calendar(v->calendar); k && calendar_active(*k, d, idx)) {
+            if (!out.empty()) throw std::logic_error("la corsa " + corsa + " gira due volte il " + text_from_day(d) + ": " + out + " e " + v->trip);
+            out = v->trip;
         }
     return out;
 }

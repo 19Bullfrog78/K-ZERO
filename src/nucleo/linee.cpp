@@ -30,9 +30,12 @@ std::set<Code> line_calendars(const LineRegister& r) {
     std::set<Code> s;
     for (const ServiceLine& l : r.lines)
         if (!l.calendar.empty()) s.insert(l.calendar);
-    for (const LineTrip& t : r.trips)
+    for (const LineTrip& t : r.trips) {
         for (const LineTripVersion& v : t.versions)
             if (!v.calendar.empty()) s.insert(v.calendar);
+        for (const LineDeviation& d : t.deviations)
+            if (!d.calendar.empty()) s.insert(d.calendar);
+    }
     return s;
 }
 
@@ -71,6 +74,102 @@ std::vector<const LineTripVersion*> line_versions_by_date(const LineTrip& t) {
     for (const LineTripVersion& x : t.versions) v.push_back(&x);
     std::stable_sort(v.begin(), v.end(), [](const LineTripVersion* a, const LineTripVersion* b) { return a->valid.from < b->valid.from; });
     return v;
+}
+
+// --- I cambi temporanei (K-046) ---------------------------------------------------------------------------------------------
+
+const LineTripVersion* line_version(const LineTrip& t, int number) {
+    for (const LineTripVersion& v : t.versions)
+        if (v.number == number) return &v;
+    return nullptr;
+}
+
+namespace {
+template <class T, class Giorno>
+std::vector<const T*> per_giorno(const std::vector<T>& v, Giorno giorno) {
+    std::vector<const T*> out;
+    for (const T& x : v) out.push_back(&x);
+    std::stable_sort(out.begin(), out.end(), [&](const T* a, const T* b) { return giorno(*a) < giorno(*b); });
+    return out;
+}
+}  // namespace
+
+std::vector<const LineDeviation*> line_deviations_of(const LineTrip& t, int version) {
+    std::vector<const LineDeviation*> v = per_giorno(t.deviations, [](const LineDeviation& d) { return d.from; });
+    v.erase(std::remove_if(v.begin(), v.end(), [&](const LineDeviation* d) { return d->version != version; }), v.end());
+    return v;
+}
+std::vector<const LineInterruption*> line_interruptions_by_date(const LineTrip& t) {
+    return per_giorno(t.interruptions, [](const LineInterruption& x) { return x.from; });
+}
+std::vector<const LineExtraDay*> line_extra_days_by_date(const LineTrip& t) {
+    return per_giorno(t.extra_days, [](const LineExtraDay& x) { return x.date; });
+}
+
+DateRange line_deviation_range(const LineTripVersion& v, const LineDeviation& d) {
+    return {std::max(v.valid.from, d.from), d.to ? std::min(v.valid.to, *d.to) : v.valid.to};
+}
+
+bool line_deviation_takes(const LineTripVersion& v, const LineDeviation& d, Day day) {
+    const DateRange r = line_deviation_range(v, d);
+    return d.version == v.number && r.from <= day && day <= r.to && (!d.days || d.days->has(weekday_of(day)));
+}
+
+std::optional<Day> line_first_end(const LineRegister& r, const LineTripVersion& v) {
+    std::optional<Day> x;
+    for (const LinePart& p : v.lines)
+        if (const ServiceLine* l = r.line(p.line.code); l && l->end && (!x || l->end->from < *x)) x = l->end->from;
+    return x;
+}
+
+Day line_version_full_end(const LineRegister& r, const LineTripVersion& v) {
+    const std::optional<Day> x = line_first_end(r, v);
+    return v.before_line_end && x && v.valid.to == *x - 1 ? std::max(v.valid.to, *v.before_line_end) : v.valid.to;
+}
+
+std::optional<Day> line_deviations_meet(const LineDeviation& a, const LineDeviation& b, Day fine) {
+    const auto giorno = [](const LineDeviation& d, Day g) { return !d.days || d.days->has(weekday_of(g)); };
+    // Il giorno della settimana si ripete ogni 7 giorni: dopo una settimana in comune non cambia piu' niente.
+    const Day dal = std::max(a.from, b.from), al = std::min({a.to.value_or(fine), b.to.value_or(fine), fine, dal + 6});
+    for (Day d = dal; d <= al; ++d)
+        if (giorno(a, d) && giorno(b, d)) return d;
+    return std::nullopt;
+}
+
+LineTripVersion line_deviation_as_version(const LineTripVersion& v, const LineDeviation& d) {
+    LineTripVersion x;
+    static_cast<LineTripBody&>(x) = d;
+    x.number = v.number;
+    x.valid = line_deviation_range(v, d);
+    x.mark = d.mark;
+    x.edits = d.edits;
+    x.base = v.base;
+    x.days = d.days ? *d.days : v.days;
+    return x;
+}
+
+LineDays::LineDays(const LineTrip& t, const Index& idx) : trip_(t), idx_(idx) {
+    for (const LineTripVersion& v : t.versions) calendars_.push_back(line_version_calendar(v));
+}
+
+LineDay LineDays::on(Day d) const {
+    LineDay x;
+    x.version = line_version_on(trip_, d);
+    for (const LineInterruption& i : trip_.interruptions)
+        if (!x.interruption && i.covers(d)) x.interruption = &i;
+    for (const LineExtraDay& e : trip_.extra_days)
+        if (!x.extra && e.date == d) x.extra = &e;
+    if (!x.version) return x;
+    x.planned = calendar_active(calendars_[static_cast<std::size_t>(x.version - trip_.versions.data())], d, idx_);
+    for (const LineDeviation& y : trip_.deviations)
+        if (!x.deviation && line_deviation_takes(*x.version, y, d)) x.deviation = &y;
+    return x;
+}
+
+std::optional<DateRange> line_trip_range(const LineTrip& t) {
+    std::optional<DateRange> r;
+    for (const LineTripVersion& v : t.versions) r = r ? DateRange{std::min(r->from, v.valid.from), std::max(r->to, v.valid.to)} : v.valid;
+    return r;
 }
 
 // --- I pezzi ------------------------------------------------------------------------------------------------------------------
