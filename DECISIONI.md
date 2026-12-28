@@ -1298,7 +1298,21 @@ Formato: data - decisione - perche'.
   fine di una linea, mai sopra un'altra versione, mai se qualcuno l'ha cambiata dopo (il comando si ferma: il programma non sa quale fine e' giusta).
   La traccia della fine di una linea sta sulla versione tagliata, non in un elenco sulla linea (diverso dalla proposta P2): la segue da sola la
   versione nuova che eredita quella fine, e torna a quella di prima se la nuova si toglie.
+- 2026-12-28 - K-045 - **La traccia della fine vale solo insieme alla linea che l'ha messa** (correzioni dell'arbitro, punto 2; la traccia resta sulla
+  versione, P2 e' superata): se con "cambia" o "correggi" la versione non fa piu' una linea che finisce il giorno dopo la fine tagliata, la traccia
+  se ne va, e la versione finisce dove finisce. Perche': annullando poi la fine di un'altra linea la corsa si allungava fino a una fine che non era la
+  sua. Con piu' linee conta quella che finisce per prima, che e' quella che ha tagliato la versione. La traccia che una versione nuova ridarebbe a
+  quella di prima segue la stessa regola, se quella di prima si corregge; se no torna a lei come prima.
+- 2026-12-28 - K-045 - **Le uscite delle linee mostrano i problemi con la regola di `kzero controlla`, i rifiuti solo codici** (correzioni
+  dell'arbitro, punto 1): gli errori nuovi e gli avvisi passano da `problemi_mostrati` (K-043) con le opzioni del comando; un errore che rivela un
+  dato particolare senza l'opzione si conta soltanto (`problemi_riservati`), ma ferma "correggi" e "togli" e la giornata come gli altri: cambia solo
+  quello che si legge. Nei messaggi di K-ERR-076 e K-ERR-078 mai un dato personale o particolare e nessun nome, neanche con le opzioni: un rifiuto con
+  `--scrivi` non lascia nessuna voce nel registro degli accessi, e quello che si vede deve stare nel registro. Per lo stesso motivo la voce di una
+  scrittura delle linee dice le classi mostrate, come quella dell'anteprima (prima diceva sempre "nessuna"): `elenco::scrivi` e `accesso::cambia` le
+  ricevono dal comando.
 - 2026-12-27 - K-045 - **I turni non cambiano da soli, e il consiglio e' "aggiungi", mai "sostituisci"** (mandato; P9): la corsa di prima serve ai
-  giorni prima del cambio. L'uscita dice in quale turno, e prima o dopo quale corsa, perche' gli elementi di un turno vanno in ordine di orario.
+  giorni prima del cambio. L'uscita dice in quale turno, e prima o dopo quale corsa, perche' gli elementi di un turno vanno in ordine di orario. Se il
+  turno fa un pezzo, l'ora e' quella del suo passaggio nella corsa nuova, mai del primo passaggio nello stesso luogo; se non si riconosce con certezza
+  (le fermate non sono piu' le stesse e il luogo c'e' piu' volte, o non c'e' piu') l'uscita lo dice, senza un'ora (correzioni dell'arbitro, punto 3).
 - 2026-12-27 - K-045 - **Il tipo del servizio non si ricava mai dal registro** (mandato; K-017): che un servizio di linee.json sia di linea lo capisce
   chiunque legga il file (docs/sicurezza.md), ma il programma lo tratta come non noto per chi non ha il permesso, come per ogni altro servizio.

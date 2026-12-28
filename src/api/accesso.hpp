@@ -70,10 +70,11 @@ Apertura apri(const std::filesystem::path& cartella, const ManifestoLetto& manif
               const Ambiente& ambiente);
 
 // Cambia la cassaforte della cartella: "cambia" la modifica in memoria e restituisce la nota del registro. Restituisce la
-// cassaforte come e' stata scritta.
+// cassaforte come e' stata scritta. mostrate = le classi che l'uscita del comando mostrera', come per apri (di base nessuna).
 cassaforte::Riepilogo cambia(const std::filesystem::path& cartella, const ManifestoLetto& manifesto, const std::string& utente,
                              const cripto::Segreto& password, const std::string& comando,
-                             const std::function<std::string(cassaforte::Cassaforte&)>& cambia, const Ambiente& ambiente);
+                             const std::function<std::string(cassaforte::Cassaforte&)>& cambia, const Ambiente& ambiente,
+                             const Visibilita& mostrate = {});
 
 // La data di conservazione e' passata (orologio dell'ambiente)?
 bool conservazione_passata(const cassaforte::Riepilogo& r);

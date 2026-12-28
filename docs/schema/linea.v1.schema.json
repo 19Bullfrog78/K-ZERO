@@ -26,6 +26,8 @@
     "errori_nuovi",
     "giornata_ferma",
     "problemi",
+    "problemi_riservati",
+    "non_verificato",
     "avvisi",
     "cassaforte"
   ],
@@ -309,7 +311,7 @@
     },
     "errori_nuovi": {
       "type": "array",
-      "description": "Gli errori di kzero controlla che prima non c'erano.",
+      "description": "Gli errori di kzero controlla che prima non c'erano, con le stesse regole di kzero controlla: senza le opzioni niente nomi ne' altri dati personali, e quelli che rivelano un dato particolare solo in 'problemi_riservati'.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -334,7 +336,7 @@
     },
     "giornata_ferma": {
       "type": "boolean",
-      "description": "true = c'e' un errore nuovo nei dati: kzero giornata resta ferma finche' non si sistema."
+      "description": "true = c'e' un errore nuovo nei dati, anche riservato: kzero giornata resta ferma finche' non si sistema."
     },
     "problemi": {
       "type": "array",
@@ -352,6 +354,52 @@
           },
           "messaggio": {
             "type": "string"
+          }
+        }
+      }
+    },
+    "problemi_riservati": {
+      "description": "Errori nuovi e avvisi che rivelano un dato particolare (salute): senza --includi-dati-particolari non sono in 'errori_nuovi' ne' in 'problemi' (niente codice ne' messaggio), si dice solo quanti sono. Con il parametro sono elencati li' e qui sono 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "errori",
+        "avvisi"
+      ],
+      "properties": {
+        "errori": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "avvisi": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "non_verificato": {
+      "description": "Per ogni classe che l'utente non puo' aprire, i controlli di questo comando che la richiedono (sempre gli stessi, mai ricavati dai problemi trovati). Il comando vuole gia' i permessi dei dati personali e particolari: vuoto.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "servono",
+          "controlli"
+        ],
+        "properties": {
+          "servono": {
+            "enum": [
+              "personali",
+              "particolari"
+            ]
+          },
+          "controlli": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^K-CTR-[0-9]{3}$"
+            }
           }
         }
       }

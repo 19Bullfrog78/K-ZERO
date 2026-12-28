@@ -175,6 +175,7 @@ struct LineApply {
     std::string detail;
     int line = 0;
     LineContent content;
+    std::vector<LineStop> stops;     // con Content: le fermate nuove, quelle di content.stop (non quelle di prima)
     std::vector<std::string> what;   // cosa cambia
     bool stops_changed = false;      // fermate tolte, aggiunte o spostate: i km delle righe vicine e i totali sono da riguardare
 };

@@ -200,12 +200,12 @@ struct Passo {
     PacchettoInMemoria m;
     std::string uscita;
 };
+// Senza le opzioni --includi-dati-*, come nell'uso di ogni giorno; chi prova quello che mostrano le accende (test_linee_riservatezza.cpp).
 inline kzero::api::Parametri par(const char* data = "2026-09-03") {
     kzero::api::Parametri p;
     p.riferimento = "mail di prova";
     p.data_sblocco = giorno(data);
     p.utente = "TITOLARE";
-    p.includi_dati_personali = p.includi_dati_particolari = true;
     return p;
 }
 using Cambia = std::function<void(kzero::api::Parametri&)>;

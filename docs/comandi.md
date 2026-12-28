@@ -101,8 +101,8 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   "LN-000001;LN-000002" | --lotto CODICE) (--dal AAAA-MM-GG --decisa-da committente|azienda | --togli)`, `togli-linea ... --linea LN-000001`,
   `togli-corsa-linea ... --corsa CL-000001 [--versione N]`, sempre con `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <pacchetto
   chiuso>]` e i valori sull'ingresso standard dopo la password; legge soltanto: `./build/kzero linee <cartella> [--contratto CODICE] [--lotto
-  CODICE] [--linea LN-000001]`. Prove con dati inventati: tests/test_linee.cpp, tests/test_linee_comandi.cpp e le prove `linee_*` sul programma
-  (tests/programma/prepara_k045.cmake); solo quest'area: `ctest --test-dir build -L linee`.
+  CODICE] [--linea LN-000001]`. Prove con dati inventati: tests/test_linee.cpp, tests/test_linee_comandi.cpp, tests/test_linee_riservatezza.cpp e le
+  prove `linee_*` sul programma (tests/programma/prepara_k045.cmake e riservatezza_k045.cmake); solo quest'area: `ctest --test-dir build -L linee`.
 - Schede persona (K-031, docs/formato-dati.md `profili_schede_persona.json` e `schede_persona.json`): `./build/kzero leggi-schede-persona
   <file.xlsx> <pacchetto chiuso> --profilo CODICE --contratto CODICE --data AAAA-MM-GG --riferimento "..." --utente CODICE [--validita ...]
   [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi <pacchetto chiuso>]` (senza

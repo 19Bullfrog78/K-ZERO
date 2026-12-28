@@ -292,6 +292,37 @@ TEST(LineeComandi, LeFermateAPezziEIPezziDelleLinee) {
                "K-ERR-076", "non e' nel pezzo di nessuna linea");
 }
 
+// Nei rifiuti il numero, l'ora e il luogo sono quelli delle fermate nuove (correzioni dell'arbitro, punto 4). Sabotaggio: ora e luogo da quelle di prima.
+TEST(LineeComandi, NeiRifiutiLaFermataEQuellaNuova) {
+    const auto con = [](const std::vector<std::string>& righe) { return errore(una(), "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), righe); };
+    ERRORE_CON(con({"togli fermata: F-STAZIONE"}), "K-ERR-076", "non possono essere un transito (fermata 1, 06:08 F-VALFONDA-PIAZZA)");
+    ERRORE_CON(con({"togli fermata: F-STAZIONE", "togli fermata: F-VALFONDA-PIAZZA"}), "K-ERR-076", "la prima non ne ha (fermata 1, 06:20 F-CASTELROVO-ALTO)");
+    ERRORE_CON(con({"orario: F-PRADELLO 06:10"}), "K-ERR-076", "l'orario torna indietro (fermata 4, 06:10 F-PRADELLO)");
+    ERRORE_CON(con({"aggiungi fermata prima F-STAZIONE: 05:50 / F-LAGOBELLO / km 3"}), "K-ERR-076", "la prima non ne ha (fermata 1, 05:50 F-LAGOBELLO)");
+    ERRORE_CON(con({"aggiungi fermata prima F-STAZIONE: 06:30 / F-LAGOBELLO"}), "K-ERR-076", "l'orario torna indietro (fermata 2, 06:03 F-STAZIONE)");
+    ERRORE_CON(con({"fermata: 06:03 / F-STAZIONE", "fermata: 06:01 / F-PRADELLO"}), "K-ERR-076", "l'orario torna indietro (fermata 2, 06:01 F-PRADELLO)");
+    ERRORE_CON(errore(una(), "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"orario: F-PRADELLO 06:10"}), "K-ERR-076", "(fermata 4, 06:10 F-PRADELLO)");
+}
+
+// In una corsa con due linee si aggiunge una fermata che ripete il luogo di confine: i pezzi restano gli stessi tratti, con la volta giusta (correzioni
+// dell'arbitro, punto 5). Sabotaggi: il confine senza la volta; con la volta che aveva prima.
+TEST(LineeComandi, IlConfineCheSiRipeteHaLaVoltaGiusta) {
+    const auto pezzi = [](const std::vector<std::string>& righe) {
+        const Lettura l = lettura(passo(due(), "cambia-corsa-linea", corsa("CL-000002", "2027-02-06"), righe).m);
+        EXPECT_EQ(controlla(l).quanti("K-CTR-251"), 0) << controlla(l).testo();
+        EXPECT_EQ(controlla(l).errori_nei_dati, 0) << controlla(l).testo();
+        std::string t;
+        for (const LinePart& p : versione_di(l, "CL-000002", 2).lines)
+            t += p.line.code + " " + p.from->place + "/" + std::to_string(p.from->occurrence) + " " + p.to->place + "/" + std::to_string(p.to->occurrence) + "; ";
+        return t;
+    };
+    // Dopo il confine: il confine resta la prima volta.
+    EXPECT_EQ(pezzi({"aggiungi fermata dopo F-CASTELROVO-ALTO: 06:25 / F-STAZIONE"}), "LN-000002 F-LAGOBELLO/0 F-STAZIONE/1; LN-000001 F-STAZIONE/1 F-PRADELLO/0; ");
+    // Prima del confine: il confine diventa la seconda volta, e anche l'ultima fermata.
+    EXPECT_EQ(pezzi({"aggiungi fermata dopo F-LAGOBELLO: 05:54 / F-STAZIONE", "aggiungi fermata dopo F-LAGOBELLO: 05:58 / F-PRADELLO"}),
+              "LN-000002 F-LAGOBELLO/0 F-STAZIONE/2; LN-000001 F-STAZIONE/2 F-PRADELLO/2; ");
+}
+
 // --- Correggere -----------------------------------------------------------------------------------------------------------------------------------
 
 // Sabotaggi: correggi senza traccia; che cambia il codice della corsa; che mette una versione sopra un'altra.
@@ -314,6 +345,16 @@ TEST(LineeComandi, CorreggereUnaVersione) {
     ERRORE_CON(errore(base, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"al: 2026-09-01"}), "K-ERR-076", "prima di cominciare");
     ERRORE_CON(errore(base, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"orario: F-STAZIONE 06:03"}), "K-ERR-076", "nessun valore cambia");
     ERRORE_CON(errore(base, "correggi-corsa-linea", corsa("CL-000001", nullptr, 7), {"al: 2027-01-01"}), "K-ERR-077", "non ha la versione 7");
+}
+
+// Le correzioni di una versione sono sue: la versione nuova comincia senza (correzioni dell'arbitro, punto 5). Sabotaggio: ereditate da "cambia".
+TEST(LineeComandi, LaVersioneNuovaNonEreditaLeCorrezioni) {
+    PacchettoInMemoria m = passo(una(), "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"orario: F-PRADELLO 06:28"}).m;
+    m = passo(m, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"orario: F-STAZIONE 06:01"}).m;
+    const Lettura l = lettura(m);
+    EXPECT_EQ(versione_di(l, "CL-000001", 1).edits.size(), 1u);
+    EXPECT_TRUE(versione_di(l, "CL-000001", 2).edits.empty());
+    EXPECT_EQ(versione_di(l, "CL-000001", 2).stops.back().time, ora("06:28")) << "il contenuto corretto invece si'";
 }
 
 TEST(LineeComandi, CorreggereIlNomeICodiciEIlLotto) {
@@ -468,6 +509,82 @@ TEST(LineeComandi, LaTracciaDellaFineTagliata) {
     EXPECT_EQ(versione_di(l, "CL-000001", 1).valid.to, giorno("2027-06-10"));
 }
 
+// La traccia vale solo insieme alla linea la cui fine l'ha messa (correzioni dell'arbitro, punto 2). La linea 1 finisce il 1/5 e la corsa passa alla
+// linea 2: la versione finisce il 30/4 e basta, e nessun comando sulla linea 2 la allunga. Sabotaggi: "cambia" o "correggi" che tengono la traccia
+// quando la linea che l'ha messa non c'e' piu'.
+TEST(LineeComandi, LaTracciaSeNeVaConLaSuaLinea) {
+    const PacchettoInMemoria con_la_2 = passo(una(), "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; }, {"nome: Un'altra linea"}).m;
+    const PacchettoInMemoria la_2_finisce = passo(con_la_2, "fine-linee", fine("LN-000002", "2027-06-01")).m;
+    for (const bool con_una_fine : {false, true}) {   // la linea 2 senza fine, o con una fine in un altro giorno
+        const PacchettoInMemoria finita = passo(con_una_fine ? la_2_finisce : con_la_2, "fine-linee", fine("LN-000001", "2027-05-01")).m;
+        ASSERT_EQ(versione_di(lettura(finita), "CL-000001", 1).before_line_end, giorno("2027-06-10"));
+        const PacchettoInMemoria cambiata = passo(finita, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"linea: LN-000002"}).m;
+        const PacchettoInMemoria corretta = passo(finita, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"linea: LN-000002"}).m;
+        for (const auto& [m, n] : {std::pair<PacchettoInMemoria, int>{cambiata, 2}, {corretta, 1}}) {
+            SCOPED_TRACE((n == 2 ? std::string("cambia") : std::string("correggi")) + (con_una_fine ? ", la linea 2 finisce il 1/6" : ""));
+            EXPECT_FALSE(versione_di(lettura(m), "CL-000001", n).before_line_end);
+            PacchettoInMemoria x = passo(m, "fine-linee", annulla("LN-000001")).m;
+            if (!con_una_fine) x = passo(x, "fine-linee", fine("LN-000002", "2027-05-15")).m;
+            ASSERT_EQ(errore(x, "fine-linee", annulla("LN-000002")), "");
+            const Lettura l = lettura(passo(x, "fine-linee", annulla("LN-000002")).m);
+            EXPECT_EQ(versione_di(l, "CL-000001", n).valid.to, giorno("2027-04-30"));
+            EXPECT_EQ(controlla(l).errori_nei_dati, 0) << controlla(l).testo();
+        }
+        // Tolta la versione nuova, quella di prima riprende la sua fine e la sua traccia, e l'annullamento le rida' la fine vera.
+        const PacchettoInMemoria tolta = passo(cambiata, "togli-corsa-linea", corsa("CL-000001", nullptr, 2)).m;
+        EXPECT_EQ(versione_di(lettura(tolta), "CL-000001", 1).valid.to, giorno("2027-04-30"));
+        EXPECT_EQ(versione_di(lettura(tolta), "CL-000001", 1).before_line_end, giorno("2027-06-10"));
+        EXPECT_EQ(versione_di(lettura(passo(tolta, "fine-linee", annulla("LN-000001")).m), "CL-000001", 1).valid.to, giorno("2027-06-10"));
+        const PacchettoInMemoria annullata = passo(cambiata, "fine-linee", annulla("LN-000001")).m;
+        EXPECT_EQ(versione_di(lettura(passo(annullata, "togli-corsa-linea", corsa("CL-000001", nullptr, 2)).m), "CL-000001", 1).valid.to, giorno("2027-06-10"));
+        // Corretta la versione di prima mentre la sua traccia sta nella nuova: anche quella se ne va.
+        PacchettoInMemoria y = passo(finita, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"orario: F-STAZIONE 06:01"}).m;
+        y = passo(y, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"linea: LN-000002"}).m;
+        EXPECT_EQ(versione_di(lettura(y), "CL-000001", 2).before_line_end, giorno("2027-06-10")) << "la nuova fa ancora la linea 1";
+        y = passo(y, "togli-corsa-linea", corsa("CL-000001", nullptr, 2)).m;
+        EXPECT_EQ(versione_di(lettura(y), "CL-000001", 1).valid.to, giorno("2027-04-30"));
+        EXPECT_FALSE(versione_di(lettura(y), "CL-000001", 1).before_line_end);
+    }
+}
+
+// Una versione nuova che finisce prima ("al" piu' corto) non eredita la traccia: la sua fine l'ha scritta l'utente. Sabotaggio: la traccia ereditata
+// anche cosi' (annullare la fine della linea si rifiuterebbe).
+TEST(LineeComandi, LaTracciaNonPassaAUnaVersioneCheFiniscePrima) {
+    const PacchettoInMemoria finita = passo(una(), "fine-linee", fine("LN-000001", "2027-05-03")).m;
+    const PacchettoInMemoria corta = passo(finita, "cambia-corsa-linea", corsa("CL-000001", "2027-03-01"), {"orario: F-STAZIONE 06:01", "al: 2027-04-16"}).m;
+    EXPECT_FALSE(versione_di(lettura(corta), "CL-000001", 2).before_line_end);
+    ASSERT_EQ(errore(corta, "fine-linee", annulla("LN-000001")), "");
+    const PacchettoInMemoria annullata = passo(corta, "fine-linee", annulla("LN-000001")).m;
+    EXPECT_EQ(versione_di(lettura(annullata), "CL-000001", 2).valid.to, giorno("2027-04-16"));
+    EXPECT_EQ(versione_di(lettura(passo(annullata, "togli-corsa-linea", corsa("CL-000001", nullptr, 2)).m), "CL-000001", 1).valid.to, giorno("2027-06-10"));
+}
+
+// Una versione che fa anche una linea con una fine piu' lontana: la traccia e' della linea che finisce per prima, quella che l'ha tagliata. Sabotaggi: il
+// giorno dell'ultima linea al posto della prima; la traccia tenuta da una linea qualunque che ha una fine; una linea che finisce ancora prima.
+TEST(LineeComandi, LaTracciaConDueLineeCheFinisconoInGiorniDiversi) {
+    const std::vector<std::string> insieme = {"linea: LN-000001 / da F-STAZIONE / a F-CASTELROVO-ALTO", "linea: LN-000002 / da F-CASTELROVO-ALTO / a F-PRADELLO"};
+    PacchettoInMemoria m = passo(una(), "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; }, {"nome: Un'altra linea"}).m;
+    const PacchettoInMemoria la_1_finita = passo(m, "fine-linee", fine("LN-000001", "2027-05-01")).m;
+    m = passo(la_1_finita, "fine-linee", fine("LN-000002", "2027-06-01")).m;
+    const PacchettoInMemoria due_fini = passo(m, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), insieme).m;
+    EXPECT_EQ(versione_di(lettura(due_fini), "CL-000001", 1).before_line_end, giorno("2027-06-10"));
+    ASSERT_EQ(errore(due_fini, "fine-linee", annulla("LN-000001;LN-000002")), "");
+    EXPECT_EQ(versione_di(lettura(passo(due_fini, "fine-linee", annulla("LN-000001;LN-000002")).m), "CL-000001", 1).valid.to, giorno("2027-06-10"));
+    // La versione nuova fa solo la linea 1: annullata la sua fine, la 1 non riprende piu' la fine tagliata, ma quella vera (che la linea 2 non ammette).
+    m = passo(due_fini, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"linea: LN-000001"}).m;
+    m = passo(m, "fine-linee", annulla("LN-000001")).m;
+    EXPECT_EQ(versione_di(lettura(m), "CL-000001", 2).valid.to, giorno("2027-06-10"));
+    ERRORE_CON(errore(m, "togli-corsa-linea", corsa("CL-000001", nullptr, 2)), "K-ERR-076", "dovrebbe riprendere la sua fine (2027-06-10), ma la linea LN-000002 finisce il 2027-06-01");
+    // La fine riscritta a mano, e poi una linea che finisce prima di quella che aveva messo la traccia: la traccia non e' piu' la sua.
+    std::vector<std::string> righe = insieme;
+    righe.push_back("al: 2027-04-20");
+    m = passo(la_1_finita, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), righe).m;
+    EXPECT_EQ(versione_di(lettura(m), "CL-000001", 1).before_line_end, giorno("2027-06-10"));
+    m = passo(m, "fine-linee", fine("LN-000002", "2027-04-21")).m;
+    m = passo(m, "fine-linee", annulla("LN-000001;LN-000002")).m;
+    EXPECT_EQ(versione_di(lettura(m), "CL-000001", 1).valid.to, giorno("2027-04-20")) << "la fine scritta a mano resta";
+}
+
 // Una regola sola per ridare le fini. Sabotaggi: una fine ridata oltre la fine della linea, o sopra un'altra versione, o cambiata dopo.
 TEST(LineeComandi, UnaFineSiRidaSoloSeTorna) {
     // Cambia a febbraio, poi fine a maggio: tolta la versione 2, la 1 riprenderebbe il 10 giugno, oltre la fine della linea.
@@ -575,6 +692,45 @@ TEST(LineeComandi, ITurniNonCambianoDaSoliEIlComandoDiceCosaAggiungere) {
     const Passo f = passo(m, "fine-linee", fine("LN-000001", "2027-05-03"));
     EXPECT_EQ(altri(m), altri(f.m));
     EXPECT_TRUE(contiene(f.uscita, "nel turno T-LN la corsa C-CL-000001 dal 2027-05-03 non gira piu': lasciarla scritta, serve ai giorni prima")) << f.uscita;
+}
+
+// In un anello il consiglio segue il passaggio del turno, non il primo con quel luogo (correzioni dell'arbitro, punto 3). Sabotaggi: la prima volta; un'ora
+// detta anche quando il passaggio non si riconosce.
+TEST(LineeComandi, IlConsiglioSulTurnoSegueIlPassaggio) {
+    const std::vector<std::string> anello = {"nome: Anello", "corsa: Anello", "dal: 2026-09-14", "al: 2027-06-10", "calendario: CAL-FERIALI", "giorni: lunedi, martedi",
+                                             "fermata: 06:00 / F-STAZIONE", "fermata: 06:20 / F-PRADELLO", "fermata: 06:40 / F-STAZIONE", "fermata: 07:00 / F-LAGOBELLO"};
+    PacchettoInMemoria m = passo(una(), "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; }, anello).m;
+    m = con_turno(m, "T-LN", {"C-CL-000002"});
+    cambia(m, "turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-LN")["elementi"][0]["da"] = {{"luogo", "F-STAZIONE"}, {"orario", "06:40"}}; });
+    const auto consiglio = [&](const std::vector<std::string>& righe) {
+        const std::string t = passo(m, "cambia-corsa-linea", corsa("CL-000002", "2027-02-01"), righe).uscita;
+        const std::size_t a = t.find("nel turno T-LN");
+        return a == std::string::npos ? t : t.substr(a, t.find('\n', a) - a);
+    };
+    std::string t = consiglio({"orario: F-STAZIONE/2 06:42"});
+    EXPECT_TRUE(contiene(t, "aggiungi la corsa C-CL-000002-V2 (06:42) dopo la corsa C-CL-000002 (06:40)")) << t;
+    t = consiglio({"orario: F-STAZIONE/2 06:38"});
+    EXPECT_TRUE(contiene(t, "aggiungi la corsa C-CL-000002-V2 (06:38) prima della corsa C-CL-000002 (06:40)")) << t;
+    // Una fermata in piu' altrove: il luogo c'e' ancora due volte, ma le fermate non sono piu' le stesse. Non si indovina.
+    const std::string non_si_sa = "il passaggio da F-STAZIONE, dove comincia il pezzo, nella corsa nuova non si riconosce con certezza";
+    for (const std::vector<std::string>& righe : {std::vector<std::string>{"togli fermata: F-STAZIONE/1", "aggiungi fermata dopo F-LAGOBELLO: 07:20 / F-STAZIONE"},
+                                                  {"togli fermata: F-STAZIONE/2"}, {"fermata: 06:05 / F-PRADELLO", "fermata: 06:30 / F-LAGOBELLO"}}) {
+        t = consiglio(righe);
+        EXPECT_TRUE(contiene(t, "aggiungi la corsa C-CL-000002-V2")) << t;
+        EXPECT_TRUE(contiene(t, non_si_sa)) << t;
+        EXPECT_FALSE(contiene(t, "C-CL-000002-V2 (")) << "nessuna ora: " << t;
+        EXPECT_FALSE(contiene(t, "06:")) << "nessuna ora: " << t;
+        const JsonDati j = JsonDati::parse(passo(m, "cambia-corsa-linea", [](auto& p) {
+                                                      p.corsa = "CL-000002";
+                                                      p.dal = giorno("2027-02-01");
+                                                      p.formato = kzero::api::Formato::Json;
+                                                  }, righe).uscita);
+        EXPECT_TRUE(j.at("da_aggiornare_a_mano").at(0).at("dove").is_null());
+    }
+    // Un luogo che la corsa tocca una volta sola, prima e dopo, si riconosce anche se le altre fermate cambiano.
+    cambia(m, "turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-LN")["elementi"][0]["da"] = {{"luogo", "F-PRADELLO"}}; });
+    t = consiglio({"aggiungi fermata prima F-PRADELLO: 06:10 / F-CASTELROVO-ALTO", "orario: F-PRADELLO 06:24"});
+    EXPECT_TRUE(contiene(t, "aggiungi la corsa C-CL-000002-V2 (06:24) dopo la corsa C-CL-000002 (06:20)")) << t;
 }
 
 // Sabotaggio: un errore nuovo di kzero controlla non detto dal comando.

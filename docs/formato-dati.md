@@ -2266,7 +2266,7 @@ gruppi di servizi. Schema: [docs/schema/linee.v1.schema.json](schema/linee.v1.sc
 | `...versioni[].km_totali` | no | comune | `pieni`, `vuoti`, come li scrive il committente (sotto, "I km") |
 | `...versioni[].coincidenze[]`, `testo_esposto`, `nota` | no | comune | Come in `corse.json`; quanto aspettare una coincidenza e' solo una nota |
 | `...versioni[].accorcia` | no | comune | La versione che questa ha accorciato nascendo (`versione`, `al_prima`, `al`): togliendo questa, quella riprende la sua fine. `fine_annullabile`: se la sua fine era gia' tagliata dalla fine di una linea, la fine ancora prima |
-| `...versioni[].al_prima_della_fine` | no | comune | La versione e' stata accorciata dalla fine di una linea: la fine che aveva, che `kzero fine-linee --togli` le ridara' |
+| `...versioni[].al_prima_della_fine` | no | comune | La versione e' stata accorciata dalla fine di una linea: la fine che aveva, che `kzero fine-linee --togli` le ridara'. Vale solo finche' la versione fa la linea che l'ha tagliata (quella che finisce il giorno dopo): se con "cambia" o "correggi" non la fa piu', se ne va |
 | `...versioni[].elementi` | si' | comune | `corsa` e `calendario` fatti dalla versione |
 | `...scritta`, `...correzioni[]` | si' (`correzioni` no) | comune | Di ogni lotto, linea, corsa e versione: la data, il riferimento e l'utente; e ogni correzione, con **quali** cose sono cambiate (mai i valori) |
 | `tolte[]` | no | comune | Le linee, i lotti e le versioni di corsa tolti perche' scritti per errore |
@@ -2328,22 +2328,32 @@ scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea vers
 *Le modifiche a pezzi* (cambia-corsa-linea, correggi-corsa-linea `--versione`), sempre sulle fermate com'erano prima del comando e mai insieme alle
 righe `fermata`: `togli fermata: LUOGO`, `aggiungi fermata dopo LUOGO: HH:MM / LUOGO ...` (o `prima`), `sposta fermata: LUOGO dopo LUOGO`, `orario:
 LUOGO HH:MM`, `parte: LUOGO HH:MM` (`-` la toglie), `transito: LUOGO si|no`, `km: LUOGO pieni N` (o `vuoti`; `-` li toglie). Il confine tra i pezzi di
-due linee segue la sua fermata; se la fermata non c'e' piu' il comando si ferma e chiede i pezzi nuovi.
+due linee segue la sua fermata; se la fermata non c'e' piu' il comando si ferma e chiede i pezzi nuovi. Se il contenuto non torna, il messaggio
+nomina la fermata delle fermate **nuove** (numero, ora e luogo).
 
 *Le regole di tutti.* I giorni prima della data di un cambio non cambiano mai. Niente va sopra un'altra versione, niente continua oltre la fine
 di una linea, e nessun comando accorcia, sposta o corregge altro da solo. Il giorno puo' essere gia' passato rispetto a `--data` (la lettera
 arriva tardi): l'uscita dice quante giornate passate cambiano. Se con la versione nuova dei giorni restano scoperti, l'uscita li dice. **Una regola
 sola rida' le fini**: togliendo una versione, quella che aveva accorciato riprende la sua fine, e annullando la fine di una linea la riprendono le
 versioni tagliate; mai oltre la fine di una linea, mai sopra un'altra versione, mai se nel frattempo qualcuno l'ha cambiata (allora il comando si
-ferma e lo dice).
+ferma e lo dice). Una versione che non fa piu' la linea che l'aveva tagliata non riprende niente: la sua fine e' quella scritta.
 
 *I turni non cambiano da soli.* Ogni versione e' una corsa con un codice suo: l'uscita dice in quale turno **aggiungere** la corsa nuova e dove
-(prima o dopo quella di prima, in ordine di orario), senza togliere quella di prima, che serve ai giorni passati. Dice anche i blocchi, il modo
+(prima o dopo quella di prima, in ordine di orario), senza togliere quella di prima, che serve ai giorni passati. Se il turno ne fa un pezzo, l'ora
+e' quella del suo passaggio; in un anello con le fermate cambiate il passaggio puo' non riconoscersi con certezza: allora l'uscita lo dice, senza
+un'ora. Dice anche i blocchi, il modo
 delle corse e le assegnazioni del singolo giorno da guardare, e ricorda le attivita' vicine nel turno (es. il viaggio a vuoto).
 
 *Gli errori nuovi.* Prima di scrivere ogni comando confronta gli errori di `kzero controlla` prima e dopo. Un errore nuovo **nei dati** ferma
 `kzero giornata`: i comandi che correggono e tolgono si fermano (K-ERR-078), gli altri lo dicono in evidenza. Un errore nuovo **del piano** (gli
 orari di lavoro, `piano` nel catalogo dei controlli) si dice in evidenza e non ferma mai: l'orario lo decide il committente.
+
+*Che cosa si vede.* Gli errori nuovi e gli avvisi si mostrano con la regola di `kzero controlla` (src/api/problemi_mostrati.hpp): senza
+`--includi-dati-personali` una persona e' il suo codice, senza il motivo (es. un'assenza); senza `--includi-dati-particolari` quelli che dipendono da
+un dato particolare (es. il tipo del servizio) si contano soltanto, con la riga di `kzero controlla` (JSON `problemi_riservati`; `non_verificato` e'
+sempre vuoto, perche' i comandi vogliono i due permessi). Un errore riservato conta come gli altri per `giornata_ferma` e per K-ERR-078. **Un rifiuto**
+(K-ERR-076, K-ERR-078) dice solo codici, anche con le opzioni, perche' con `--scrivi` non lascia nessuna voce nel registro degli accessi. La voce di
+un comando riuscito, in anteprima e con `--scrivi`, dice le classi mostrate.
 
 ### profili_schede_persona.json
 

@@ -619,7 +619,7 @@
                 },
                 "al_prima_della_fine": {
                   "$ref": "#/definitions/data",
-                  "description": "Solo se la fine di una linea (kzero fine-linee) ha accorciato questa versione: la fine che aveva. Annullando la fine la riprende.",
+                  "description": "Solo se la fine di una linea (kzero fine-linee) ha accorciato questa versione: la fine che aveva. Annullando la fine la riprende. Vale solo finche' la versione fa quella linea.",
                   "x-kzero-classe": "comune"
                 },
                 "linee": {

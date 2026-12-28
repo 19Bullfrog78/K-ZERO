@@ -8,6 +8,8 @@
 //   l'uscita dice cosa aggiungere e dove;
 // - prima di scrivere si confrontano gli errori di kzero controlla prima e dopo: "correggi" e "togli" con un errore nuovo nei dati si fermano;
 //   gli altri lo dicono. Gli errori del piano (gli orari di lavoro) si dicono sempre e non fermano mai: l'orario lo decide il committente;
+// - i problemi si mostrano con la regola di kzero controlla (problemi_mostrati.hpp) e le opzioni del comando; quelli di un rifiuto solo con i
+//   codici, anche con le opzioni (problemi_di_un_rifiuto), perche' un rifiuto con --scrivi non lascia nessuna voce nel registro degli accessi;
 // - una regola sola per ridare una fine tagliata (ridai_la_fine).
 #include <algorithm>
 #include <filesystem>
@@ -34,6 +36,7 @@
 #include "esecutori.hpp"
 #include "linee.hpp"
 #include "linee_scrittura.hpp"
+#include "problemi_mostrati.hpp"
 #include "righe_campi.hpp"
 #include "schede_scrittura.hpp"
 #include "turni.hpp"
@@ -160,7 +163,7 @@ std::string contenuto_testo(const kzero::LineContent& c, const std::vector<kzero
     return "la corsa non torna";
 }
 
-[[noreturn]] void rifiuto(const kzero::LineApply& a, const std::vector<kzero::LineStop>& fermate) {
+[[noreturn]] void rifiuto(const kzero::LineApply& a) {
     const std::string riga = a.line > 0 ? " (riga " + std::to_string(a.line) + " dell'ingresso)" : "";
     using R = kzero::LineApply::Refusal;
     switch (a.refusal) {
@@ -174,7 +177,7 @@ std::string contenuto_testo(const kzero::LineContent& c, const std::vector<kzero
         case R::PartsNeeded:
             non_ammessa("le fermate sono riscritte tutte e la corsa fa piu' linee: scrivere anche i pezzi (\"linea: LN-... / da ... / a ...\", una riga per "
                         "linea)");
-        case R::Content: non_ammessa(contenuto_testo(a.content, fermate));
+        case R::Content: non_ammessa(contenuto_testo(a.content, a.stops));
         case R::None: break;
     }
     non_ammessa("la corsa non torna");
@@ -214,7 +217,6 @@ struct VersioneToccata {
     Code elemento;          // la corsa in corse.json
 };
 struct DaVedere { std::string cosa, elemento, corsa, corsa_nuova, dove, messaggio; };   // un turno, un blocco, un'assegnazione, un modo
-struct ErroreNuovo { std::string codice, messaggio; bool piano = false; };
 
 struct Uscita {
     Azione azione = Azione::NuovaLinea;
@@ -228,11 +230,17 @@ struct Uscita {
     Giornate passate;                        // giornate prima di --data che cambiano
     std::vector<DaVedere> da_vedere;
     std::vector<std::string> informazioni;
-    std::vector<ErroreNuovo> errori;
-    std::vector<std::pair<std::string, std::string>> avvisi;   // codice, messaggio (i controlli del registro su quello che e' stato toccato)
-    bool giornata_ferma() const {
-        return std::any_of(errori.begin(), errori.end(), [](const ErroreNuovo& e) { return !e.piano; });
+    // I problemi com'escono dal nucleo, senza nessun testo: li scrivono solo uscita() e problemi_di_un_rifiuto(), ognuno con la sua regola.
+    std::vector<kzero::Problem> errori;      // gli errori nuovi
+    std::vector<kzero::Problem> avvisi;      // i controlli del registro su quello che e' stato toccato
+    // Anche un errore riservato ferma la giornata: cambia solo quello che si legge.
+    std::vector<kzero::Problem> errori_nei_dati() const {
+        std::vector<kzero::Problem> v;
+        for (const kzero::Problem& p : errori)
+            if (!definizione_controllo(p.check).piano) v.push_back(p);
+        return v;
     }
+    bool giornata_ferma() const { return !errori_nei_dati().empty(); }
 };
 struct Calcolo {
     Lettura vecchia, nuova;
@@ -271,6 +279,23 @@ bool ha_versioni(const LineRegister& r, const Code& linea) {
     return std::any_of(r.trips.begin(), r.trips.end(), [&](const LineTrip& t) {
         return std::any_of(t.versions.begin(), t.versions.end(), [&](const LineTripVersion& v) { return v.does(linea); });
     });
+}
+
+// Il primo giorno in cui finisce una delle linee della versione (vuoto: nessuna ha una fine). Per una versione tagliata e' il giorno della fine che
+// l'ha tagliata: la versione finisce il giorno prima, e nessuna sua linea puo' finire prima di cosi'.
+std::optional<Day> prima_fine(const LineRegister& r, const LineTripVersion& v) {
+    std::optional<Day> x;
+    for (const kzero::LinePart& p : v.lines)
+        if (const ServiceLine* l = r.line(p.line.code); l && l->end && (!x || l->end->from < *x)) x = l->end->from;
+    return x;
+}
+// UNA REGOLA per la traccia di una fine tagliata (al_prima_della_fine): vale solo insieme alla linea la cui fine l'ha messa. era: prima_fine della
+// versione prima del cambio. Se adesso e' un altro giorno, o nessuno, la traccia se ne va, anche quella che la versione dopo ridarebbe a questa.
+void traccia_con_la_sua_linea(const LineRegister& r, LineTrip& t, LineTripVersion& v, std::optional<Day> era) {
+    if (prima_fine(r, v) == era) return;
+    v.before_line_end.reset();
+    for (LineTripVersion& w : t.versions)
+        if (w.shortens && w.shortens->version == v.number) w.shortens->before_line_end.reset();
 }
 
 // UNA REGOLA per ridare una fine tagliata (togliendo una versione, o annullando la fine di una linea): mai oltre la fine di una sua linea, mai
@@ -430,9 +455,29 @@ std::optional<kzero::Minutes> comincia(const kzero::ShiftItem& i, const kzero::P
     return std::nullopt;
 }
 
+// Il passaggio dove comincia un pezzo della corsa vecchia, nella versione nuova. Certo solo se le fermate sono gli stessi luoghi nello stesso ordine
+// (cambiano gli orari), o se il luogo c'e' una volta sola prima e dopo; se no vuoto: in un anello la stessa volta puo' essere un altro passaggio.
+const kzero::LineStop* stesso_passaggio(const kzero::Trip* vecchia, const kzero::ShiftTrip& pezzo, const LineTripVersion& nuova) {
+    if (!pezzo.from) return &nuova.stops.front();   // il pezzo comincia con la corsa
+    if (!vecchia) return nullptr;
+    const kzero::PartResolution p = kzero::resolve_part(pezzo, *vecchia);
+    if (p.problem != kzero::PartProblem::None) return nullptr;
+    if (std::equal(vecchia->passages.begin(), vecchia->passages.end(), nuova.stops.begin(), nuova.stops.end(),
+                   [](const kzero::Passage& a, const kzero::LineStop& b) { return a.place.code == b.place; }))
+        return &nuova.stops[p.from];
+    const Code& luogo = pezzo.from->place.code;
+    const auto prima = std::count_if(vecchia->passages.begin(), vecchia->passages.end(), [&](const kzero::Passage& a) { return a.place.code == luogo; });
+    const auto qui = [&](const kzero::LineStop& b) { return b.place == luogo; };
+    if (prima != 1 || std::count_if(nuova.stops.begin(), nuova.stops.end(), qui) != 1) return nullptr;
+    return &*std::find_if(nuova.stops.begin(), nuova.stops.end(), qui);
+}
+
 // vecchia: la corsa (corse.json) che c'era; nuova: quella che la segue (vuota: nessuna), con le sue fermate; giorni: quelli in cui la vecchia non
 // gira piu' (o, per una correzione, cambia).
 void chi_la_usa(const kzero::Package& p, const Code& vecchia, const LineTripVersion* nuova, DateRange giorni, bool corretta, Uscita& u) {
+    const kzero::Trip* corsa = nullptr;
+    for (const kzero::Trip& t : p.trips)
+        if (t.code == vecchia) corsa = &t;
     for (const kzero::Shift& s : p.shifts)
         for (std::size_t i = 0; i < s.items.size(); ++i) {
             const kzero::ShiftItem& it = s.items[i];
@@ -442,14 +487,11 @@ void chi_la_usa(const kzero::Package& p, const Code& vecchia, const LineTripVers
             const std::optional<kzero::Minutes> prima = comincia(it, p);
             if (corretta) {
                 x.messaggio = "nel turno " + s.code + " c'e' la corsa " + vecchia + ": da adesso vale il suo contenuto nuovo";
+            } else if (const kzero::LineStop* f = nuova ? stesso_passaggio(corsa, it.trip, *nuova) : nullptr; nuova && !f) {
+                x.messaggio = "nel turno " + s.code + " aggiungi la corsa " + nuova->trip + ", senza togliere " + vecchia + ": serve ai giorni prima del " + data(giorni.from) +
+                              ". Il posto e' da guardare: il passaggio da " + it.trip.from->place.code + ", dove comincia il pezzo, nella corsa nuova non si riconosce con certezza";
             } else if (nuova) {
-                kzero::Minutes ora = nuova->stops.front().time;   // un pezzo comincia alla sua fermata
-                if (it.trip.from)
-                    for (const kzero::LineStop& f : nuova->stops)
-                        if (f.place == it.trip.from->place.code) {
-                            ora = f.time;
-                            break;
-                        }
+                const kzero::Minutes ora = f->time;
                 x.dove = prima && ora < *prima ? "prima" : "dopo";
                 x.messaggio = "nel turno " + s.code + " aggiungi la corsa " + nuova->trip + " (" + ora_testo(ora) + ") " + x.dove + (x.dove == "prima" ? " della" : " la") +
                               " corsa " + vecchia + (prima ? " (" + ora_testo(*prima) + ")" : std::string()) + ", senza togliere " + vecchia +
@@ -595,7 +637,6 @@ void errori_nuovi(const Lettura& prima, const Lettura& dopo, Uscita& u) {
         for (const kzero::Param& q : p.params)
             if (q.kind == kzero::Param::Kind::Days) x.giorni.insert(q.days.begin(), q.days.end());
     }
-    const Presentatore pr(&dopo.pacchetto, &dopo.versioni, {true, true});
     for (kzero::Problem& p : errori(dopo)) {
         const auto it = gia.find(chiave_di(p));
         bool con_giorni = false, nuovo = it == gia.end();
@@ -607,10 +648,22 @@ void errori_nuovi(const Lettura& prima, const Lettura& dopo, Uscita& u) {
             nuovo = nuovo || !q.days.empty();
         }
         if (!con_giorni && it != gia.end()) nuovo = --it->second.quanti < 0;
-        if (!nuovo) continue;
-        const DefinizioneControllo& d = definizione_controllo(p.check);
-        u.errori.push_back({d.codice, pr.messaggio(p), d.piano});
+        if (nuovo) u.errori.push_back(std::move(p));
     }
+}
+
+// I problemi nel messaggio di un rifiuto (K-ERR-076 e K-ERR-078): mai dati personali o particolari, neanche con le opzioni, e gli elementi solo con il
+// codice. Un rifiuto con --scrivi non lascia nessuna voce nel registro degli accessi: non puo' mostrare quello che la voce dovrebbe dire. Quelli che
+// rivelano un dato particolare si contano soltanto, e fermano come gli altri.
+std::string problemi_di_un_rifiuto(const std::vector<kzero::Problem>& v, const Lettura& l) {
+    const Presentatore pr(nullptr, nullptr, Visibilita{});
+    const ProblemiMostrati f = problemi_mostrati(v, tutti_i_controlli(), l, Visibilita{});
+    std::vector<std::string> t;
+    for (const std::size_t i : f.mostrati) t.push_back(definizione_controllo(v[i].check).codice + ": " + pr.messaggio(v[i]));
+    if (f.errori_riservati)
+        t.push_back(std::to_string(f.errori_riservati) + (f.errori_riservati == 1 ? " errore" : " errori") +
+                    " sui dati particolari (salute): in un rifiuto si dice solo quanti sono.");
+    return elenco_di(t, " ");
 }
 
 // --- Il comando -----------------------------------------------------------------------------------------------------------------------------------
@@ -737,9 +790,8 @@ struct Comando {
         return in;
     }
     void applica(LineTripVersion& v, const kzero::LineInput& in, bool da_zero, std::vector<std::string>* cosa = nullptr) {
-        const std::vector<kzero::LineStop> prima = v.stops;
         const kzero::LineApply a = kzero::apply_line_input(v, in, da_zero, r, idx);
-        if (a.refusal != kzero::LineApply::Refusal::None) rifiuto(a, in.stops ? *in.stops : prima);
+        if (a.refusal != kzero::LineApply::Refusal::None) rifiuto(a);
         if (cosa) *cosa = a.what;
         if (a.stops_changed)
             u.informazioni.push_back(std::string("Le fermate sono cambiate: i km delle fermate vicine") +
@@ -833,9 +885,10 @@ struct Comando {
         LineTripVersion& prima = *versione_di(t, base.number);
         if (!buco) {
             // La versione che vale il giorno X finisce il giorno prima. La fine tagliata da una linea e la sua traccia (P12) passano alla versione
-            // nuova se ne eredita la fine; la versione nuova ricorda tutto, per ridarlo a quella di prima se la si toglie.
+            // nuova se ne eredita la fine e fa ancora la linea che l'ha messa; la versione nuova ricorda tutto, per ridarlo a quella di prima se la
+            // si toglie.
             v.shortens = kzero::LineShortened{base.number, base.valid.to, x - 1, base.before_line_end};
-            if (v.valid.to == base.valid.to) v.before_line_end = base.before_line_end;
+            if (v.valid.to == base.valid.to && prima_fine(r, v) == prima_fine(r, base)) v.before_line_end = base.before_line_end;
             prima.valid.to = x - 1;
             prima.before_line_end.reset();
             u.versioni.push_back({t.code, base.number, "accorciata", base.valid, prima.valid, base.trip});
@@ -864,6 +917,7 @@ struct Comando {
         if (v->valid.to < v->valid.from) non_ammessa("la versione finirebbe (" + data(v->valid.to) + ") prima di cominciare (" + data(v->valid.from) + ")");
         std::vector<std::string> cosa;
         applica(*v, in, false, &cosa);
+        traccia_con_la_sua_linea(r, t, *v, prima_fine(r, com_era));
         const bool contenuto = !cosa.empty();
         if (v->valid.to != com_era.valid.to) cosa.insert(cosa.begin(), "al");
         if (v->valid.from != com_era.valid.from) cosa.insert(cosa.begin(), "dal");
@@ -983,10 +1037,14 @@ struct Comando {
             non_ammessa("dal " + data(x) + " " + elenco_di(insieme, "; ") + ", che non e' tra le linee che finiscono. Prima cambiare la corsa da quel giorno senza la linea che finisce (kzero "
                         "cambia-corsa-linea --dal " + data(x) + ")");
         if (!dopo.empty()) non_ammessa(elenco_di(dopo, "; ") + ": comincia dal " + data(x) + " in poi. Prima toglierla (kzero togli-corsa-linea)");
+        const LineRegister com_era = r;
         for (const Code& c : finiscono) {
             linea_di(r, c).end = kzero::LineEnd{x, par.decisa_da == "azienda" ? kzero::LineEndBy::Company : kzero::LineEndBy::Client, segno};
             u.linee.push_back(c);
         }
+        // Una versione gia' tagliata, con la fine poi riscritta a mano, che fa anche una linea che adesso finisce prima di quella che l'aveva tagliata.
+        for (LineTrip& t : r.trips)
+            for (LineTripVersion& v : t.versions) traccia_con_la_sua_linea(r, t, v, prima_fine(com_era, v));
         for (LineTrip& t : r.trips)
             for (LineTripVersion& v : t.versions) {
                 if (v.valid.to < x || std::none_of(v.lines.begin(), v.lines.end(), [&](const kzero::LinePart& y) { return finisce(y.line.code); })) continue;
@@ -1020,16 +1078,13 @@ struct Comando {
         if (!par.lotto.empty() && fini.size() > 1)
             non_ammessa("le linee del lotto " + par.lotto + " finiscono in giorni diversi: indicare quali con --linee");
         const auto annullata = [&](const Code& c) { return std::find(con_fine.begin(), con_fine.end(), c) != con_fine.end(); };
-        std::map<Code, Day> finiva;
-        for (const Code& c : con_fine) finiva[c] = linea_di(r, c).end->from;
+        const LineRegister com_era = r;
         // Le versioni tagliate da queste fini: la fine si rida' solo se e' ancora quella messa dal comando.
         for (LineTrip& t : r.trips)
             for (LineTripVersion& w : t.versions) {
                 if (!w.before_line_end) continue;
-                std::optional<Day> x;
-                for (const kzero::LinePart& y : w.lines)
-                    if (annullata(y.line.code)) x = finiva.at(y.line.code);
-                if (!x) continue;
+                if (std::none_of(w.lines.begin(), w.lines.end(), [&](const kzero::LinePart& y) { return annullata(y.line.code); })) continue;
+                const Day x = *prima_fine(r, w);
                 for (const kzero::LinePart& y : w.lines)
                     if (const ServiceLine* l = r.line(y.line.code); l && l->end && !annullata(l->code))
                         non_ammessa(nome_versione(t.code, w) + " fa anche la linea " + l->code + ", finita insieme: annullare la fine di tutte e due (--linee \"" +
@@ -1038,9 +1093,9 @@ struct Comando {
                                         tutte.push_back(l->code);
                                         return tutte;
                                     }(), ";") + "\")");
-                if (w.valid.to != *x - 1)
-                    non_ammessa(nome_versione(t.code, w) + " non finisce piu' il " + data(*x - 1) + ", il giorno messo dalla fine della linea: la sua fine e' stata cambiata "
-                                "dopo, e il programma non sa quale ridarle. Prima rimetterla (\"al: " + data(*x - 1) + "\") con kzero correggi-corsa-linea");
+                if (w.valid.to != x - 1)
+                    non_ammessa(nome_versione(t.code, w) + " non finisce piu' il " + data(x - 1) + ", il giorno messo dalla fine della linea: la sua fine e' stata cambiata "
+                                "dopo, e il programma non sa quale ridarle. Prima rimetterla (\"al: " + data(x - 1) + "\") con kzero correggi-corsa-linea");
             }
         for (const Code& c : con_fine) {
             linea_di(r, c).end.reset();
@@ -1055,15 +1110,11 @@ struct Comando {
                 toccate.insert({t.code, w.number});
                 u.versioni.push_back({t.code, w.number, "allungata", prima, w.valid, w.trip});
             }
-            // La fine che una versione ridarebbe a quella di prima: non e' piu' quella tagliata, se nessuna delle sue linee ha ancora una fine.
+            // La fine che una versione ridarebbe a quella di prima: non e' piu' quella tagliata, se la linea che l'aveva tagliata non finisce piu'.
             for (LineTripVersion& w : t.versions) {
                 if (!w.shortens || !w.shortens->before_line_end) continue;
                 const LineTripVersion* q = versione_di(t, w.shortens->version);
-                if (q && std::any_of(q->lines.begin(), q->lines.end(), [&](const kzero::LinePart& y) {
-                        const ServiceLine* l = r.line(y.line.code);
-                        return l && l->end;
-                    }))
-                    continue;
+                if (q && prima_fine(r, *q) == prima_fine(com_era, *q)) continue;
                 w.shortens->previous_end = *w.shortens->before_line_end;
                 w.shortens->before_line_end.reset();
             }
@@ -1199,10 +1250,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         std::vector<kzero::Problem> v;
         kzero::check_line_register(vecchia.pacchetto, c.idx, v);
         for (const kzero::Problem& x : v)
-            if (x.check == kzero::Check::LineRegisterInvalid || x.where.file == linee::kFile) {
-                const Presentatore pr(&vecchia.pacchetto, &vecchia.versioni, {true, true});
-                non_ammessa("il registro delle linee ha un errore (" + definizione_controllo(x.check).codice + ": " + pr.messaggio(x) + ")");
-            }
+            if (x.check == kzero::Check::LineRegisterInvalid || x.where.file == linee::kFile)
+                non_ammessa("il registro delle linee ha un errore (" + problemi_di_un_rifiuto({x}, vecchia) + ")");
     }
     c.u.azione = azione;
     switch (azione) {
@@ -1264,18 +1313,13 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
     errori_nuovi(vecchia, out.nuova, u);
     const bool si_ferma = azione == Azione::CorreggiVersione || azione == Azione::CorreggiCorsa || azione == Azione::CorreggiLinea || azione == Azione::TogliLinea ||
                           azione == Azione::TogliVersione || azione == Azione::TogliCorsa || azione == Azione::LottoTolto;
-    if (si_ferma && u.giornata_ferma()) {
-        std::vector<std::string> v;
-        for (const ErroreNuovo& e : u.errori)
-            if (!e.piano) v.push_back(e.codice + ": " + e.messaggio);
+    if (const std::vector<kzero::Problem> v = u.errori_nei_dati(); si_ferma && !v.empty())
         throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "Linee non scritte: il pacchetto avrebbe " + std::string(v.size() == 1 ? "un errore nuovo" : "degli errori nuovi") +
-                                                              ", e kzero giornata si fermerebbe. " + elenco_di(v, " ") + " Prima sistemare i dati che usano la corsa. Niente e' "
-                                                              "cambiato.");
-    }
+                                                              ", e kzero giornata si fermerebbe. " + problemi_di_un_rifiuto(v, out.nuova) +
+                                                              " Prima sistemare i dati che usano la corsa. Niente e' cambiato.");
     // Gli avvisi del registro su quello che e' stato toccato (es. una versione fuori dalle date del contratto).
     std::vector<kzero::Problem> problemi;
     kzero::check_lines(out.nuova.pacchetto, nidx, problemi);
-    const Presentatore pr(&out.nuova.pacchetto, &out.nuova.versioni, {true, true});
     for (const kzero::Problem& x : problemi) {
         Code corsa;
         int versione = 0;
@@ -1283,7 +1327,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             if (q.name == "corsa") corsa = q.text;
             if (q.name == "versione") versione = static_cast<int>(q.number);
         }
-        if (c.toccate.count({corsa, versione})) u.avvisi.push_back({definizione_controllo(x.check).codice, pr.messaggio(x)});
+        if (c.toccate.count({corsa, versione})) u.avvisi.push_back(x);
     }
     out.u = std::move(u);
     out.nota = c.nota;
@@ -1310,6 +1354,23 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                  const std::vector<accesso::AvvisoMostrato>& avvisi) {
     const Uscita& u = c.u;
     const bool cambia_o_correggi = u.azione == Azione::Cambia || u.azione == Azione::CorreggiVersione;
+    // K-043: la regola di kzero controlla (problemi_mostrati.hpp), con le opzioni del comando; gli errori nuovi vengono da tutto il catalogo.
+    const Visibilita vista{par.includi_dati_personali, par.includi_dati_particolari};
+    const Presentatore pr(&c.nuova.pacchetto, &c.nuova.versioni, vista);
+    std::vector<kzero::Problem> problemi = u.errori;
+    problemi.insert(problemi.end(), u.avvisi.begin(), u.avvisi.end());
+    const ProblemiMostrati f = problemi_mostrati(problemi, tutti_i_controlli(), c.nuova, vista);
+    struct Mostrato {
+        const DefinizioneControllo* d;
+        std::string messaggio;
+    };
+    std::vector<Mostrato> errori, avvisi_registro;
+    int piano_riservati = f.errori_del_piano;   // contati soltanto: tutti meno quelli mostrati
+    for (const std::size_t i : f.mostrati) {
+        const DefinizioneControllo& d = definizione_controllo(problemi[i].check);
+        if (d.livello == Livello::Errore && d.piano) --piano_riservati;
+        (d.livello == Livello::Errore ? errori : avvisi_registro).push_back({&d, pr.messaggio(problemi[i])});
+    }
     if (par.formato == Formato::Json) {
         Json j = documento(comando.schema);
         j["comando"] = comando.nome;
@@ -1336,12 +1397,14 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         j["da_aggiornare_a_mano"] = dv;
         j["informazioni"] = u.informazioni;
         Json ej = Json::array();
-        for (const ErroreNuovo& e : u.errori) ej.push_back({{"codice", e.codice}, {"piano", e.piano}, {"messaggio", e.messaggio}});
+        for (const Mostrato& e : errori) ej.push_back({{"codice", e.d->codice}, {"piano", e.d->piano}, {"messaggio", e.messaggio}});
         j["errori_nuovi"] = ej;
         j["giornata_ferma"] = u.giornata_ferma();
         Json pj = Json::array();
-        for (const auto& [codice, m] : u.avvisi) pj.push_back({{"codice", codice}, {"messaggio", m}});
+        for (const Mostrato& a : avvisi_registro) pj.push_back({{"codice", a.d->codice}, {"messaggio", a.messaggio}});
         j["problemi"] = pj;
+        j["problemi_riservati"] = problemi_riservati_json(f.errori_riservati, f.avvisi_riservati);
+        j["non_verificato"] = non_verificato_json(f.non_verificati);
         Json av = Json::array();
         for (const accesso::AvvisoMostrato& a : avvisi) av.push_back({{"codice", a.codice.empty() ? Json(nullptr) : Json(a.codice)}, {"messaggio", a.messaggio}});
         j["avvisi"] = av;
@@ -1371,19 +1434,18 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         if (turni)
             t += "  - guardare anche le attivita' vicine nel turno (es. il viaggio a vuoto prima della corsa): con l'orario nuovo possono accavallarsi.\n";
     }
-    bool dati = false, piano = false;
-    for (const ErroreNuovo& e : u.errori) (e.piano ? piano : dati) = true;
-    if (dati) {
-        t += "ERRORI NUOVI nei dati: kzero giornata resta ferma finche' non si sistemano.\n";
-        for (const ErroreNuovo& e : u.errori)
-            if (!e.piano) t += "  Errore " + e.codice + ": " + e.messaggio + "\n";
-    }
-    if (piano) {
-        t += "ERRORI NUOVI sugli orari di lavoro (non fermano niente, ma vanno guardati):\n";
-        for (const ErroreNuovo& e : u.errori)
-            if (e.piano) t += "  Errore " + e.codice + ": " + e.messaggio + "\n";
-    }
-    for (const auto& [codice, m] : u.avvisi) t += "Avviso " + codice + ": " + m + "\n";
+    const auto errori_nuovi_testo = [&](bool piano, int riservati, const char* titolo) {
+        std::string x;
+        for (const Mostrato& e : errori)
+            if (e.d->piano == piano) x += "  Errore " + e.d->codice + ": " + e.messaggio + "\n";
+        if (riservati) x += "  " + riga_problemi_riservati(riservati, 0);
+        if (!x.empty()) t += titolo + x;
+    };
+    errori_nuovi_testo(false, f.errori_riservati - piano_riservati, "ERRORI NUOVI nei dati: kzero giornata resta ferma finche' non si sistemano.\n");
+    errori_nuovi_testo(true, piano_riservati, "ERRORI NUOVI sugli orari di lavoro (non fermano niente, ma vanno guardati):\n");
+    for (const Mostrato& a : avvisi_registro) t += "Avviso " + a.d->codice + ": " + a.messaggio + "\n";
+    t += riga_problemi_riservati(0, f.avvisi_riservati);
+    t += righe_non_verificati(f.non_verificati, false);
     t += "Cassaforte " + r.id + ", chiusura numero " + std::to_string(r.generazione) + "; registro degli accessi: " + std::to_string(voci) + (voci == 1 ? " voce.\n" : " voci.\n");
     for (const accesso::AvvisoMostrato& a : avvisi) t += "Avviso" + (a.codice.empty() ? "" : " " + a.codice) + ": " + a.messaggio + "\n";
     return {t, 0};
@@ -1439,9 +1501,9 @@ Risultato esegui_linea(const DefinizioneComando& comando, const Parametri& par) 
     if (con_ingresso(azione))
         righe = righe_dall_ingresso("Scrivi i valori, una riga per valore (es. \"nome: La linea delle 6.03\", \"fermata: 06:03 / F-STAZIONE\", \"orario: F-STAZIONE "
                                     "06:01\"); una riga vuota per finire.\n");
+    const Visibilita mostrate{par.includi_dati_personali, par.includi_dati_particolari};   // quello che l'uscita mostra, anche nella voce del registro
     if (!scrivere) {
-        accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome, Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
-                                            std::string("anteprima delle linee (") + nome_azione(azione) + ")", accesso::ambiente());
+        accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome, mostrate, std::string("anteprima delle linee (") + nome_azione(azione) + ")", accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
         const Calcolo c = calcola(azione, leggi_pacchetto(CartellaSuDisco(cartella), &v), par, righe);
@@ -1452,7 +1514,7 @@ Risultato esegui_linea(const DefinizioneComando& comando, const Parametri& par) 
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola(azione, vecchia, par, righe);
         return std::make_pair(calcolo->nuova, calcolo->nota);
-    });
+    }, mostrate);
     return uscita(comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 

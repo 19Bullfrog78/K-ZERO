@@ -806,6 +806,7 @@ LineApply apply_line_input(LineTripVersion& v, const LineInput& in, bool from_ze
     const LineContent c = line_content_fault(nuova, r, idx);
     if (c.fault != LineContentFault::None) {
         out.content = c;
+        out.stops = nuova.stops;
         return rifiuta(LineApply::Refusal::Content, c.detail);
     }
     pezzi_in_ordine(nuova, c.parts.range);

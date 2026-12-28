@@ -102,7 +102,7 @@ target_compile_options(test_schede_ditta PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
 # K-045: le linee (registro, elementi, pezzi, comandi, controlli).
-add_executable(test_linee test_linee.cpp test_linee_comandi.cpp test_linee_controlli.cpp)
+add_executable(test_linee test_linee.cpp test_linee_comandi.cpp test_linee_controlli.cpp test_linee_riservatezza.cpp)
 target_link_libraries(test_linee PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -4832,6 +4832,11 @@ add_test(NAME programma.linee_differenza
          COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK034=${KZERO_K034} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k045-differenza
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/differenza_k045.cmake)
 set_tests_properties(programma.linee_differenza PROPERTIES FIXTURES_REQUIRED k034 LABELS "programma;linee")
+# Le uscite, i rifiuti e il registro degli accessi con ogni combinazione delle opzioni; chi ha un permesso solo.
+add_test(NAME programma.linee_riservatezza
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK045=${KZERO_K045} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k045-riservatezza
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/riservatezza_k045.cmake)
+set_tests_properties(programma.linee_riservatezza PROPERTIES FIXTURES_REQUIRED k045 LABELS "programma;linee;sicurezza")
 # Scrivono solo in un pacchetto chiuso.
 kzero_prova(linee_pacchetto_in_chiaro USCITA 2 FORMATO testo ERRORE K-ERR-031 BASE ${KZERO_DEMO} INGRESSO "nome: Una linea"
             ARGOMENTI nuova-linea @PACCHETTO@ --contratto CT-LIN --utente TITOLARE ${K045_RIF})

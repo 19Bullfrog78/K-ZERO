@@ -2030,12 +2030,26 @@
   Prove: da 2068 a 2157. Di quelle di prima cambia solo Controlli.catalogo_coperto (i controlli nel catalogo da 250 a 254). Le prove hanno trovato
   due avvisi K-CTR-251 in piu' sullo stesso fatto di un K-CTR-254 (una linea sconosciuta in una versione; un lotto di un altro contratto): tolti.
   Sabotaggi su copie separate, mai sul ramo; l'elenco caso -> prova e' nel resoconto per l'arbitro.
+- **2026-12-28 - K-045, correzioni dell'arbitro** (stesso ramo e stessa proposta). Ogni difetto prima con una prova rossa, poi corretto.
+  **1. Riservatezza**: gli errori nuovi, gli avvisi e l'errore del registro si scrivevano con tutte le classi accese, anche senza opzioni (nome,
+  assenza e regole degli orari di una persona). Adesso le uscite passano da `problemi_mostrati` con le opzioni del comando, e un errore riservato si
+  conta e ferma come gli altri (uscita linea versione 1 con `problemi_riservati` e `non_verificato`); i rifiuti dicono solo codici, anche con le
+  opzioni (`problemi_di_un_rifiuto`). Trovato con la prova: con `--scrivi` e le opzioni la voce del registro degli accessi diceva "mostrate:
+  nessuna"; adesso dice quello che si e' visto (`elenco::scrivi` e `accesso::cambia` ricevono le classi dal comando; per gli altri comandi niente
+  cambia). **2. La traccia della fine** vale solo insieme alla linea che l'ha messa (`traccia_con_la_sua_linea`, con cambia, correggi, fine e
+  annullamento; con piu' linee conta quella che finisce per prima). **3. Anello**: il consiglio sul turno segue il passaggio del pezzo
+  (`stesso_passaggio`); se non si riconosce con certezza lo dice, senza un'ora. **4. Rifiuti**: numero, ora e luogo della fermata sono delle fermate
+  nuove. **5. Prove che mancavano** (il programma era giusto): il confine tra due linee che si ripete, le correzioni non ereditate.
+  Prove: tests/test_linee_riservatezza.cpp, altre 7 in test_linee_comandi.cpp e `programma.linee_riservatezza`; quelle dei comandi girano ora senza
+  opzioni, come nell'uso di ogni giorno. Da 2157 a 2170; nessuna prova di prima cambia risultato. Decisioni dell'arbitro: P14 accettata; il difetto
+  delle 47:59 va nel K-046; il comando per i turni (I1) viene subito dopo il K-046.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
   - Una fermata nuova si scrive a mano in luoghi.json (`esporta`, la modifica, `richiudi`): nessun comando la crea.
   - Ogni versione e' una corsa con un codice nuovo: i turni, i blocchi e il modo delle corse si aggiornano a mano (l'uscita dice dove), e un turno che
-    segue una linea per anni accumula una corsa per versione (idea I1, un comando per aggiornare i turni).
+    segue una linea per anni accumula una corsa per versione (idea I1, un comando per aggiornare i turni: dopo il K-046). In un anello con le
+    fermate cambiate il passaggio del pezzo puo' non riconoscersi: il posto lo sceglie chi scrive il turno.
   - Nessun controllo sul mezzo: posti, porte e uso non si guardano per una linea.
   - `kzero giornata` mostra i km non scritti come 0, o una somma a meta' (K-046); `kzero linee` invece li dice.
   - Una linea non puo' avere due pezzi staccati nella stessa corsa.
@@ -2045,7 +2059,9 @@
   - Il tipo cambiato a mano sul servizio di una linea (servizi.json): nessun avviso, perche' il tipo e' un dato particolare e K-CTR-251 lo
     direbbe anche a chi non puo' leggerlo.
   - (K-029, trovato qui e non toccato) Nelle schede della ditta un orario oltre le 47:59 scritto a mano da' un errore interno (K-ERR-009) invece di un
-    messaggio chiaro; niente si scrive. Nelle linee e' rifiutato (K-ERR-050).
+    messaggio chiaro; niente si scrive. Nelle linee e' rifiutato (K-ERR-050). Va nel K-046.
+  - Un rifiuto per un errore sui dati particolari dice solo quanti sono, non quali, neanche a chi ha il permesso (un rifiuto non lascia traccia nel
+    registro degli accessi).
   - Non ancora: deviazioni e interruzioni per un periodo, date in piu', spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-046).
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.

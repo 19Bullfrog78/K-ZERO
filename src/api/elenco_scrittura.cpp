@@ -310,7 +310,7 @@ Lettura con_documento(const Lettura& vecchia, const std::string& file, const Jso
 
 cassaforte::Riepilogo scrivi(const fs::path& cartella, const ManifestoLetto& manifesto, const std::string& utente,
                              const cripto::Segreto& password, const std::string& comando,
-                             const std::function<std::pair<Lettura, std::string>(const Lettura& vecchia)>& prepara) {
+                             const std::function<std::pair<Lettura, std::string>(const Lettura& vecchia)>& prepara, const Visibilita& mostrate) {
     std::optional<chiusura::Separazione> separazione;
     std::uint32_t generazione = 0;
     const cassaforte::Riepilogo r = accesso::cambia(
@@ -327,7 +327,7 @@ cassaforte::Riepilogo scrivi(const fs::path& cartella, const ManifestoLetto& man
                                               utente, password, false);
             return nota;
         },
-        accesso::ambiente());
+        accesso::ambiente(), mostrate);
     riscrittura::scrivi_normali(cartella, *separazione, manifesto.id, generazione);
     return r;
 }
