@@ -273,7 +273,7 @@ Risultato esegui_richiudi(const DefinizioneComando& comando, const Parametri& pa
             return "dati richiusi: " + std::to_string(valori.personali) + " valori personali e " + std::to_string(valori.particolari) +
                    " particolari (chiusura numero " + std::to_string(generazione) + ")";
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     // Poi i file normali (il manifesto per ultimo, con il numero della chiusura): un'interruzione a meta' si vede (K-CTR-093)
     // e si ripara rifacendo la richiusura.
     riscrittura::scrivi_normali(chiusa, s, manifesto.id, generazione);
@@ -459,7 +459,7 @@ Risultato esegui_aggiungi_utente(const DefinizioneComando& comando, const Parame
             c.aggiungi_utente(par.nuovo_utente, permessi, nuova, *accesso::ambiente().politica);
             return "aggiunto " + cosa;
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     return dopo_cambio(comando, par, manifesto, r, "Aggiunto " + cosa + ".",
                        accesso::avviso(kzero::Check::PasswordWrittenByOther, 0, {{"nuovo", par.nuovo_utente}, {"chi", par.utente}}));
 }
@@ -476,7 +476,7 @@ Risultato esegui_togli_utente(const DefinizioneComando& comando, const Parametri
             c.togli_utente(par.utente_da_togliere);
             return "tolto l'utente " + par.utente_da_togliere + ": chiavi dei suoi dati rifatte e dati ricifrati";
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     return dopo_cambio(comando, par, manifesto, r,
                        "Tolto l'utente " + par.utente_da_togliere + ": le chiavi dei dati che aveva sono state rifatte e i dati "
                        "ricifrati; non apre piu' questa versione della cassaforte. Le copie vecchie del file restano leggibili "
@@ -499,7 +499,7 @@ Risultato esegui_password(const DefinizioneComando& comando, const Parametri& pa
             c.cambia_password(per, nuova, *accesso::ambiente().politica);
             return cosa;
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     std::optional<kzero::Problem> scritta_da_altri;
     if (per != par.utente)
         scritta_da_altri = accesso::avviso(kzero::Check::PasswordWrittenByOther, 1, {{"nuovo", per}, {"chi", par.utente}});
@@ -520,7 +520,7 @@ Risultato esegui_conservazione(const DefinizioneComando& comando, const Parametr
             c.cambia_conservazione(data);
             return "data di conservazione: " + data;
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     return dopo_cambio(comando, par, manifesto, r, "Data di conservazione dei dati cambiata: " + data + ".");
 }
 

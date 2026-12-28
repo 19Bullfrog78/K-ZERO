@@ -1316,3 +1316,11 @@ Formato: data - decisione - perche'.
   (le fermate non sono piu' le stesse e il luogo c'e' piu' volte, o non c'e' piu') l'uscita lo dice, senza un'ora (correzioni dell'arbitro, punto 3).
 - 2026-12-27 - K-045 - **Il tipo del servizio non si ricava mai dal registro** (mandato; K-017): che un servizio di linee.json sia di linea lo capisce
   chiunque legga il file (docs/sicurezza.md), ma il programma lo tratta come non noto per chi non ha il permesso, come per ogni altro servizio.
+- 2026-12-28 - K-046 - **La voce del registro degli accessi dice le classi mostrate in tutti i comandi che scrivono** (mandato, punto 0a): le classi non
+  hanno piu' un valore di base in `elenco::scrivi` e `accesso::cambia`, quindi un comando che non le dice non si compila. La voce dice le classi chieste
+  con `--includi-dati-*` (`accesso::classi_chieste`), le stesse in anteprima e con `--scrivi`: puo' dirne una che in quel caso non c'era, mai meno di
+  quello che si e' visto. Chi non mostra mai niente (i comandi della cassaforte, `sblocco`, `togli-scheda`) scrive `accesso::kNessunaClasse`. Una prova
+  per comando (tests/test_registro_comandi.cpp), e una che si ferma se un comando nuovo con `--scrivi` non ha la sua.
+- 2026-12-28 - K-046 - **Un rifiuto delle linee in anteprima segue le opzioni** (mandato, punto 0b; cambia la regola del K-045 solo per l'anteprima): li'
+  la voce del registro c'e', scritta prima del calcolo, e chi ha chiesto di vedere quei dati deve poter capire che cosa sistemare. Senza opzioni e
+  sempre con `--scrivi` il rifiuto dice solo codici: con `--scrivi` non lascia nessuna voce, e quello che si vede deve stare nel registro.

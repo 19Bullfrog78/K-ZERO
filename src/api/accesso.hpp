@@ -58,6 +58,12 @@ ManifestoLetto manifesto_con_cassaforte(const std::filesystem::path& cartella);
 // Classi come testi per il registro e le uscite: "personali", "particolari".
 std::vector<std::string> classi(bool personali, bool particolari);
 
+// Le classi mostrate da un comando che non mostra mai dati personali ne' particolari, qualunque opzione abbia.
+inline constexpr Visibilita kNessunaClasse{false, false};
+// Le classi chieste con --includi-dati-*: quello che l'uscita di un comando puo' mostrare, e che la voce del registro dice. Le stesse in anteprima
+// (apri) e con --scrivi (cambia).
+inline Visibilita classi_chieste(const Parametri& p) { return {p.includi_dati_personali, p.includi_dati_particolari}; }
+
 struct Apertura {
     cassaforte::Cassaforte cassaforte;
     registro::Registro registro;
@@ -70,11 +76,12 @@ Apertura apri(const std::filesystem::path& cartella, const ManifestoLetto& manif
               const Ambiente& ambiente);
 
 // Cambia la cassaforte della cartella: "cambia" la modifica in memoria e restituisce la nota del registro. Restituisce la
-// cassaforte come e' stata scritta. mostrate = le classi che l'uscita del comando mostrera', come per apri (di base nessuna).
+// cassaforte come e' stata scritta. mostrate = le classi che l'uscita del comando mostrera', come per apri: senza un valore di base (K-046), cosi'
+// un comando nuovo non puo' dimenticarle; chi non mostra niente scrive kNessunaClasse.
 cassaforte::Riepilogo cambia(const std::filesystem::path& cartella, const ManifestoLetto& manifesto, const std::string& utente,
                              const cripto::Segreto& password, const std::string& comando,
                              const std::function<std::string(cassaforte::Cassaforte&)>& cambia, const Ambiente& ambiente,
-                             const Visibilita& mostrate = {});
+                             const Visibilita& mostrate);
 
 // La data di conservazione e' passata (orologio dell'ambiente)?
 bool conservazione_passata(const cassaforte::Riepilogo& r);

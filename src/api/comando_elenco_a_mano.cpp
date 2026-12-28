@@ -440,7 +440,7 @@ Risultato esegui(Azione azione, const DefinizioneComando& comando, const Paramet
         azione == Azione::Aggiungi || azione == Azione::Cambia ? righe_dei_campi() : std::vector<std::string>{};
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
+                                            accesso::classi_chieste(par),
                                             std::string("anteprima della modifica a mano dell'elenco (") + nome_azione(azione) + ")" +
                                                 (par.utente_elenco.empty() ? std::string() : ": utente " + par.utente_elenco),
                                             accesso::ambiente());
@@ -454,7 +454,7 @@ Risultato esegui(Azione azione, const DefinizioneComando& comando, const Paramet
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola(azione, vecchia, par, righe, cartella.string());
         return std::make_pair(calcolo->nuova, calcolo->nota);
-    });
+    }, accesso::classi_chieste(par));
     return uscita(azione, comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 

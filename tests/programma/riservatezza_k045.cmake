@@ -3,7 +3,7 @@
 # ferie (K-CTR-067, dato personale) e il mezzo ALFA-01 non puo' fare le linee (K-CTR-069, dipende dal tipo di servizio: dato particolare). La linea
 # finisce il 3/5: annullata la fine, i due errori sono nuovi. Con ogni combinazione di --includi-dati-personali e --includi-dati-particolari, in
 # anteprima (testo) e con --scrivi (JSON): l'uscita mostra le classi chieste e solo quelle, e la voce del registro degli accessi dice lo stesso.
-# Poi: un rifiuto con --scrivi e tutte e due le opzioni dice solo codici e non lascia nessuna voce; chi ha un permesso solo e' rifiutato, anche in
+# Poi: un rifiuto con --scrivi e tutte e due le opzioni dice solo codici e non lascia nessuna voce; in anteprima (K-046) segue le opzioni, e la voce c'e'; chi ha un permesso solo e' rifiutato, anche in
 # anteprima, prima di vedere qualcosa. Dati inventati.
 # Uso: cmake -DKZERO=<kzero> -DK045=<cartella preparata dal K-045> -DUSCITA=<cartella di lavoro> -P riservatezza_k045.cmake
 cmake_minimum_required(VERSION 3.25)
@@ -152,6 +152,40 @@ voce("${P}")
 if(NOT quante EQUAL prima)
   string(APPEND errori "- un rifiuto con --scrivi ha lasciato una voce nel registro: ${quante} voci, attese ${prima}\n")
 endif()
+
+# K-046 (punto 0b): lo stesso rifiuto in anteprima. La voce c'e', scritta prima del messaggio con le classi delle opzioni; il rifiuto dice le stesse classi.
+foreach(caso niente personali particolari tutto)
+  set(personali FALSE)
+  set(particolari FALSE)
+  set(opzioni "")
+  if(caso STREQUAL "personali" OR caso STREQUAL "tutto")
+    set(personali TRUE)
+    list(APPEND opzioni --includi-dati-personali)
+  endif()
+  if(caso STREQUAL "particolari" OR caso STREQUAL "tutto")
+    set(particolari TRUE)
+    list(APPEND opzioni --includi-dati-particolari)
+  endif()
+  voce("${P}")
+  math(EXPR prima "${quante} + 2")   # quella di kzero registro e quella del rifiuto
+  lancia(2 TITOLARE RIGHE "al: 2027-06-10" ARGOMENTI correggi-corsa-linea "${P}" --corsa CL-000001 --versione 1 ${RIF} ${opzioni})
+  set(cosa "rifiuto in anteprima, opzioni ${caso}")
+  vuole("${e}" "${cosa}" TRUE "K-ERR-078")
+  foreach(x "Verdi Lino" "assente (FERIE)")
+    vuole("${o}${e}" "${cosa}" ${personali} "${x}")
+  endforeach()
+  foreach(x "K-CTR-069" "ALFA-01")
+    vuole("${o}${e}" "${cosa}" ${particolari} "${x}")
+  endforeach()
+  voce("${P}")
+  if(NOT quante EQUAL prima)
+    string(APPEND errori "- ${cosa}: ${quante} voci nel registro, attese ${prima}\n")
+  endif()
+  vuole("${voce}" "registro, ${cosa}" TRUE "\"comando\" : \"correggi-corsa-linea\"")
+  string(JSON classi GET "${voce}" classi_mostrate)
+  vuole("${classi}" "registro, ${cosa}: classi mostrate" ${personali} "personali")
+  vuole("${classi}" "registro, ${cosa}: classi mostrate" ${particolari} "particolari")
+endforeach()
 
 # Chi ha un permesso solo.
 set(P "${USCITA}/base")

@@ -611,7 +611,7 @@ Risultato esegui_leggi_schede(const DefinizioneComando& comando, const Parametri
                                   file.impronta.substr(0, 16);
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
+                                            accesso::classi_chieste(par),
                                             "anteprima della lettura delle " + nota_base, accesso::ambiente());
         permessi_schede(a.cassaforte.permessi(), par.utente, comando.nome);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -623,7 +623,7 @@ Risultato esegui_leggi_schede(const DefinizioneComando& comando, const Parametri
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola(vecchia, par, tabelle, cartella.string());
         return std::make_pair(calcolo->nuova, "lettura delle " + nota_base + ": " + nota_registro(*calcolo));
-    });
+    }, accesso::classi_chieste(par));
     return uscita_lettura(comando, par, *calcolo, file.impronta, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 
@@ -736,7 +736,7 @@ Risultato esegui_togli_scheda(const DefinizioneComando& comando, const Parametri
     const std::string nota = "scheda dei servizi da togliere: " + par.scheda.substr(0, 64) + (par.tutte ? " (tutte le versioni)" : "");
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari}, "anteprima: " + nota,
+                                            accesso::kNessunaClasse, "anteprima: " + nota,
                                             accesso::ambiente());
         permessi_schede(a.cassaforte.permessi(), par.utente, comando.nome);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -750,7 +750,7 @@ Risultato esegui_togli_scheda(const DefinizioneComando& comando, const Parametri
         std::string vv;
         for (const kzero::CardVersion& v : t->esito.removed) vv += (vv.empty() ? "" : ", ") + std::to_string(v.number);
         return std::make_pair(t->nuova, "scheda dei servizi tolta: " + t->esito.card + (t->esito.removed.size() == 1 ? ", versione " : ", versioni ") + vv);
-    });
+    }, accesso::kNessunaClasse);
     return uscita_togli(comando, par, *t, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 

@@ -51,13 +51,13 @@ std::string annulla(const PacchettoInMemoria& m, bool personali, bool particolar
                if (json) p.formato = kzero::api::Formato::Json;
            }).uscita;
 }
-std::string rifiuto(const PacchettoInMemoria& m, bool personali, bool particolari) {
+std::string rifiuto(const PacchettoInMemoria& m, bool personali, bool particolari, bool anteprima = false) {
     return errore(m, "correggi-corsa-linea", [=](auto& p) {
         p.corsa = "CL-000001";
         p.versione = 1;
         p.includi_dati_personali = personali;
         p.includi_dati_particolari = particolari;
-    }, {"al: 2027-06-10"});
+    }, {"al: 2027-06-10"}, "2026-09-03", anteprima);
 }
 const char* const kFerma = "ERRORI NUOVI nei dati: kzero giornata resta ferma finche' non si sistemano.\n";
 const char* const kUnoRiservato =
@@ -178,7 +178,7 @@ TEST(LineeRiservatezza, GliErroriDelPianoSeguonoLeOpzioni) {
     }
 }
 
-// I rifiuti: solo codici, anche con le opzioni (un rifiuto con --scrivi non lascia nessuna voce nel registro degli accessi). Un errore riservato ferma
+// I rifiuti con --scrivi: solo codici, anche con le opzioni (non lasciano nessuna voce nel registro degli accessi). Un errore riservato ferma
 // come gli altri, e si dice solo che c'e'. Sabotaggi: il rifiuto con le classi delle opzioni, o tutte; un errore riservato che non ferma.
 TEST(LineeRiservatezza, IRifiutiDiconoSoloCodici) {
     for (const auto& [personali, particolari] : {std::pair<bool, bool>{false, false}, {true, false}, {false, true}, {true, true}}) {
@@ -201,4 +201,38 @@ TEST(LineeRiservatezza, IRifiutiDiconoSoloCodici) {
         C_E(e, "CT-SCU");
         for (const char* x : {"Lotto A", "La linea delle 6.03", "Linee e supporto"}) NON_C_E(e, x);
     }
+}
+
+// K-046 (punto 0b): in anteprima la voce del registro c'e', con le classi delle opzioni: li' il rifiuto le segue, e dice quale errore e' e i nomi. Senza
+// opzioni e' quello di --scrivi, parola per parola. Sabotaggi: in anteprima il rifiuto dice i nomi senza opzioni; con --scrivi li dice con le opzioni.
+TEST(LineeRiservatezza, UnRifiutoInAnteprimaSegueLeOpzioni) {
+    const PacchettoInMemoria assente = accorciata(true, false), mezzo = accorciata(false, true);
+    for (const PacchettoInMemoria* m : {&assente, &mezzo}) EXPECT_EQ(rifiuto(*m, false, false, true), rifiuto(*m, false, false, false));
+    // L'errore personale (l'assenza): i nomi solo con --includi-dati-personali.
+    for (const bool particolari : {false, true}) {
+        const std::string e = rifiuto(assente, true, particolari, true);
+        EXPECT_EQ(e.substr(0, 9), "K-ERR-078") << e;
+        C_E(e, "K-CTR-067: L'assegnazione del 2027-05-10 da' il turno T-LN a P-LN (Verdi Lino), che quel giorno e' assente (FERIE).");
+        C_E(e, "Niente e' cambiato.");
+    }
+    std::string e = rifiuto(assente, false, true, true);
+    C_E(e, "a P-LN, che quel giorno non puo' farlo (dati personali: riservati).");
+    for (const char* x : {"Verdi Lino", "assente", "FERIE"}) NON_C_E(e, x);
+    // L'errore riservato (il mezzo che non puo' fare le linee): quale, solo con --includi-dati-particolari.
+    for (const bool personali : {false, true}) {
+        e = rifiuto(mezzo, personali, true, true);
+        EXPECT_EQ(e.substr(0, 9), "K-ERR-078") << e;
+        C_E(e, "K-CTR-069: Nel turno T-LN il mezzo ALFA-01");
+        NON_C_E(e, "sui dati particolari (salute)");
+        e = rifiuto(mezzo, personali, false, true);
+        C_E(e, "1 errore sui dati particolari (salute): qui si dice solo quanti sono; quali, in anteprima con --includi-dati-particolari.");
+        for (const char* x : {"K-CTR-069", "ALFA-01"}) NON_C_E(e, x);
+    }
+    // Il registro che non torna (K-ERR-076): la stessa regola, con i nomi degli elementi.
+    PacchettoInMemoria m = una();
+    cambia(m, "linee.json", [](JsonDati& d) { d["lotti"][0]["contratto"] = "CT-SCU"; });
+    e = rifiuto(m, true, false, true);
+    EXPECT_EQ(e.substr(0, 9), "K-ERR-076") << e;
+    C_E(e, "La linea delle 6.03");
+    NON_C_E(rifiuto(m, false, false, true), "La linea delle 6.03");
 }

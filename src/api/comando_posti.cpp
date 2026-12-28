@@ -1031,7 +1031,7 @@ Risultato esegui_scrittura(bool limite, const DefinizioneComando& comando, const
                                     "il mezzo (mezzo: ...); una riga vuota per finire.\n");
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
+                                            accesso::classi_chieste(par),
                                             std::string("anteprima dei giri (") + nome_azione(azione) + ")", accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -1043,7 +1043,7 @@ Risultato esegui_scrittura(bool limite, const DefinizioneComando& comando, const
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola(azione, vecchia, par, righe);
         return std::make_pair(calcolo->nuova, calcolo->nota);
-    });
+    }, accesso::classi_chieste(par));
     return uscita(azione, comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 

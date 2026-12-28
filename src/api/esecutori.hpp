@@ -80,7 +80,9 @@ struct LineaSu {
     Lettura nuova;
     Risultato uscita;
 };
-LineaSu linea_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe);
+// anteprima: come senza --scrivi (cambia la prima riga dell'uscita e quello che puo' dire un rifiuto).
+LineaSu linea_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe,
+                 bool anteprima = false);
 Risultato linee_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 // K-031: le schede persona (comando_schede_persona.cpp).
 Risultato esegui_leggi_schede_persona(const DefinizioneComando& c, const Parametri& p);

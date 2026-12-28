@@ -4013,7 +4013,7 @@ Risultato esegui_scrittura(Azione azione, const DefinizioneComando& comando, con
     const std::string nota = std::string("schede persona (") + nome_azione(azione) + ")";
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari}, "anteprima delle " + nota,
+                                            accesso::classi_chieste(par), "anteprima delle " + nota,
                                             accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome, kCosaScritta);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -4025,7 +4025,7 @@ Risultato esegui_scrittura(Azione azione, const DefinizioneComando& comando, con
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola(azione, vecchia, par, righe, cartella.string());
         return std::make_pair(calcolo->nuova, calcolo->nota);
-    });
+    }, accesso::classi_chieste(par));
     return uscita(comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 
@@ -4237,7 +4237,7 @@ Risultato esegui_leggi_schede_persona(const DefinizioneComando& comando, const P
     const std::string nota_base = "schede persona, profilo " + par.profilo + ", contratto " + par.contratto + ", file " + file.impronta.substr(0, 16);
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
+                                            accesso::classi_chieste(par),
                                             "anteprima della lettura delle " + nota_base, accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome, kCosaScritta);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -4249,7 +4249,7 @@ Risultato esegui_leggi_schede_persona(const DefinizioneComando& comando, const P
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola_lettura(vecchia, par, foglio, scelte, cartella.string());
         return std::make_pair(calcolo->nuova, "lettura delle " + nota_base + ": " + nota_lettura(*calcolo));
-    });
+    }, accesso::classi_chieste(par));
     return uscita_lettura(comando, par, *calcolo, file.impronta, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 

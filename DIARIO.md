@@ -2044,6 +2044,16 @@
   opzioni, come nell'uso di ogni giorno (una, UnErroreDelPianoNonFermaCorreggi, le accende per leggere un errore che dipende dal tipo del
   servizio). Da 2157 a 2170. Decisioni dell'arbitro: P14 accettata; il difetto
   delle 47:59 va nel K-046; il comando per i turni (I1) viene subito dopo il K-046.
+- **2026-12-28 - K-046 - Le linee: i cambi temporanei** (proposta "K-046: i cambi temporanei delle linee"). Prima del codice le domande e le proposte per
+  l'arbitro (K-046-domande-per-l-arbitro.md: D1-D7, P1-P9, le precisazioni S1-S8).
+  **Punto 0.** (a) Il registro degli accessi: i comandi che scrivono con `elenco::scrivi` (elenco, elenco a mano, punti, giri, schede, schede
+  persona, schede della ditta) con `--scrivi` e `--includi-dati-*` mostravano quei dati ma la voce diceva "mostrate: nessuna"; adesso dice le classi
+  chieste, come l'anteprima, e il valore di base non c'e' piu'. `togli-scheda` non mostra mai niente: la voce dice "nessuna" anche in anteprima
+  (prima diceva le opzioni). (b) Linee: in anteprima, con le opzioni, un rifiuto dice quale errore e' e i nomi. (c) Un orario oltre le 47:59 nelle
+  schede della ditta dava un errore interno (K-ERR-009): adesso K-ERR-050, nelle righe delle fermate e in "orario"; la lettura dell'orario e' una sola
+  (`righe::ora_di`), per le linee, le schede della ditta e le schede persona.
+  Prove: tests/test_registro_comandi.cpp (una per comando), due in test_schede_ditta.cpp, una in test_linee_riservatezza.cpp, e
+  `programma.linee_riservatezza` allargata. Nessuna prova di prima cambia risultato.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
@@ -2059,13 +2069,8 @@
   - Il contratto di una linea non cambia: un rinnovo con un contratto nuovo e' una linea nuova.
   - Il tipo cambiato a mano sul servizio di una linea (servizi.json): nessun avviso, perche' il tipo e' un dato particolare e K-CTR-251 lo
     direbbe anche a chi non puo' leggerlo.
-  - (K-029, trovato qui e non toccato) Nelle schede della ditta un orario oltre le 47:59 scritto a mano da' un errore interno (K-ERR-009) invece di un
-    messaggio chiaro; niente si scrive. Nelle linee e' rifiutato (K-ERR-050). Va nel K-046.
-  - (Di prima, trovato qui e non toccato) Gli altri comandi che scrivono nella cassaforte (elenco, punti, posti, schede della ditta e delle persone)
-    con `--scrivi` e `--includi-dati-*` mostrano quei dati, ma la voce del registro degli accessi dice "mostrate: nessuna" (provato con kzero
-    cambia-in-elenco). Per le linee e' corretto; `elenco::scrivi` ha gia' il parametro che serve.
-  - Un rifiuto per un errore sui dati particolari dice solo quanti sono, non quali, neanche a chi ha il permesso (un rifiuto non lascia traccia nel
-    registro degli accessi).
+  - Con `--scrivi` un rifiuto per un errore sui dati particolari dice solo quanti sono, non quali, neanche a chi ha il permesso (non lascia traccia nel
+    registro degli accessi); quali, lo dice l'anteprima con `--includi-dati-particolari` (K-046).
   - Non ancora: deviazioni e interruzioni per un periodo, date in piu', spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-046).
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.

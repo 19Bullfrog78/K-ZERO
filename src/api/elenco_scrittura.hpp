@@ -45,11 +45,11 @@ Lettura con_documento(const Lettura& vecchia, const std::string& file, const Jso
 
 // Scrive un pacchetto nuovo, preparato in memoria da "prepara" con la cassaforte aperta: lo riapre, poi cassaforte e file normali
 // (riscrittura.hpp). prepara restituisce la lettura in chiaro nuova e la nota del registro (solo codici e conteggi). mostrate = le classi che
-// l'uscita del comando mostrera', per la voce del registro degli accessi (di base nessuna).
+// l'uscita del comando mostrera', per la voce del registro degli accessi, come in anteprima (accesso::apri): sempre scritte da chi chiama (K-046).
 cassaforte::Riepilogo scrivi(const std::filesystem::path& cartella, const ManifestoLetto& manifesto, const std::string& utente,
                              const cripto::Segreto& password, const std::string& comando,
                              const std::function<std::pair<Lettura, std::string>(const Lettura& vecchia)>& prepara,
-                             const Visibilita& mostrate = {});
+                             const Visibilita& mostrate);
 
 // Gli avvisi dell'apertura della cassaforte (password da cambiare, conservazione), come si mostrano.
 std::vector<accesso::AvvisoMostrato> avvisi_di(const cassaforte::Riepilogo& r, const std::string& utente);

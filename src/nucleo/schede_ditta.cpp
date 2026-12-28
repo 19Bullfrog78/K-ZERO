@@ -323,7 +323,7 @@ std::optional<CompanyStopLine> fermata_di(const std::string& t) {
     const std::vector<std::string> p = dividi(t, '/');
     if (p.size() < 2) return std::nullopt;
     CompanyStopLine f;
-    const auto ora = minutes_from_text(p[0]);
+    const auto ora = ora_di(p[0]);
     if (!ora || !codice_ok(p[1])) return std::nullopt;
     f.time = *ora;
     f.place = p[1];
@@ -493,7 +493,7 @@ CompanyCardLines parse_company_card_lines(const std::vector<std::string>& lines,
             CompanyStopEdit e;
             e.ref = *r;
             if (campo == "orario") {
-                const auto t = minutes_from_text(w[1]);
+                const auto t = ora_di(w[1]);
                 if (!t) return male(campo);
                 e.kind = CompanyStopEdit::Kind::Time;
                 e.time = *t;

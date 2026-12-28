@@ -309,7 +309,7 @@ Risultato esegui_leggi_elenco(const DefinizioneComando& comando, const Parametri
     const std::string nota_base = "elenco utenti, profilo " + par.profilo + ", file " + file.impronta.substr(0, 16) + ", elenco " + par.elenco;
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
+                                            accesso::classi_chieste(par),
                                             "anteprima della lettura dell'" + nota_base, accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -326,7 +326,7 @@ Risultato esegui_leggi_elenco(const DefinizioneComando& comando, const Parametri
         for (const auto& [k, n] : conti) numeri += (numeri.empty() ? "" : ", ") + k + " " + std::to_string(n);
         return std::make_pair(calcolo->nuova, "lettura dell'" + nota_base + ": " + numeri + ", righe illeggibili " +
                                                   std::to_string(calcolo->letto.unreadable_rows.size()));
-    });
+    }, accesso::classi_chieste(par));
     return uscita_lettura(comando, par, *calcolo, file.impronta, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 
@@ -459,7 +459,7 @@ Risultato esegui_sblocco(const DefinizioneComando& comando, const Parametri& par
         committente = nuova_lista.client.code;
         Lettura nuova = elenco::con_documento(vecchia, kFile, elenco::documento_con(vecchia, nuova_lista, vecchia.pacchetto.list_last_number));
         return std::make_pair(std::move(nuova), "sblocco " + azione + ": utente " + w->code + ", tratta " + par.tratta);
-    });
+    }, accesso::kNessunaClasse);
     const std::vector<accesso::AvvisoMostrato> avvisi = elenco::avvisi_di(r, par.utente);
     static const char* nomi_giorni[] = {"lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"};
     std::string quando;

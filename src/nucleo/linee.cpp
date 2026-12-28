@@ -249,11 +249,6 @@ using namespace righe;
 constexpr std::size_t kTestoMassimo = 300, kNotaMassima = 2000;   // come le definizioni "testo" e "nota" dello schema (qui in byte)
 bool testo_ok(const std::string& t) { return !t.empty() && t.size() <= kTestoMassimo; }
 
-// Un orario del formato: al massimo 47:59 (la definizione "orario" degli schemi).
-std::optional<Minutes> ora_di(const std::string& t) {
-    const auto m = minutes_from_text(t);
-    return m && *m < 48 * 60 ? m : std::nullopt;
-}
 // LUOGO[/VOLTA]
 std::optional<LinePoint> passaggio_di(const std::string& t) {
     const std::vector<std::string> p = dividi(t, '/');
