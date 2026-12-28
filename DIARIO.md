@@ -2080,7 +2080,8 @@
   quello che nessun comando puo' scrivere; un errore su un cambio temporaneo zittisce gli altri avvisi sulla corsa. I motivi sono testi comuni (tabella in
   docs/controlli.md). Fuzzing: le righe dei comandi nuovi e un registro alla versione 2. Prove: tests/test_linee_temporanei_controlli.cpp, tra cui una passeggiata di
   comandi scelti da un generatore fisso, dopo ognuno dei quali il registro torna e la corsa non gira mai due volte lo stesso giorno.
-  Da 2170 a 2359 prove. I sabotaggi hanno trovato due mancanze nelle prove, corrette: una data scritta a mano che entra nel registro con `aggiungi-date-corsa`
+  Da 2170 a 2360 prove. I sabotaggi hanno trovato tre mancanze nelle prove, corrette: le opzioni tolte da `togli-scheda` e `nuova-scheda-ditta`
+  (`RegistroDeiComandiTutti.ChiNonMostraMaiNonHaLeOpzioni`), una data scritta a mano che entra nel registro con `aggiungi-date-corsa`
   (`LineeTemporaneiComandi.LaDataAManoEntraNelRegistro`) e la prova della cassaforte, che adesso controlla che il registro di partenza abbia davvero deviazioni,
   interruzioni e date.
 

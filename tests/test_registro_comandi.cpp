@@ -400,6 +400,22 @@ TEST(RegistroDeiComandiTutti, UnCambioDellaCassaforteRifiutatoLasciaLaVoce) {
     EXPECT_EQ(j.at(j.size() - 2).at("comando"), "togli-utente");
 }
 
+// D2: un'opzione che non fa niente promette il falso. Un comando che non mostra mai dati protetti (togli-scheda, nuova-scheda-ditta, sblocco) non ha
+// --includi-dati-*, gli altri le hanno tutte e due. Sabotaggio: le opzioni rimesse a togli-scheda o a nuova-scheda-ditta.
+TEST(RegistroDeiComandiTutti, ChiNonMostraMaiNonHaLeOpzioni) {
+    int mai = 0;
+    for (const Caso& c : casi()) {
+        const kzero::api::DefinizioneComando* d = kzero::api::trova_comando(c.comando);
+        ASSERT_NE(d, nullptr) << c.comando;
+        for (const char* opzione : {"--includi-dati-personali", "--includi-dati-particolari"}) {
+            const bool c_e = std::any_of(d->parametri.begin(), d->parametri.end(), [&](const kzero::api::DefinizioneParametro& p) { return p.nome == opzione; });
+            EXPECT_EQ(c_e, c.mostra == Caso::Mostra::Si) << c.comando << " " << opzione;
+        }
+        mai += c.mostra == Caso::Mostra::Mai ? 1 : 0;
+    }
+    EXPECT_EQ(mai, 3);
+}
+
 // Prima dell'apertura non cambia niente: un parametro o una password sbagliati non lasciano voci.
 TEST(RegistroDeiComandiTutti, PrimaDellAperturaNessunaVoce) {
     Prova p(linee::pacchetto_demo());
