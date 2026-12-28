@@ -693,7 +693,18 @@ impossibile scritti anche in `corse.json` li dicono K-CTR-017 e K-CTR-028 ... 03
 - **K-CTR-254** (errore): il registro cambiato a mano. Varianti: 0 versioni sovrapposte; 1 `dal` dopo `al`; 2 pezzi sbagliati (con il motivo); 3 una
   linea che non c'e'; 4 un lotto che non c'e'; 5 lotto e linea con contratti diversi; 6 una versione oltre la fine di una sua linea; 7 un codice
   oltre l'ultimo numero dato; 8 un contenuto che non torna (con il motivo: orari, transiti ai capi, un luogo privato, la base fatta dal
-  registro...); 9 due versioni con lo stesso numero.
+  registro...); 9 due versioni con lo stesso numero. Dal K-046, solo per quello che nessun comando puo' scrivere: 10 una deviazione di una versione che non
+  c'e'; 11 una deviazione o un'interruzione con `dal` dopo `al`; 12 un giorno in due deviazioni; 13 un giorno scritto che la versione non ha; 14 linee diverse da
+  quelle della versione; 15 i pezzi e 16 il contenuto di una deviazione che non tornano; 17 due deviazioni con lo stesso numero; 18 due interruzioni
+  sovrapposte; 19 una data aggiunta dentro un'interruzione; 20 una deviazione che comincia fuori dalla sua versione; 21 la stessa data aggiunta due volte. **Non**
+  sono errori: l'`al` di una deviazione dopo la fine della versione (la fine di una linea la taglia da sola), una data o un'interruzione di giorni senza versione, una
+  data in cui la corsa gira gia';
+- **K-CTR-255** (avviso, K-046): una deviazione (0) o un'interruzione (1) senza la fine; 2 un'interruzione aperta che adesso non ferma nessun giorno. Il programma non
+  usa l'orologio: l'avviso resta finche' una persona non scrive l'ultimo giorno. Uno per ognuna, con il giorno in cui comincia e fin dove vale adesso.
+
+K-CTR-251 confronta anche la corsa e il calendario di ogni deviazione, le sospensioni, le date aggiunte e `toglie`. K-CTR-252 guarda i giorni scritti nella versione,
+non quelli tolti da interruzioni e deviazioni. K-CTR-015 non guarda neanche i calendari delle deviazioni. Un errore su un cambio temporaneo zittisce gli avvisi su tutte
+le versioni della corsa: i loro calendari dipendono da lui.
 
 ## Schede persona (K-031)
 
@@ -1213,4 +1224,5 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-251 | avviso | Elemento di una linea diverso dal registro | (K-045) Il servizio, il gruppo, la corsa o un calendario fatto dal registro delle linee non e' piu' quello del registro (0), non c'e' (1), il servizio non e' nel gruppo del suo lotto (2), o il gruppo ha un altro nome, nota o contratto (3). Solo dati comuni, mai il tipo. | Cambiare la linea con i comandi (`kzero cambia-corsa-linea`, `correggi-corsa-linea`, `correggi-linea`) e rimettere l'elemento com'era. |
 | K-CTR-252 | avviso | Versione di una corsa di linea senza nessun giorno | (K-045) La versione vale tutta dentro il periodo del pacchetto, ma con i suoi giorni e il calendario di base non gira mai (al posto di K-CTR-015, che non guarda i calendari delle linee). | Correggere i giorni, il calendario di base o il periodo (`kzero correggi-corsa-linea`), o togliere la versione. |
 | K-CTR-253 | avviso | Corsa di linea fuori dalle date del contratto | (K-045) La versione vale, in tutto o in parte, prima dell'inizio o dopo la fine del contratto di una delle sue linee (contratti.json, `valido_dal` e `valido_al`). | Controllare le date del contratto o il periodo della versione. |
-| K-CTR-254 | errore | Registro delle linee incoerente | (K-045) `linee.json` cambiato a mano: versioni sovrapposte (0), `dal` dopo `al` (1), pezzi sbagliati (2), linea che non c'e' (3), lotto che non c'e' (4), lotto e linea con contratti diversi (5), versione oltre la fine della linea (6), codice oltre l'ultimo numero (7), contenuto che non torna (8), numero di versione ripetuto (9). | Il file lo scrivono i comandi: rimetterlo com'era. |
+| K-CTR-254 | errore | Registro delle linee incoerente | (K-045) `linee.json` cambiato a mano: versioni sovrapposte (0), `dal` dopo `al` (1), pezzi sbagliati (2), linea che non c'e' (3), lotto che non c'e' (4), lotto e linea con contratti diversi (5), versione oltre la fine della linea (6), codice oltre l'ultimo numero (7), contenuto che non torna (8), numero di versione ripetuto (9); dal K-046 i cambi temporanei: deviazione di una versione che non c'e' (10), `dal` dopo `al` (11), un giorno in due deviazioni (12), un giorno che la versione non ha (13), linee diverse da quelle della versione (14), pezzi (15) o contenuto (16) che non tornano, numero ripetuto (17), interruzioni sovrapposte (18), data aggiunta dentro un'interruzione (19), deviazione che comincia fuori dalla versione (20), data aggiunta scritta due volte (21). | Il file lo scrivono i comandi: rimetterlo com'era. |
+| K-CTR-255 | avviso | Cambio temporaneo di una corsa di linea ancora aperto | (K-046) Una deviazione (0) o un'interruzione (1) di `linee.json` senza `al`: resta finche' una persona non la chiude, perche' il programma non usa l'orologio. Dice il giorno in cui comincia e fin dove vale adesso (la fine della versione, o dell'ultima versione della corsa). 2: l'interruzione aperta adesso non ferma nessun giorno. | Quando finisce: `kzero chiudi-deviazione` o `kzero chiudi-interruzione` con `--al`. |

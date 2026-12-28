@@ -243,11 +243,13 @@ LineApply apply_line_input(LineTripVersion& v, const LineInput& in, bool from_ze
 // --- Controlli (kzero controlla) -----------------------------------------------------------------------------------------------------
 
 // K-CTR-010 (un riferimento del registro che non c'e', se nessun elemento lo dice gia'), K-CTR-009 (codici doppi), K-CTR-252 (versione tutta
-// dentro il periodo del pacchetto senza giorni), K-CTR-253 (versione fuori dalle date del contratto), K-CTR-254 (registro incoerente).
+// dentro il periodo del pacchetto senza giorni), K-CTR-253 (versione fuori dalle date del contratto), K-CTR-254 (registro incoerente), K-CTR-255 (una
+// deviazione o un'interruzione aperta).
 // K-CTR-251 (elementi diversi dal registro) lo fa l'API, con gli elementi come documenti (linee_scrittura.hpp).
 inline constexpr Check kLineChecks[] = {Check::LineElementChanged, Check::LineVersionWithoutDays, Check::LineVersionOutsideContract,
-                                        Check::LineRegisterInvalid};
-// Le versioni (codice della corsa e numero) e le linee di cui K-CTR-254 dice gia' qualcosa: per loro gli avvisi tacciono.
+                                        Check::LineRegisterInvalid, Check::LineTemporaryOpen};
+// Le versioni (codice della corsa e numero) e le linee di cui K-CTR-254 dice gia' qualcosa: per loro gli avvisi tacciono. Un errore su un cambio
+// temporaneo vale per tutte le versioni della corsa: i loro calendari dipendono da lui.
 struct LineReported {
     std::set<std::pair<Code, int>> versions;
     std::set<Code> lines;

@@ -2,6 +2,7 @@
 #include "linee.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <stdexcept>
 
@@ -1010,6 +1011,141 @@ LineReported check_line_register(const Package& p, const Index& idx, std::vector
             detti.lines.insert(l.code);
         }
     }
+    // Il primo difetto del contenuto di una versione o di una deviazione (x), se nessun altro controllo lo dice gia'. chi: i parametri che la nominano;
+    // var_pezzi, var_contenuto: le varianti di K-CTR-254; segna: gli avvisi su di lei tacciono, ma il problema lo dice un altro controllo.
+    const auto contenuto = [&](const LineTripVersion& x, std::vector<Param> chi, int var_pezzi, int var_contenuto, bool manca_una,
+                               const std::function<void(int, std::vector<Param>)>& detta, const std::function<void()>& segna) {
+        const LineContent c = line_content_fault(x, r, idx);
+        const Trip* trip = idx.trip(x.trip);
+        const auto con = [&](std::initializer_list<Param> altri) {
+            std::vector<Param> p = chi;
+            p.insert(p.end(), altri.begin(), altri.end());
+            return p;
+        };
+        switch (c.fault) {
+            case LineContentFault::None:
+            case LineContentFault::PeriodReversed: break;
+            case LineContentFault::LineUnknown:
+                if (!manca_una) throw std::logic_error("linea che manca e non detta");
+                break;
+            case LineContentFault::Parts:
+                detta(var_pezzi, con({number_param("motivo", motivo_dei_pezzi(c.parts.fault)), text_param("dove", tra_parentesi(c.parts.place))}));
+                break;
+            case LineContentFault::PlaceUnknown:
+                if (!(trip && std::any_of(trip->passages.begin(), trip->passages.end(), [&](const Passage& y) { return y.place.code == c.detail; })))
+                    manca(c.detail, Element::Place, x.stops[static_cast<std::size_t>(c.stop)].src);
+                break;
+            case LineContentFault::BaseUnknown: {
+                const Calendar* k = idx.calendar(x.calendar);
+                if (!(k && k->base && k->base->code == x.base)) manca(x.base, Element::Calendar, x.src);
+                break;
+            }
+            case LineContentFault::BaseFromLines:
+                // La base arriva proprio a questo calendario: e' un giro, e lo dice K-CTR-049 (o K-CTR-016) sui calendari.
+                if (const Calendar* k = idx.calendar(x.calendar); k && k->base && k->base->code == x.base && arriva_a(x.base, {x.calendar}, idx)) {
+                    segna();
+                    break;
+                }
+                detta(var_contenuto, con({number_param("motivo", motivo_del_contenuto(c.fault)), text_param("dove", " (" + x.base + ")")}));
+                break;
+            case LineContentFault::TimeBackwards:
+            case LineContentFault::DepartureBefore:
+            case LineContentFault::ConnectionNotOnTrip:
+            case LineContentFault::ConnectionWait:
+            case LineContentFault::ConnectionGuarantee:
+                if (stessa_corsa(x, trip)) break;   // lo dicono K-CTR-017 e K-CTR-028 ... 030 sulla corsa
+                [[fallthrough]];
+            case LineContentFault::TooFewStops:
+            case LineContentFault::TransitAtEnds:
+            case LineContentFault::TransitDeparture:
+            case LineContentFault::SamePlaceTwice:
+            case LineContentFault::KmOnFirstStop:
+            case LineContentFault::PlacePrivate:
+            case LineContentFault::NoWeekdays:
+            case LineContentFault::DifferentCompanies:
+                detta(var_contenuto, con({number_param("motivo", motivo_del_contenuto(c.fault)),
+                                          text_param("dove", tra_parentesi(c.stop >= 0 ? x.stops[static_cast<std::size_t>(c.stop)].place : c.detail))}));
+                break;
+        }
+    };
+    // I cambi temporanei di una corsa (K-046): solo quello che nessun comando puo' scrivere. NON sono errori: l'al di una deviazione dopo la fine della versione,
+    // una data o un'interruzione di giorni senza versione, una data in cui la corsa gira gia'.
+    const auto cambi_temporanei = [&](const LineTrip& t) {
+        bool uno = false;
+        const auto detta = [&](int variante, const Source& where, std::vector<Param> params) {
+            add(Check::LineRegisterInvalid, where, std::move(params), variante);
+            uno = true;
+        };
+        const auto rovesciato = [&](int cosa, Day dal, const std::optional<Day>& al, const Source& where) {
+            if (!al || *al >= dal) return false;
+            detta(11, where, {corsa(t.code), number_param("cosa", cosa), date_param("dal", dal), date_param("al", *al)});
+            return true;
+        };
+        std::set<int> numeri;
+        std::map<int, std::vector<const LineDeviation*>> buone;
+        for (const LineDeviation& d : t.deviations) {
+            const auto chi = [&](std::initializer_list<Param> altri) {
+                std::vector<Param> p = {corsa(t.code), number_param("deviazione", d.number), versione(d.version)};
+                p.insert(p.end(), altri.begin(), altri.end());
+                return p;
+            };
+            if (!numeri.insert(d.number).second) detta(17, d.src, chi({}));
+            const LineTripVersion* v = line_version(t, d.version);
+            if (!v) {
+                detta(10, d.src, chi({}));
+                continue;
+            }
+            if (detti.versions.count({t.code, v->number})) continue;   // della sua versione si dice gia' qualcosa
+            if (rovesciato(0, d.from, d.to, d.src)) continue;
+            if (d.from < v->valid.from || d.from > v->valid.to) {
+                detta(20, d.src, chi({date_param("dal", d.from), date_param("versione_dal", v->valid.from), date_param("versione_al", v->valid.to)}));
+                continue;
+            }
+            std::vector<Code> sue, della_versione;
+            for (const LinePart& p : d.lines) sue.push_back(p.line.code);
+            for (const LinePart& p : v->lines) della_versione.push_back(p.line.code);
+            std::sort(sue.begin(), sue.end());
+            std::sort(della_versione.begin(), della_versione.end());
+            if (sue != della_versione) {
+                detta(14, d.src, chi({}));
+                continue;
+            }
+            bool fuori = false;
+            for (int g = 0; d.days && g < 7; ++g) fuori = fuori || (d.days->has(static_cast<Weekday>(g)) && !v->days.has(static_cast<Weekday>(g)));
+            if (fuori) {
+                detta(13, d.src, chi({}));
+                continue;
+            }
+            contenuto(line_deviation_as_version(*v, d), chi({}), 15, 16, false, [&](int variante, std::vector<Param> p) { detta(variante, d.src, std::move(p)); }, [&] { uno = true; });
+            const Day fine = line_version_full_end(r, *v);
+            for (const LineDeviation* e : buone[v->number])
+                if (const std::optional<Day> g = line_deviations_meet(*e, d, fine)) {
+                    detta(12, d.src, chi({number_param("altra", e->number), date_param("giorno", *g)}));
+                    break;
+                }
+            buone[v->number].push_back(&d);
+        }
+        const LineInterruption* prima = nullptr;   // quella che finisce piu' tardi tra le precedenti
+        for (const LineInterruption* i : line_interruptions_by_date(t)) {
+            if (rovesciato(1, i->from, i->to, i->src)) continue;
+            if (prima && prima->covers(i->from)) detta(18, i->src, {corsa(t.code), date_param("dal", prima->from), date_param("altra", i->from)});
+            if (!prima || (prima->to && (!i->to || *i->to > *prima->to))) prima = i;
+        }
+        std::set<Day> date;
+        for (const LineExtraDay* e : line_extra_days_by_date(t)) {
+            if (!date.insert(e->date).second) {
+                detta(21, e->src, {corsa(t.code), date_param("giorno", e->date)});
+                continue;
+            }
+            for (const LineInterruption& i : t.interruptions)
+                if (i.covers(e->date)) {
+                    detta(19, e->src, {corsa(t.code), date_param("giorno", e->date), date_param("dal", i.from)});
+                    break;
+                }
+        }
+        if (uno)
+            for (const LineTripVersion& v : t.versions) detti.versions.insert({t.code, v.number});
+    };
     for (const LineTrip& t : r.trips) {
         if (const auto n = line_code_number("CL-", t.code); !n || *n > r.last_trip)
             add(Check::LineRegisterInvalid, t.src, {text_param("codice", t.code), number_param("ultimo", r.last_trip)}, 7);
@@ -1047,54 +1183,10 @@ LineReported check_line_register(const Package& p, const Index& idx, std::vector
                     detta(6, v.src, {corsa(t.code), versione(v.number), date_param("al", v.valid.to), linea(l->code), date_param("fine", l->end->from)});
                 }
             }
-            const LineContent c = line_content_fault(v, r, idx);
-            const Trip* trip = idx.trip(v.trip);
-            switch (c.fault) {
-                case LineContentFault::None:
-                case LineContentFault::PeriodReversed: break;
-                case LineContentFault::LineUnknown:
-                    if (!manca_una) throw std::logic_error("linea che manca e non detta");
-                    break;
-                case LineContentFault::Parts:
-                    detta(2, v.src, {corsa(t.code), versione(v.number), number_param("motivo", motivo_dei_pezzi(c.parts.fault)), text_param("dove", tra_parentesi(c.parts.place))});
-                    break;
-                case LineContentFault::PlaceUnknown:
-                    if (!(trip && std::any_of(trip->passages.begin(), trip->passages.end(), [&](const Passage& x) { return x.place.code == c.detail; })))
-                        manca(c.detail, Element::Place, v.stops[static_cast<std::size_t>(c.stop)].src);
-                    break;
-                case LineContentFault::BaseUnknown: {
-                    const Calendar* k = idx.calendar(v.calendar);
-                    if (!(k && k->base && k->base->code == v.base)) manca(v.base, Element::Calendar, v.src);
-                    break;
-                }
-                case LineContentFault::BaseFromLines:
-                    // La base arriva proprio a questo calendario: e' un giro, e lo dice K-CTR-049 (o K-CTR-016) sui calendari.
-                    if (const Calendar* k = idx.calendar(v.calendar); k && k->base && k->base->code == v.base && arriva_a(v.base, {v.calendar}, idx)) {
-                        detti.versions.insert({t.code, v.number});
-                        break;
-                    }
-                    detta(8, v.src, {corsa(t.code), versione(v.number), number_param("motivo", motivo_del_contenuto(c.fault)), text_param("dove", " (" + v.base + ")")});
-                    break;
-                case LineContentFault::TimeBackwards:
-                case LineContentFault::DepartureBefore:
-                case LineContentFault::ConnectionNotOnTrip:
-                case LineContentFault::ConnectionWait:
-                case LineContentFault::ConnectionGuarantee:
-                    if (stessa_corsa(v, trip)) break;   // lo dicono K-CTR-017 e K-CTR-028 ... 030 sulla corsa
-                    [[fallthrough]];
-                case LineContentFault::TooFewStops:
-                case LineContentFault::TransitAtEnds:
-                case LineContentFault::TransitDeparture:
-                case LineContentFault::SamePlaceTwice:
-                case LineContentFault::KmOnFirstStop:
-                case LineContentFault::PlacePrivate:
-                case LineContentFault::NoWeekdays:
-                case LineContentFault::DifferentCompanies:
-                    detta(8, v.src, {corsa(t.code), versione(v.number), number_param("motivo", motivo_del_contenuto(c.fault)),
-                                     text_param("dove", tra_parentesi(c.stop >= 0 ? v.stops[static_cast<std::size_t>(c.stop)].place : c.detail))});
-                    break;
-            }
+            contenuto(v, {corsa(t.code), versione(v.number)}, 2, 8, manca_una, [&](int variante, std::vector<Param> params) { detta(variante, v.src, std::move(params)); },
+                      [&] { detti.versions.insert({t.code, v.number}); });
         }
+        cambi_temporanei(t);
     }
     return detti;
 }
@@ -1104,6 +1196,34 @@ void check_lines(const Package& p, const Index& idx, std::vector<Problem>& out) 
     const LineReported detti = check_line_register(p, idx, out);
     const DateRange periodo = p.manifest.period;
     const auto add = [&](Check c, const Source& where, std::vector<Param> params) { out.push_back(Problem{c, 0, where, std::move(params)}); };
+    // Quello che e' senza fine resta finche' una persona non la scrive (il programma non usa l'orologio): un avviso per ognuno, con fin dove vale adesso.
+    for (const LineTrip& t : p.line_register.trips) {
+        const Param corsa = ref_param("corsa", Element::LineTrip, t.code);
+        const LineDays giorni(t, idx);
+        const auto conta = [&](Day dal, Day al, const std::function<bool(const LineDay&)>& si) {
+            for (Day d = dal; d <= al; ++d)
+                if (const LineDay x = giorni.on(d); x.would_run() && si(x)) return true;
+            return false;
+        };
+        for (const LineDeviation& d : t.deviations) {
+            const LineTripVersion* v = line_version(t, d.version);
+            if (d.to || !v || detti.versions.count({t.code, d.version})) continue;
+            const DateRange suoi = line_deviation_range(*v, d);
+            const bool gira = conta(suoi.from, suoi.to, [&](const LineDay& x) { return x.deviation == &d; });
+            out.push_back(Problem{Check::LineTemporaryOpen, 0, d.src,
+                                  {corsa, number_param("versione", d.version), number_param("deviazione", d.number), date_param("dal", d.from), date_param("al", suoi.to),
+                                   number_param("niente", gira ? 0 : 1)}});
+        }
+        const bool detta = std::any_of(t.versions.begin(), t.versions.end(), [&](const LineTripVersion& v) { return detti.versions.count({t.code, v.number}) > 0; });
+        const std::optional<DateRange> tutto = line_trip_range(t);
+        for (const LineInterruption& i : t.interruptions) {
+            if (i.to || detta) continue;
+            const bool ferma = tutto && conta(std::max(i.from, tutto->from), tutto->to, [](const LineDay&) { return true; });
+            std::vector<Param> params = {corsa, date_param("dal", i.from)};
+            if (ferma) params.push_back(date_param("al", tutto->to));
+            out.push_back(Problem{Check::LineTemporaryOpen, ferma ? 1 : 2, i.src, std::move(params)});
+        }
+    }
     for (const LineTrip& t : p.line_register.trips)
         for (const LineTripVersion& v : t.versions) {
             if (detti.versions.count({t.code, v.number})) continue;

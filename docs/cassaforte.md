@@ -65,7 +65,7 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
   scelta-giro` e nelle scritture delle schede della ditta, che vogliono gia' i dati personali e particolari.
 - **Linee** (K-045): i comandi delle linee scrivono `linee.json` e gli elementi che ne nascono con la stessa scrittura, solo per chi ha i dati
   personali e particolari (il tipo del servizio di una linea va nella cassaforte). `linee.json` e' tutto comune e resta fuori dalla cassaforte:
-  `chiudi`, `esporta` e `richiudi` lo tengono com'e'. `kzero linee` legge con i permessi che l'utente ha (solo dati comuni). I problemi nelle uscite
+  `chiudi`, `esporta` e `richiudi` lo tengono com'e', cambi temporanei compresi (K-046). `kzero linee` legge con i permessi che l'utente ha (solo dati comuni). I problemi nelle uscite
   seguono la regola di `kzero controlla` e le opzioni `--includi-dati-*`, anche nei rifiuti (K-046); la voce del registro dice le classi mostrate anche
   con `--scrivi`.
 - **Schede persona** (K-031): `kzero leggi-schede-persona` e i comandi a mano delle schede persona scrivono `schede_persona.json` nella

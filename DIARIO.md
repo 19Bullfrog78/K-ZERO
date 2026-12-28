@@ -2076,22 +2076,29 @@
   conta le giornate vere, con a parte quelle interrotte, e dice cosa e' aperto. L'uscita dice la corsa da aggiungere nel turno, i blocchi, il modo delle corse e le
   assegnazioni del singolo giorno da guardare; il turno non cambia da solo. Prove: tests/test_linee_temporanei_comandi.cpp e le prove `temporanei_*` sul programma
   (tests/programma/prepara_k046.cmake); la cassaforte e la prova per differenza del K-045 anche con i cambi temporanei.
+  **Punto 3, i controlli.** K-CTR-255 (avviso: una deviazione o un'interruzione aperta, con fin dove vale adesso); K-CTR-254 con dodici varianti nuove, solo per
+  quello che nessun comando puo' scrivere; un errore su un cambio temporaneo zittisce gli altri avvisi sulla corsa. I motivi sono testi comuni (tabella in
+  docs/controlli.md). Fuzzing: le righe dei comandi nuovi e un registro alla versione 2. Prove: tests/test_linee_temporanei_controlli.cpp, tra cui una passeggiata di
+  comandi scelti da un generatore fisso, dopo ognuno dei quali il registro torna e la corsa non gira mai due volte lo stesso giorno.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
   - Una fermata nuova si scrive a mano in luoghi.json (`esporta`, la modifica, `richiudi`): nessun comando la crea.
   - Ogni versione e' una corsa con un codice nuovo: i turni, i blocchi e il modo delle corse si aggiornano a mano (l'uscita dice dove), e un turno che
-    segue una linea per anni accumula una corsa per versione (idea I1, un comando per aggiornare i turni: dopo il K-046). In un anello con le
+    segue una linea per anni accumula una corsa per versione, e dal K-046 una per deviazione (idea I1, un comando per aggiornare i turni: K-047). In un anello con le
     fermate cambiate il passaggio del pezzo puo' non riconoscersi: il posto lo sceglie chi scrive il turno.
   - Nessun controllo sul mezzo: posti, porte e uso non si guardano per una linea.
-  - `kzero giornata` mostra i km non scritti come 0, o una somma a meta' (K-046); `kzero linee` invece li dice.
+  - `kzero giornata` mostra i km non scritti come 0, o una somma a meta' (K-048); `kzero linee` invece li dice.
   - Una linea non puo' avere due pezzi staccati nella stessa corsa.
-  - Una corsa che fa due linee risulta "promiscuo" nella categoria della corsa, come ogni corsa con piu' servizi (K-046).
+  - Una corsa che fa due linee risulta "promiscuo" nella categoria della corsa, come ogni corsa con piu' servizi (K-048).
   - Il nome della corsa di linea vale per tutte le sue versioni: non si puo' avere un nome per quella di prima e uno per quella di adesso.
   - Il contratto di una linea non cambia: un rinnovo con un contratto nuovo e' una linea nuova.
   - Il tipo cambiato a mano sul servizio di una linea (servizi.json): nessun avviso, perche' il tipo e' un dato particolare e K-CTR-251 lo
     direbbe anche a chi non puo' leggerlo.
-  - Non ancora: deviazioni e interruzioni per un periodo, date in piu', spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-046).
+  - (K-046) Il contenuto di una deviazione non segue le correzioni della sua versione: l'uscita di "correggi" dice quali deviazioni ne hanno uno loro. Una deviazione che
+    dopo un cambio del calendario di base non ha piu' nessun giorno non ha un avviso suo, se non e' aperta (idea I1 delle domande del K-046). Un rifiuto dice comunque che
+    il comando non si puo' fare: chi ha i due permessi puo' capire qualcosa di un dato protetto anche senza le opzioni, ma lascia la sua voce nel registro.
+  - Non ancora: spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-048); il comando per i turni (K-047).
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
   - Nessun comando scrive i limiti: si scrivono a mano nel JSON (per i luoghi privati con `esporta`, la modifica e `richiudi`).

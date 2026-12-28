@@ -103,7 +103,7 @@ target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMA
 gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
 # K-045: le linee (registro, elementi, pezzi, comandi, controlli).
 add_executable(test_linee test_linee.cpp test_linee_comandi.cpp test_linee_controlli.cpp test_linee_riservatezza.cpp test_linee_temporanei.cpp
-               test_linee_temporanei_comandi.cpp)
+               test_linee_temporanei_comandi.cpp test_linee_temporanei_controlli.cpp)
 target_link_libraries(test_linee PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")

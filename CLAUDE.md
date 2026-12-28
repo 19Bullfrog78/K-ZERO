@@ -304,6 +304,10 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   linea sono due cose; un cambio non tocca mai i giorni prima della sua data e un passaggio si indica con luogo e volta; i turni non cambiano da soli
   (la corsa nuova si aggiunge, quella di prima resta); km non scritti mai 0; K-CTR-015 non guarda i calendari del registro; il tipo del servizio non
   si ricava mai da li'.
+- Cambi temporanei delle linee (K-046): cosa fa la corsa un giorno lo dice solo `LineDays` (mai i calendari dei file, mai la sola versione); una deviazione e' di una
+  versione, con le sue linee e la sua base, e il suo periodo si ricava e non si riscrive mai; interruzioni e date aggiunte sono della corsa; una data aggiunta sta in un
+  calendario solo; due deviazioni non prendono mai lo stesso giorno; nel turno la corsa della deviazione si aggiunge, mai al posto dell'altra; quello che e' aperto lo
+  chiude una persona; quello che e' scritto a mano in un calendario del registro non si perde mai in silenzio.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

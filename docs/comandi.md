@@ -110,7 +110,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   --lotto ...) --dal AAAA-MM-GG`, `chiudi-interruzione ... --dal AAAA-MM-GG (--al AAAA-MM-GG | --riapri)`, `togli-interruzione ... --dal AAAA-MM-GG`,
   `aggiungi-date-corsa ... --corsa CL-000001 --date "AAAA-MM-GG;AAAA-MM-GG"`, `togli-date-corsa ...`, sempre con `--riferimento`, `--data`, `--utente`,
   `[--scrivi <pacchetto chiuso>]` e i valori sull'ingresso standard. Prove con dati inventati: tests/test_linee_temporanei.cpp (i dati),
-  tests/test_linee_temporanei_comandi.cpp (i comandi) e le prove `temporanei_*` sul programma (tests/programma/prepara_k046.cmake).
+  tests/test_linee_temporanei_comandi.cpp (i comandi), tests/test_linee_temporanei_controlli.cpp (i controlli) e le prove `temporanei_*` sul programma (tests/programma/prepara_k046.cmake).
 - Schede persona (K-031, docs/formato-dati.md `profili_schede_persona.json` e `schede_persona.json`): `./build/kzero leggi-schede-persona
   <file.xlsx> <pacchetto chiuso> --profilo CODICE --contratto CODICE --data AAAA-MM-GG --riferimento "..." --utente CODICE [--validita ...]
   [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi <pacchetto chiuso>]` (senza
@@ -238,7 +238,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   righe della casa, dell'indirizzo e del punto in `persone-campi` e i file `luoghi.json` e `schede_persona.json` alla versione 3; dal K-034 le
   righe dei legami in `persone-campi` e il file `schede_persona.json` alla versione 4; dal K-037 la riga del visto sull'ora in `persone-campi`
   e il file `schede_persona.json` alla versione 5; dal K-044 il file `luoghi.json` alla versione 4; dal K-045
-  `linee-campi` e il file `linee.json`; nel
+  `linee-campi` e il file `linee.json` (dal K-046 le righe dei cambi temporanei e la versione 2); nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).

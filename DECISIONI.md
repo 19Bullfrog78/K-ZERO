@@ -1356,3 +1356,7 @@ Formato: data - decisione - perche'.
 - 2026-12-28 - K-046 - **Le uscite `linea` ed `elenco_linee` alla versione 2** (P6, P7): `giornate_cambiate` accanto alle tolte e alle passate; nell'elenco le giornate
   sono quelle in cui la corsa gira davvero, con a parte quelle interrotte. Un'idea non fatta: alla correzione delle linee di una versione con una linea sola, sistemare da
   solo i pezzi delle deviazioni (D6).
+- 2026-12-28 - K-046 - **Quello che e' aperto si dice con un avviso finche' non lo si chiude** (K-CTR-255, mandato, punto 3): il programma non usa l'orologio, quindi non sa se una
+  deviazione o un'interruzione senza la fine e' finita davvero. Dice da quando e fin dove vale adesso; chiuderla la chiude una persona.
+- 2026-12-28 - K-046 - **K-CTR-254 dice solo quello che nessun comando puo' scrivere** (mandato, punto 3; D5 = A): cosi' dopo un comando riuscito `kzero controlla` non ha mai un
+  errore nuovo del registro. Quello che nasce da solo (l'`al` di una deviazione dopo la fine di una linea, una data rimasta senza versione) non e' un errore.

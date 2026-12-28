@@ -544,6 +544,8 @@ std::vector<kzero::Problem> controlla_elementi(const Lettura& l) {
         bool detta = detti.lines.count(x.code) > 0;
         for (const kzero::LineTrip& t : r.trips)
             for (const kzero::LineTripVersion& v : t.versions) detta = detta || (v.does(x.code) && detti.versions.count({t.code, v.number}) > 0);
+        for (const kzero::LineTrip& t : r.trips)   // anche per una deviazione con una linea che la sua versione non fa (K-CTR-254)
+            for (const kzero::LineDeviation& d : t.deviations) detta = detta || (d.does(x.code) && detti.versions.count({t.code, d.version}) > 0);
         // ... e nemmeno se nel file il suo calendario aggiunge quello di una versione detta (es. li' la linea e' scritta con un altro codice).
         if (const kzero::Calendar* k = idx.calendar(x.calendar))
             for (const kzero::CalendarLink& a : k->adds) detta = detta || calendari_detti.count(a.ref.code) > 0;

@@ -70,7 +70,7 @@ TEST(LineeTemporanei, LaRegolaDelGiorno) {
                             d.stops[2].time = ora("06:25");
                         }),
                         deviazione(t, 3, 1, "2027-05-03", "")};                                                                // aperta
-        t.interruptions = {interruzione("2026-10-14", "2026-10-15"), interruzione("2027-06-01", "")};
+        t.interruptions = {interruzione("2026-10-14", "2026-10-15"), interruzione("2027-06-01", "2027-06-30")};
         t.extra_days = {data_aggiunta("2026-10-11"), data_aggiunta("2026-09-27"), data_aggiunta("2027-03-07"), data_aggiunta("2026-10-07"), data_aggiunta("2026-12-08"),
                         data_aggiunta("2027-07-04")};
     });
@@ -92,7 +92,7 @@ TEST(LineeTemporanei, LaRegolaDelGiorno) {
     EXPECT_EQ(e("2027-04-01"), "C-CL-000001");      // giovedi', dopo la fine della deviazione
     EXPECT_EQ(e("2027-03-07"), "C-CL-000001");      // domenica aggiunta dentro una deviazione del solo giovedi': il percorso normale
     EXPECT_EQ(e("2027-05-31"), "C-CL-000001-D3");
-    EXPECT_EQ(e("2027-06-01"), "");                 // interruzione aperta
+    EXPECT_EQ(e("2027-06-01"), "");                 // un'interruzione che finisce dopo la versione
     EXPECT_EQ(e("2027-07-04"), "");                 // nessuna versione
     uguali_ogni_giorno(m, "tutto insieme");
     nessun_errore(m, "tutto insieme");

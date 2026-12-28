@@ -1051,5 +1051,6 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::LineVersionWithoutDays).codice, "K-CTR-252");
     EXPECT_EQ(api::definizione_controllo(Check::LineVersionOutsideContract).codice, "K-CTR-253");
     EXPECT_EQ(api::definizione_controllo(Check::LineRegisterInvalid).codice, "K-CTR-254");
-    EXPECT_EQ(api::catalogo_controlli().size(), 254u);
+    EXPECT_EQ(api::definizione_controllo(Check::LineTemporaryOpen).codice, "K-CTR-255");
+    EXPECT_EQ(api::catalogo_controlli().size(), 255u);
 }

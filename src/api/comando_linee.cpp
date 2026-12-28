@@ -2409,7 +2409,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             if (q.name == "corsa") corsa = q.text;
             if (q.name == "versione") versione = static_cast<int>(q.number);
         }
-        if (c.toccate.count({corsa, versione})) u.avvisi.push_back(x);
+        // Quello che e' aperto lo dice gia' il comando, con il comando per chiuderlo.
+        if (x.check != kzero::Check::LineTemporaryOpen && c.toccate.count({corsa, versione})) u.avvisi.push_back(x);
     }
     out.u = std::move(u);
     out.nota = c.nota;

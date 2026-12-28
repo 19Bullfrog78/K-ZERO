@@ -1037,7 +1037,7 @@ void aggiungi_schede_ditta(std::vector<DefinizioneControllo>& c) {
 void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
     const Livello E = Livello::Errore, A = Livello::Avviso;
     const Classe N = Classe::Comune;
-    const std::string corsa = "Corsa di linea {corsa} (versione {versione}): ";
+    const std::string corsa = "Corsa di linea {corsa} (versione {versione}): ", dev = "Corsa di linea {corsa}: la deviazione {deviazione}";
     const std::string comandi = " Il file lo scrivono i comandi (kzero linee, kzero nuova-linea e gli altri): va rimesso com'era.";
     c.push_back({Check::LineElementChanged, "K-CTR-251", A, N, "Elemento di una linea diverso dal registro",
                  {"{di}: {cosa} {codice} non e' piu' come nel registro delle linee: e' diverso il campo \"{campo}\". Il registro (linee.json) "
@@ -1073,7 +1073,28 @@ void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
                   "Il codice {codice} non e' nella forma del registro delle linee, o e' oltre l'ultimo numero dato ({ultimo}): potrebbe essere "
                   "dato a un'altra." + comandi,
                   corsa + "il contenuto non torna: " + contenuto + "." + comandi,
-                  corsa + "c'e' un'altra versione con lo stesso numero." + comandi}});
+                  corsa + "c'e' un'altra versione con lo stesso numero." + comandi,
+                  // K-046: i cambi temporanei.
+                  dev + " e' della versione {versione}, che la corsa non ha." + comandi,
+                  "Corsa di linea {corsa}: {cosa:=una deviazione|un'interruzione} comincia il {dal} e finisce il {al}, prima di cominciare." + comandi,
+                  dev + " e la deviazione {altra} prendono tutte e due il {giorno}: un giorno e' di una deviazione sola." + comandi,
+                  dev + " ha scritto un giorno della settimana che la sua versione {versione} non ha." + comandi,
+                  dev + " non fa le stesse linee della sua versione {versione}: una deviazione cambia i pezzi, mai le linee." + comandi,
+                  dev + ": i pezzi delle linee non tornano: " + pezzi + ". Ogni tratto della corsa sta in un pezzo, e in uno solo." + comandi,
+                  dev + ": il contenuto non torna: " + contenuto + "." + comandi,
+                  dev + ": c'e' un'altra deviazione con lo stesso numero." + comandi,
+                  "Corsa di linea {corsa}: le interruzioni che cominciano il {dal} e il {altra} si sovrappongono." + comandi,
+                  "Corsa di linea {corsa}: la data aggiunta del {giorno} e' dentro l'interruzione che comincia il {dal}: di quel giorno vale una cosa sola." + comandi,
+                  dev + " comincia il {dal}, fuori dal periodo della sua versione {versione} (dal {versione_dal} al {versione_al})." + comandi,
+                  "Corsa di linea {corsa}: la data aggiunta del {giorno} e' scritta due volte." + comandi}});
+    const std::string chiudere = " Il programma non usa l'orologio: resta finche' non la si chiude (kzero ";
+    c.push_back({Check::LineTemporaryOpen, "K-CTR-255", A, N, "Cambio temporaneo di una corsa di linea ancora aperto",
+                 {dev + " (versione {versione}) e' aperta: comincia il {dal} e adesso vale fino al {al}, la fine della versione{niente:=|, ma adesso in quei giorni la "
+                        "corsa non gira mai}." + chiudere + "chiudi-deviazione).",
+                  "Corsa di linea {corsa}: l'interruzione che comincia il {dal} e' aperta: adesso ferma la corsa fino al {al}, la fine della sua ultima versione." + chiudere +
+                      "chiudi-interruzione).",
+                  "Corsa di linea {corsa}: l'interruzione che comincia il {dal} e' aperta, ma adesso non ferma nessun giorno: da allora la corsa non gira. Fermerebbe anche una "
+                  "versione scritta dopo." + chiudere + "chiudi-interruzione)."}});
 }
 
 void aggiungi_posti(std::vector<DefinizioneControllo>& c) {
