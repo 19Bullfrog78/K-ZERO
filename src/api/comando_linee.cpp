@@ -8,9 +8,8 @@
 //   l'uscita dice cosa aggiungere e dove;
 // - prima di scrivere si confrontano gli errori di kzero controlla prima e dopo: "correggi" e "togli" con un errore nuovo nei dati si fermano;
 //   gli altri lo dicono. Gli errori del piano (gli orari di lavoro) si dicono sempre e non fermano mai: l'orario lo decide il committente;
-// - i problemi si mostrano con la regola di kzero controlla (problemi_mostrati.hpp) e le opzioni del comando; quelli di un rifiuto con --scrivi solo
-//   con i codici, anche con le opzioni (problemi_di_un_rifiuto), perche' non lascia nessuna voce nel registro degli accessi; in anteprima, dove la
-//   voce c'e', con le opzioni (K-046);
+// - i problemi si mostrano con la regola di kzero controlla (problemi_mostrati.hpp) e le opzioni del comando, anche in un rifiuto (K-046: anche un
+//   rifiuto con --scrivi lascia la sua voce nel registro degli accessi);
 // - una regola sola per ridare una fine tagliata (ridai_la_fine).
 #include <algorithm>
 #include <filesystem>
@@ -653,11 +652,9 @@ void errori_nuovi(const Lettura& prima, const Lettura& dopo, Uscita& u) {
     }
 }
 
-// I problemi nel messaggio di un rifiuto (K-ERR-076 e K-ERR-078). Un rifiuto con --scrivi non lascia nessuna voce nel registro degli accessi: non puo'
-// mostrare quello che la voce dovrebbe dire, quindi mai dati personali o particolari, neanche con le opzioni, e gli elementi solo con il codice. In
-// anteprima (K-046) la voce c'e', scritta prima del calcolo con le classi delle opzioni: con le opzioni il rifiuto le segue, e dice quale errore e' e i
-// nomi. vista: le classi che questo rifiuto puo' mostrare (kNessunaClasse con --scrivi). Quelli che rivelano un dato particolare che non si puo'
-// mostrare si contano soltanto, e fermano come gli altri.
+// I problemi nel messaggio di un rifiuto (K-ERR-076 e K-ERR-078), con la regola di rifiuti.hpp (K-046): le opzioni del comando, in anteprima e con
+// --scrivi, dicono quale errore e' e i nomi; senza opzioni gli elementi solo con il codice, e quelli che rivelano un dato particolare si contano
+// soltanto. Fermano tutti allo stesso modo.
 std::string problemi_di_un_rifiuto(const std::vector<kzero::Problem>& v, const Lettura& l, const Visibilita& vista) {
     const bool con_i_nomi = vista.personali || vista.particolari;
     const Presentatore pr(con_i_nomi ? &l.pacchetto : nullptr, con_i_nomi ? &l.versioni : nullptr, vista);
@@ -666,7 +663,7 @@ std::string problemi_di_un_rifiuto(const std::vector<kzero::Problem>& v, const L
     for (const std::size_t i : f.mostrati) t.push_back(definizione_controllo(v[i].check).codice + ": " + pr.messaggio(v[i]));
     if (f.errori_riservati)
         t.push_back(std::to_string(f.errori_riservati) + (f.errori_riservati == 1 ? " errore" : " errori") +
-                    " sui dati particolari (salute): qui si dice solo quanti sono; quali, in anteprima con --includi-dati-particolari.");
+                    " sui dati particolari (salute): qui si dice solo quanti sono; quali, con --includi-dati-particolari.");
     return elenco_di(t, " ");
 }
 
@@ -1245,8 +1242,7 @@ struct Comando {
     }
 };
 
-// nel_rifiuto: le classi che il messaggio di un rifiuto puo' mostrare (problemi_di_un_rifiuto).
-Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, const std::vector<std::string>& righe, const Visibilita& nel_rifiuto) {
+Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, const std::vector<std::string>& righe) {
     if (!vecchia.forma_valida())
         throw ErroreKZero(Errore::PacchettoConErrori, "Il pacchetto ha errori nella forma dei file: prima vanno corretti (kzero controlla).");
     Comando c(vecchia, par, righe);
@@ -1256,7 +1252,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         kzero::check_line_register(vecchia.pacchetto, c.idx, v);
         for (const kzero::Problem& x : v)
             if (x.check == kzero::Check::LineRegisterInvalid || x.where.file == linee::kFile)
-                non_ammessa("il registro delle linee ha un errore (" + problemi_di_un_rifiuto({x}, vecchia, nel_rifiuto) + ")");
+                non_ammessa("il registro delle linee ha un errore (" + problemi_di_un_rifiuto({x}, vecchia, accesso::classi_chieste(par)) + ")");
     }
     c.u.azione = azione;
     switch (azione) {
@@ -1320,7 +1316,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                           azione == Azione::TogliVersione || azione == Azione::TogliCorsa || azione == Azione::LottoTolto;
     if (const std::vector<kzero::Problem> v = u.errori_nei_dati(); si_ferma && !v.empty())
         throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "Linee non scritte: il pacchetto avrebbe " + std::string(v.size() == 1 ? "un errore nuovo" : "degli errori nuovi") +
-                                                              ", e kzero giornata si fermerebbe. " + problemi_di_un_rifiuto(v, out.nuova, nel_rifiuto) +
+                                                              ", e kzero giornata si fermerebbe. " + problemi_di_un_rifiuto(v, out.nuova, accesso::classi_chieste(par)) +
                                                               " Prima sistemare i dati che usano la corsa. Niente e' cambiato.");
     // Gli avvisi del registro su quello che e' stato toccato (es. una versione fuori dalle date del contratto).
     std::vector<kzero::Problem> problemi;
@@ -1511,22 +1507,22 @@ Risultato esegui_linea(const DefinizioneComando& comando, const Parametri& par) 
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome, mostrate, std::string("anteprima delle linee (") + nome_azione(azione) + ")", accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
-        const Calcolo c = calcola(azione, leggi_pacchetto(CartellaSuDisco(cartella), &v), par, righe, mostrate);   // la voce e' gia' scritta (apri)
+        const Calcolo c = calcola(azione, leggi_pacchetto(CartellaSuDisco(cartella), &v), par, righe);
         const cassaforte::Riepilogo r = a.cassaforte.riepilogo();
         return uscita(comando, par, c, false, r, a.registro.voci.size(), elenco::avvisi_di(r, par.utente));
     }
     std::optional<Calcolo> calcolo;
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
-        calcolo = calcola(azione, vecchia, par, righe, accesso::kNessunaClasse);   // un rifiuto non lascia nessuna voce
+        calcolo = calcola(azione, vecchia, par, righe);
         return std::make_pair(calcolo->nuova, calcolo->nota);
     }, mostrate);
     return uscita(comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 
-LineaSu linea_su(const DefinizioneComando& comando, const Parametri& par, const Lettura& vecchia, const std::vector<std::string>& righe, bool anteprima) {
-    const Calcolo c = calcola(azione_di(comando, par), vecchia, par, righe, anteprima ? accesso::classi_chieste(par) : accesso::kNessunaClasse);
+LineaSu linea_su(const DefinizioneComando& comando, const Parametri& par, const Lettura& vecchia, const std::vector<std::string>& righe) {
+    const Calcolo c = calcola(azione_di(comando, par), vecchia, par, righe);
     cassaforte::Riepilogo r;
-    return {c.nuova, uscita(comando, par, c, !anteprima, r, 0, {})};
+    return {c.nuova, uscita(comando, par, c, true, r, 0, {})};
 }
 
 // --- L'elenco (kzero linee) -----------------------------------------------------------------------------------------------------------------------

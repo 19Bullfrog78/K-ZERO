@@ -548,10 +548,16 @@ Risultato esegui_cancella(const DefinizioneComando& comando, const Parametri& pa
     } catch (const cassaforte::ErroreCassaforte& e) {
         accesso::rilancia(e);
     }
-    if (!c->permessi().tutti())
-        throw ErroreKZero(Errore::PermessoMancante, "Cancellare la cassaforte distrugge tutti i dati: lo puo' fare solo chi ha i dati "
-                                                    "personali e particolari (l'utente " + par.utente + " ha " +
-                                                    cassaforte::testo_permessi(c->permessi()) + ").");
+    if (!c->permessi().tutti()) {
+        // K-046 (D1): la cassaforte e' stata aperta, quindi il rifiuto lascia la sua voce; la scrive accesso::cambia, con il suo blocco.
+        const std::string ha = cassaforte::testo_permessi(c->permessi());
+        c.reset();
+        blocco.reset();
+        accesso::cambia(cartella, manifesto, par.utente, password, comando.nome, [&](cassaforte::Cassaforte&) -> std::string {
+            throw ErroreKZero(Errore::PermessoMancante, "Cancellare la cassaforte distrugge tutti i dati: lo puo' fare solo chi ha i dati "
+                                                        "personali e particolari (l'utente " + par.utente + " ha " + ha + ").");
+        }, amb, accesso::kNessunaClasse);
+    }
     // Il registro sparisce con la cassaforte: il resoconto lo dice, letto prima (se si legge).
     std::size_t voci = 0;
     {

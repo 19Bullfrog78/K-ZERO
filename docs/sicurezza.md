@@ -125,7 +125,11 @@ dell'elemento, un dato particolare diventa "riservato"; si vedono solo con `--in
   resoconto da conservare.
 
 **Registro degli accessi** (K-010). Ogni apertura e ogni azione scrive una voce (utente, data e ora UTC dall'orologio del
-PC, comando, classi aperte e mostrate, una nota senza dati personali); se la voce non si scrive i dati non si aprono. Voci
+PC, comando, classi aperte e mostrate, una nota senza dati personali); se la voce non si scrive i dati non si aprono. Dal K-046
+anche un comando rifiutato dopo l'apertura lascia la sua voce (solo il codice dell'errore), prima di dire il messaggio: chi prova a
+indovinare un dato con dei comandi che si fermano lascia traccia. **Rischio che resta**: chi ha i due permessi puo' capire qualcosa dal solo
+fatto che il comando e' rifiutato (es. "niente cambia" conferma il valore scritto), anche senza le opzioni; la voce dice che ci ha provato, non
+che cosa. Voci
 a catena (ognuna contiene l'impronta di quella prima) e la cassaforte ricorda l'ultima voce scritta insieme a lei: una
 voce tolta, cambiata o spostata si scopre. Cifrato con una chiave che hanno tutti gli utenti; in un file accanto alla
 cassaforte, cosi' un comando che legge non riscrive i dati. Scritture atomiche (file temporaneo, poi sostituzione) e

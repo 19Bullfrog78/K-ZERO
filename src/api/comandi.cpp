@@ -589,8 +589,8 @@ std::vector<DefinizioneComando> comandi_schede() {
                      p, Schema{"schede", 5}, esegui_leggi_schede});
     }
     {
-        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
-                                            parametro_dati_personali(), parametro_dati_particolari()};
+        // Senza --includi-dati-* (K-046, D2): l'uscita ha solo codici, non c'e' niente da mostrare.
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true)};
         DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa dell'argomento: con --scrivi la scheda si "
                                                   "toglie; senza, si vede soltanto (anteprima).");
         s.obbligatorio = false;
@@ -920,6 +920,8 @@ std::vector<DefinizioneComando> comandi_ditta() {
     };
     {
         auto p = base_scrittura("della scheda nuova");
+        // Senza --includi-dati-* (K-046, D2): una scheda nuova e' in bozza, non conta nei posti e non ha legami: non c'e' niente da mostrare.
+        p.erase(std::remove_if(p.begin(), p.end(), [](const DefinizioneParametro& x) { return x.nome.rfind("--includi-dati-", 0) == 0; }), p.end());
         p.push_back(parametro_codice("--contratto", "Il contratto della scheda (contratti.json): il committente e l'azienda vengono da li'.", true,
                                      [](Parametri& par, const std::string& v) { par.contratto = v; }));
         p.push_back(parametro_codice("--copia", "La scheda da copiare (codice o ID): una scheda del committente o un'altra scheda della ditta. Senza, "

@@ -207,15 +207,32 @@ cassaforte::Riepilogo cambia(const fs::path& cartella, const ManifestoLetto& man
     Aperte a = apri_sotto_blocco(cartella, manifesto, utente, password, ambiente);
     cassaforte::Cassaforte& c = *a.cassaforte;
     const std::uint32_t base_prima = c.versione_base();
+    const cripto::Segreto chiave_prima = c.chiave_registro(base_prima);
     const cassaforte::Permessi aperte = c.permessi();
+    // K-046 (D1): la cassaforte e' stata aperta e decifrata, quindi la voce si scrive anche se il cambiamento e' rifiutato, prima che l'errore esca: il
+    // codice dell'errore e basta (il registro lo legge ogni utente), le classi chieste entro i permessi, la chiave di prima. Nient'altro cambia
+    // sul disco. Se la voce non si scrive, esce K-ERR-030 e non il messaggio del rifiuto.
+    const auto rifiutato = [&](const std::string& codice) {
+        registro::aggiungi(a.registro, voce(ambiente, utente, comando, aperte,
+                                            {mostrate.personali && aperte.personali, mostrate.particolari && aperte.particolari}, "rifiutato: " + codice));
+        scrivi(cartella, registro::kFile, registro::scrivi(a.registro, base_prima, chiave_prima), "La voce del registro degli accessi");
+    };
     std::string nota;
     try {
-        nota = cambia(c);
-    } catch (const cassaforte::ErroreCassaforte& e) {
-        rilancia(e);
+        try {
+            nota = cambia(c);
+        } catch (const cassaforte::ErroreCassaforte& e) {
+            rilancia(e);
+        }
+        if ((mostrate.personali && !aperte.personali) || (mostrate.particolari && !aperte.particolari))
+            throw std::logic_error("accesso: classi mostrate oltre i permessi (da controllare prima)");
+    } catch (const ErroreKZero& e) {
+        rifiutato(e.definizione().codice);
+        throw;
+    } catch (...) {
+        rifiutato(definizione_errore(Errore::ErroreInterno).codice);
+        throw;
     }
-    if ((mostrate.personali && !aperte.personali) || (mostrate.particolari && !aperte.particolari))
-        throw std::logic_error("accesso: classi mostrate oltre i permessi (da controllare prima)");
     const registro::Voce v = registro::aggiungi(a.registro, voce(ambiente, utente, comando, aperte, mostrate, nota));
     // 1. la voce, con la chiave base di prima (la cassaforte nuova la conserva nella sua storia);
     scrivi(cartella, registro::kFile, registro::scrivi(a.registro, c, base_prima), "La voce del registro degli accessi");

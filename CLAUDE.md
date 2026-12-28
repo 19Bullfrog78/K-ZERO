@@ -203,7 +203,8 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   (es. il file del consorzio) li scrive solo li', mai in file in chiaro. Dati decifrati mai su disco ne' in file temporanei
   (l'unica eccezione e' l'uscita in chiaro esplicita di `kzero esporta --scrivi`). Ogni nuova uscita prende la visibilita'
   dai permessi e dai parametri insieme; un controllo o un calcolo che ha bisogno di una classe che l'utente non puo'
-  aprire dice "non verificato", mai un risultato fatto su dati mancanti. Ogni apertura scrive prima la voce del registro:
+  aprire dice "non verificato", mai un risultato fatto su dati mancanti. Ogni apertura, anche di un comando poi rifiutato (K-046: `accesso::cambia`,
+  nota "rifiutato: K-ERR-nnn"; i messaggi con dati protetti passano da src/api/rifiuti.hpp), scrive prima la voce del registro:
   senza voce, nessun dato.
 - IMPORTANTE (K-017): il tipo di un servizio o di un gruppo che l'utente non puo' leggere e' "non noto" (`MaybeKnown`) e non
   diventa mai un altro tipo. Ogni requisito che dipende dal tipo (oggi `kind_requirements`, e i regimi degli orari) con il tipo

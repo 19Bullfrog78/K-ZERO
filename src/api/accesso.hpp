@@ -77,7 +77,8 @@ Apertura apri(const std::filesystem::path& cartella, const ManifestoLetto& manif
 
 // Cambia la cassaforte della cartella: "cambia" la modifica in memoria e restituisce la nota del registro. Restituisce la
 // cassaforte come e' stata scritta. mostrate = le classi che l'uscita del comando mostrera', come per apri: senza un valore di base (K-046), cosi'
-// un comando nuovo non puo' dimenticarle; chi non mostra niente scrive kNessunaClasse.
+// un comando nuovo non puo' dimenticarle; chi non mostra niente scrive kNessunaClasse. Se "cambia" lancia un errore di qualunque tipo, prima si
+// scrive la voce ("rifiutato: K-ERR-nnn", senza il messaggio), poi l'errore esce (K-046): ogni apertura lascia la sua voce.
 cassaforte::Riepilogo cambia(const std::filesystem::path& cartella, const ManifestoLetto& manifesto, const std::string& utente,
                              const cripto::Segreto& password, const std::string& comando,
                              const std::function<std::string(cassaforte::Cassaforte&)>& cambia, const Ambiente& ambiente,

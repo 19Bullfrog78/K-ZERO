@@ -270,7 +270,8 @@ TEST(UsciteElenco, NessunDatoPersonaleSenzaIParametri) {
         for (const Modo& m : kModi) particolari(p.esegui(nuova, m), m, "leggi-schede (versione nuova)");
         const std::vector<std::string> togli = {"togli-scheda", p.chiuso.string(), "--scheda", "SCH-4000123-3", "--riferimento",
                                                 "copiata per errore", "--data", "2026-11-17", "--utente", "A", "--tutte"};
-        for (const Modo& m : kModi) particolari(p.esegui(togli, m), m, "togli-scheda");
+        for (const Modo& m : kModi)   // K-046 (D2): togli-scheda non mostra mai dati protetti e non ha piu' le opzioni per vederli
+            if (!m.personali && !m.particolari) particolari(p.esegui(togli, m), m, "togli-scheda");
         EXPECT_GE(viste_particolari, 2);
     }
     // La prova vede i valori quando li deve vedere (altrimenti non proverebbe niente).

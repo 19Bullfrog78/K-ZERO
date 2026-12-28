@@ -2045,15 +2045,23 @@
   servizio). Da 2157 a 2170. Decisioni dell'arbitro: P14 accettata; il difetto
   delle 47:59 va nel K-046; il comando per i turni (I1) viene subito dopo il K-046.
 - **2026-12-28 - K-046 - Le linee: i cambi temporanei** (proposta "K-046: i cambi temporanei delle linee"). Prima del codice le domande e le proposte per
-  l'arbitro (K-046-domande-per-l-arbitro.md: D1-D7, P1-P9, le precisazioni S1-S8).
+  l'arbitro (K-046-domande-per-l-arbitro.md, versione 2: D1-D7, P1-P9, le precisazioni S1-S8). Risposte: D1 = C, D2-D7 = A, con delle precisazioni.
   **Punto 0.** (a) Il registro degli accessi: i comandi che scrivono con `elenco::scrivi` (elenco, elenco a mano, punti, giri, schede, schede
   persona, schede della ditta) con `--scrivi` e `--includi-dati-*` mostravano quei dati ma la voce diceva "mostrate: nessuna"; adesso dice le classi
-  chieste, come l'anteprima, e il valore di base non c'e' piu'. `togli-scheda` non mostra mai niente: la voce dice "nessuna" anche in anteprima
-  (prima diceva le opzioni). (b) Linee: in anteprima, con le opzioni, un rifiuto dice quale errore e' e i nomi. (c) Un orario oltre le 47:59 nelle
-  schede della ditta dava un errore interno (K-ERR-009): adesso K-ERR-050, nelle righe delle fermate e in "orario"; la lettura dell'orario e' una sola
-  (`righe::ora_di`), per le linee, le schede della ditta e le schede persona.
-  Prove: tests/test_registro_comandi.cpp (una per comando), due in test_schede_ditta.cpp, una in test_linee_riservatezza.cpp, e
-  `programma.linee_riservatezza` allargata. Nessuna prova di prima cambia risultato.
+  chieste, come l'anteprima, e il valore di base non c'e' piu'. (b) **Un rifiuto dopo l'apertura lascia la sua voce** (`accesso::cambia`), prima
+  dell'errore: il comando, le classi chieste entro i permessi, "rifiutato: K-ERR-nnn"; nient'altro cambia nella cartella. Passa di li' anche `kzero
+  cancella` rifiutato per i permessi, che apriva la cassaforte senza lasciare la voce (trovato qui). (c) Undici messaggi di rifiuto dicevano un dato
+  protetto senza le opzioni (eccezioni alla consegna, deroghe, documento di un punto, accompagnatore, numero dei disabili, omonimo dell'elenco): adesso
+  passano da una regola sola (src/api/rifiuti.hpp), in anteprima e con `--scrivi`; anche i rifiuti delle linee seguono le opzioni. (d) `togli-scheda`
+  e `nuova-scheda-ditta` non hanno piu' `--includi-dati-*`: non mostrano mai niente. (e) Un orario oltre le 47:59 nelle schede della ditta dava un
+  errore interno (K-ERR-009): adesso K-ERR-050, nelle righe delle fermate e in "orario"; la lettura dell'orario e' una sola (`righe::ora_di`), per le
+  linee, le schede della ditta e le schede persona.
+  Prove: tests/test_registro_comandi.cpp (la voce di ogni comando che scrive, riuscito e rifiutato; i cambi della cassaforte rifiutati; ogni tipo di
+  errore), tests/test_rifiuti.cpp (un caso per messaggio, con le quattro combinazioni delle opzioni), due in test_schede_ditta.cpp. Cambiano risultato,
+  perche' provavano la regola di prima: `programma.linee_riservatezza` (un rifiuto con `--scrivi` lascia la voce e segue le opzioni) e
+  `LineeRiservatezza.IRifiutiDiconoSoloCodici` (adesso `UnRifiutoSegueLeOpzioni`). La prova di test_uscite_elenco.cpp non lancia piu' `togli-scheda`
+  con le opzioni, che non ha piu'. Quattro prove sul programma aspettano la frase senza il dato, perche' girano senza le opzioni:
+  `programma.punto_completa_gia_scritto`, `punto_togli_con_eccezione`, `consegna_accorciata_prima_del_dal`, `consegna_allungata`.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
@@ -2069,8 +2077,6 @@
   - Il contratto di una linea non cambia: un rinnovo con un contratto nuovo e' una linea nuova.
   - Il tipo cambiato a mano sul servizio di una linea (servizi.json): nessun avviso, perche' il tipo e' un dato particolare e K-CTR-251 lo
     direbbe anche a chi non puo' leggerlo.
-  - Con `--scrivi` un rifiuto per un errore sui dati particolari dice solo quanti sono, non quali, neanche a chi ha il permesso (non lascia traccia nel
-    registro degli accessi); quali, lo dice l'anteprima con `--includi-dati-particolari` (K-046).
   - Non ancora: deviazioni e interruzioni per un periodo, date in piu', spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-046).
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.

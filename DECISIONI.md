@@ -1309,7 +1309,7 @@ Formato: data - decisione - perche'.
   quello che si legge. Nei messaggi di K-ERR-076 e K-ERR-078 mai un dato personale o particolare e nessun nome, neanche con le opzioni: un rifiuto con
   `--scrivi` non lascia nessuna voce nel registro degli accessi, e quello che si vede deve stare nel registro. Per lo stesso motivo la voce di una
   scrittura delle linee dice le classi mostrate, come quella dell'anteprima (prima diceva sempre "nessuna"): `elenco::scrivi` e `accesso::cambia` le
-  ricevono dal comando.
+  ricevono dal comando. (La parte sui rifiuti e' superata dal K-046, qui sotto: un rifiuto lascia la sua voce e segue le opzioni.)
 - 2026-12-27 - K-045 - **I turni non cambiano da soli, e il consiglio e' "aggiungi", mai "sostituisci"** (mandato; P9): la corsa di prima serve ai
   giorni prima del cambio. L'uscita dice in quale turno, e prima o dopo quale corsa, perche' gli elementi di un turno vanno in ordine di orario. Se il
   turno fa un pezzo, l'ora e' quella del suo passaggio nella corsa nuova, mai del primo passaggio nello stesso luogo; se non si riconosce con certezza
@@ -1321,6 +1321,16 @@ Formato: data - decisione - perche'.
   con `--includi-dati-*` (`accesso::classi_chieste`), le stesse in anteprima e con `--scrivi`: puo' dirne una che in quel caso non c'era, mai meno di
   quello che si e' visto. Chi non mostra mai niente (i comandi della cassaforte, `sblocco`, `togli-scheda`) scrive `accesso::kNessunaClasse`. Una prova
   per comando (tests/test_registro_comandi.cpp), e una che si ferma se un comando nuovo con `--scrivi` non ha la sua.
-- 2026-12-28 - K-046 - **Un rifiuto delle linee in anteprima segue le opzioni** (mandato, punto 0b; cambia la regola del K-045 solo per l'anteprima): li'
-  la voce del registro c'e', scritta prima del calcolo, e chi ha chiesto di vedere quei dati deve poter capire che cosa sistemare. Senza opzioni e
-  sempre con `--scrivi` il rifiuto dice solo codici: con `--scrivi` non lascia nessuna voce, e quello che si vede deve stare nel registro.
+- 2026-12-28 - K-046 - **Un rifiuto lascia la sua voce** (risposta dell'arbitro, D1 = C; cambia la regola del K-045 e quella del mandato, punto 0b): un
+  comando con `--scrivi` che si ferma dopo aver aperto la cassaforte scrive prima la voce nel registro degli accessi, poi dice l'errore. Perche': i
+  documenti dicono che ogni apertura scrive una voce, e un rifiuto apriva, decifrava e non scriveva niente; un elenco dei messaggi da correggere si
+  puo' sbagliare, la voce no; e chi prova a indovinare un dato con dei rifiuti ("niente cambia") adesso lascia traccia. Un punto solo,
+  `accesso::cambia`, per tutti i comandi, la cassaforte e le linee comprese, e per un errore di qualunque tipo (`kzero cancella` rifiutato passa di li'
+  anche lui). La nota ha solo il codice dell'errore, mai il messaggio: il registro lo legge ogni utente. La voce si cifra con la chiave di prima, presa
+  prima del cambiamento: la cassaforte in memoria puo' essere rimasta a meta'.
+- 2026-12-28 - K-046 - **Una regola sola per i messaggi dei rifiuti** (D1 b e c; src/api/rifiuti.hpp): un dato protetto della cassaforte si dice solo con
+  l'opzione della sua classe, in anteprima e con `--scrivi`, linee comprese; se no la frase senza il dato, con l'opzione e il comando per vederlo.
+  Undici messaggi (eccezioni alla consegna, deroghe, documento di un punto, accompagnatore, numero dei disabili, omonimo dell'elenco). Quello che
+  l'utente ha scritto nell'ingresso di quel comando si puo' dire.
+- 2026-12-28 - K-046 - **`togli-scheda` e `nuova-scheda-ditta` senza `--includi-dati-*`** (D2 = A): non mostrano mai dati protetti, e un'opzione che non
+  fa niente promette il falso. Se un giorno ne mostreranno, l'opzione torna con quel mandato.

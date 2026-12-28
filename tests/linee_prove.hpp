@@ -209,11 +209,10 @@ inline kzero::api::Parametri par(const char* data = "2026-09-03") {
     return p;
 }
 using Cambia = std::function<void(kzero::api::Parametri&)>;
-inline Passo passo(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-09-03",
-                   bool anteprima = false) {
+inline Passo passo(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-09-03") {
     kzero::api::Parametri p = par(data);
     if (f) f(p);
-    const kzero::api::LineaSu x = kzero::api::linea_su(*kzero::api::trova_comando(comando), p, lettura(m), righe, anteprima);
+    const kzero::api::LineaSu x = kzero::api::linea_su(*kzero::api::trova_comando(comando), p, lettura(m), righe);
     return {da_lettura(x.nuova), x.uscita.uscita};
 }
 // "K-ERR-076: ..." (vuoto se il comando e' andato).
@@ -225,9 +224,8 @@ inline std::string errore(const std::function<void()>& f) {
     }
     return std::string();
 }
-inline std::string errore(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-09-03",
-                          bool anteprima = false) {
-    return errore([&] { passo(m, comando, f, righe, data, anteprima); });
+inline std::string errore(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-09-03") {
+    return errore([&] { passo(m, comando, f, righe, data); });
 }
 inline std::string elenco(const PacchettoInMemoria& m, const Cambia& f = {}, bool json = false) {
     kzero::api::Parametri p = par();

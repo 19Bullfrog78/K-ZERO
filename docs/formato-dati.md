@@ -2352,9 +2352,8 @@ orari di lavoro, `piano` nel catalogo dei controlli) si dice in evidenza e non f
 `--includi-dati-personali` una persona e' il suo codice, senza il motivo (es. un'assenza); senza `--includi-dati-particolari` quelli che dipendono da
 un dato particolare (es. il tipo del servizio) si contano soltanto, con la riga di `kzero controlla` (JSON `problemi_riservati`; `non_verificato` e'
 sempre vuoto, perche' i comandi vogliono i due permessi). Un errore riservato conta come gli altri per `giornata_ferma` e per K-ERR-078. **Un rifiuto**
-(K-ERR-076, K-ERR-078) con `--scrivi` dice solo codici, anche con le opzioni, perche' non lascia nessuna voce nel registro degli accessi; in
-anteprima (K-046) la voce c'e', e con le opzioni il rifiuto dice quale errore e' e i nomi. La voce di un comando riuscito, in anteprima e con
-`--scrivi`, dice le classi mostrate.
+(K-ERR-076, K-ERR-078) segue la stessa regola (K-046): con le opzioni dice quale errore e' e i nomi, senza opzioni solo codici, in anteprima e con
+`--scrivi`. La voce del registro degli accessi, di un comando riuscito o rifiutato, dice le classi mostrate.
 
 ### profili_schede_persona.json
 

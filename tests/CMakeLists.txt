@@ -208,6 +208,12 @@ target_link_libraries(test_registro_comandi PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_registro_comandi PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_registro_comandi PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_registro_comandi PROPERTIES LABELS sicurezza)
+# K-046 (D1): i messaggi dei rifiuti che nominano un dato protetto.
+add_executable(test_rifiuti test_rifiuti.cpp)
+target_link_libraries(test_rifiuti PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_rifiuti PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_rifiuti PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_rifiuti PROPERTIES LABELS sicurezza)
 add_executable(test_registro test_registro.cpp)
 target_link_libraries(test_registro PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_registro PRIVATE ${KZERO_WARNINGS})
@@ -2962,7 +2968,7 @@ kzero_casa(punto_completa punti USCITA 0 FORMATO testo
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000001 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
 kzero_casa(punto_completa_gia_scritto punti USCITA 2 FORMATO testo ERRORE K-ERR-073
            RIGHE "documento: un altro modulo (inventato)" "autorizzata da: il padre (inventato)"
-           CONTIENE "Il punto PU-000002 ha gia' il documento: per un documento nuovo, si accorcia il punto (--fino-al)"
+           CONTIENE "Il documento del punto PU-000002 non si puo' completare (se c'e' gia' e' un dato particolare: si vede con --includi-dati-particolari, qui o in kzero schede-persona): per un documento nuovo, si accorcia il punto (--fino-al)"
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 ${K031_RIF} --scrivi @PACCHETTO@)
 # R-OBB "obbligatorio" (contratto CT-OBB): senza documento rifiutato, con il documento scritto. Sabotaggi: "obbligatorio" accettato senza
 # documento; la regola presa da un altro contratto.
@@ -3047,7 +3053,7 @@ kzero_casa(punto_togli_json e1 USCITA 0 FORMATO json SCHEMA scheda_persona
            CONTIENE "\"tolto\": true" "\"codice\": \"PP-05\""
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 --togli ${K031_RIF} --formato json)
 kzero_casa(punto_togli_con_eccezione punti USCITA 2 FORMATO testo ERRORE K-ERR-073
-           CONTIENE "Al punto PU-000003 e' legata l'eccezione alla consegna dal 2026-09-14: prima si toglie quella"
+           CONTIENE "Al punto PU-000003 e' legata un'eccezione alla consegna: prima si toglie quella (kzero consegna-persona --persona PT-000001 --dal GIORNO --togli"
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000003 --togli ${K031_RIF} --scrivi @PACCHETTO@)
 # Accorciare (risposta dell'arbitro): solo prima dell'ultimo giorno e non prima del primo; i giorni prima non cambiano.
 kzero_casa(punto_accorciato punti USCITA 0 FORMATO testo
@@ -3145,11 +3151,11 @@ kzero_casa(consegna_accorciata_ultimo_venerdi punti USCITA 0 FORMATO testo
            ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2026-11-27 ${K031_TUTTI})
 kzero_casa(consegna_accorciata_prima_del_dal punti USCITA 2 FORMATO testo ERRORE K-ERR-069
            RIGHE "verso: ritorno" "luogo: F-PRADELLO"
-           CONTIENE "--fino-al (2026-09-10) e' prima del primo giorno dell'eccezione (2026-09-14): per toglierla tutta, --togli."
+           CONTIENE "--fino-al (2026-09-10) e' prima del primo giorno dell'eccezione (quale giorno e' un dato particolare: si vede con --includi-dati-particolari, qui o in kzero schede-persona): per toglierla tutta, --togli."
            ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2026-09-10 ${K031_RIF} --scrivi @PACCHETTO@)
 kzero_casa(consegna_allungata punti USCITA 2 FORMATO testo ERRORE K-ERR-069
            RIGHE "verso: ritorno" "luogo: F-PRADELLO"
-           CONTIENE "Un'eccezione si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (2027-06-30)."
+           CONTIENE "Un'eccezione si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (quale giorno e' un dato particolare: si vede con --includi-dati-particolari, qui o in kzero schede-persona)."
            ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2027-07-30 ${K031_RIF} --scrivi @PACCHETTO@)
 kzero_casa(consegna_dove_non_scende punti USCITA 0 FORMATO testo
            RIGHE "verso: ritorno" "luogo: F-MONTEBRINO" "giorni: martedi" "documento: modulo firmato il 10/9 (inventato)"
