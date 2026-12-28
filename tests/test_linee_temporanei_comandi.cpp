@@ -403,6 +403,23 @@ TEST(LineeTemporaneiComandi, LaSospensioneAManoEntraNelRegistro) {
     EXPECT_EQ(controlla(p.m).quanti("K-CTR-013"), 0);
 }
 
+// Lo stesso con una data aggiunta a mano: nel file quella domenica la corsa gira gia', ma "gira gia'" si decide con la regola del registro, non con il file;
+// se no dal rifiuto non si uscirebbe con i comandi. Sabotaggio: "gira gia'" deciso con i file.
+TEST(LineeTemporaneiComandi, LaDataAManoEntraNelRegistro) {
+    PacchettoInMemoria m = due();
+    cambia(m, "calendari.json", [](JsonDati& d) { per_codice_json(d["calendari"], "CAL-CL-000001")["date_aggiunte"] = {"2027-03-14"}; });
+    EXPECT_EQ(gira(m, "2027-03-14"), "C-CL-000001");
+    const auto cambia_ = [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-03-11"); };
+    const Righe righe = {"orario: F-STAZIONE 06:01"};
+    C_E(errore(m, "cambia-corsa-linea", cambia_, righe), "la corsa CL-000001 gira anche il 2027-03-14: scriverlo come data aggiunta (kzero aggiungi-date-corsa --corsa CL-000001)");
+    const Passo a = passo(m, "aggiungi-date-corsa", date("2027-03-14"), {"motivo: Fiera"});
+    EXPECT_EQ(gira(a.m, "2027-03-14"), "C-CL-000001");
+    a_posto(a.m, "la data nel registro");
+    const Passo p = passo(a.m, "cambia-corsa-linea", cambia_, righe);
+    EXPECT_EQ(gira(p.m, "2027-03-14"), "C-CL-000001-V2");
+    a_posto(p.m, "la data passa alla versione nuova");
+}
+
 // kzero linee: deviazioni sotto la versione, interruzioni e date sotto la corsa, quello che e' aperto, le giornate vere.
 TEST(LineeTemporaneiComandi, LElenco) {
     PacchettoInMemoria m = passo(due(), "nuova-deviazione", dev("2026-10-05", "2026-10-16"), kSalta).m;

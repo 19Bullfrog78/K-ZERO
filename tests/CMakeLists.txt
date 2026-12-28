@@ -4902,6 +4902,7 @@ kzero_temporanei(giornata_deviata USCITA 0 FORMATO testo NON_CONTIENE "Errore" A
 kzero_temporanei(giornata_interrotta USCITA 0 FORMATO testo NON_CONTIENE "Errore" ARGOMENTI giornata @PACCHETTO@ --data 2026-11-13)
 add_test(NAME programma.temporanei_cassaforte
          COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK045=${KZERO_K046} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k046-cassaforte
+                 -DATTESI=deviazioni,interruzioni,date_aggiunte
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/cassaforte_k045.cmake)
 set_tests_properties(programma.temporanei_cassaforte PROPERTIES FIXTURES_REQUIRED k046 LABELS "programma;linee;sicurezza")
 # linee.json e la cassaforte (esporta, chiudi, richiudi); le uscite delle schede, dei posti, dei punti e dei legami identiche con e senza linee.
