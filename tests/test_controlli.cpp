@@ -1046,5 +1046,10 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::DisabledCountMismatch).codice, "K-CTR-249");
     // K-044: il mezzo della scheda servizio contro i limiti dei luoghi (le prove stanno in test_limiti_luoghi).
     EXPECT_EQ(api::definizione_controllo(Check::VehicleOverPlaceLimits).codice, "K-CTR-250");
-    EXPECT_EQ(api::catalogo_controlli().size(), 250u);
+    // K-045: il registro delle linee (le prove stanno in test_linee).
+    EXPECT_EQ(api::definizione_controllo(Check::LineElementChanged).codice, "K-CTR-251");
+    EXPECT_EQ(api::definizione_controllo(Check::LineVersionWithoutDays).codice, "K-CTR-252");
+    EXPECT_EQ(api::definizione_controllo(Check::LineVersionOutsideContract).codice, "K-CTR-253");
+    EXPECT_EQ(api::definizione_controllo(Check::LineRegisterInvalid).codice, "K-CTR-254");
+    EXPECT_EQ(api::catalogo_controlli().size(), 254u);
 }

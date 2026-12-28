@@ -63,6 +63,11 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
   il numero dei disabili della scheda (dato particolare) si vede solo con `--includi-dati-particolari` (in JSON "riservato"), le persone
   delle schede utente legate (conteggi comuni) sempre, uguali per ogni utente. La stessa regola in `kzero limite-posti`, `kzero
   scelta-giro` e nelle scritture delle schede della ditta, che vogliono gia' i dati personali e particolari.
+- **Linee** (K-045): i comandi delle linee scrivono `linee.json` e gli elementi che ne nascono con la stessa scrittura, solo per chi ha i dati
+  personali e particolari (il tipo del servizio di una linea va nella cassaforte). `linee.json` e' tutto comune e resta fuori dalla cassaforte:
+  `chiudi`, `esporta` e `richiudi` lo tengono com'e'. `kzero linee` legge con i permessi che l'utente ha (solo dati comuni). I problemi nelle uscite
+  seguono la regola di `kzero controlla` e le opzioni `--includi-dati-*`; la voce del registro dice le classi mostrate anche con `--scrivi`; un
+  rifiuto dice solo codici (con `--scrivi` non lascia nessuna voce).
 - **Schede persona** (K-031): `kzero leggi-schede-persona` e i comandi a mano delle schede persona scrivono `schede_persona.json` nella
   cassaforte con la stessa scrittura dei comandi dell'elenco (`elenco::permessi`, `elenco::scrivi`), solo per chi ha i dati personali e
   particolari, con l'anteprima senza `--scrivi`; i valori dall'ingresso standard dopo la password, mai dagli argomenti; del file Excel si

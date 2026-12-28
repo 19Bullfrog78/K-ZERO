@@ -85,6 +85,7 @@ Il programma e' diviso in tre piani, uno sopra l'altro:
 | `riscrittura.cpp` | (K-019) Riscrivere i dati di un pacchetto chiuso, una regola sola per richiudi, leggi-elenco e sblocco: pacchetto nuovo in memoria, riapertura con la password, poi cassaforte e file normali (il manifesto per ultimo). |
 | `excel.cpp` | (K-019) Il primo lettore di file esterni: un foglio di un file Excel (.xlsx) in una tabella di testi, tutto in memoria (archivio con miniz, XML a flusso con Expat), con i limiti sui byte veri (docs/sicurezza.md, "File Excel"). Non sa cosa vogliono dire le colonne: lo dice un profilo nei dati, letto dal nucleo (elenco.cpp). Domani un lettore CSV dara' la stessa tabella. |
 | `comando_elenco.cpp` | (K-019) kzero leggi-elenco e kzero sblocco: l'elenco utenti del committente nella cassaforte. |
+| `linee_scrittura.cpp`, `comando_linee.cpp` | (K-045) Le linee: gli elementi (servizi, corse, calendari, lotti) fatti dal registro linee.json, scritti solo dove cambiano, e K-CTR-251; i comandi e l'elenco. Le regole (pezzi, versioni, km, righe dell'ingresso, controlli) stanno nel nucleo, `src/nucleo/linee.cpp`. |
 
 - **I file incorporati**: gli schemi di `docs/schema` e il pacchetto dimostrativo `esempi/demo` entrano
   nel programma quando si compila (`cmake/incorpora.cmake`). Cosi' `kzero` controlla i dati sempre con

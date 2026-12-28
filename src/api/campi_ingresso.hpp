@@ -28,12 +28,13 @@ struct Righe {
 };
 
 // Legge le righe un byte alla volta da "byte" (-1 alla fine): cosi' non legge mai oltre la riga vuota che chiude i campi.
-Righe leggi(const std::function<int()>& byte);
+// massimo: quante righe al piu' (kRighe; i comandi delle linee, K-045, ne leggono di piu': una riga per fermata).
+Righe leggi(const std::function<int()>& byte, std::size_t massimo = kRighe);
 // Le stesse righe da un testo (prove e fuzzing).
 Righe leggi_testo(const std::string& testo);
 // L'ingresso standard, un byte alla volta.
 std::function<int()> ingresso_standard();
 // Spiegazione del motivo, per i messaggi (mai il contenuto della riga).
-std::string spiegazione(Motivo m);
+std::string spiegazione(Motivo m, std::size_t massimo = kRighe);
 
 }  // namespace kzero::api::campi

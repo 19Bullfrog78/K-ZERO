@@ -1,0 +1,400 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - uscita di kzero linee, versione 1",
+  "description": "L'elenco delle linee affidate e delle versioni delle loro corse (K-045). Dati comuni.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "periodo",
+    "lotti",
+    "linee",
+    "avvisi"
+  ],
+  "properties": {
+    "schema": {
+      "const": "elenco_linee"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "type": "string"
+    },
+    "periodo": {
+      "type": "object",
+      "description": "Il periodo del pacchetto.",
+      "additionalProperties": false,
+      "required": [
+        "dal",
+        "al"
+      ],
+      "properties": {
+        "dal": {
+          "$ref": "#/definitions/data"
+        },
+        "al": {
+          "$ref": "#/definitions/data"
+        }
+      }
+    },
+    "lotti": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "nome",
+          "contratto",
+          "linee"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "nome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contratto": {
+            "type": "string"
+          },
+          "linee": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "linee": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "nome",
+          "contratto",
+          "lotto",
+          "codici_esterni",
+          "stato",
+          "fine",
+          "corse"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "contratto": {
+            "type": "string"
+          },
+          "lotto": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "codici_esterni": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sistema",
+                "tipo",
+                "codice"
+              ],
+              "properties": {
+                "sistema": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                },
+                "codice": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "stato": {
+            "enum": [
+              "senza_corse",
+              "gira",
+              "non_gira_nel_periodo"
+            ],
+            "description": "Rispetto al periodo del pacchetto: mai la data di oggi (il programma non usa l'orologio)."
+          },
+          "fine": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Da quando la linea finisce e chi l'ha deciso.",
+            "additionalProperties": false,
+            "required": [
+              "dal",
+              "decisa_da",
+              "riferimento"
+            ],
+            "properties": {
+              "dal": {
+                "$ref": "#/definitions/data"
+              },
+              "decisa_da": {
+                "enum": [
+                  "azienda",
+                  "committente"
+                ]
+              },
+              "riferimento": {
+                "type": "string"
+              }
+            }
+          },
+          "corse": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "corsa",
+                "nome",
+                "versione",
+                "dal",
+                "al",
+                "giorni",
+                "calendario_base",
+                "giornate_nel_periodo",
+                "da",
+                "a",
+                "altre_linee",
+                "partenza",
+                "arrivo",
+                "km_pieni",
+                "km_vuoti",
+                "elemento"
+              ],
+              "properties": {
+                "corsa": {
+                  "type": "string"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "versione": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "dal": {
+                  "$ref": "#/definitions/data"
+                },
+                "al": {
+                  "$ref": "#/definitions/data"
+                },
+                "giorni": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "calendario_base": {
+                  "type": "string"
+                },
+                "giornate_nel_periodo": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "I giorni in cui gira nel periodo del pacchetto."
+                },
+                "da": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Il pezzo della linea (null: tutta la corsa).",
+                  "additionalProperties": false,
+                  "required": [
+                    "luogo",
+                    "volta"
+                  ],
+                  "properties": {
+                    "luogo": {
+                      "type": "string"
+                    },
+                    "volta": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    }
+                  }
+                },
+                "a": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": false,
+                  "required": [
+                    "luogo",
+                    "volta"
+                  ],
+                  "properties": {
+                    "luogo": {
+                      "type": "string"
+                    },
+                    "volta": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1
+                    }
+                  }
+                },
+                "altre_linee": {
+                  "type": "array",
+                  "description": "Le altre linee fatte dalla stessa corsa.",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "partenza": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "luogo",
+                    "ora"
+                  ],
+                  "properties": {
+                    "luogo": {
+                      "type": "string"
+                    },
+                    "ora": {
+                      "$ref": "#/definitions/ora"
+                    }
+                  }
+                },
+                "arrivo": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "luogo",
+                    "ora"
+                  ],
+                  "properties": {
+                    "luogo": {
+                      "type": "string"
+                    },
+                    "ora": {
+                      "$ref": "#/definitions/ora"
+                    }
+                  }
+                },
+                "km_pieni": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "km",
+                    "da"
+                  ],
+                  "properties": {
+                    "km": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "da": {
+                      "enum": [
+                        "totale",
+                        "righe",
+                        "non_scritti"
+                      ],
+                      "description": "totale = scritto dal committente; righe = la somma delle righe (ogni tratto ha i suoi km); non_scritti = non si sa, mai 0."
+                    }
+                  }
+                },
+                "km_vuoti": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "km",
+                    "da"
+                  ],
+                  "properties": {
+                    "km": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "da": {
+                      "enum": [
+                        "totale",
+                        "righe",
+                        "non_scritti"
+                      ],
+                      "description": "totale = scritto dal committente; righe = la somma delle righe (ogni tratto ha i suoi km); non_scritti = non si sa, mai 0."
+                    }
+                  }
+                },
+                "elemento": {
+                  "type": "string",
+                  "description": "La corsa in corse.json."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "avvisi": {
+      "type": "array",
+      "description": "Gli avvisi dell'apertura della cassaforte.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "K-CTR-nnn, o null se e' un'indicazione del comando."
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "data": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "ora": {
+      "type": "string",
+      "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+    }
+  }
+}

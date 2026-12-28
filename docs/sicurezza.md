@@ -179,7 +179,9 @@ nuova-scheda-persona`, `cambia-scheda-persona`, `cambia-persona`, `orario-person
 autorizzata: stesso bersaglio `persone-campi`); dal K-033 i valori di `kzero casa-persona`, `indirizzo-casa` e `punto-persona` (la casa,
 le righe dell'indirizzo, il verso, il luogo, i giorni, il documento, chi l'ha autorizzato, la consegna: stesso bersaglio `persone-campi`,
 mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando); dal K-034 le righe di `kzero lega-persona` e le righe pronte di
-`kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`). Resta
+`kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`); dal K-045 le righe dei comandi delle
+linee (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`, `correggi-linea`, `lotto-linee`: bersaglio
+`linee-campi`), fino a 200 righe invece di 64, perche' una fermata e' una riga. Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -220,7 +222,7 @@ A ogni proposta, oltre alle prove normali:
 - **sanitizer**: il programma e tutte le prove compilati con AddressSanitizer (errori di memoria: letture e scritture
   fuori posto, memoria usata dopo averla liberata, perdite) e UndefinedBehaviorSanitizer (operazioni dal risultato non
   definito); il primo problema ferma la prova;
-- **fuzzing** (prove con dati casuali e deformati, libFuzzer): 32 bersagli, cioe' ogni tipo di file del pacchetto (il demo
+- **fuzzing** (prove con dati casuali e deformati, libFuzzer): 52 bersagli (docs/comandi.md), cioe' ogni tipo di file del pacchetto (il demo
   con quel file sostituito: lettura, controlli, messaggi), la riga di comando, date e orari e, dal K-010, il file della
   cassaforte, il testo decifrato delle sue sezioni, il file e il testo del registro, le password (per non calcolare
   Argon2id a ogni caso questi bersagli usano parametri leggeri che il programma kzero non accetta); partono dai file del demo e
@@ -492,6 +494,15 @@ non ha una password; non protegge da tutto. Detto onestamente:
   (K-CTR-199) rivela un dato particolare: senza il permesso si conta soltanto. (4) I posti liberi detti alla Provincia sono quelli del
   mezzo scritto sulla scheda, non del mezzo dei turni, e senza le carrozzine: il numero puo' essere piu' alto del vero (lo dicono il testo
   del resoconto e K-CTR-199).
+- **Le linee** (K-045). `linee.json` e' tutto comune, e dice che i servizi delle sue linee sono di linea. E' un'**eccezione decisa e scritta** alla
+  regola del K-024 (il tipo di un servizio non si deve leggere dai dati comuni): che un servizio sia una linea e' pubblico (gli orari sono
+  esposti alle fermate) e non dice niente sulla salute di nessuno. Il tipo in `servizi.json` resta particolare, nella cassaforte, e il programma
+  **non usa mai** il registro per rendere noto un tipo che l'utente non puo' leggere (K-017: i calcoli e i controlli lo trattano come non noto;
+  una prova lo controlla). **Rischio che resta**, per esclusione: un servizio che non e' nel registro forse non e' una linea, quindi forse e'
+  scolastico, per disabili o altro. Con le linee scritte nel registro e quelle scritte a mano (che il registro non adotta) l'esclusione non e'
+  certa, ma chi conosce l'azienda ci puo' arrivare; e' lo stesso ordine di rischio del calendario del servizio (caso C9 del K-021). Una casa non
+  entra mai nel registro: una fermata in un luogo privato e' rifiutata dai comandi ed e' un errore in `kzero controlla` (K-CTR-254). Nomi, note e
+  riferimenti entrano nell'avviso sui nomi liberi (K-018).
 - **Le schede della ditta e il riepilogo** (K-029). La scheda della ditta (`schede_ditta.json`) ha la stessa forma della copia di una
   scheda del committente: il tipo, "individualizzato", "attrezzato" e il numero dei disabili sono particolari (nella cassaforte, legati per
   codice della scheda e numero della versione), "a chi" dello stato mandata e' personale (D8: spesso e' il nome di una persona); il resto e'

@@ -1033,6 +1033,49 @@ void aggiungi_schede_ditta(std::vector<DefinizioneControllo>& c) {
                   "(forse tolta): non toglie niente dai conti."}});
 }
 
+// K-045: il registro delle linee (linee.json). Tutto comune. Mai il tipo di un servizio (K-017): nemmeno quando e' cambiato a mano.
+void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
+    const Livello E = Livello::Errore, A = Livello::Avviso;
+    const Classe N = Classe::Comune;
+    const std::string corsa = "Corsa di linea {corsa} (versione {versione}): ";
+    const std::string comandi = " Il file lo scrivono i comandi (kzero linee, kzero nuova-linea e gli altri): va rimesso com'era.";
+    c.push_back({Check::LineElementChanged, "K-CTR-251", A, N, "Elemento di una linea diverso dal registro",
+                 {"{di}: {cosa} {codice} non e' piu' come nel registro delle linee: e' diverso il campo \"{campo}\". Il registro (linee.json) "
+                  "e' la fonte: le modifiche si fanno con i comandi (kzero cambia-corsa-linea, correggi-corsa-linea, correggi-linea).",
+                  "{di}: {cosa} {codice} non c'e' nel pacchetto. Il registro (linee.json) e' la fonte: rimettere l'elemento com'era.",
+                  "{di}: nel gruppo di servizi {lotto} (gruppi_servizi.json) manca il servizio {codice}, che nel registro e' di quel lotto.",
+                  "{di}: il gruppo di servizi {lotto} (gruppi_servizi.json) non e' quello del lotto nel registro: e' diverso il campo "
+                  "\"{campo}\"."}});
+    c.push_back({Check::LineVersionWithoutDays, "K-CTR-252", A, N, "Versione di una corsa di linea senza nessun giorno",
+                 {corsa + "vale dal {dal} al {al}, tutto dentro il periodo del pacchetto, ma non gira in nessun giorno: i giorni della settimana "
+                          "e il calendario di base {calendario} non danno nessun giorno in quel periodo."}});
+    c.push_back({Check::LineVersionOutsideContract, "K-CTR-253", A, N, "Corsa di linea fuori dalle date del contratto",
+                 {corsa + "vale dal {dal} al {al}, ma il contratto {contratto} vale {periodo}: la versione e' fuori dalle date del "
+                          "contratto, tutta o in parte."}});
+    const std::string pezzi = "{motivo:=|c'e' solo uno tra \"da\" e \"a\"|una linea non ha il suo pezzo|la corsa non passa da li'|la corsa ci "
+                              "passa piu' volte: serve la volta|il confine di un pezzo e' un transito|un pezzo finisce prima di cominciare|due "
+                              "pezzi hanno lo stesso tratto|un tratto non e' in nessun pezzo|la stessa linea c'e' due volte}{dove}";
+    const std::string contenuto = "{motivo:=|il periodo e' rovesciato|meno di due fermate|un orario torna indietro|una partenza e' prima "
+                                  "dell'arrivo|la prima o l'ultima fermata e' un transito|un transito ha la partenza|due righe di fila nello "
+                                  "stesso luogo|la prima fermata ha dei km (i km sono dalla fermata prima)|un luogo non c'e'|una fermata e' in un "
+                                  "luogo privato|il calendario di base non c'e'|il calendario di base e' fatto dal registro delle linee, o ci "
+                                  "arriva|nessun giorno della settimana|una linea non c'e'|i pezzi non tornano|le linee sono di contratti di "
+                                  "aziende diverse|una coincidenza e' dove la corsa non passa|la corsa parte prima dell'arrivo di una coincidenza "
+                                  "da aspettare|la corsa arriva dopo la partenza di una coincidenza da garantire}{dove}";
+    c.push_back({Check::LineRegisterInvalid, "K-CTR-254", E, N, "Registro delle linee incoerente",
+                 {corsa + "vale negli stessi giorni della versione {altra} (dal {dal} al {al}): le versioni di una corsa non si sovrappongono." + comandi,
+                  corsa + "comincia il {dal} e finisce il {al}, prima di cominciare." + comandi,
+                  corsa + "i pezzi delle linee non tornano: " + pezzi + ". Ogni tratto della corsa sta in un pezzo, e in uno solo." + comandi,
+                  corsa + "la linea {linea} non c'e' nel registro." + comandi,
+                  "Linea {linea}: il lotto {lotto} non c'e' nel registro (linee.json, lotti)." + comandi,
+                  "Linea {linea}: ha il contratto {contratto}, ma il suo lotto {lotto} ha il contratto {contratto_lotto}." + comandi,
+                  corsa + "vale fino al {al}, ma la linea {linea} finisce il {fine}: dal giorno della fine nessuna corsa la fa." + comandi,
+                  "Il codice {codice} non e' nella forma del registro delle linee, o e' oltre l'ultimo numero dato ({ultimo}): potrebbe essere "
+                  "dato a un'altra." + comandi,
+                  corsa + "il contenuto non torna: " + contenuto + "." + comandi,
+                  corsa + "c'e' un'altra versione con lo stesso numero." + comandi}});
+}
+
 void aggiungi_posti(std::vector<DefinizioneControllo>& c) {
     const Livello E = Livello::Errore, A = Livello::Avviso;
     const Classe N = Classe::Comune, PA = Classe::Particolare;
@@ -2142,6 +2185,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_punti(c);
         aggiungi_posti(c);
         aggiungi_schede_ditta(c);
+        aggiungi_linee(c);
         aggiungi_schede_persona(c);
         aggiungi_finestre(c);
         aggiungi_case(c);
@@ -2344,6 +2388,9 @@ const char* nome_elementi(kzero::Element e) {
         case kzero::Element::CardProfile: return "i profili delle schede dei servizi";
         case kzero::Element::ServiceCard: return "le schede dei servizi";
         case kzero::Element::CardTypeRule: return "le regole del tipo dei profili delle schede";
+        case kzero::Element::Line: return "le linee";
+        case kzero::Element::LineTrip: return "le corse di linea";
+        case kzero::Element::LineLot: return "i lotti delle linee";
     }
     return "gli elementi";
 }
@@ -2589,6 +2636,9 @@ std::string Presentatore::riferimento(kzero::Element e, const std::string& codic
         case kzero::Element::Group: da(idx.group(codice)); break;
         case kzero::Element::Passenger: da(idx.passenger(codice)); break;
         case kzero::Element::Trip: da(idx.trip(codice)); break;
+        case kzero::Element::Line: da(idx.package().line_register.line(codice)); break;
+        case kzero::Element::LineTrip: da(idx.package().line_register.trip(codice)); break;
+        case kzero::Element::LineLot: da(idx.package().line_register.lot(codice)); break;
         case kzero::Element::Regulation:
             if (const auto* r = idx.regulation(codice)) {
                 src = &r->src;

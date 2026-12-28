@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # K-Zero - fuzzing (prove con dati casuali e deformati) di tutti i bersagli, per un tempo fisso ciascuno.
-# Bersagli: un file del pacchetto alla volta (25 tipi di file, partendo dai file del demo, del demo "solo numeri", della
+# Bersagli: un file del pacchetto alla volta (tutti i tipi di file, partendo dai file del demo, del demo "solo numeri", della
 # copia del demo del K-007 per le versioni vecchie, del pacchetto di prova degli orari del K-011 (versioni 2), di quello dei
 # servizi del K-012 (versioni nuove) e di tests/fuzz/semi;
 # dal K-011 anche il resoconto degli orari di kzero ore), la riga di comando, date e orari; dal K-010 la
@@ -24,7 +24,8 @@
 # (semi in tests/fuzz/semi); dal K-034 le righe del legame (persone-campi: kzero lega-persona e conferma-legami) e il file schede_persona.json
 # alla versione 4, con i legami (seme in tests/fuzz/semi); dal K-041 i file aziende.json alla versione 6 e regolamenti.json alla versione 7,
 # con l'attesa massima al trasbordo (semi in tests/fuzz/semi); dal K-044 il file luoghi.json alla versione 4, con i limiti dei luoghi privati, le
-# cause e i periodi (seme in tests/fuzz/semi).
+# cause e i periodi (seme in tests/fuzz/semi); dal K-045 il file linee.json (seme in tests/fuzz/semi) e le righe dei comandi delle linee
+# (linee-campi).
 # Un guasto (memoria, comportamento non definito, risultato incoerente, attesa oltre 10 secondi) ferma il bersaglio:
 # il file che lo provoca resta in <lavoro>/guasti/<bersaglio>/ e lo script esce con 1. Il file va corretto e messo in
 # tests/fuzz/casi/<bersaglio>/ (diventa una prova normale, fuzz.casi.<bersaglio>).
@@ -49,13 +50,13 @@ file_formato=(pacchetto.json aziende.json norme.json luoghi.json tratti.json reg
   calendari.json scuole.json committenti.json contratti.json gruppi_servizi.json servizi.json corse.json mezzi.json
   rimesse.json tempi_sosta.json persone.json assenze.json fermi.json turni.json rotazioni.json servizi_fissi.json
   assegnazioni.json blocchi.json profili_schede.json schede_servizi.json elenco_utenti.json stradari.json schede_ditta.json giri.json
-  profili_schede_persona.json schede_persona.json)
+  profili_schede_persona.json schede_persona.json linee.json)
 if [ $# -gt 0 ]; then
   bersagli=("$@")
 else
   bersagli=()
   for f in "${file_formato[@]}"; do bersagli+=("pacchetto-$f"); done
-  bersagli+=(parametri date-e-orari cassaforte cassaforte-voci registro registro-voci password elenco-archivio elenco-foglio elenco-righe elenco-campi schede-righe punti-campi giri-campi ditta-campi persone-righe persone-campi)
+  bersagli+=(parametri date-e-orari cassaforte cassaforte-voci registro registro-voci password elenco-archivio elenco-foglio elenco-righe elenco-campi schede-righe punti-campi giri-campi ditta-campi persone-righe persone-campi linee-campi)
 fi
 # Semi dei bersagli della cassaforte (K-010, chiavi casuali) e dell'elenco (K-019, file .xlsx costruiti dai testi): preparati a
 # ogni giro da rigioca_fuzz.
@@ -112,7 +113,7 @@ prova_bersaglio() {
       ;;
     parametri) programma="$build/tests/fuzz_parametri"; cp "$radice/tests/fuzz/semi/parametri/"* "$corpus/" ;;
     date-e-orari) programma="$build/tests/fuzz_date_e_orari"; cp "$radice/tests/fuzz/semi/date-e-orari/"* "$corpus/" ;;
-    elenco-archivio|elenco-foglio|elenco-righe|elenco-campi|schede-righe|punti-campi|giri-campi|ditta-campi|persone-righe|persone-campi)
+    elenco-archivio|elenco-foglio|elenco-righe|elenco-campi|schede-righe|punti-campi|giri-campi|ditta-campi|persone-righe|persone-campi|linee-campi)
       programma="$build/tests/fuzz_elenco"
       ambiente=(KZERO_BERSAGLIO="$b")
       cp "$semi_cassaforte/$b/"* "$corpus/" ;;

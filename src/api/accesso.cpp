@@ -202,7 +202,8 @@ Apertura apri(const fs::path& cartella, const ManifestoLetto& manifesto, const s
 
 cassaforte::Riepilogo cambia(const fs::path& cartella, const ManifestoLetto& manifesto, const std::string& utente,
                              const cripto::Segreto& password, const std::string& comando,
-                             const std::function<std::string(cassaforte::Cassaforte&)>& cambia, const Ambiente& ambiente) {
+                             const std::function<std::string(cassaforte::Cassaforte&)>& cambia, const Ambiente& ambiente,
+                             const Visibilita& mostrate) {
     Aperte a = apri_sotto_blocco(cartella, manifesto, utente, password, ambiente);
     cassaforte::Cassaforte& c = *a.cassaforte;
     const std::uint32_t base_prima = c.versione_base();
@@ -213,7 +214,9 @@ cassaforte::Riepilogo cambia(const fs::path& cartella, const ManifestoLetto& man
     } catch (const cassaforte::ErroreCassaforte& e) {
         rilancia(e);
     }
-    const registro::Voce v = registro::aggiungi(a.registro, voce(ambiente, utente, comando, aperte, Visibilita{}, nota));
+    if ((mostrate.personali && !aperte.personali) || (mostrate.particolari && !aperte.particolari))
+        throw std::logic_error("accesso: classi mostrate oltre i permessi (da controllare prima)");
+    const registro::Voce v = registro::aggiungi(a.registro, voce(ambiente, utente, comando, aperte, mostrate, nota));
     // 1. la voce, con la chiave base di prima (la cassaforte nuova la conserva nella sua storia);
     scrivi(cartella, registro::kFile, registro::scrivi(a.registro, c, base_prima), "La voce del registro degli accessi");
     // 2. la cassaforte, che ricorda l'ultima voce;

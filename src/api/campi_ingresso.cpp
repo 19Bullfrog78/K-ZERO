@@ -54,7 +54,7 @@ Motivo controlla(const std::string& s) {
 
 }  // namespace
 
-Righe leggi(const std::function<int()>& byte) {
+Righe leggi(const std::function<int()>& byte, std::size_t massimo) {
     Righe out;
     std::string riga;
     bool troppo_lunga = false;
@@ -70,7 +70,7 @@ Righe leggi(const std::function<int()>& byte) {
             }
             if (!riga.empty() && riga.back() == '\r') riga.pop_back();
             if (riga.empty()) break;   // una riga vuota chiude i campi
-            if (out.righe.size() >= kRighe) {
+            if (out.righe.size() >= massimo) {
                 out.motivo = Motivo::TroppeRighe;
                 out.riga = n;
                 return out;
@@ -113,11 +113,11 @@ std::function<int()> ingresso_standard() {
     };
 }
 
-std::string spiegazione(Motivo m) {
+std::string spiegazione(Motivo m, std::size_t massimo) {
     switch (m) {
         case Motivo::Nessuno: return "";
         case Motivo::RigaTroppoLunga: return "la riga e' piu' lunga del massimo (" + std::to_string(kRigaByte) + " byte)";
-        case Motivo::TroppeRighe: return "ci sono piu' righe del massimo (" + std::to_string(kRighe) + ")";
+        case Motivo::TroppeRighe: return "ci sono piu' righe del massimo (" + std::to_string(massimo) + ")";
         case Motivo::NonUtf8: return "la riga non e' testo UTF-8 valido";
         case Motivo::Controllo: return "la riga ha un carattere di controllo";
     }

@@ -1271,6 +1271,10 @@ std::set<Code> all_codes(const Package& p, bool with_list_users) {
     tutti(p.person_profiles);   // K-031
     tutti(p.transported);
     tutti(p.person_cards);
+    // K-045: le linee, le corse di linea e i lotti del registro.
+    tutti(p.line_register.lines);
+    tutti(p.line_register.trips);
+    tutti(p.line_register.lots);
     if (with_list_users)
         for (const ClientList& l : p.client_lists) tutti(l.users);
     return s;

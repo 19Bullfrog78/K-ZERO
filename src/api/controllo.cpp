@@ -6,6 +6,7 @@
 #include <tuple>
 
 #include "formato_dati.hpp"
+#include "linee_scrittura.hpp"
 #include "problemi_mostrati.hpp"
 #include "riservatezza.hpp"
 #include "schede_scrittura.hpp"
@@ -69,6 +70,9 @@ Resoconto controlla_lettura(Lettura lettura, const Visibilita& visibilita, const
         // K-021: gli elementi delle schede confrontati con quello che la scheda da' (servono gli elementi come documenti: nell'API).
         std::vector<kzero::Problem> schede = schede::controlla_elementi(r.lettura);
         problemi.insert(problemi.end(), schede.begin(), schede.end());
+        // K-045: gli elementi delle linee confrontati con quello che il registro da' (solo i dati comuni, mai il tipo).
+        std::vector<kzero::Problem> linee = linee::controlla_elementi(r.lettura);
+        problemi.insert(problemi.end(), linee.begin(), linee.end());
         // K-024: i profili delle schede alla versione 1 o 2 (il tipo e' un dato comune).
         std::vector<kzero::Problem> profili = schede::controlla_profili(r.lettura);
         problemi.insert(problemi.end(), profili.begin(), profili.end());

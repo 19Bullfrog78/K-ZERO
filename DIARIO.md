@@ -2009,8 +2009,64 @@
   valido per un M2 (CategoriaPiuGrande, accesso_categorie); due righe per l'M3, le cause di un divieto perse (DivietiM2EM3Insieme,
   accesso_categorie); il testo senza "vale anche per i mezzi piu' grandi" o con la categoria del mezzo al posto di quella scritta
   (CategoriaPiuGrande, accesso_categorie).
+- **2026-12-27 - K-045 - Le linee: il registro e i comandi di base** (ramo claude/k045-linee, proposta "K-045: le linee"). Prima del codice le
+  domande e le proposte per l'arbitro (K-045-domande-per-l-arbitro.md: D1-D5, P1-P18, idee I1-I2), con quattro punti del mandato che non
+  tornavano, provati sul programma. Risposte: D1-D5 tutte A, P1-P18 accettate con delle aggiunte.
+  **Punto 1** (i dati, linee.json versione 1, docs/schema/linee.v1.schema.json): lotti, linee affidate e corse di linea con le loro versioni; nel
+  nucleo `LineRegister` (src/nucleo/domain_models.hpp) e le regole in src/nucleo/linee.hpp e .cpp (i pezzi, il contenuto che torna, i giorni, i km, i
+  controlli); nell'API gli elementi (src/api/linee_scrittura.hpp e .cpp): si scrivono solo quelli che cambiano, e quello che il registro non
+  conosce resta. K-CTR-015 non guarda i calendari del registro. I pezzi delle righe "campo: valore" sono ora in comune tra le schede della ditta e
+  le linee (src/nucleo/righe_campi.hpp), senza cambi di risultato.
+  **Punto 2** (i comandi, src/api/comando_linee.cpp): lotto-linee, nuova-linea, nuova-corsa-linea, cambia-corsa-linea, correggi-corsa-linea,
+  correggi-linea, fine-linee, togli-linea, togli-corsa-linea e l'elenco kzero linee (uscite linea ed elenco_linee, versione 1; errori K-ERR-076,
+  077 e 078). Un cambio da una data non tocca mai i giorni prima; una regola sola rida' le fini tagliate; i turni non cambiano, l'uscita dice cosa
+  aggiungere e dove; gli errori di kzero controlla si confrontano prima e dopo: uno nuovo nei dati ferma "correggi" e "togli", uno degli orari di
+  lavoro si dice e basta. Diverso dalla proposta P2: la fine tagliata di una linea sta sulla versione (`al_prima_della_fine`), non in un elenco
+  sulla linea, cosi' segue la versione che la eredita (P12). L'ingresso standard di questi comandi arriva a 200 righe (gli altri 64).
+  **Punto 3** (i controlli e i documenti): K-CTR-251 (un elemento cambiato a mano, avviso), 252 (versione senza giorni), 253 (fuori dalle date del
+  contratto) e 254 (registro che non torna, errore), un problema solo per fatto; cassaforte (esporta, chiudi e richiudi tengono linee.json), uscite
+  delle schede, dei posti, dei punti e dei legami identiche con e senza linee, fuzzing (linee.json e le righe dei comandi, `linee-campi`),
+  documenti. Prove: tests/test_linee.cpp, test_linee_comandi.cpp, test_linee_controlli.cpp e le prove `linee_*` sul programma.
+  Prove: da 2068 a 2157. Di quelle di prima cambia solo Controlli.catalogo_coperto (i controlli nel catalogo da 250 a 254). Le prove hanno trovato
+  due avvisi K-CTR-251 in piu' sullo stesso fatto di un K-CTR-254 (una linea sconosciuta in una versione; un lotto di un altro contratto): tolti.
+  Sabotaggi su copie separate, mai sul ramo; l'elenco caso -> prova e' nel resoconto per l'arbitro.
+- **2026-12-28 - K-045, correzioni dell'arbitro** (stesso ramo e stessa proposta). Ogni difetto prima con una prova rossa, poi corretto.
+  **1. Riservatezza**: gli errori nuovi, gli avvisi e l'errore del registro si scrivevano con tutte le classi accese, anche senza opzioni (nome,
+  assenza e regole degli orari di una persona). Adesso le uscite passano da `problemi_mostrati` con le opzioni del comando, e un errore riservato si
+  conta e ferma come gli altri (uscita linea versione 1 con `problemi_riservati` e `non_verificato`); i rifiuti dicono solo codici, anche con le
+  opzioni (`problemi_di_un_rifiuto`). Trovato con la prova: con `--scrivi` e le opzioni la voce del registro degli accessi diceva "mostrate:
+  nessuna"; adesso dice quello che si e' visto (`elenco::scrivi` e `accesso::cambia` ricevono le classi dal comando; per gli altri comandi niente
+  cambia). **2. La traccia della fine** vale solo insieme alla linea che l'ha messa (`traccia_con_la_sua_linea`, con cambia, correggi, fine e
+  annullamento; con piu' linee conta quella che finisce per prima). **3. Anello**: il consiglio sul turno segue il passaggio del pezzo
+  (`stesso_passaggio`); se non si riconosce con certezza lo dice, senza un'ora. **4. Rifiuti**: numero, ora e luogo della fermata sono delle fermate
+  nuove. **5. Prove che mancavano** (il programma era giusto): il confine tra due linee che si ripete, le correzioni non ereditate.
+  Prove: tests/test_linee_riservatezza.cpp, altre 7 in test_linee_comandi.cpp e `programma.linee_riservatezza`; quelle dei comandi girano ora senza
+  opzioni, come nell'uso di ogni giorno (una, UnErroreDelPianoNonFermaCorreggi, le accende per leggere un errore che dipende dal tipo del
+  servizio). Da 2157 a 2170. Decisioni dell'arbitro: P14 accettata; il difetto
+  delle 47:59 va nel K-046; il comando per i turni (I1) viene subito dopo il K-046.
 
 ## Bug e limiti noti
+- (K-045) Le linee: i limiti che restano.
+  - Una fermata nuova si scrive a mano in luoghi.json (`esporta`, la modifica, `richiudi`): nessun comando la crea.
+  - Ogni versione e' una corsa con un codice nuovo: i turni, i blocchi e il modo delle corse si aggiornano a mano (l'uscita dice dove), e un turno che
+    segue una linea per anni accumula una corsa per versione (idea I1, un comando per aggiornare i turni: dopo il K-046). In un anello con le
+    fermate cambiate il passaggio del pezzo puo' non riconoscersi: il posto lo sceglie chi scrive il turno.
+  - Nessun controllo sul mezzo: posti, porte e uso non si guardano per una linea.
+  - `kzero giornata` mostra i km non scritti come 0, o una somma a meta' (K-046); `kzero linee` invece li dice.
+  - Una linea non puo' avere due pezzi staccati nella stessa corsa.
+  - Una corsa che fa due linee risulta "promiscuo" nella categoria della corsa, come ogni corsa con piu' servizi (K-046).
+  - Il nome della corsa di linea vale per tutte le sue versioni: non si puo' avere un nome per quella di prima e uno per quella di adesso.
+  - Il contratto di una linea non cambia: un rinnovo con un contratto nuovo e' una linea nuova.
+  - Il tipo cambiato a mano sul servizio di una linea (servizi.json): nessun avviso, perche' il tipo e' un dato particolare e K-CTR-251 lo
+    direbbe anche a chi non puo' leggerlo.
+  - (K-029, trovato qui e non toccato) Nelle schede della ditta un orario oltre le 47:59 scritto a mano da' un errore interno (K-ERR-009) invece di un
+    messaggio chiaro; niente si scrive. Nelle linee e' rifiutato (K-ERR-050). Va nel K-046.
+  - (Di prima, trovato qui e non toccato) Gli altri comandi che scrivono nella cassaforte (elenco, punti, posti, schede della ditta e delle persone)
+    con `--scrivi` e `--includi-dati-*` mostrano quei dati, ma la voce del registro degli accessi dice "mostrate: nessuna" (provato con kzero
+    cambia-in-elenco). Per le linee e' corretto; `elenco::scrivi` ha gia' il parametro che serve.
+  - Un rifiuto per un errore sui dati particolari dice solo quanti sono, non quali, neanche a chi ha il permesso (un rifiuto non lascia traccia nel
+    registro degli accessi).
+  - Non ancora: deviazioni e interruzioni per un periodo, date in piu', spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-046).
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
   - Nessun comando scrive i limiti: si scrivono a mano nel JSON (per i luoghi privati con `esporta`, la modifica e `richiudi`).

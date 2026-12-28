@@ -16,6 +16,8 @@ Le regole sono divise in due parti:
   Una corsa puo' soddisfare piu' servizi.
 - La parola **"linea"** ha due sensi: la "linea" di un'azienda e' spesso la "corsa" del committente;
   la "linea" del committente (es. la B634 dell'azienda del trasporto pubblico provinciale) contiene piu' corse.
+  Nel registro delle linee (K-045) sono due cose con due nomi: la **linea affidata** (quello che il committente affida
+  e paga) e la **corsa di linea** (il viaggio del mezzo), che puo' fare piu' linee, ognuna con il suo pezzo.
 - Di solito un servizio si perde o si scambia una corsa alla volta, a volte un intero lotto (gruppo di servizi).
 - Categorie (supervisore, 3/11): Linee, Handicap (nel formato dei dati: disabili), Scolastici, NCC (noleggio con conducente:
   gite, turismo), Promiscui (di solito scolastico + handicap; fino al K-011 "ibridi"), e "altro" per i servizi che non sono

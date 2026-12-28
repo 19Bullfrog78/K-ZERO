@@ -1,0 +1,1012 @@
+// K-Zero - le linee (K-045): vedi linee.hpp.
+#include "linee.hpp"
+
+#include <algorithm>
+#include <map>
+#include <stdexcept>
+
+#include "righe_campi.hpp"
+
+namespace kzero {
+
+// --- Codici, calendari, giorni ---------------------------------------------------------------------------------------------
+
+namespace {
+std::string codice(const char* prefisso, int n) {
+    const std::string c = std::to_string(n);
+    return prefisso + std::string(6 - std::min<std::size_t>(6, c.size()), '0') + c;
+}
+}  // namespace
+
+std::string line_code(int number) { return codice("LN-", number); }
+std::string line_trip_code(int number) { return codice("CL-", number); }
+
+std::optional<int> line_code_number(const std::string& prefix, const Code& code) {
+    if (code.size() != prefix.size() + 6 || code.rfind(prefix, 0) != 0) return std::nullopt;
+    return righe::intero(code.substr(prefix.size()), 999999);
+}
+
+std::set<Code> line_calendars(const LineRegister& r) {
+    std::set<Code> s;
+    for (const ServiceLine& l : r.lines)
+        if (!l.calendar.empty()) s.insert(l.calendar);
+    for (const LineTrip& t : r.trips)
+        for (const LineTripVersion& v : t.versions)
+            if (!v.calendar.empty()) s.insert(v.calendar);
+    return s;
+}
+
+Calendar line_version_calendar(const LineTripVersion& v) {
+    Calendar c;
+    c.code = v.calendar;
+    c.base = Ref{v.base, v.src};
+    c.range = v.valid;
+    c.days = v.days;
+    c.src = v.src;
+    return c;
+}
+
+int line_version_days(const LineTripVersion& v, DateRange within, const Index& idx) {
+    const Calendar c = line_version_calendar(v);
+    int n = 0;
+    for (Day d = std::max(v.valid.from, within.from); d <= std::min(v.valid.to, within.to); ++d) n += calendar_active(c, d, idx) ? 1 : 0;
+    return n;
+}
+
+const LineTripVersion* line_version_on(const LineTrip& t, Day d) {
+    for (const LineTripVersion& v : t.versions)
+        if (v.valid.from <= d && d <= v.valid.to) return &v;
+    return nullptr;
+}
+
+const LineTripVersion* line_version_before(const LineTrip& t, Day d) {
+    const LineTripVersion* out = nullptr;
+    for (const LineTripVersion& v : t.versions)
+        if (v.valid.to < d && (!out || v.valid.to > out->valid.to)) out = &v;
+    return out;
+}
+
+std::vector<const LineTripVersion*> line_versions_by_date(const LineTrip& t) {
+    std::vector<const LineTripVersion*> v;
+    for (const LineTripVersion& x : t.versions) v.push_back(&x);
+    std::stable_sort(v.begin(), v.end(), [](const LineTripVersion* a, const LineTripVersion* b) { return a->valid.from < b->valid.from; });
+    return v;
+}
+
+// --- I pezzi ------------------------------------------------------------------------------------------------------------------
+
+LinePoint line_point_at(const std::vector<LineStop>& stops, std::size_t i) {
+    int volta = 0, tutte = 0;
+    for (std::size_t k = 0; k < stops.size(); ++k)
+        if (stops[k].place == stops[i].place) {
+            ++tutte;
+            if (k <= i) ++volta;
+        }
+    return {stops[i].place, tutte > 1 ? volta : 0};
+}
+
+namespace {
+// La fermata del passaggio: il luogo e la volta. Mai il solo luogo quando la corsa ci passa piu' volte (un anello).
+LinePartFault trova_passaggio(const std::vector<LineStop>& stops, const LinePoint& p, std::size_t& dove) {
+    std::vector<std::size_t> quali;
+    for (std::size_t i = 0; i < stops.size(); ++i)
+        if (stops[i].place == p.place) quali.push_back(i);
+    if (quali.empty() || p.occurrence > static_cast<int>(quali.size())) return LinePartFault::PlaceNotOnTrip;
+    if (p.occurrence == 0 && quali.size() > 1) return LinePartFault::NeedsOccurrence;
+    dove = quali[p.occurrence == 0 ? 0 : static_cast<std::size_t>(p.occurrence - 1)];
+    return LinePartFault::None;
+}
+}  // namespace
+
+LinePartsResolved resolve_line_parts(const LineTripVersion& v) {
+    LinePartsResolved out;
+    const auto difetto = [&](LinePartFault f, const std::string& luogo) {
+        out.fault = f;
+        out.place = luogo;
+        out.range.clear();
+        return out;
+    };
+    std::set<Code> viste;
+    for (const LinePart& p : v.lines)
+        if (!viste.insert(p.line.code).second) return difetto(LinePartFault::LineTwice, p.line.code);
+    if (v.stops.size() < 2) return out;   // lo dice il contenuto (TooFewStops)
+    const std::size_t ultima = v.stops.size() - 1;
+    for (const LinePart& p : v.lines) {
+        if (p.from.has_value() != p.to.has_value()) return difetto(LinePartFault::OneSided, p.line.code);
+        if (!p.from) {
+            if (v.lines.size() > 1) return difetto(LinePartFault::Missing, p.line.code);
+            out.range.push_back({0, ultima});
+            continue;
+        }
+        std::size_t a = 0, b = 0;
+        for (const auto& [punto, dove] : {std::pair<const LinePoint*, std::size_t*>{&*p.from, &a}, {&*p.to, &b}}) {
+            const LinePartFault f = trova_passaggio(v.stops, *punto, *dove);
+            if (f != LinePartFault::None) return difetto(f, punto->place + (punto->occurrence ? "/" + std::to_string(punto->occurrence) : ""));
+            if (v.stops[*dove].transit) return difetto(LinePartFault::AtTransit, punto->place);
+        }
+        if (b <= a) return difetto(LinePartFault::Reversed, p.line.code);
+        out.range.push_back({a, b});
+    }
+    // Ogni tratto (da una fermata alla dopo) in un pezzo, e in uno solo.
+    std::vector<int> quanti(ultima, 0);
+    for (const auto& [a, b] : out.range)
+        for (std::size_t i = a; i < b; ++i) ++quanti[i];
+    for (std::size_t i = 0; i < ultima; ++i) {
+        if (quanti[i] > 1) return difetto(LinePartFault::Overlap, v.stops[i].place);
+        if (quanti[i] == 0) return difetto(LinePartFault::Gap, v.stops[i].place);
+    }
+    return out;
+}
+
+// --- Il contenuto che torna -----------------------------------------------------------------------------------------------------
+
+namespace {
+
+// Il calendario e' del registro delle linee, o ci arriva seguendo la base e i calendari aggiunti o tolti?
+bool arriva_a(const Code& calendario, const std::set<Code>& delle_linee, const Index& idx) {
+    std::set<Code> visti;
+    std::vector<Code> da_vedere{calendario};
+    while (!da_vedere.empty()) {
+        const Code c = da_vedere.back();
+        da_vedere.pop_back();
+        if (delle_linee.count(c)) return true;
+        if (!visti.insert(c).second) continue;
+        const Calendar* k = idx.calendar(c);
+        if (!k) continue;
+        if (k->base) da_vedere.push_back(k->base->code);
+        for (const auto* x : {&k->adds, &k->removes})
+            for (const CalendarLink& l : *x)
+                if (l.kind == CalendarLinkKind::Calendar) da_vedere.push_back(l.ref.code);
+    }
+    return false;
+}
+
+}  // namespace
+
+LineContent line_content_fault(const LineTripVersion& v, const LineRegister& r, const Index& idx) {
+    LineContent out;
+    const auto ferma = [&](LineContentFault f, int stop = -1, std::string detail = std::string()) {
+        out.fault = f;
+        out.stop = stop;
+        out.detail = std::move(detail);
+        return out;
+    };
+    if (v.valid.to < v.valid.from) return ferma(LineContentFault::PeriodReversed);
+    if (v.stops.size() < 2) return ferma(LineContentFault::TooFewStops);
+    for (std::size_t i = 0; i < v.stops.size(); ++i) {
+        const LineStop& s = v.stops[i];
+        const int n = static_cast<int>(i);
+        const Place* pl = idx.place(s.place);
+        if (!pl) return ferma(LineContentFault::PlaceUnknown, n, s.place);
+        if (pl->is_private) return ferma(LineContentFault::PlacePrivate, n, s.place);
+        if (s.transit && (i == 0 || i + 1 == v.stops.size())) return ferma(LineContentFault::TransitAtEnds, n);
+        if (s.transit && s.departure) return ferma(LineContentFault::TransitDeparture, n);
+        if (s.departure && *s.departure < s.time) return ferma(LineContentFault::DepartureBefore, n);
+        if (i == 0 && (s.loaded_km || s.empty_km)) return ferma(LineContentFault::KmOnFirstStop, n);
+        if (i > 0 && s.place == v.stops[i - 1].place) return ferma(LineContentFault::SamePlaceTwice, n);
+        if (i > 0 && s.time < v.stops[i - 1].leaves()) return ferma(LineContentFault::TimeBackwards, n);
+    }
+    if (arriva_a(v.base, line_calendars(r), idx)) return ferma(LineContentFault::BaseFromLines, -1, v.base);
+    if (!idx.calendar(v.base)) return ferma(LineContentFault::BaseUnknown, -1, v.base);
+    if (v.days.empty()) return ferma(LineContentFault::NoWeekdays);
+    for (const LinePart& p : v.lines)
+        if (!r.line(p.line.code)) return ferma(LineContentFault::LineUnknown, -1, p.line.code);
+    out.parts = resolve_line_parts(v);
+    if (out.parts.fault != LinePartFault::None) return ferma(LineContentFault::Parts);
+    std::set<Code> aziende;
+    for (const LinePart& p : v.lines)
+        if (const Contract* c = idx.contract(r.line(p.line.code)->contract.code)) aziende.insert(c->company.code);
+    if (aziende.size() > 1) return ferma(LineContentFault::DifferentCompanies);
+    // Le coincidenze, con le regole di K-CTR-028 ... 030 (controlli.cpp): sono errori che fermano la giornata.
+    for (const Connection& c : v.connections) {
+        const LineStop* prima = nullptr;
+        const LineStop* ultima = nullptr;
+        for (const LineStop& s : v.stops)
+            if (s.place == c.place.code) {
+                if (!prima) prima = &s;
+                ultima = &s;
+            }
+        if (!prima) return ferma(LineContentFault::ConnectionNotOnTrip, -1, c.place.code);
+        if (c.kind == ConnectionKind::WaitArrival && prima->leaves() < c.time) return ferma(LineContentFault::ConnectionWait, -1, c.place.code);
+        if (c.kind == ConnectionKind::GuaranteeDeparture && ultima->time > c.time)
+            return ferma(LineContentFault::ConnectionGuarantee, -1, c.place.code);
+    }
+    return out;
+}
+
+// --- I km ------------------------------------------------------------------------------------------------------------------------
+
+namespace {
+bool righe_complete(const LineTripVersion& v) {
+    for (std::size_t i = 1; i < v.stops.size(); ++i)
+        if (!v.stops[i].loaded_km && !v.stops[i].empty_km) return false;
+    return v.stops.size() >= 2;
+}
+LineKm km_di_una_specie(const LineTripVersion& v, const std::optional<double>& totale, std::optional<double> LineStop::*campo) {
+    if (totale) return {LineKm::From::Total, *totale};
+    if (!righe_complete(v)) return {};
+    double t = 0;
+    for (std::size_t i = 1; i < v.stops.size(); ++i) t += (v.stops[i].*campo).value_or(0.0);
+    return {LineKm::From::Rows, righe::tre_decimali(t)};
+}
+}  // namespace
+
+LineKm line_loaded_km(const LineTripVersion& v) { return km_di_una_specie(v, v.total_loaded_km, &LineStop::loaded_km); }
+LineKm line_empty_km(const LineTripVersion& v) { return km_di_una_specie(v, v.total_empty_km, &LineStop::empty_km); }
+
+// --- L'ingresso standard ----------------------------------------------------------------------------------------------------------
+
+bool LineInput::any_trip() const {
+    return trip_name || trip_external || from || to || lines || base || days || stops || !edits.empty() || totals_set || connections || display_text ||
+           note;
+}
+bool LineInput::empty() const { return !name && !lot_set && !external && !any_trip(); }
+
+namespace {
+
+using namespace righe;
+
+constexpr std::size_t kTestoMassimo = 300, kNotaMassima = 2000;   // come le definizioni "testo" e "nota" dello schema (qui in byte)
+bool testo_ok(const std::string& t) { return !t.empty() && t.size() <= kTestoMassimo; }
+
+// Un orario del formato: al massimo 47:59 (la definizione "orario" degli schemi).
+std::optional<Minutes> ora_di(const std::string& t) {
+    const auto m = minutes_from_text(t);
+    return m && *m < 48 * 60 ? m : std::nullopt;
+}
+// LUOGO[/VOLTA]
+std::optional<LinePoint> passaggio_di(const std::string& t) {
+    const std::vector<std::string> p = dividi(t, '/');
+    if (p.size() > 2 || !codice_ok(p[0])) return std::nullopt;
+    LinePoint r{p[0], 0};
+    if (p.size() == 2) {
+        const auto v = intero(p[1], 100);
+        if (!v || *v < 1) return std::nullopt;
+        r.occurrence = *v;
+    }
+    return r;
+}
+// HH:MM / LUOGO [/ parte HH:MM] [/ transito] [/ km N] [/ km vuoti N]
+std::optional<LineStop> fermata_di(const std::string& t) {
+    const std::vector<std::string> p = dividi(t, '/');
+    if (p.size() < 2) return std::nullopt;
+    LineStop f;
+    const auto ora = ora_di(p[0]);
+    if (!ora || !codice_ok(p[1])) return std::nullopt;
+    f.time = *ora;
+    f.place = p[1];
+    std::set<std::string> visti;
+    for (std::size_t i = 2; i < p.size(); ++i) {
+        const std::vector<std::string> w = parole(minuscolo(p[i]));
+        if (w.size() == 2 && w[0] == "parte") {
+            const auto m = ora_di(w[1]);
+            if (!m || !visti.insert("parte").second) return std::nullopt;
+            f.departure = *m;
+        } else if (w.size() == 1 && w[0] == "transito") {
+            if (!visti.insert("transito").second) return std::nullopt;
+            f.transit = true;
+        } else if (w.size() == 2 && w[0] == "km") {
+            const auto n = km_di(w[1]);
+            if (!n || !visti.insert("km").second) return std::nullopt;
+            f.loaded_km = *n;
+        } else if (w.size() == 3 && w[0] == "km" && w[1] == "vuoti") {
+            const auto n = km_di(w[2]);
+            if (!n || !visti.insert("vuoti").second) return std::nullopt;
+            f.empty_km = *n;
+        } else {
+            return std::nullopt;
+        }
+    }
+    return f;
+}
+// SISTEMA / TIPO / CODICE
+std::optional<ExternalCode> esterno_di(const std::string& t) {
+    const std::vector<std::string> p = dividi(t, '/');
+    if (p.size() != 3 || !testo_ok(p[0]) || !testo_ok(p[1]) || !testo_ok(p[2])) return std::nullopt;
+    return ExternalCode{p[0], p[1], p[2]};
+}
+// LN-000001 [/ da LUOGO[/VOLTA] / a LUOGO[/VOLTA]]: le parti cominciano con "da " e "a ", la volta resta attaccata al suo luogo.
+std::optional<LinePart> linea_di(const std::string& t) {
+    const std::vector<std::string> p = dividi(t, '/');
+    LinePart x;
+    if (p.empty() || !codice_ok(p[0])) return std::nullopt;
+    x.line = Ref{p[0], {}};
+    for (std::size_t i = 1; i < p.size(); ++i) {
+        const std::vector<std::string> w = parole(p[i]);
+        if (w.size() != 2) return std::nullopt;
+        const std::string quale = minuscolo(w[0]);
+        std::string rif = w[1];
+        // La volta: un pezzo dopo fatto di sole cifre.
+        if (i + 1 < p.size() && intero(p[i + 1], 100)) rif += "/" + p[++i];
+        const auto r = passaggio_di(rif);
+        if (!r) return std::nullopt;
+        std::optional<LinePoint>* dove = quale == "da" ? &x.from : quale == "a" ? &x.to : nullptr;
+        if (!dove || *dove) return std::nullopt;
+        *dove = *r;
+    }
+    return x;
+}
+// LUOGO / aspettare_arrivo|garantire_partenza HH:MM / servizio esterno
+std::optional<Connection> coincidenza_di(const std::string& t) {
+    const std::size_t a = t.find('/');
+    const std::size_t b = a == std::string::npos ? a : t.find('/', a + 1);
+    if (b == std::string::npos) return std::nullopt;
+    Connection c;
+    const std::string luogo = pulito(t.substr(0, a));
+    const std::vector<std::string> w = parole(minuscolo(t.substr(a + 1, b - a - 1)));
+    c.external_service = pulito(t.substr(b + 1));
+    if (!codice_ok(luogo) || w.size() != 2 || !testo_ok(c.external_service)) return std::nullopt;
+    c.place = Ref{luogo, {}};
+    if (w[0] == "aspettare_arrivo") c.kind = ConnectionKind::WaitArrival;
+    else if (w[0] == "garantire_partenza") c.kind = ConnectionKind::GuaranteeDeparture;
+    else return std::nullopt;
+    const auto m = ora_di(w[1]);
+    if (!m) return std::nullopt;
+    c.time = *m;
+    return c;
+}
+
+const std::set<std::string>& campi_del_modo(LineInputMode m) {
+    static const std::set<std::string> versione = {"linea",     "calendario", "giorni",        "fermata",       "km totali", "coincidenza",
+                                                   "testo esposto", "nota",   "dal",           "al"};
+    static const std::set<std::string> pezzi = {"togli fermata", "aggiungi fermata", "sposta fermata", "orario", "parte", "transito", "km"};
+    const auto con = [](std::set<std::string> a, std::initializer_list<const char*> b) {
+        for (const char* x : b) a.insert(x);
+        return a;
+    };
+    const auto senza = [](std::set<std::string> a, std::initializer_list<const char*> b) {
+        for (const char* x : b) a.erase(x);
+        return a;
+    };
+    static const std::set<std::string> versione_e_pezzi = [] {
+        std::set<std::string> x = versione;
+        x.insert(pezzi.begin(), pezzi.end());
+        return x;
+    }();
+    static const std::set<std::string> nuova_linea =
+        con(senza(versione, {"linea"}), {"nome", "lotto", "codice esterno", "corsa", "codice esterno corsa"});
+    static const std::set<std::string> nuova_corsa = con(versione, {"corsa", "codice esterno corsa"});
+    static const std::set<std::string> cambia = senza(versione_e_pezzi, {"dal"});
+    static const std::set<std::string> corsa = {"corsa", "codice esterno corsa"};
+    static const std::set<std::string> linea = {"nome", "lotto", "codice esterno"};
+    static const std::set<std::string> lotto = {"nome", "nota"};
+    switch (m) {
+        case LineInputMode::NewLine: return nuova_linea;
+        case LineInputMode::NewTrip: return nuova_corsa;
+        case LineInputMode::ChangeTrip: return cambia;
+        case LineInputMode::CorrectVersion: return versione_e_pezzi;
+        case LineInputMode::CorrectTrip: return corsa;
+        case LineInputMode::CorrectLine: return linea;
+        case LineInputMode::Lot: break;
+    }
+    return lotto;
+}
+
+}  // namespace
+
+LineInput parse_line_input(const std::vector<std::string>& rows, LineInputMode mode) {
+    LineInput in;
+    int n = 0;
+    const auto sbagliata = [&](LineInputFault f, const std::string& campo) {
+        in.fault = f;
+        in.field = campo;
+        in.line = n;
+        return in;
+    };
+    const std::set<std::string>& ammessi = campi_del_modo(mode);
+    std::set<std::string> visti;
+    for (const std::string& riga : rows) {
+        ++n;
+        const std::size_t due = riga.find(':');
+        if (due == std::string::npos) return sbagliata(LineInputFault::UnknownField, pulito(riga));
+        const std::string originale = pulito(riga.substr(0, due));
+        std::string campo = minuscolo(originale);
+        const std::string valore = pulito(riga.substr(due + 1));
+        const auto male = [&] { return sbagliata(LineInputFault::BadValue, campo); };
+        // "aggiungi fermata dopo RIF: ..." e "aggiungi fermata prima RIF: ...".
+        std::string aggiunta;
+        if (campo.rfind("aggiungi fermata ", 0) == 0) {
+            aggiunta = campo;
+            campo = "aggiungi fermata";
+        }
+        if (!ammessi.count(campo)) return sbagliata(LineInputFault::UnknownField, aggiunta.empty() ? campo : aggiunta);
+        // I campi con piu' righe; "nessuno" o "nessuna" da solo toglie tutto.
+        if (campo == "fermata") {
+            const auto f = fermata_di(valore);
+            if (!f) return male();
+            if (!in.stops) in.stops.emplace();
+            in.stops->push_back(*f);
+            continue;
+        }
+        if (campo == "linea") {
+            const auto x = linea_di(valore);
+            if (!x) return male();
+            if (!in.lines) in.lines.emplace();
+            in.lines->push_back(*x);
+            continue;
+        }
+        if (campo == "codice esterno" || campo == "codice esterno corsa") {
+            auto& v = campo == "codice esterno" ? in.external : in.trip_external;
+            if (minuscolo(valore) == "nessuno") {
+                if (v) return sbagliata(LineInputFault::RepeatedField, campo);
+                v.emplace();
+                visti.insert(campo + " nessuno");
+                continue;
+            }
+            const auto x = esterno_di(valore);
+            if (!x) return male();
+            if (visti.count(campo + " nessuno")) return sbagliata(LineInputFault::RepeatedField, campo);
+            if (!v) v.emplace();
+            v->push_back(*x);
+            continue;
+        }
+        if (campo == "coincidenza") {
+            if (minuscolo(valore) == "nessuna") {
+                if (in.connections) return sbagliata(LineInputFault::RepeatedField, campo);
+                in.connections.emplace();
+                visti.insert("coincidenza nessuna");
+                continue;
+            }
+            const auto x = coincidenza_di(valore);
+            if (!x) return male();
+            if (visti.count("coincidenza nessuna")) return sbagliata(LineInputFault::RepeatedField, campo);
+            if (!in.connections) in.connections.emplace();
+            in.connections->push_back(*x);
+            continue;
+        }
+        // Le modifiche a pezzi delle fermate.
+        const auto modifica = [&](LineStopEdit e) {
+            e.line = n;
+            in.edits.push_back(std::move(e));
+        };
+        if (campo == "togli fermata") {
+            const auto r = passaggio_di(valore);
+            if (!r) return male();
+            LineStopEdit e;
+            e.kind = LineStopEdit::Kind::Remove;
+            e.ref = *r;
+            modifica(e);
+            continue;
+        }
+        if (campo == "aggiungi fermata") {
+            const std::vector<std::string> w = parole(originale);   // con le maiuscole come scritte (i codici le contano)
+            const std::string dove = w.size() == 4 ? minuscolo(w[2]) : std::string();
+            if (dove != "dopo" && dove != "prima") return sbagliata(LineInputFault::UnknownField, aggiunta.empty() ? campo : aggiunta);
+            const auto r = passaggio_di(w[3]);
+            const auto f = fermata_di(valore);
+            if (!r || !f) return male();
+            LineStopEdit e;
+            e.kind = dove == "dopo" ? LineStopEdit::Kind::AddAfter : LineStopEdit::Kind::AddBefore;
+            e.target = *r;
+            e.stop = *f;
+            modifica(e);
+            continue;
+        }
+        if (campo == "sposta fermata") {
+            const std::vector<std::string> w = parole(valore);
+            const std::string dove = w.size() == 3 ? minuscolo(w[1]) : std::string();
+            if (dove != "dopo" && dove != "prima") return male();
+            const auto a = passaggio_di(w[0]), b = passaggio_di(w[2]);
+            if (!a || !b) return male();
+            LineStopEdit e;
+            e.kind = dove == "dopo" ? LineStopEdit::Kind::MoveAfter : LineStopEdit::Kind::MoveBefore;
+            e.ref = *a;
+            e.target = *b;
+            modifica(e);
+            continue;
+        }
+        if (campo == "orario" || campo == "parte" || campo == "transito") {
+            const std::vector<std::string> w = parole(valore);
+            const auto r = w.size() == 2 ? passaggio_di(w[0]) : std::nullopt;
+            if (!r) return male();
+            LineStopEdit e;
+            e.ref = *r;
+            if (campo == "transito") {
+                const std::string m = minuscolo(w[1]);
+                if (m != "si" && m != "no") return male();
+                e.kind = LineStopEdit::Kind::Transit;
+                e.transit = m == "si";
+            } else {
+                const auto t = ora_di(w[1]);
+                const bool togli = campo == "parte" && w[1] == "-";
+                if (!t && !togli) return male();
+                e.kind = campo == "orario" ? LineStopEdit::Kind::Time : LineStopEdit::Kind::Departure;
+                if (campo == "orario") e.time = *t;
+                else e.departure = t;
+            }
+            modifica(e);
+            continue;
+        }
+        if (campo == "km") {
+            const std::vector<std::string> w = parole(valore);
+            const auto r = w.size() == 3 ? passaggio_di(w[0]) : std::nullopt;
+            const std::string quali = w.size() == 3 ? minuscolo(w[1]) : std::string();
+            if (!r || (quali != "pieni" && quali != "vuoti")) return male();
+            LineStopEdit e;
+            e.kind = quali == "pieni" ? LineStopEdit::Kind::LoadedKm : LineStopEdit::Kind::EmptyKm;
+            e.ref = *r;
+            if (w[2] != "-") {
+                e.km = km_di(w[2]);
+                if (!e.km) return male();
+            }
+            modifica(e);
+            continue;
+        }
+        // I campi scritti una volta sola.
+        if (!visti.insert(campo).second) return sbagliata(LineInputFault::RepeatedField, campo);
+        if (campo == "nome") {
+            if (!testo_ok(valore)) return male();
+            in.name = valore;
+        } else if (campo == "corsa") {
+            if (!testo_ok(valore)) return male();
+            in.trip_name = valore;
+        } else if (campo == "lotto") {
+            in.lot_set = true;
+            if (minuscolo(valore) != "nessuno") {
+                if (!codice_ok(valore)) return male();
+                in.lot = valore;
+            }
+        } else if (campo == "dal" || campo == "al") {
+            const auto d = day_from_text(valore);
+            if (!d) return male();
+            (campo == "dal" ? in.from : in.to) = *d;
+        } else if (campo == "calendario") {
+            if (!codice_ok(valore)) return male();
+            in.base = valore;
+        } else if (campo == "giorni") {
+            Weekdays w;
+            if (minuscolo(valore) == "tutti") {
+                for (int i = 0; i < 7; ++i) w.add(static_cast<Weekday>(i));
+            } else {
+                for (const std::string& g : dividi(valore, ',')) {
+                    const auto x = giorno_di(g);
+                    if (!x || w.has(*x)) return male();
+                    w.add(*x);
+                }
+            }
+            in.days = w;
+        } else if (campo == "km totali") {
+            // "pieni N", "vuoti N", tutti e due separati da "/", o "non scritti". Quello che non e' scritto resta "non scritto".
+            in.totals_set = true;
+            if (minuscolo(valore) != "non scritti")
+                for (const std::string& x : dividi(valore, '/')) {
+                    const std::vector<std::string> w = parole(minuscolo(x));
+                    const auto k = w.size() == 2 ? km_di(w[1]) : std::nullopt;
+                    std::optional<double>* dove = !k ? nullptr : w[0] == "pieni" ? &in.total_loaded : w[0] == "vuoti" ? &in.total_empty : nullptr;
+                    if (!dove || *dove) return male();
+                    *dove = *k;
+                }
+        } else if (campo == "testo esposto") {
+            if (valore.size() > kTestoMassimo) return male();
+            in.display_text = valore;
+        } else {   // nota
+            if (valore.size() > kNotaMassima) return male();
+            in.note = valore;
+        }
+    }
+    if (in.stops && !in.edits.empty()) {
+        n = in.edits.front().line;
+        return sbagliata(LineInputFault::StopsAndEdits, "fermata");
+    }
+    return in;
+}
+
+// --- Le righe nella versione ---------------------------------------------------------------------------------------------------------
+
+namespace {
+
+bool stesse_fermate(const std::vector<LineStop>& a, const std::vector<LineStop>& b) {
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (a[i].place != b[i].place) return false;
+    return true;
+}
+bool stesso_punto(const std::optional<LinePoint>& a, const std::optional<LinePoint>& b) {
+    return a.has_value() == b.has_value() && (!a || (a->place == b->place && a->occurrence == b->occurrence));
+}
+bool stessi_pezzi(const std::vector<LinePart>& a, const std::vector<LinePart>& b) {
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (a[i].line.code != b[i].line.code || !stesso_punto(a[i].from, b[i].from) || !stesso_punto(a[i].to, b[i].to)) return false;
+    return true;
+}
+bool stesse_coincidenze(const std::vector<Connection>& a, const std::vector<Connection>& b) {
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (a[i].place.code != b[i].place.code || a[i].external_service != b[i].external_service || a[i].time != b[i].time || a[i].kind != b[i].kind)
+            return false;
+    return true;
+}
+bool stessi_giorni(const Weekdays& a, const Weekdays& b) {
+    for (int i = 0; i < 7; ++i)
+        if (a.has(static_cast<Weekday>(i)) != b.has(static_cast<Weekday>(i))) return false;
+    return true;
+}
+
+// I pezzi come si scrivono: in ordine lungo la corsa, la volta solo se serve, e un pezzo solo che e' tutta la corsa senza "da" e "a".
+void pezzi_in_ordine(LineTripVersion& v, const std::vector<std::pair<std::size_t, std::size_t>>& range) {
+    std::vector<std::size_t> ordine;
+    for (std::size_t i = 0; i < v.lines.size(); ++i) ordine.push_back(i);
+    std::stable_sort(ordine.begin(), ordine.end(), [&](std::size_t a, std::size_t b) { return range[a].first < range[b].first; });
+    std::vector<LinePart> nuovi;
+    for (std::size_t i : ordine) {
+        LinePart p = v.lines[i];
+        if (v.lines.size() == 1) {
+            p.from.reset();
+            p.to.reset();
+        } else {
+            p.from = line_point_at(v.stops, range[i].first);
+            p.to = line_point_at(v.stops, range[i].second);
+        }
+        nuovi.push_back(std::move(p));
+    }
+    v.lines = std::move(nuovi);
+}
+
+struct Riga {
+    LineStop stop;
+    bool tolta = false;
+    int id = 0;      // il numero della fermata di prima; da kNuova in su: aggiunta adesso
+};
+constexpr int kNuova = 1000000;
+
+}  // namespace
+
+LineApply apply_line_input(LineTripVersion& v, const LineInput& in, bool from_zero, const LineRegister& r, const Index& idx) {
+    LineApply out;
+    LineTripVersion nuova = v;
+    const auto rifiuta = [&](LineApply::Refusal x, const std::string& detail, int line = 0) {
+        out.refusal = x;
+        out.detail = detail;
+        out.line = line;
+        return out;
+    };
+    const auto cosa = [&](const char* c) { out.what.push_back(c); };
+    if (from_zero)
+        for (const auto& [c_e, campo] : {std::pair<bool, const char*>{in.lines || !v.lines.empty(), "linea"}, {in.base.has_value(), "calendario"},
+                                         {in.days.has_value(), "giorni"}, {in.stops.has_value(), "fermata"}})
+            if (!c_e) return rifiuta(LineApply::Refusal::MissingField, campo);
+
+    // Le fermate: tutte ("fermata: ...") oppure a pezzi. I pezzi delle linee seguono il loro passaggio, non il testo.
+    const std::vector<LineStop> prima = nuova.stops;
+    const LinePartsResolved pezzi_prima = resolve_line_parts(nuova);
+    const bool con_pezzi = nuova.lines.size() > 1;
+    std::vector<int> id_dopo;   // per ogni fermata nuova, il numero di quella di prima (kNuova: aggiunta)
+    if (in.stops) {
+        nuova.stops = *in.stops;
+        if (con_pezzi && !in.lines && !stesse_fermate(prima, nuova.stops)) return rifiuta(LineApply::Refusal::PartsNeeded, std::string());
+        for (std::size_t i = 0; i < nuova.stops.size(); ++i) id_dopo.push_back(static_cast<int>(i));
+    } else {
+        std::vector<Riga> righe;
+        for (std::size_t i = 0; i < prima.size(); ++i) righe.push_back({prima[i], false, static_cast<int>(i)});
+        // I riferimenti LUOGO[/VOLTA] sono sempre alle fermate com'erano prima del comando.
+        const auto trova = [&](const LinePoint& p, int line, int& id) -> bool {
+            std::size_t dove = 0;
+            const LinePartFault f = trova_passaggio(prima, p, dove);
+            if (f != LinePartFault::None) {
+                rifiuta(f == LinePartFault::NeedsOccurrence ? LineApply::Refusal::StopRefAmbiguous : LineApply::Refusal::StopRefUnknown,
+                        p.place + (p.occurrence ? "/" + std::to_string(p.occurrence) : ""), line);
+                return false;
+            }
+            id = static_cast<int>(dove);
+            return true;
+        };
+        const auto posizione = [&](int id) {
+            std::size_t i = 0;
+            while (i < righe.size() && righe[i].id != id) ++i;
+            return i;
+        };
+        std::map<int, std::set<std::string>> toccate;
+        const auto tocca = [&](int id, const std::string& c, int line) -> bool {
+            if (toccate[id].count("togli") || (c == "togli" && !toccate[id].empty()) || !toccate[id].insert(c).second) {
+                rifiuta(LineApply::Refusal::StopEditConflict, prima[static_cast<std::size_t>(id)].place, line);
+                return false;
+            }
+            return true;
+        };
+        int prossima = kNuova;
+        for (const LineStopEdit& e : in.edits) {
+            int id = 0, dove = 0;
+            switch (e.kind) {
+                case LineStopEdit::Kind::Remove:
+                    if (!trova(e.ref, e.line, id) || !tocca(id, "togli", e.line)) return out;
+                    righe[posizione(id)].tolta = true;
+                    break;
+                case LineStopEdit::Kind::Time:
+                case LineStopEdit::Kind::Departure:
+                case LineStopEdit::Kind::Transit:
+                case LineStopEdit::Kind::LoadedKm:
+                case LineStopEdit::Kind::EmptyKm: {
+                    if (!trova(e.ref, e.line, id) || !tocca(id, std::to_string(static_cast<int>(e.kind)), e.line)) return out;
+                    LineStop& s = righe[posizione(id)].stop;
+                    if (e.kind == LineStopEdit::Kind::Time) s.time = e.time;
+                    if (e.kind == LineStopEdit::Kind::Departure) s.departure = e.departure;
+                    if (e.kind == LineStopEdit::Kind::Transit) s.transit = e.transit;
+                    if (e.kind == LineStopEdit::Kind::LoadedKm) s.loaded_km = e.km;
+                    if (e.kind == LineStopEdit::Kind::EmptyKm) s.empty_km = e.km;
+                    break;
+                }
+                case LineStopEdit::Kind::MoveAfter:
+                case LineStopEdit::Kind::MoveBefore: {
+                    if (!trova(e.ref, e.line, id) || !trova(e.target, e.line, dove) || !tocca(id, "sposta", e.line)) return out;
+                    if (id == dove || toccate[dove].count("togli")) return rifiuta(LineApply::Refusal::StopEditConflict, e.target.place, e.line);
+                    const Riga x = righe[posizione(id)];
+                    righe.erase(righe.begin() + static_cast<std::ptrdiff_t>(posizione(id)));
+                    const std::size_t p = posizione(dove) + (e.kind == LineStopEdit::Kind::MoveAfter ? 1 : 0);
+                    righe.insert(righe.begin() + static_cast<std::ptrdiff_t>(p), x);
+                    break;
+                }
+                case LineStopEdit::Kind::AddAfter:
+                case LineStopEdit::Kind::AddBefore: {
+                    if (!trova(e.target, e.line, dove)) return out;
+                    if (toccate[dove].count("togli")) return rifiuta(LineApply::Refusal::StopEditConflict, e.target.place, e.line);
+                    std::size_t p = posizione(dove);
+                    if (e.kind == LineStopEdit::Kind::AddAfter) {
+                        ++p;   // dopo quelle gia' aggiunte dopo la stessa fermata, nell'ordine delle righe
+                        while (p < righe.size() && righe[p].id >= kNuova) ++p;
+                    }
+                    righe.insert(righe.begin() + static_cast<std::ptrdiff_t>(p), Riga{e.stop, false, prossima++});
+                    break;
+                }
+            }
+        }
+        nuova.stops.clear();
+        for (const Riga& x : righe)
+            if (!x.tolta) {
+                nuova.stops.push_back(x.stop);
+                id_dopo.push_back(x.id);
+            }
+    }
+    if (!from_zero) {
+        const std::vector<LineStop>& a = prima;
+        const std::vector<LineStop>& b = nuova.stops;
+        if (!stesse_fermate(a, b)) {
+            cosa("fermate");
+            out.stops_changed = true;
+        } else {
+            bool orari = false, transiti = false, km = false;
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                orari = orari || a[i].time != b[i].time || a[i].departure != b[i].departure;
+                transiti = transiti || a[i].transit != b[i].transit;
+                km = km || a[i].loaded_km != b[i].loaded_km || a[i].empty_km != b[i].empty_km;
+            }
+            if (orari) cosa("orari");
+            if (transiti) cosa("transiti");
+            if (km) cosa("km");
+        }
+    }
+
+    // Le linee e i loro pezzi.
+    if (in.lines) {
+        nuova.lines = *in.lines;
+    } else if (con_pezzi && pezzi_prima.fault == LinePartFault::None) {
+        const auto dove_adesso = [&](std::size_t id) -> std::optional<std::size_t> {
+            for (std::size_t i = 0; i < id_dopo.size(); ++i)
+                if (id_dopo[i] == static_cast<int>(id)) return i;
+            return std::nullopt;
+        };
+        for (std::size_t i = 0; i < nuova.lines.size(); ++i) {
+            const auto a = dove_adesso(pezzi_prima.range[i].first), b = dove_adesso(pezzi_prima.range[i].second);
+            if (!a || !b)
+                return rifiuta(LineApply::Refusal::PartStopRemoved, prima[!a ? pezzi_prima.range[i].first : pezzi_prima.range[i].second].place);
+            nuova.lines[i].from = line_point_at(nuova.stops, *a);
+            nuova.lines[i].to = line_point_at(nuova.stops, *b);
+        }
+    }
+    if (in.base) nuova.base = *in.base;
+    if (in.days) nuova.days = *in.days;
+    if (in.totals_set) {
+        nuova.total_loaded_km = in.total_loaded;
+        nuova.total_empty_km = in.total_empty;
+    }
+    if (in.connections) nuova.connections = *in.connections;
+    if (in.display_text) nuova.display_text = *in.display_text;
+    if (in.note) nuova.note = *in.note;
+
+    const LineContent c = line_content_fault(nuova, r, idx);
+    if (c.fault != LineContentFault::None) {
+        out.content = c;
+        out.stops = nuova.stops;
+        return rifiuta(LineApply::Refusal::Content, c.detail);
+    }
+    pezzi_in_ordine(nuova, c.parts.range);
+    if (!from_zero) {
+        if (!stessi_pezzi(v.lines, nuova.lines)) cosa("linee");
+        if (nuova.base != v.base) cosa("calendario");
+        if (!stessi_giorni(nuova.days, v.days)) cosa("giorni");
+        if (nuova.total_loaded_km != v.total_loaded_km || nuova.total_empty_km != v.total_empty_km) cosa("km_totali");
+        if (!stesse_coincidenze(nuova.connections, v.connections)) cosa("coincidenze");
+        if (nuova.display_text != v.display_text) cosa("testo_esposto");
+        if (nuova.note != v.note) cosa("nota");
+    }
+    v = std::move(nuova);
+    return out;
+}
+
+// --- Controlli ---------------------------------------------------------------------------------------------------------------------
+
+namespace {
+
+// La corsa di corse.json ha gli stessi orari, fermate e coincidenze della versione? Allora i suoi difetti li dicono gia' i controlli delle corse.
+bool stessa_corsa(const LineTripVersion& v, const Trip* t) {
+    if (!t || t->passages.size() != v.stops.size() || !stesse_coincidenze(t->connections, v.connections)) return false;
+    for (std::size_t i = 0; i < v.stops.size(); ++i) {
+        const Passage& p = t->passages[i];
+        const LineStop& s = v.stops[i];
+        if (p.place.code != s.place || p.time != s.time || p.departure != s.departure || p.transit != s.transit) return false;
+    }
+    return true;
+}
+
+std::string tra_parentesi(const std::string& t) { return t.empty() ? t : " (" + t + ")"; }
+int motivo_dei_pezzi(LinePartFault f) { return static_cast<int>(f); }
+int motivo_del_contenuto(LineContentFault f) { return static_cast<int>(f); }
+
+}  // namespace
+
+LineReported check_line_register(const Package& p, const Index& idx, std::vector<Problem>& out) {
+    LineReported detti;
+    const LineRegister& r = p.line_register;
+    if (!r.present) return detti;
+    const auto add = [&](Check c, const Source& where, std::vector<Param> params, int variant = 0) {
+        out.push_back(Problem{c, variant, where, std::move(params)});
+    };
+    const auto linea = [](const Code& c, const char* nome = "linea") { return ref_param(nome, Element::Line, c); };
+    const auto corsa = [](const Code& c) { return ref_param("corsa", Element::LineTrip, c); };
+    const auto versione = [](int n, const char* nome = "versione") { return number_param(nome, n); };
+    // Codici doppi.
+    const auto doppi = [&](const auto& v, Element e) {
+        std::map<Code, const Source*> visti;
+        for (const auto& x : v)
+            if (const auto [it, nuovo] = visti.emplace(x.code, &x.src); !nuovo)
+                add(Check::DuplicateCode, x.src,
+                    {text_param("codice", x.code), elements_param("elementi", e), text_param("prima", it->second->file + " " + it->second->pointer)});
+    };
+    doppi(r.lots, Element::LineLot);
+    doppi(r.lines, Element::Line);
+    doppi(r.trips, Element::LineTrip);
+    // Riferimenti: si dicono qui solo se nessun elemento fatto dal registro li dice gia' (un problema solo per lo stesso fatto).
+    const auto manca = [&](const Code& c, Element e, const Source& where) {
+        add(Check::UnknownReference, where, {text_param("codice", c), elements_param("elementi", e)});
+    };
+    for (const LineLot& l : r.lots)
+        if (const ServiceLot* g = idx.lot(l.code); !idx.contract(l.contract.code) && !(g && g->contract.code == l.contract.code))
+            manca(l.contract.code, Element::Contract, l.contract.src);
+    for (const ServiceLine& l : r.lines) {
+        if (const Service* s = idx.service(l.service); !idx.contract(l.contract.code) && !(s && s->contract.code == l.contract.code))
+            manca(l.contract.code, Element::Contract, l.contract.src);
+        if (const auto n = line_code_number("LN-", l.code); !n || *n > r.last_line)
+            add(Check::LineRegisterInvalid, l.src, {text_param("codice", l.code), number_param("ultimo", r.last_line)}, 7);
+        if (!l.lot) continue;
+        const LineLot* lotto = r.lot(l.lot->code);
+        if (!lotto) {
+            add(Check::LineRegisterInvalid, l.lot->src, {linea(l.code), text_param("lotto", l.lot->code)}, 4);
+            detti.lines.insert(l.code);
+        } else if (lotto->contract.code != l.contract.code) {
+            add(Check::LineRegisterInvalid, l.lot->src,
+                {linea(l.code), ref_param("contratto", Element::Contract, l.contract.code), ref_param("lotto", Element::LineLot, lotto->code),
+                 ref_param("contratto_lotto", Element::Contract, lotto->contract.code)},
+                5);
+            detti.lines.insert(l.code);
+        }
+    }
+    for (const LineTrip& t : r.trips) {
+        if (const auto n = line_code_number("CL-", t.code); !n || *n > r.last_trip)
+            add(Check::LineRegisterInvalid, t.src, {text_param("codice", t.code), number_param("ultimo", r.last_trip)}, 7);
+        std::set<int> numeri;
+        const LineTripVersion* precedente = nullptr;   // quella che finisce piu' tardi tra le precedenti per "dal"
+        for (const LineTripVersion* pv : line_versions_by_date(t)) {
+            const LineTripVersion& v = *pv;
+            const auto detta = [&](int variante, const Source& where, std::vector<Param> params) {
+                add(Check::LineRegisterInvalid, where, std::move(params), variante);
+                detti.versions.insert({t.code, v.number});
+            };
+            if (!numeri.insert(v.number).second) detta(9, v.src, {corsa(t.code), versione(v.number)});
+            const bool rovesciata = v.valid.to < v.valid.from;
+            if (rovesciata) {
+                const Calendar* k = idx.calendar(v.calendar);
+                if (!(k && k->range.from == v.valid.from && k->range.to == v.valid.to))   // se no lo dice K-CTR-012 sul calendario
+                    detta(1, v.src, {corsa(t.code), versione(v.number), date_param("dal", v.valid.from), date_param("al", v.valid.to)});
+                else
+                    detti.versions.insert({t.code, v.number});
+                continue;
+            }
+            if (precedente && v.valid.from <= precedente->valid.to)
+                detta(0, v.src,
+                      {corsa(t.code), versione(v.number), versione(precedente->number, "altra"), date_param("dal", v.valid.from),
+                       date_param("al", std::min(v.valid.to, precedente->valid.to))});
+            if (!precedente || v.valid.to > precedente->valid.to) precedente = &v;
+            // Le linee che non ci sono e quelle gia' finite.
+            bool manca_una = false;
+            for (const LinePart& x : v.lines) {
+                const ServiceLine* l = r.line(x.line.code);
+                if (!l) {
+                    detta(3, x.line.src, {corsa(t.code), versione(v.number), text_param("linea", x.line.code)});
+                    manca_una = true;
+                } else if (l->end && v.valid.to >= l->end->from) {
+                    detta(6, v.src, {corsa(t.code), versione(v.number), date_param("al", v.valid.to), linea(l->code), date_param("fine", l->end->from)});
+                }
+            }
+            const LineContent c = line_content_fault(v, r, idx);
+            const Trip* trip = idx.trip(v.trip);
+            switch (c.fault) {
+                case LineContentFault::None:
+                case LineContentFault::PeriodReversed: break;
+                case LineContentFault::LineUnknown:
+                    if (!manca_una) throw std::logic_error("linea che manca e non detta");
+                    break;
+                case LineContentFault::Parts:
+                    detta(2, v.src, {corsa(t.code), versione(v.number), number_param("motivo", motivo_dei_pezzi(c.parts.fault)), text_param("dove", tra_parentesi(c.parts.place))});
+                    break;
+                case LineContentFault::PlaceUnknown:
+                    if (!(trip && std::any_of(trip->passages.begin(), trip->passages.end(), [&](const Passage& x) { return x.place.code == c.detail; })))
+                        manca(c.detail, Element::Place, v.stops[static_cast<std::size_t>(c.stop)].src);
+                    break;
+                case LineContentFault::BaseUnknown: {
+                    const Calendar* k = idx.calendar(v.calendar);
+                    if (!(k && k->base && k->base->code == v.base)) manca(v.base, Element::Calendar, v.src);
+                    break;
+                }
+                case LineContentFault::BaseFromLines:
+                    // La base arriva proprio a questo calendario: e' un giro, e lo dice K-CTR-049 (o K-CTR-016) sui calendari.
+                    if (const Calendar* k = idx.calendar(v.calendar); k && k->base && k->base->code == v.base && arriva_a(v.base, {v.calendar}, idx)) {
+                        detti.versions.insert({t.code, v.number});
+                        break;
+                    }
+                    detta(8, v.src, {corsa(t.code), versione(v.number), number_param("motivo", motivo_del_contenuto(c.fault)), text_param("dove", " (" + v.base + ")")});
+                    break;
+                case LineContentFault::TimeBackwards:
+                case LineContentFault::DepartureBefore:
+                case LineContentFault::ConnectionNotOnTrip:
+                case LineContentFault::ConnectionWait:
+                case LineContentFault::ConnectionGuarantee:
+                    if (stessa_corsa(v, trip)) break;   // lo dicono K-CTR-017 e K-CTR-028 ... 030 sulla corsa
+                    [[fallthrough]];
+                case LineContentFault::TooFewStops:
+                case LineContentFault::TransitAtEnds:
+                case LineContentFault::TransitDeparture:
+                case LineContentFault::SamePlaceTwice:
+                case LineContentFault::KmOnFirstStop:
+                case LineContentFault::PlacePrivate:
+                case LineContentFault::NoWeekdays:
+                case LineContentFault::DifferentCompanies:
+                    detta(8, v.src, {corsa(t.code), versione(v.number), number_param("motivo", motivo_del_contenuto(c.fault)),
+                                     text_param("dove", tra_parentesi(c.stop >= 0 ? v.stops[static_cast<std::size_t>(c.stop)].place : c.detail))});
+                    break;
+            }
+        }
+    }
+    return detti;
+}
+
+void check_lines(const Package& p, const Index& idx, std::vector<Problem>& out) {
+    if (!p.line_register.present) return;
+    const LineReported detti = check_line_register(p, idx, out);
+    const DateRange periodo = p.manifest.period;
+    const auto add = [&](Check c, const Source& where, std::vector<Param> params) { out.push_back(Problem{c, 0, where, std::move(params)}); };
+    for (const LineTrip& t : p.line_register.trips)
+        for (const LineTripVersion& v : t.versions) {
+            if (detti.versions.count({t.code, v.number})) continue;
+            const Param corsa = ref_param("corsa", Element::LineTrip, t.code), numero = number_param("versione", v.number);
+            // Una versione tutta dentro il periodo del pacchetto senza nessun giorno (al posto di K-CTR-015). Fuori, o a cavallo, no: il registro
+            // tiene anche gli anni passati e quelli che verranno.
+            if (v.valid.from >= periodo.from && v.valid.to <= periodo.to && idx.calendar(v.base) && line_version_days(v, v.valid, idx) == 0)
+                add(Check::LineVersionWithoutDays, v.src,
+                    {corsa, numero, date_param("dal", v.valid.from), date_param("al", v.valid.to), ref_param("calendario", Element::Calendar, v.base)});
+            // Le date del contratto di ogni linea della versione.
+            std::set<Code> contratti;
+            for (const LinePart& x : v.lines) {
+                const ServiceLine* l = p.line_register.line(x.line.code);
+                const Contract* c = l ? idx.contract(l->contract.code) : nullptr;
+                if (!c || !contratti.insert(c->code).second) continue;
+                if ((c->valid_from && v.valid.from < *c->valid_from) || (c->valid_to && v.valid.to > *c->valid_to))
+                    add(Check::LineVersionOutsideContract, v.src,
+                        {corsa, numero, date_param("dal", v.valid.from), date_param("al", v.valid.to), ref_param("contratto", Element::Contract, c->code),
+                         text_param("periodo", (c->valid_from ? "dal " + text_from_day(*c->valid_from) : std::string()) +
+                                                   (c->valid_from && c->valid_to ? " " : "") +
+                                                   (c->valid_to ? "al " + text_from_day(*c->valid_to) : std::string()))});
+            }
+        }
+}
+
+}  // namespace kzero

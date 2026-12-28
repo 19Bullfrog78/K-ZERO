@@ -99,12 +99,20 @@ void scrivi_semi_persone(const std::string& cartella);
 // Anche i semi di profili_schede_persona.json e schede_persona.json (tests/fuzz/semi) nei loro bersagli.
 int prova_semi_persone();
 
+// K-045: le righe dei comandi delle linee (nuova-linea, nuova-corsa-linea, cambia-, correggi-corsa-linea, correggi-linea, lotto-linee): mai
+// un'eccezione, la stessa lettura due volte, mai valori di un altro comando accettati; poi, da zero e su ogni versione del registro del seme: una
+// versione accettata torna, rispetta lo schema e si rilegge uguale, una rifiutata non cambia.
+void prova_linee_campi(const std::uint8_t* dati, std::size_t n);
+void scrivi_semi_linee(const std::string& cartella);
+// Anche il seme di linee.json (tests/fuzz/semi) nel suo bersaglio.
+int prova_semi_linee();
+
 // I file del formato, cioe' i bersagli "pacchetto-<file>".
 std::vector<std::string> file_del_formato();
 
 // Esegue il bersaglio con quel nome ("pacchetto-corse.json", "parametri", "date-e-orari", "cassaforte",
 // "cassaforte-voci", "registro", "registro-voci", "password", "elenco-archivio", "elenco-foglio", "elenco-righe", "elenco-campi", "schede-righe",
-// "punti-campi", "giri-campi", "ditta-campi", "persone-righe", "persone-campi"); false se non esiste.
+// "punti-campi", "giri-campi", "ditta-campi", "persone-righe", "persone-campi", "linee-campi"); false se non esiste.
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n);
 
 }  // namespace kzero::fuzz

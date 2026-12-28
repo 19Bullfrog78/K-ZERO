@@ -171,6 +171,11 @@ enum class Check {
     DisabledCountMismatch,     // il numero dei disabili della scheda servizio non torna con le schede utente legate (K-CTR-249, K-043)
     // Accesso ai luoghi (K-044, limiti_luoghi.hpp): il mezzo di una versione di scheda servizio contro i limiti di un luogo delle sue righe.
     VehicleOverPlaceLimits,    // non passa, o non si sa se passa (una misura del mezzo non scritta)
+    // Linee (K-045, linee.hpp): il registro delle linee (linee.json).
+    LineElementChanged,           // un elemento di una linea diverso dal registro, o mancante (K-CTR-251)
+    LineVersionWithoutDays,       // una versione tutta dentro il periodo del pacchetto senza nessun giorno (K-CTR-252)
+    LineVersionOutsideContract,   // una versione che vale fuori dalle date del contratto (K-CTR-253)
+    LineRegisterInvalid,          // il registro cambiato a mano: versioni, pezzi, linee, lotti, fine, codici (K-CTR-254)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,
@@ -308,6 +313,8 @@ enum class Element {
     CardProfile, ServiceCard,
     // K-024
     CardTypeRule,
+    // K-045
+    Line, LineTrip, LineLot,
 };
 
 // Un valore da mettere nel messaggio, al posto di {nome}.

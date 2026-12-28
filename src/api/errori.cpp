@@ -112,6 +112,9 @@ const std::vector<DefinizioneErrore>& catalogo_errori() {
             {Errore::PuntoPersonaNonAmmesso, "K-ERR-073", CodiceUscita::ErroreParametri, "Punto fuori casa non ammesso"},
             {Errore::LegamePersonaNonAmmesso, "K-ERR-074", CodiceUscita::ErroreParametri, "Legame della persona non ammesso"},
             {Errore::VistoOraNonAmmesso, "K-ERR-075", CodiceUscita::ErroreParametri, "Visto sull'ora non ammesso"},
+            {Errore::LineaNonAmmessa, "K-ERR-076", CodiceUscita::ErroreParametri, "Scrittura delle linee non ammessa"},
+            {Errore::LineaNonTrovata, "K-ERR-077", CodiceUscita::ErroreParametri, "Linea, corsa di linea o lotto non presente"},
+            {Errore::ErroriNuoviNelPacchetto, "K-ERR-078", CodiceUscita::ErroreParametri, "Errori nuovi nel pacchetto"},
         };
         std::sort(c.begin(), c.end(), [](const DefinizioneErrore& a, const DefinizioneErrore& b) {
             return a.codice < b.codice;

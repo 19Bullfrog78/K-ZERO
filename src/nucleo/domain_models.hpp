@@ -2662,6 +2662,131 @@ struct GiroChoice {
     bool covers(Day d) const { return d >= from && (!to || d <= *to); }
 };
 
+// --- Linee (K-045) ---------------------------------------------------------------------------------------------------------
+// Il registro delle linee (linee.json, docs/formato-dati.md). Due cose distinte: la LINEA AFFIDATA (quello che il committente affida e
+// paga, dentro un contratto e forse un lotto) e la CORSA DI LINEA (il viaggio del mezzo, con le sue versioni nel tempo). Una versione dice
+// quali linee fa, ognuna con il suo pezzo: linee e pezzi stanno nella versione, non sulla corsa. Tutto comune.
+struct LineMark {            // quando, con quale riferimento e da chi
+    ManualMark mark;
+    Code user;
+};
+struct LineEdit {            // una correzione: quali cose (mai i valori)
+    LineMark mark;
+    std::vector<std::string> what;
+};
+// Un passaggio di una versione: il luogo e, se la corsa ci passa piu' volte, la volta (0 = non scritta).
+struct LinePoint {
+    Code place;
+    int occurrence = 0;
+};
+struct LinePart {            // una linea che la versione fa; senza da e a = tutta la corsa
+    Ref line;
+    std::optional<LinePoint> from, to;
+    Source src;
+};
+struct LineStop {
+    Code place;
+    Minutes time = 0;
+    std::optional<Minutes> departure;
+    bool transit = false;
+    std::optional<double> loaded_km, empty_km;   // dalla fermata prima; vuoti = non scritti
+    Source src;
+    Minutes leaves() const { return departure ? *departure : time; }
+};
+// La versione che questa ha accorciato (kzero cambia-corsa-linea): togliendo questa, quella riprende la sua fine.
+struct LineShortened {
+    int version = 0;
+    Day previous_end = 0;                  // la fine che aveva
+    Day end = 0;                           // la fine messa dal comando
+    std::optional<Day> before_line_end;    // se la sua fine era gia' tagliata dalla fine di una linea: la fine ancora prima
+};
+struct LineTripVersion {
+    int number = 1;
+    DateRange valid;
+    LineMark mark;
+    std::vector<LineEdit> edits;
+    std::optional<LineShortened> shortens;
+    std::optional<Day> before_line_end;    // accorciata dalla fine di una linea: la fine che aveva (la "traccia" della fine tagliata)
+    std::vector<LinePart> lines;
+    Code base;                             // il calendario di base
+    Weekdays days;
+    std::vector<LineStop> stops;
+    std::optional<double> total_loaded_km, total_empty_km;   // vuoti = non scritti
+    std::vector<Connection> connections;
+    std::string display_text, note;
+    Code trip, calendar;                   // gli elementi
+    Source src;
+    bool does(const Code& line) const {
+        for (const LinePart& p : lines)
+            if (p.line.code == line) return true;
+        return false;
+    }
+};
+struct LineTrip {
+    Code code;                             // CL-000001
+    std::string name;
+    std::vector<ExternalCode> external;
+    LineMark mark;
+    std::vector<LineEdit> edits;
+    std::vector<LineTripVersion> versions;
+    Source src;
+};
+enum class LineEndBy { Client, Company };  // la fine decisa dal committente o dall'azienda
+struct LineEnd {
+    Day from = 0;                          // il primo giorno in cui la linea non si fa piu'
+    LineEndBy by = LineEndBy::Client;
+    LineMark mark;
+};
+struct ServiceLine {
+    Code code;                             // LN-000001
+    std::string name;
+    Ref contract;
+    std::optional<Ref> lot;
+    std::vector<ExternalCode> external;
+    LineMark mark;
+    std::vector<LineEdit> edits;
+    std::optional<LineEnd> end;
+    Code service, group, calendar;         // gli elementi: vuoti se nessuna versione di corsa la fa
+    Source src;
+};
+struct LineLot {
+    Code code;
+    std::string name;
+    Ref contract;
+    std::string note;
+    LineMark mark;
+    std::vector<LineEdit> edits;
+    Source src;
+};
+struct RemovedLine {                       // tolto perche' scritto per errore: una linea, un lotto, o le versioni di una corsa
+    Code code;
+    std::vector<int> versions;
+    LineMark mark;
+};
+struct LineRegister {
+    bool present = false;                  // linee.json c'e'
+    int last_line = 0, last_trip = 0;
+    std::vector<LineLot> lots;
+    std::vector<ServiceLine> lines;
+    std::vector<LineTrip> trips;
+    std::vector<RemovedLine> removed;
+    const ServiceLine* line(const Code& c) const {
+        for (const ServiceLine& x : lines)
+            if (x.code == c) return &x;
+        return nullptr;
+    }
+    const LineTrip* trip(const Code& c) const {
+        for (const LineTrip& x : trips)
+            if (x.code == c) return &x;
+        return nullptr;
+    }
+    const LineLot* lot(const Code& c) const {
+        for (const LineLot& x : lots)
+            if (x.code == c) return &x;
+        return nullptr;
+    }
+};
+
 // Tutti i dati di un pacchetto. I luoghi privati (case) stanno insieme ai pubblici, segnati da is_private.
 struct Package {
     Manifest manifest;
@@ -2728,6 +2853,8 @@ struct Package {
     // K-040 (schede_persona.json versione 7): i luoghi ricordati delle schede utente (solo codici, nell'ordine del file; schede_persona.hpp,
     // RememberedPlaces).
     std::vector<Code> remembered_places;
+    // K-045: il registro delle linee (linee.json).
+    LineRegister line_register;
 };
 
 // --- Regole del mestiere sulle corse --------------------------------------------------------

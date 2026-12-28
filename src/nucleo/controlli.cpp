@@ -11,6 +11,7 @@
 #include "finestre.hpp"
 #include "legami_persona.hpp"
 #include "limiti_luoghi.hpp"
+#include "linee.hpp"
 #include "numero_disabili.hpp"
 #include "schede.hpp"
 #include "schede_ditta.hpp"
@@ -309,6 +310,9 @@ private:
             case Element::CardProfile: return idx_.card_profile(c) != nullptr;
             case Element::ServiceCard: return idx_.service_card(c) != nullptr;
             case Element::CardTypeRule: return true;   // K-024: codici delle regole, controllati nel loro profilo (schede.cpp)
+            case Element::Line: return p_.line_register.line(c) != nullptr;
+            case Element::LineTrip: return p_.line_register.trip(c) != nullptr;
+            case Element::LineLot: return p_.line_register.lot(c) != nullptr;
         }
         return false;
     }
@@ -721,6 +725,9 @@ private:
         for (const ServiceCard& s : p_.service_cards)
             for (const CardVersion& v : s.versions)
                 if (!v.calendar.empty()) by_calendar[v.calendar] = &v;
+        // K-045: i calendari fatti dal registro delle linee non si guardano mai (K-CTR-015): il registro tiene anche gli anni passati e quelli
+        // che verranno. Una versione tutta dentro il periodo senza giorni la dice K-CTR-252.
+        const std::set<Code> of_lines = line_calendars(p_.line_register);
         for (const Calendar& c : p_.calendars) {
             const bool inverted = c.range.to < c.range.from;
             const auto outside = [&c](Day d) { return d < c.range.from || d > c.range.to; };
@@ -757,7 +764,7 @@ private:
             if (cycle) add(Check::CalendarCycle, c.base->src, {cal});
             const Source* combined = cycle ? nullptr : combination_cycle(c);
             if (combined) add(Check::CalendarCombinationCycle, *combined, {cal});
-            if (!inverted && !cycle && !combined && period.from <= period.to && !uses_cycle(c) &&
+            if (!of_lines.count(c.code) && !inverted && !cycle && !combined && period.from <= period.to && !uses_cycle(c) &&
                 !first_active_day(without_counting_gaps(c, by_calendar, counting), period, idx_))
                 add(Check::CalendarWithoutDays, c.src, {cal, date_param("dal", period.from), date_param("al", period.to)});
         }
@@ -1416,6 +1423,7 @@ std::vector<Problem> check_package(const Package& p, const HoursRequest* request
     check_seats(p, idx, out);   // K-028: limiti e scelte (giri.json) e posti liberi per giro
     check_disabled_count(p, idx, out);   // K-043: il numero dei disabili contro le schede utente legate (fuori da check_seats)
     check_access_limits(p, idx, out);    // K-044: i mezzi delle schede servizio contro i limiti dei luoghi (fuori da check_seats)
+    check_lines(p, idx, out);          // K-045: il registro delle linee
     check_person_cards(p, idx, out);   // K-031: schede persona
     check_center_windows(p, idx, out);   // K-032: finestre dei centri e calendario delle schede persona
     check_person_homes(p, idx, out);     // K-033: la casa e il punto della persona

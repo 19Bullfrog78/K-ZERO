@@ -95,6 +95,14 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   schede-ditta <cartella>` e `./build/kzero riepilogo-scheda <cartella> --scheda SCHEDA [--versione N] [--confronta SCHEDA [--versione-confronto
   N]] [--dal ... --al ...]` (il testo da copiare; `--includi-dati-personali` per i nomi). Prove con dati inventati: tests/esempi/k029-ditta (un
   comune inventato con il suo contratto, sul pacchetto del K-028), tests/test_schede_ditta.cpp e le prove `ditta_*` sul programma.
+- Linee (K-045, docs/formato-dati.md `linee.json`, "I comandi delle linee"): `./build/kzero lotto-linee <pacchetto chiuso> --lotto CODICE
+  [--contratto CODICE | --togli]`, `nuova-linea ... --contratto CODICE`, `nuova-corsa-linea ...`, `cambia-corsa-linea ... --corsa CL-000001 --dal
+  AAAA-MM-GG`, `correggi-corsa-linea ... --corsa CL-000001 [--versione N]`, `correggi-linea ... --linea LN-000001`, `fine-linee ... (--linee
+  "LN-000001;LN-000002" | --lotto CODICE) (--dal AAAA-MM-GG --decisa-da committente|azienda | --togli)`, `togli-linea ... --linea LN-000001`,
+  `togli-corsa-linea ... --corsa CL-000001 [--versione N]`, sempre con `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--scrivi <pacchetto
+  chiuso>]` e i valori sull'ingresso standard dopo la password; legge soltanto: `./build/kzero linee <cartella> [--contratto CODICE] [--lotto
+  CODICE] [--linea LN-000001]`. Prove con dati inventati: tests/test_linee.cpp, tests/test_linee_comandi.cpp, tests/test_linee_riservatezza.cpp e le
+  prove `linee_*` sul programma (tests/programma/prepara_k045.cmake e riservatezza_k045.cmake); solo quest'area: `ctest --test-dir build -L linee`.
 - Schede persona (K-031, docs/formato-dati.md `profili_schede_persona.json` e `schede_persona.json`): `./build/kzero leggi-schede-persona
   <file.xlsx> <pacchetto chiuso> --profilo CODICE --contratto CODICE --data AAAA-MM-GG --riferimento "..." --utente CODICE [--validita ...]
   [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi <pacchetto chiuso>]` (senza
@@ -213,7 +221,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   cmake --build build-fuzz --target fuzz_pacchetto fuzz_parametri fuzz_date_e_orari fuzz_cassaforte fuzz_elenco rigioca_fuzz`
   (rigioca_fuzz prepara i semi della cassaforte, con chiavi nuove a ogni giro, e quelli dell'elenco e delle schede dai testi delle
   prove), poi
-  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (50 bersagli: `pacchetto-<file>`,
+  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (52 bersagli: `pacchetto-<file>`,
   `parametri`, `date-e-orari` e, dal K-010, `cassaforte`, `cassaforte-voci`, `registro`, `registro-voci`, `password`; dal K-019
   `elenco-archivio`, `elenco-foglio`, `elenco-righe`; dal K-020 `elenco-campi`; dal K-021 `schede-righe` e i file `profili_schede.json` e `schede_servizi.json`;
   dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; dal K-029
@@ -221,7 +229,8 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   `schede_persona.json`, e le caselle unite in `elenco-foglio`; dal K-032 le righe di `kzero deroga-persona` in `persone-campi`; dal K-033 le
   righe della casa, dell'indirizzo e del punto in `persone-campi` e i file `luoghi.json` e `schede_persona.json` alla versione 3; dal K-034 le
   righe dei legami in `persone-campi` e il file `schede_persona.json` alla versione 4; dal K-037 la riga del visto sull'ora in `persone-campi`
-  e il file `schede_persona.json` alla versione 5; dal K-044 il file `luoghi.json` alla versione 4; nel
+  e il file `schede_persona.json` alla versione 5; dal K-044 il file `luoghi.json` alla versione 4; dal K-045
+  `linee-campi` e il file `linee.json`; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).

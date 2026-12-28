@@ -61,6 +61,7 @@ Solo il manifesto e' obbligatorio; un file che manca vuol dire "nessun elemento 
 | `stradari.json` | no | (K-027) Stradari delle aziende: per ogni via il punto di raccolta degli utenti che abitano li', per tutti, per un grado o per una scuola |
 | `giri.json` | no | (K-028) Decisioni dell'azienda sui giri delle schede: i limiti dei posti (per mezzo, per servizio del committente, per giro) e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti) |
 | `schede_ditta.json` | no | (K-029) Schede della ditta: le schede che la ditta scrive a mano (da zero o copiando una scheda), dentro un contratto, con gli stati di ogni versione, i legami con le schede del committente di cui prendono il posto e le scelte tra due schede legate |
+| `linee.json` | no | (K-045) Registro delle linee: i lotti, le linee affidate dal committente (con la loro fine) e le corse di linea con le loro versioni nel tempo (linee fatte e pezzi, giorni, fermate, orari, km, coincidenze) |
 | `profili_schede_persona.json` | no | (K-031) Profili di lettura delle schede persona di un committente: com'e' fatto il suo file (foglio, titoli su una o due righe, colonne, giorni, forme, parole, chi fa i viaggi) |
 | `schede_persona.json` | no | (K-031) Schede persona: la domanda di trasporto di una persona (di solito con disabilita'), una scheda per verso, con le versioni, le persone, le scelte della ditta, le sospensioni e le eccezioni alla consegna |
 
@@ -2231,6 +2232,128 @@ Uscite: [scheda_ditta versione 1](schema/scheda_ditta.v1.schema.json) (i comandi
 1](schema/elenco_schede_ditta.v1.schema.json) (`kzero schede-ditta`), riepilogo_scheda versione 1; dal K-029 [posti_liberi versione
 2](schema/posti_liberi.v2.schema.json) e [confronto_schede versione 2](schema/confronto_schede.v2.schema.json) (l'origine della scheda e il Nr
 vuoto per la ditta; le versioni 1 tra quelle non piu' prodotte).
+
+### linee.json
+
+(K-045) Il **registro delle linee**: quello che il committente affida (una linea alla volta, o piu' insieme in un lotto) e come si fa, con la sua
+storia. Facoltativo. Lo scrivono solo i comandi (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`,
+`correggi-linea`, `fine-linee`, `togli-linea`, `togli-corsa-linea`, `lotto-linee`, sotto), che da qui fanno servizi, gruppi, corse, calendari e
+gruppi di servizi. Schema: [docs/schema/linee.v1.schema.json](schema/linee.v1.schema.json). Tutto comune (docs/sicurezza.md).
+
+**Due cose, due parole.** La parola "linea" ha due sensi (REGOLE.md): qui sono due elementi distinti.
+
+| Come lo chiama l'azienda | Come lo chiama il committente | Nel registro |
+|---|---|---|
+| "la linea delle 6.03" (di solito una corsa sola) | la linea B12, o una sua corsa: quello che affida e paga | **linea affidata** (`linee[]`, `LN-000001`): si perde, si aggiunge, finisce da sola o con il suo lotto; resta la stessa quando cambia orario |
+| "il giro delle 6.03" | la corsa n. 533 | **corsa di linea** (`corse[]`, `CL-000001`): il viaggio del mezzo, con le sue versioni nel tempo |
+| "il sabato si parte da A" | due linee: A-B aggiunta dopo, B-C del lotto | una corsa di linea che fa **due linee**, ognuna con il suo **pezzo** |
+
+| Campo | Obbl. | Classe | Significato |
+|---|---|---|---|
+| `ultimo_numero_linea`, `ultimo_numero_corsa` | si' | comune | I numeri degli ultimi codici dati (`LN-000001`, `CL-000001` = 1): i codici non si riusano mai |
+| `lotti[].codice`, `nome`, `contratto`, `nota` | si' (`nome` e `nota` no) | comune | Il lotto: la fonte del nome e della nota, anche quando nessuna sua linea ha una corsa. Il codice e' quello del gruppo in `gruppi_servizi.json`; il contratto non si cambia |
+| `linee[].codice`, `nome` | si' | comune | Il codice lo da' il programma; il nome e' un testo comune |
+| `linee[].contratto` | si' | comune | Il contratto (non si cambia: si toglie la linea e si rifa') |
+| `linee[].lotto` | no | comune | Il lotto, con lo stesso contratto. Una linea finita resta nel suo lotto |
+| `linee[].codici_esterni[]` | no | comune | I codici del committente (`sistema`, `tipo`, `codice`): linea, corsa, turno |
+| `linee[].fine` | no | comune | `dal` (il primo giorno in cui la linea non si fa piu'), `decisa_da` (`committente` o `azienda`: qui e' solo scritto, servira' ai compensi), la data, il riferimento, l'utente |
+| `linee[].elementi` | no | comune | `servizio`, `gruppo`, `calendario`: ci sono solo se almeno una versione di corsa fa la linea |
+| `corse[].codice`, `nome`, `codici_esterni[]` | si' (`codici_esterni` no) | comune | La corsa di linea: il nome vale per tutte le sue versioni; i codici del committente per quella corsa vanno in `corse.json` |
+| `corse[].versioni[].numero`, `dal`, `al` | si' | comune | Il numero (mai ridato) e il periodo, scritto dall'utente: il programma non inventa una fine. Le versioni non si sovrappongono; un buco e' ammesso (la corsa non gira); si ordinano per `dal`, non per numero |
+| `...versioni[].linee[]` | si' | comune | Le linee che la versione fa: `linea` e il pezzo `da` / `a` (`luogo` e, se la corsa ci passa piu' volte, `volta`), tutti e due o nessuno. Senza pezzo = tutta la corsa. **Ogni tratto della corsa sta in un pezzo, e in uno solo**; i confini sono fermate, mai transiti; la stessa linea una volta sola |
+| `...versioni[].calendario_base`, `giorni[]` | si' | comune | Il calendario di base (mai uno del registro) e i giorni della settimana |
+| `...versioni[].fermate[]` | si' | comune | In ordine: `orario` (arrivo), `luogo` (**solo luoghi pubblici**: una casa non entra in un file tutto comune), `partenza` se il mezzo aspetta, `transito`, `km_pieni` e `km_vuoti` dalla fermata prima (la prima non ne ha) |
+| `...versioni[].km_totali` | no | comune | `pieni`, `vuoti`, come li scrive il committente (sotto, "I km") |
+| `...versioni[].coincidenze[]`, `testo_esposto`, `nota` | no | comune | Come in `corse.json`; quanto aspettare una coincidenza e' solo una nota |
+| `...versioni[].accorcia` | no | comune | La versione che questa ha accorciato nascendo (`versione`, `al_prima`, `al`): togliendo questa, quella riprende la sua fine. `fine_annullabile`: se la sua fine era gia' tagliata dalla fine di una linea, la fine ancora prima |
+| `...versioni[].al_prima_della_fine` | no | comune | La versione e' stata accorciata dalla fine di una linea: la fine che aveva, che `kzero fine-linee --togli` le ridara'. Vale solo finche' la versione fa la linea che l'ha tagliata (quella che finisce il giorno dopo): se con "cambia" o "correggi" non la fa piu', se ne va |
+| `...versioni[].elementi` | si' | comune | `corsa` e `calendario` fatti dalla versione |
+| `...scritta`, `...correzioni[]` | si' (`correzioni` no) | comune | Di ogni lotto, linea, corsa e versione: la data, il riferimento e l'utente; e ogni correzione, con **quali** cose sono cambiate (mai i valori) |
+| `tolte[]` | no | comune | Le linee, i lotti e le versioni di corsa tolti perche' scritti per errore |
+
+**Gli elementi.** Ogni **versione** di corsa fa una corsa in `corse.json` (`C-CL-000001`, poi `-V2`...) e il suo calendario (`CAL-CL-000001`...): la
+base, i giorni e il periodo della versione. Con piu' linee, `corse[].servizi` le elenca tutte, nell'ordine dei pezzi. Ogni **linea** con almeno
+una versione ha **un** servizio (`S-LN-000001`), **un** gruppo (`G-`) e **un** calendario del servizio (`CAL-LN-000001`), gli stessi per tutta la
+sua vita: una linea che cambia orario e' la stessa linea. Il calendario del servizio non ha giorni suoi: `aggiunge` i calendari di tutte le
+versioni che la fanno (per questo `calendari.json` passa alla versione 2), con un periodo che le copre. Il servizio e' di tipo `linea`, con
+liberta' oraria `fissa`; il gruppo e' `utenti_linea` con conteggi `non_noti` (quante persone salgono non si sa), `verso` sempre `andata` (**per
+una linea non significa niente**) e come fermate i luoghi dei suoi pezzi, senza i transiti, ognuno una volta sola. Una linea senza corse non ha
+elementi. Un codice gia' usato si salta, mai sovrascritto. In `gruppi_servizi.json` il lotto c'e' solo quando una sua linea ha il servizio; i
+servizi del gruppo che non sono linee non si toccano mai. Quello che il registro non conosce (es. `regole.posti_minimi` o le competenze scritte a
+mano sul servizio di una linea) resta quando i comandi cambiano l'elemento, e se ne va solo con l'elemento. Le linee scritte a mano nei file,
+senza registro (es. nel demo), restano come sono: il registro non le adotta e non le controlla.
+
+**I km.** I km di una riga vanno dalla fermata prima. **Un tratto con i soli km pieni e' tutto a pieno**: i suoi vuoti sono 0, e la somma delle
+righe li conta cosi' (`route_km`, il conto dei 50 km degli orari di lavoro). Un **totale** che il committente non ha scritto e' invece "non
+scritto", mai 0: in `corse.json` i `km_totali` ci sono solo se ci sono tutti e due; con uno solo il conto dei 50 km guarda le righe, e se non
+bastano dice "km non noti" (K-CTR-102). L'elenco (`kzero linee`) mostra il totale scritto; se manca, la somma delle righe quando ogni tratto ha i
+suoi km, detta cosi'; se no "non scritti". La somma non entra mai nel registro.
+
+**Fuori dal periodo del pacchetto.** Il registro tiene la storia: gli anni passati, le linee estive, quelle che riprendono dopo. K-CTR-015
+(calendario senza giorni, un errore che ferma `kzero giornata`) non guarda mai i calendari del registro; al suo posto l'avviso K-CTR-252, solo per
+una versione tutta dentro il periodo del pacchetto.
+
+**I comandi delle linee.** Scrivono solo in un pacchetto chiuso, con i permessi dei dati personali e particolari, come i comandi delle schede
+della ditta: `--riferimento "..."` (la mail, la lettera, la telefonata: senza nomi di persone), `--data AAAA-MM-GG` (oggi: il programma non usa
+l'orologio) e `--utente` obbligatori, i valori sull'ingresso standard dopo la password (`campo: valore`, una riga per valore, al massimo 200;
+scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea versione 1](schema/linea.v1.schema.json).
+
+| Comando | Cosa fa |
+|---|---|
+| `kzero lotto-linee <pacchetto> --lotto CODICE [--contratto CT]` | Un lotto nuovo (il contratto e' obbligatorio e non si cambia), o copiato da `gruppi_servizi.json` se il codice c'e' gia' (nome, contratto e nota), o il suo nome e la sua nota corretti, anche in `gruppi_servizi.json` (`nome:`, `nota:`). Con `--togli` lo toglie dal registro, se non ha linee; un gruppo con servizi che non sono linee resta com'e' |
+| `kzero nuova-linea <pacchetto> --contratto CT` | Una linea (`nome:`, `lotto:`, `codice esterno:`) e, con le righe della corsa, anche la sua corsa di linea. Un lotto che non c'e' ferma il comando: non si crea da solo |
+| `kzero nuova-corsa-linea <pacchetto>` | Una corsa di linea su una o piu' linee (`linea: LN-000002 / da F-LAGOBELLO / a F-STAZIONE`, una riga per linea) |
+| `kzero cambia-corsa-linea <pacchetto> --corsa CL --dal X` | Dal giorno X una versione nuova, dal contenuto di quella che vale X (o, in un buco, dell'ultima prima: allora serve `al:`), con solo le cose che cambiano. Quella di prima finisce il giorno prima; una che comincia dopo resta dov'e' |
+| `kzero correggi-corsa-linea <pacchetto> --corsa CL [--versione N]` | Corregge una versione scritta male, con lo stesso codice della corsa, anche nei giorni passati; senza `--versione` il nome (`corsa:`) e i codici (`codice esterno corsa:`) della corsa |
+| `kzero correggi-linea <pacchetto> --linea LN` | Il nome, i codici del committente, il lotto (`lotto: nessuno`). Il contratto non si cambia |
+| `kzero fine-linee <pacchetto> (--linee "LN;LN" \| --lotto L) --dal X --decisa-da committente\|azienda` | X e' il primo giorno in cui le linee non si fanno piu'. Si rifiuta, con l'elenco, se dal giorno X una corsa fa anche una linea che non finisce, o se una versione comincia da X in poi. Con `--togli` (senza `--dal` e `--decisa-da`) la annulla |
+| `kzero togli-linea <pacchetto> --linea LN` | Una linea scritta per errore, con le sue corse (una linea persa ha una fine) |
+| `kzero togli-corsa-linea <pacchetto> --corsa CL [--versione N]` | Una versione, o tutta la corsa, scritta per errore |
+| `kzero linee <pacchetto> [--contratto CT] [--lotto L] [--linea LN]` | L'elenco, lotto per lotto. Legge soltanto (anche un pacchetto in chiaro). Uscita JSON: [elenco_linee versione 1](schema/elenco_linee.v1.schema.json) |
+
+*Le righe della corsa* (nuova-linea, nuova-corsa-linea; per cambiare e correggere solo quelle che cambiano):
+
+| Riga | Valore |
+|---|---|
+| `corsa` | Il nome della corsa di linea |
+| `dal`, `al` | Il primo e l'ultimo giorno, obbligatori in una corsa nuova (in cambia-corsa-linea il primo giorno e' `--dal`) |
+| `calendario`, `giorni` | Il calendario di base e i giorni (`lunedi, martedi`..., o `tutti`) |
+| `fermata` | `HH:MM / LUOGO`, poi, se servono, `/ parte HH:MM`, `/ transito`, `/ km N` (pieni), `/ km vuoti N`. Una riga per fermata, in ordine. Oltre le 24:00 si scrive `24:12` |
+| `km totali` | `pieni N`, `vuoti N`, tutti e due separati da `/`, o `non scritti`. Quello che non si scrive resta "non scritto" |
+| `coincidenza` | `LUOGO / aspettare_arrivo HH:MM / treno n. 533`, o `garantire_partenza`; `nessuna` le toglie |
+| `linea` | `LN-000001`, e con piu' linee il pezzo `/ da LUOGO / a LUOGO`; la volta dopo il luogo (`F-STAZIONE/2`) se la corsa ci passa piu' volte |
+| `testo esposto`, `nota` | Come in `corse.json`; vuoti, si tolgono |
+| `codice esterno corsa` | `SISTEMA / TIPO / CODICE`, una riga per codice; `nessuno` li toglie |
+
+*Le modifiche a pezzi* (cambia-corsa-linea, correggi-corsa-linea `--versione`), sempre sulle fermate com'erano prima del comando e mai insieme alle
+righe `fermata`: `togli fermata: LUOGO`, `aggiungi fermata dopo LUOGO: HH:MM / LUOGO ...` (o `prima`), `sposta fermata: LUOGO dopo LUOGO`, `orario:
+LUOGO HH:MM`, `parte: LUOGO HH:MM` (`-` la toglie), `transito: LUOGO si|no`, `km: LUOGO pieni N` (o `vuoti`; `-` li toglie). Il confine tra i pezzi di
+due linee segue la sua fermata; se la fermata non c'e' piu' il comando si ferma e chiede i pezzi nuovi. Se il contenuto non torna, il messaggio
+nomina la fermata delle fermate **nuove** (numero, ora e luogo).
+
+*Le regole di tutti.* I giorni prima della data di un cambio non cambiano mai. Niente va sopra un'altra versione, niente continua oltre la fine
+di una linea, e nessun comando accorcia, sposta o corregge altro da solo. Il giorno puo' essere gia' passato rispetto a `--data` (la lettera
+arriva tardi): l'uscita dice quante giornate passate cambiano. Se con la versione nuova dei giorni restano scoperti, l'uscita li dice. **Una regola
+sola rida' le fini**: togliendo una versione, quella che aveva accorciato riprende la sua fine, e annullando la fine di una linea la riprendono le
+versioni tagliate; mai oltre la fine di una linea, mai sopra un'altra versione, mai se nel frattempo qualcuno l'ha cambiata (allora il comando si
+ferma e lo dice). Una versione che non fa piu' la linea che l'aveva tagliata non riprende niente: la sua fine e' quella scritta.
+
+*I turni non cambiano da soli.* Ogni versione e' una corsa con un codice suo: l'uscita dice in quale turno **aggiungere** la corsa nuova e dove
+(prima o dopo quella di prima, in ordine di orario), senza togliere quella di prima, che serve ai giorni passati. Se il turno ne fa un pezzo, l'ora
+e' quella del suo passaggio; in un anello con le fermate cambiate il passaggio puo' non riconoscersi con certezza: allora l'uscita lo dice, senza
+un'ora. Dice anche i blocchi, il modo
+delle corse e le assegnazioni del singolo giorno da guardare, e ricorda le attivita' vicine nel turno (es. il viaggio a vuoto).
+
+*Gli errori nuovi.* Prima di scrivere ogni comando confronta gli errori di `kzero controlla` prima e dopo. Un errore nuovo **nei dati** ferma
+`kzero giornata`: i comandi che correggono e tolgono si fermano (K-ERR-078), gli altri lo dicono in evidenza. Un errore nuovo **del piano** (gli
+orari di lavoro, `piano` nel catalogo dei controlli) si dice in evidenza e non ferma mai: l'orario lo decide il committente.
+
+*Che cosa si vede.* Gli errori nuovi e gli avvisi si mostrano con la regola di `kzero controlla` (src/api/problemi_mostrati.hpp): senza
+`--includi-dati-personali` una persona e' il suo codice, senza il motivo (es. un'assenza); senza `--includi-dati-particolari` quelli che dipendono da
+un dato particolare (es. il tipo del servizio) si contano soltanto, con la riga di `kzero controlla` (JSON `problemi_riservati`; `non_verificato` e'
+sempre vuoto, perche' i comandi vogliono i due permessi). Un errore riservato conta come gli altri per `giornata_ferma` e per K-ERR-078. **Un rifiuto**
+(K-ERR-076, K-ERR-078) dice solo codici, anche con le opzioni, perche' con `--scrivi` non lascia nessuna voce nel registro degli accessi. La voce di
+un comando riuscito, in anteprima e con `--scrivi`, dice le classi mostrate.
 
 ### profili_schede_persona.json
 
