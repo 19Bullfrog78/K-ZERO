@@ -2041,7 +2041,8 @@
   (`stesso_passaggio`); se non si riconosce con certezza lo dice, senza un'ora. **4. Rifiuti**: numero, ora e luogo della fermata sono delle fermate
   nuove. **5. Prove che mancavano** (il programma era giusto): il confine tra due linee che si ripete, le correzioni non ereditate.
   Prove: tests/test_linee_riservatezza.cpp, altre 7 in test_linee_comandi.cpp e `programma.linee_riservatezza`; quelle dei comandi girano ora senza
-  opzioni, come nell'uso di ogni giorno. Da 2157 a 2170; nessuna prova di prima cambia risultato. Decisioni dell'arbitro: P14 accettata; il difetto
+  opzioni, come nell'uso di ogni giorno (una, UnErroreDelPianoNonFermaCorreggi, le accende per leggere un errore che dipende dal tipo del
+  servizio). Da 2157 a 2170. Decisioni dell'arbitro: P14 accettata; il difetto
   delle 47:59 va nel K-046; il comando per i turni (I1) viene subito dopo il K-046.
 
 ## Bug e limiti noti
@@ -2060,6 +2061,9 @@
     direbbe anche a chi non puo' leggerlo.
   - (K-029, trovato qui e non toccato) Nelle schede della ditta un orario oltre le 47:59 scritto a mano da' un errore interno (K-ERR-009) invece di un
     messaggio chiaro; niente si scrive. Nelle linee e' rifiutato (K-ERR-050). Va nel K-046.
+  - (Di prima, trovato qui e non toccato) Gli altri comandi che scrivono nella cassaforte (elenco, punti, posti, schede della ditta e delle persone)
+    con `--scrivi` e `--includi-dati-*` mostrano quei dati, ma la voce del registro degli accessi dice "mostrate: nessuna" (provato con kzero
+    cambia-in-elenco). Per le linee e' corretto; `elenco::scrivi` ha gia' il parametro che serve.
   - Un rifiuto per un errore sui dati particolari dice solo quanti sono, non quali, neanche a chi ha il permesso (un rifiuto non lascia traccia nel
     registro degli accessi).
   - Non ancora: deviazioni e interruzioni per un periodo, date in piu', spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-046).

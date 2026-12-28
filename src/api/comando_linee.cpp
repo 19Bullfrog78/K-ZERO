@@ -1119,7 +1119,7 @@ struct Comando {
                 w.shortens->before_line_end.reset();
             }
         }
-        u.titolo = "Fine annullata: " + elenco_di(u.linee) + ". Le corse riprendono la fine che avevano.";
+        u.titolo = "Fine annullata: " + elenco_di(u.linee) + (u.versioni.empty() ? ". Nessuna corsa cambia." : ". Le corse riprendono la fine che avevano.");
         nota = "fine di linee annullata: " + elenco_di(u.linee);
     }
 

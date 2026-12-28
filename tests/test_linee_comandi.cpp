@@ -401,7 +401,14 @@ TEST(LineeComandi, UnErroreDelPianoNonFermaCorreggi) {
     PacchettoInMemoria m = passo(una(), "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; }, righe).m;
     m = con_turno(m, "T-LUNGO", {"C-CL-000002"}, "CAL-LV-FER");
     ASSERT_EQ(controlla(m).errori_nei_dati, 0) << controlla(m).testo();
-    const Passo x = passo(m, "correggi-corsa-linea", corsa("CL-000002", nullptr, 1), {"orario: F-PRADELLO 11:10"});
+    // Quella legge vale per le linee: l'errore dipende dal tipo del servizio e si legge con i dati particolari; senza, si conta (e non ferma lo stesso).
+    const Passo senza = passo(m, "correggi-corsa-linea", corsa("CL-000002", nullptr, 1), {"orario: F-PRADELLO 11:10"});
+    EXPECT_TRUE(contiene(senza.uscita, "ERRORI NUOVI sugli orari di lavoro (non fermano niente, ma vanno guardati):\n  Problemi sui dati particolari (salute)")) << senza.uscita;
+    const Passo x = passo(m, "correggi-corsa-linea", [](auto& p) {
+        p.corsa = "CL-000002";
+        p.versione = 1;
+        p.includi_dati_particolari = true;
+    }, {"orario: F-PRADELLO 11:10"});
     EXPECT_TRUE(contiene(x.uscita, "ERRORI NUOVI sugli orari di lavoro (non fermano niente, ma vanno guardati):\n  Errore K-CTR-1")) << x.uscita;
     EXPECT_FALSE(contiene(x.uscita, "kzero giornata resta ferma")) << x.uscita;
     EXPECT_EQ(controlla(x.m).errori_nei_dati, 0);
@@ -425,7 +432,9 @@ TEST(LineeComandi, FineDiUnaLineaEIlSuoAnnullamento) {
     EXPECT_EQ(Index(l.pacchetto).lot("LOTTO-A")->services.size(), 1u);
     EXPECT_TRUE(contiene(elenco(x.m), "finisce dal 2027-05-03, decisa dal committente"));
     EXPECT_EQ(controlla(l).errori_nei_dati, 0) << controlla(l).testo();
-    const Lettura a = lettura(passo(x.m, "fine-linee", annulla("LN-000001")).m);
+    const Passo y = passo(x.m, "fine-linee", annulla("LN-000001"));
+    EXPECT_TRUE(contiene(y.uscita, "Le corse riprendono la fine che avevano.")) << y.uscita;
+    const Lettura a = lettura(y.m);
     EXPECT_FALSE(a.pacchetto.line_register.line("LN-000001")->end);
     EXPECT_EQ(versione_di(a, "CL-000001", 1).valid.to, giorno("2027-06-10"));
     EXPECT_FALSE(versione_di(a, "CL-000001", 1).before_line_end);
@@ -526,7 +535,9 @@ TEST(LineeComandi, LaTracciaSeNeVaConLaSuaLinea) {
             PacchettoInMemoria x = passo(m, "fine-linee", annulla("LN-000001")).m;
             if (!con_una_fine) x = passo(x, "fine-linee", fine("LN-000002", "2027-05-15")).m;
             ASSERT_EQ(errore(x, "fine-linee", annulla("LN-000002")), "");
-            const Lettura l = lettura(passo(x, "fine-linee", annulla("LN-000002")).m);
+            const Passo annullata = passo(x, "fine-linee", annulla("LN-000002"));
+            EXPECT_TRUE(contiene(annullata.uscita, "Fine annullata: LN-000002. Nessuna corsa cambia.")) << annullata.uscita;
+            const Lettura l = lettura(annullata.m);
             EXPECT_EQ(versione_di(l, "CL-000001", n).valid.to, giorno("2027-04-30"));
             EXPECT_EQ(controlla(l).errori_nei_dati, 0) << controlla(l).testo();
         }
