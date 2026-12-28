@@ -2070,6 +2070,12 @@
   del registro non si perde piu' in silenzio (D3). Prove: tests/test_linee_temporanei.cpp (13). Cambia risultato `Linee.ICampiScrittiAManoRestano`: una
   sospensione scritta a mano in un calendario del registro non resta piu' quando il calendario si riscrive (D3); un comando si ferma prima, se si perderebbe un
   giorno.
+  **Punto 2, i comandi.** `nuova-deviazione`, `correggi-deviazione`, `chiudi-deviazione`, `togli-deviazione`, `interrompi-corse`, `correggi-interruzione`,
+  `chiudi-interruzione`, `togli-interruzione`, `aggiungi-date-corsa`, `togli-date-corsa`, con le regole, i permessi, l'anteprima e la voce del registro dei comandi del
+  K-045; nessun errore nuovo. Uscite `linea` ed `elenco_linee` versione 2 (schemi nuovi): deviazioni, interruzioni, date, giornate cambiate, corse saltate; `kzero linee`
+  conta le giornate vere, con a parte quelle interrotte, e dice cosa e' aperto. L'uscita dice la corsa da aggiungere nel turno, i blocchi, il modo delle corse e le
+  assegnazioni del singolo giorno da guardare; il turno non cambia da solo. Prove: tests/test_linee_temporanei_comandi.cpp e le prove `temporanei_*` sul programma
+  (tests/programma/prepara_k046.cmake); la cassaforte e la prova per differenza del K-045 anche con i cambi temporanei.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.

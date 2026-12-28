@@ -167,6 +167,11 @@ enum class LineInputMode {
     CorrectTrip,    // kzero correggi-corsa-linea senza --versione: il nome e i codici della corsa
     CorrectLine,    // kzero correggi-linea
     Lot,            // kzero lotto-linee
+    NewDeviation,        // kzero nuova-deviazione (K-046)
+    CorrectDeviation,    // kzero correggi-deviazione
+    NewInterruption,     // kzero interrompi-corse
+    CorrectInterruption, // kzero correggi-interruzione
+    ExtraDays,           // kzero aggiungi-date-corsa
 };
 struct LineStopEdit {
     enum class Kind { Remove, AddAfter, AddBefore, MoveAfter, MoveBefore, Time, Departure, Transit, LoadedKm, EmptyKm } kind = Kind::Remove;
@@ -199,6 +204,11 @@ struct LineInput {
     std::optional<double> total_loaded, total_empty;
     std::optional<std::vector<Connection>> connections;
     std::optional<std::string> display_text, note;   // vuoto = togliere
+    // I cambi temporanei (K-046).
+    std::optional<std::string> reason;
+    bool to_open = false;                             // "al: aperta"
+    bool days_of_version = false;                     // "giorni: della versione"
+    std::optional<LineStopBy> by;
     LineInputFault fault = LineInputFault::None;
     std::string field;   // il campo della riga sbagliata
     int line = 0;
@@ -206,6 +216,8 @@ struct LineInput {
     bool empty() const;
 };
 LineInput parse_line_input(const std::vector<std::string>& rows, LineInputMode mode);
+// "committente", "azienda", "causa_esterna" (vuoto: un'altra parola).
+std::optional<LineStopBy> line_stop_by(const std::string& text);
 
 // Mette le righe nel contenuto di una versione (non "dal" e "al": li mette il comando). Niente cambia se c'e' un rifiuto.
 struct LineApply {

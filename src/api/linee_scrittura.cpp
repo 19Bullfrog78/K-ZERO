@@ -283,6 +283,13 @@ void con_i_cambi_temporanei(JsonDati& j, const kzero::LineTrip& t) {
 
 }  // namespace
 
+JsonDati contenuto(const kzero::LineTripBody& v) {
+    JsonDati j = JsonDati::object();
+    con_contenuto(j, v);
+    j.erase("elementi");
+    return j;
+}
+
 JsonDati registro(const kzero::LineRegister& r) {
     JsonDati d = {{"schema", "linee"}, {"schema_versione", kVersione}, {"ultimo_numero_linea", r.last_line}, {"ultimo_numero_corsa", r.last_trip}};
     if (!r.lots.empty()) {

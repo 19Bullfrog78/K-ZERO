@@ -1348,3 +1348,11 @@ Formato: data - decisione - perche'.
 - 2026-12-28 - K-046 - **Quello che e' scritto a mano in un calendario del registro non si perde in silenzio** (D3 = A; difetto del K-045: una sospensione per neve
   scritta a mano spariva con "cambia", e quella di prima restava fuori periodo). Si guarda giorno per giorno: ci si ferma solo se in un giorno la corsa farebbe altro
   da quello che dice il file oggi. Due corse lo stesso giorno, scritte a mano, sono un errore, non una scelta: togliendone una non ci si ferma.
+- 2026-12-28 - K-046 - **Un cambio temporaneo si aggiunge nel turno, mai al posto della corsa della versione** (mandato, punto 2): quella serve agli altri giorni.
+  Un'interruzione non tocca i turni: quei giorni la corsa non c'e'. Il programma dice cosa fare, non lo fa (il comando per i turni e' il K-047).
+- 2026-12-28 - K-046 - **Un'interruzione si riconosce dal suo primo giorno** e un comando su un gruppo (corse, linee, lotto) scrive tutte le corse o nessuna. Una corsa gia'
+  ferma in tutti quei giorni si salta e si dice (S5): non riceve la seconda interruzione, e se la prima finisce la seconda va scritta. Correggere, chiudere o togliere
+  un gruppo di interruzioni diverse si rifiuta (P5): il programma non sceglie quale.
+- 2026-12-28 - K-046 - **Le uscite `linea` ed `elenco_linee` alla versione 2** (P6, P7): `giornate_cambiate` accanto alle tolte e alle passate; nell'elenco le giornate
+  sono quelle in cui la corsa gira davvero, con a parte quelle interrotte. Un'idea non fatta: alla correzione delle linee di una versione con una linea sola, sistemare da
+  solo i pezzi delle deviazioni (D6).

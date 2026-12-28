@@ -2330,7 +2330,8 @@ una versione tutta dentro il periodo del pacchetto.
 **I comandi delle linee.** Scrivono solo in un pacchetto chiuso, con i permessi dei dati personali e particolari, come i comandi delle schede
 della ditta: `--riferimento "..."` (la mail, la lettera, la telefonata: senza nomi di persone), `--data AAAA-MM-GG` (oggi: il programma non usa
 l'orologio) e `--utente` obbligatori, i valori sull'ingresso standard dopo la password (`campo: valore`, una riga per valore, al massimo 200;
-scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea versione 1](schema/linea.v1.schema.json).
+scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea versione 2](schema/linea.v2.schema.json) (la
+[versione 1](schema/linea.v1.schema.json), prima dei cambi temporanei, non si produce piu').
 
 | Comando | Cosa fa |
 |---|---|
@@ -2343,7 +2344,27 @@ scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea vers
 | `kzero fine-linee <pacchetto> (--linee "LN;LN" \| --lotto L) --dal X --decisa-da committente\|azienda` | X e' il primo giorno in cui le linee non si fanno piu'. Si rifiuta, con l'elenco, se dal giorno X una corsa fa anche una linea che non finisce, o se una versione comincia da X in poi. Con `--togli` (senza `--dal` e `--decisa-da`) la annulla |
 | `kzero togli-linea <pacchetto> --linea LN` | Una linea scritta per errore, con le sue corse (una linea persa ha una fine) |
 | `kzero togli-corsa-linea <pacchetto> --corsa CL [--versione N]` | Una versione, o tutta la corsa, scritta per errore |
-| `kzero linee <pacchetto> [--contratto CT] [--lotto L] [--linea LN]` | L'elenco, lotto per lotto. Legge soltanto (anche un pacchetto in chiaro). Uscita JSON: [elenco_linee versione 1](schema/elenco_linee.v1.schema.json) |
+| `kzero linee <pacchetto> [--contratto CT] [--lotto L] [--linea LN]` | L'elenco, lotto per lotto. Legge soltanto (anche un pacchetto in chiaro). Sotto ogni versione le sue deviazioni, sotto la corsa le interruzioni e le date aggiunte; dice cosa e' aperto e fin dove vale adesso; le giornate sono quelle in cui la corsa gira davvero, con a parte quelle interrotte. Uscita JSON: [elenco_linee versione 2](schema/elenco_linee.v2.schema.json) (la [versione 1](schema/elenco_linee.v1.schema.json) non si produce piu') |
+
+*I cambi temporanei* (K-046; cosa sono: sopra, "I cambi temporanei"):
+
+| Comando | Cosa fa |
+|---|---|
+| `kzero nuova-deviazione <pacchetto> --corsa CL --dal X [--al Y]` | Una deviazione, dal contenuto della versione che vale X, con `motivo:`, se serve `giorni:`, e le modifiche a pezzi. Senza `--al` e' aperta. Si rifiuta se esce dalla versione, se non ha nessun giorno in cui la corsa gira, se un giorno e' gia' di un'altra deviazione, se non cambia niente |
+| `kzero correggi-deviazione <pacchetto> --corsa CL --deviazione N` | `dal:`, `al:` (o `al: aperta`), `giorni:` (o `giorni: della versione`), `motivo:` e il contenuto, con lo stesso codice della corsa |
+| `kzero chiudi-deviazione <pacchetto> --corsa CL --deviazione N (--al Y \| --riapri)` | L'ultimo giorno di una deviazione aperta, o di nuovo aperta. Dal giorno dopo la corsa torna da sola al percorso della versione |
+| `kzero togli-deviazione <pacchetto> --corsa CL --deviazione N` | Una deviazione scritta per errore. Si rifiuta se un turno, un blocco o il modo delle corse usa la sua corsa |
+| `kzero interrompi-corse <pacchetto> (--corse "CL;CL" \| --linee "LN;LN" \| --lotto L) --dal X [--al Y] --decisa-da committente\|azienda\|causa_esterna` | I giorni in cui le corse non si fanno, con `motivo:`. O tutte o nessuna. Le corse che in quei giorni non girano, o sono gia' ferme, si saltano e si dicono |
+| `kzero correggi-interruzione <pacchetto> (...) --dal X` | Le interruzioni che cominciano il giorno X: `dal:`, `al:` (o `al: aperta`), `decisa da:`, `motivo:` |
+| `kzero chiudi-interruzione <pacchetto> (...) --dal X (--al Y \| --riapri)` | L'ultimo giorno di quelle aperte che cominciano il giorno X, o di nuovo aperte |
+| `kzero togli-interruzione <pacchetto> (...) --dal X` | Quelle che cominciano il giorno X, scritte per errore |
+| `kzero aggiungi-date-corsa <pacchetto> --corsa CL --date "G;G"` | Uno o piu' giorni in cui la corsa si fa anche se non sarebbero suoi, con `motivo:`. Dice con quale contenuto gira. Si rifiuta se quel giorno gira gia', se non c'e' nessuna versione o se c'e' un'interruzione |
+| `kzero togli-date-corsa <pacchetto> --corsa CL --date "G;G"` | Date aggiunte. Si rifiuta se una deviazione resterebbe senza nessun giorno |
+
+Con `--linee` o `--lotto` un'interruzione si rifiuta, con l'elenco, se in quei giorni una corsa fa anche una linea che non e' tra quelle: si indicano le corse.
+Una corsa gia' ferma in tutti quei giorni non riceve la seconda interruzione: l'uscita dice quale la ferma e che, se quella finisce prima, la nuova va scritta
+anche per lei; se e' ferma solo in alcuni di quei giorni il comando si rifiuta per tutte. Correggere, chiudere o togliere vale per le interruzioni del gruppo che
+cominciano lo stesso giorno; se non sono tutte uguali si rifiuta, con l'elenco.
 
 *Le righe della corsa* (nuova-linea, nuova-corsa-linea; per cambiare e correggere solo quelle che cambiano):
 
@@ -2359,7 +2380,7 @@ scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea vers
 | `testo esposto`, `nota` | Come in `corse.json`; vuoti, si tolgono |
 | `codice esterno corsa` | `SISTEMA / TIPO / CODICE`, una riga per codice; `nessuno` li toglie |
 
-*Le modifiche a pezzi* (cambia-corsa-linea, correggi-corsa-linea `--versione`), sempre sulle fermate com'erano prima del comando e mai insieme alle
+*Le modifiche a pezzi* (cambia-corsa-linea, correggi-corsa-linea `--versione`, nuova-deviazione, correggi-deviazione), sempre sulle fermate com'erano prima del comando e mai insieme alle
 righe `fermata`: `togli fermata: LUOGO`, `aggiungi fermata dopo LUOGO: HH:MM / LUOGO ...` (o `prima`), `sposta fermata: LUOGO dopo LUOGO`, `orario:
 LUOGO HH:MM`, `parte: LUOGO HH:MM` (`-` la toglie), `transito: LUOGO si|no`, `km: LUOGO pieni N` (o `vuoti`; `-` li toglie). Il confine tra i pezzi di
 due linee segue la sua fermata; se la fermata non c'e' piu' il comando si ferma e chiede i pezzi nuovi. Se il contenuto non torna, il messaggio
@@ -2376,7 +2397,15 @@ ferma e lo dice). Una versione che non fa piu' la linea che l'aveva tagliata non
 (prima o dopo quella di prima, in ordine di orario), senza togliere quella di prima, che serve ai giorni passati. Se il turno ne fa un pezzo, l'ora
 e' quella del suo passaggio; in un anello con le fermate cambiate il passaggio puo' non riconoscersi con certezza: allora l'uscita lo dice, senza
 un'ora. Dice anche i blocchi, il modo
-delle corse e le assegnazioni del singolo giorno da guardare, e ricorda le attivita' vicine nel turno (es. il viaggio a vuoto).
+delle corse e le assegnazioni del singolo giorno da guardare, e ricorda le attivita' vicine nel turno (es. il viaggio a vuoto). Anche la corsa di una
+**deviazione** si aggiunge, senza togliere quella della versione, che serve agli altri giorni. Un'**interruzione** non tocca i turni: l'uscita dice in quali
+turni e in quali assegnazioni del singolo giorno la corsa non c'e'. Per una **data aggiunta** dice se il turno che ha la corsa quel giorno non c'e'.
+
+*Con dei cambi temporanei* gli altri comandi si comportano cosi'. "Cambia" da X si rifiuta se una deviazione della versione vale ancora da X in poi: il
+messaggio dice come chiuderla o toglierla. "Correggi" una versione si rifiuta se una deviazione resterebbe fuori dal periodo, senza giorni, con un giorno
+che la versione non ha piu' o con altre linee; se cambia il contenuto dice quali deviazioni ne hanno uno loro, che non cambia. "Togli" una versione con delle
+deviazioni si rifiuta; togliere la corsa o la linea intera le toglie tutte, e lo dice. La fine di una linea si rifiuta se una deviazione comincia da quel giorno
+in poi; se no taglia la deviazione con la versione, e annullata la rida'. Tutte le giornate che i comandi contano sono quelle vere.
 
 *Gli errori nuovi.* Prima di scrivere ogni comando confronta gli errori di `kzero controlla` prima e dopo. Un errore nuovo **nei dati** ferma
 `kzero giornata`: i comandi che correggono e tolgono si fermano (K-ERR-078), gli altri lo dicono in evidenza. Un errore nuovo **del piano** (gli

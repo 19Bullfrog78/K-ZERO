@@ -464,6 +464,10 @@ const std::set<std::string>& campi_del_modo(LineInputMode m) {
     static const std::set<std::string> corsa = {"corsa", "codice esterno corsa"};
     static const std::set<std::string> linea = {"nome", "lotto", "codice esterno"};
     static const std::set<std::string> lotto = {"nome", "nota"};
+    static const std::set<std::string> deviazione = con(senza(versione_e_pezzi, {"calendario", "dal", "al"}), {"motivo"});
+    static const std::set<std::string> deviazione_corretta = con(deviazione, {"dal", "al"});
+    static const std::set<std::string> motivo = {"motivo"};
+    static const std::set<std::string> interruzione_corretta = {"motivo", "dal", "al", "decisa da"};
     switch (m) {
         case LineInputMode::NewLine: return nuova_linea;
         case LineInputMode::NewTrip: return nuova_corsa;
@@ -471,12 +475,24 @@ const std::set<std::string>& campi_del_modo(LineInputMode m) {
         case LineInputMode::CorrectVersion: return versione_e_pezzi;
         case LineInputMode::CorrectTrip: return corsa;
         case LineInputMode::CorrectLine: return linea;
+        case LineInputMode::NewDeviation: return deviazione;
+        case LineInputMode::CorrectDeviation: return deviazione_corretta;
+        case LineInputMode::NewInterruption:
+        case LineInputMode::ExtraDays: return motivo;
+        case LineInputMode::CorrectInterruption: return interruzione_corretta;
         case LineInputMode::Lot: break;
     }
     return lotto;
 }
 
 }  // namespace
+
+std::optional<LineStopBy> line_stop_by(const std::string& text) {
+    if (text == "committente") return LineStopBy::Client;
+    if (text == "azienda") return LineStopBy::Company;
+    if (text == "causa_esterna" || text == "causa esterna") return LineStopBy::External;
+    return std::nullopt;
+}
 
 LineInput parse_line_input(const std::vector<std::string>& rows, LineInputMode mode) {
     LineInput in;
@@ -640,6 +656,16 @@ LineInput parse_line_input(const std::vector<std::string>& rows, LineInputMode m
                 if (!codice_ok(valore)) return male();
                 in.lot = valore;
             }
+        } else if (campo == "motivo") {
+            if (!testo_ok(valore)) return male();
+            in.reason = valore;
+        } else if (campo == "decisa da") {
+            in.by = line_stop_by(minuscolo(valore));
+            if (!in.by) return male();
+        } else if (campo == "al" && minuscolo(valore) == "aperta" && (mode == LineInputMode::CorrectDeviation || mode == LineInputMode::CorrectInterruption)) {
+            in.to_open = true;
+        } else if (campo == "giorni" && minuscolo(valore) == "della versione" && mode == LineInputMode::CorrectDeviation) {
+            in.days_of_version = true;
         } else if (campo == "dal" || campo == "al") {
             const auto d = day_from_text(valore);
             if (!d) return male();

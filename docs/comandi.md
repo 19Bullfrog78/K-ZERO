@@ -103,6 +103,14 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   chiuso>]` e i valori sull'ingresso standard dopo la password; legge soltanto: `./build/kzero linee <cartella> [--contratto CODICE] [--lotto
   CODICE] [--linea LN-000001]`. Prove con dati inventati: tests/test_linee.cpp, tests/test_linee_comandi.cpp, tests/test_linee_riservatezza.cpp e le
   prove `linee_*` sul programma (tests/programma/prepara_k045.cmake e riservatezza_k045.cmake); solo quest'area: `ctest --test-dir build -L linee`.
+- I cambi temporanei delle linee (K-046, stesso posto): `./build/kzero nuova-deviazione <pacchetto chiuso> --corsa CL-000001 --dal AAAA-MM-GG [--al
+  AAAA-MM-GG]`, `correggi-deviazione ... --corsa CL-000001 --deviazione N`, `chiudi-deviazione ... --corsa CL-000001 --deviazione N (--al AAAA-MM-GG |
+  --riapri)`, `togli-deviazione ... --corsa CL-000001 --deviazione N`, `interrompi-corse ... (--corse "CL-000001;CL-000002" | --linee "LN-000001;LN-000002" |
+  --lotto CODICE) --dal AAAA-MM-GG [--al AAAA-MM-GG] --decisa-da committente|azienda|causa_esterna`, `correggi-interruzione ... (--corse ... | --linee ... |
+  --lotto ...) --dal AAAA-MM-GG`, `chiudi-interruzione ... --dal AAAA-MM-GG (--al AAAA-MM-GG | --riapri)`, `togli-interruzione ... --dal AAAA-MM-GG`,
+  `aggiungi-date-corsa ... --corsa CL-000001 --date "AAAA-MM-GG;AAAA-MM-GG"`, `togli-date-corsa ...`, sempre con `--riferimento`, `--data`, `--utente`,
+  `[--scrivi <pacchetto chiuso>]` e i valori sull'ingresso standard. Prove con dati inventati: tests/test_linee_temporanei.cpp (i dati),
+  tests/test_linee_temporanei_comandi.cpp (i comandi) e le prove `temporanei_*` sul programma (tests/programma/prepara_k046.cmake).
 - Schede persona (K-031, docs/formato-dati.md `profili_schede_persona.json` e `schede_persona.json`): `./build/kzero leggi-schede-persona
   <file.xlsx> <pacchetto chiuso> --profilo CODICE --contratto CODICE --data AAAA-MM-GG --riferimento "..." --utente CODICE [--validita ...]
   [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi <pacchetto chiuso>]` (senza
