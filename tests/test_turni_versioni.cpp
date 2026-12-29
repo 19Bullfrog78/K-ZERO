@@ -6,6 +6,7 @@
 
 #include "cassaforte_prove.hpp"
 #include "chiusura.hpp"
+#include "ditta_prove.hpp"
 #include "elenco.hpp"
 #include "orari.hpp"
 #include "schede_prove.hpp"
@@ -251,8 +252,8 @@ TEST(TurniVersioni, IControlliSenzaDateGuardanoOgniVersione) {
     EXPECT_EQ(uno, 1);
 }
 
-// "Questa corsa la usa un turno?" guarda tutte le versioni: una corsa usata solo in una versione vecchia non si toglie (linee, schede; le schede della ditta in
-// test_schede_ditta.cpp). Sabotaggi: solo l'ultima versione, solo la prima.
+// "Questa corsa la usa un turno?" guarda tutte le versioni: una corsa usata solo in una versione vecchia non si toglie (linee, schede del committente, schede della ditta).
+// Sabotaggi: solo l'ultima versione, solo la prima.
 TEST(TurniVersioni, UnaCorsaUsataSoloInUnaVersioneNonSiToglie) {
     static const PacchettoInMemoria base = con_turno(con_una_linea(pacchetto_demo()), "T-LN", {"C-CL-000001"});
     const auto togli = [](const PacchettoInMemoria& m) { return errore(m, "togli-corsa-linea", [](auto& p) { p.corsa = "CL-000001"; }); };
@@ -278,6 +279,26 @@ TEST(TurniVersioni, UnaCorsaUsataSoloInUnaVersioneNonSiToglie) {
         EXPECT_EQ(r.user, "T-SCUOLA-1");
         EXPECT_EQ(controlla(l).quanti("K-CTR-172"), 1) << quale;   // il pezzo con i km non noti
     }
+}
+
+TEST(TurniVersioni, UnaSchedaDellaDittaUsataSoloInUnaVersioneNonSiToglie) {
+    namespace ditta = kzero::prove::ditta;
+    PacchettoInMemoria m = ditta::con_la_copia(ditta::base(), true);
+    m = ditta::stato(ditta::stato(m, "SD-000001", "mandata", "2026-11-21"), "SD-000001", "accettata", "2026-11-24", "2026-11-25");
+    const Lettura l = lettura(m);
+    Code corsa;
+    for (const ServiceCard& s : l.pacchetto.service_cards)
+        for (const CardVersion& v : s.versions)
+            if (s.code == "SD-000001") corsa = v.trip;
+    ASSERT_FALSE(corsa.empty());
+    kzero::api::Parametri p = ditta::par("prova", "2026-11-26");
+    p.scheda = "SD-000001";
+    p.tutte = true;
+    const auto togli = [&](const PacchettoInMemoria& x) { return ditta::errore([&] { ditta::passo(x, "togli-scheda-ditta", p); }); };
+    const PacchettoInMemoria due = due_versioni(m, "T-RISERVA", fino("2027-01-31"), da("2027-02-01"), [](JsonDati&) {});
+    EXPECT_EQ(togli(due), "");
+    for (const int quale : {1, 2})
+        C_E(togli(nel_turno(due, "T-RISERVA", [&](JsonDati& t) { versione(t, quale)["elementi"].push_back({{"corsa", corsa}}); })), "la corsa " + corsa);
 }
 
 // Le aziende senza norme (K-CTR-052) guardano ogni versione; le corse senza km (K-CTR-102) solo quelle con le date dentro il periodo del pacchetto.
