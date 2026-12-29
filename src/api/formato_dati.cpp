@@ -85,9 +85,10 @@ const std::vector<FileDati>& file_dati() {
          "case, i punti fuori casa, le correzioni degli indirizzi e gli indirizzi del file visti; dalla versione 4 i legami delle schede persona "
          "con le schede servizio; dalla versione 5 i visti sull'ora; dalla versione 6 la catena A -> B dei legami (scheda B o altra ditta). "
          "Solo nel livello completo."},
-        {"linee.json", "linee", {1}, false,
+        {"linee.json", "linee", {1, 2}, false,
          "Registro delle linee (K-045): i lotti, le linee affidate dal committente (con la loro fine) e le corse di linea con le loro versioni "
-         "nel tempo: linee fatte e pezzi, giorni, fermate, orari, km, coincidenze. Da qui i comandi fanno servizi, corse e calendari."},
+         "nel tempo: linee fatte e pezzi, giorni, fermate, orari, km, coincidenze; dalla versione 2 i cambi temporanei di una corsa (deviazioni, "
+         "interruzioni e date aggiunte). Da qui i comandi fanno servizi, corse e calendari."},
         {"giri.json", "giri", {1}, false,
          "Decisioni dell'azienda sui giri delle schede (K-028): i limiti dei posti (per mezzo, per servizio del committente, per giro) "
          "e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti)."},

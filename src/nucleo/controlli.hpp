@@ -175,7 +175,8 @@ enum class Check {
     LineElementChanged,           // un elemento di una linea diverso dal registro, o mancante (K-CTR-251)
     LineVersionWithoutDays,       // una versione tutta dentro il periodo del pacchetto senza nessun giorno (K-CTR-252)
     LineVersionOutsideContract,   // una versione che vale fuori dalle date del contratto (K-CTR-253)
-    LineRegisterInvalid,          // il registro cambiato a mano: versioni, pezzi, linee, lotti, fine, codici (K-CTR-254)
+    LineRegisterInvalid,          // il registro cambiato a mano: versioni, pezzi, linee, lotti, fine, codici; dal K-046 i cambi temporanei (K-CTR-254)
+    LineTemporaryOpen,            // una deviazione o un'interruzione senza la fine (K-CTR-255, K-046)
     // Turni (K-008): errori.
     ShiftPartInvalid,
     ShiftItemsOrder,

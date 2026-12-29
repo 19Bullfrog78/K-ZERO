@@ -1,5 +1,5 @@
 // K-Zero - prove della riservatezza dei comandi delle linee (K-045, correzioni dell'arbitro, punto 1): nelle uscite i problemi passano dalla regola
-// di kzero controlla (problemi_mostrati.hpp), con le opzioni del comando; nei rifiuti solo codici, anche con le opzioni. Sul pacchetto in memoria
+// di kzero controlla (problemi_mostrati.hpp), con le opzioni del comando, anche nei rifiuti (K-046). Sul pacchetto in memoria
 // (linea_su); il registro degli accessi e gli utenti con meno permessi li provano le prove sul programma (tests/programma/riservatezza_k045.cmake).
 // Dati inventati.
 #include <gtest/gtest.h>
@@ -178,27 +178,40 @@ TEST(LineeRiservatezza, GliErroriDelPianoSeguonoLeOpzioni) {
     }
 }
 
-// I rifiuti: solo codici, anche con le opzioni (un rifiuto con --scrivi non lascia nessuna voce nel registro degli accessi). Un errore riservato ferma
-// come gli altri, e si dice solo che c'e'. Sabotaggi: il rifiuto con le classi delle opzioni, o tutte; un errore riservato che non ferma.
-TEST(LineeRiservatezza, IRifiutiDiconoSoloCodici) {
-    for (const auto& [personali, particolari] : {std::pair<bool, bool>{false, false}, {true, false}, {false, true}, {true, true}}) {
-        std::string e = rifiuto(accorciata(true, false), personali, particolari);
+// Un rifiuto segue le opzioni del comando, in anteprima e con --scrivi (K-046, D1: anche un rifiuto con --scrivi lascia la sua voce nel registro degli
+// accessi; prima diceva sempre solo codici). Senza opzioni: solo codici, e un errore riservato ferma come gli altri ma si dice solo che c'e'. Sabotaggi:
+// il rifiuto con tutte le classi; senza le opzioni anche quando ci sono; un errore riservato che non ferma.
+TEST(LineeRiservatezza, UnRifiutoSegueLeOpzioni) {
+    const PacchettoInMemoria assente = accorciata(true, false), mezzo = accorciata(false, true);
+    for (const bool particolari : {false, true}) {
+        // L'errore personale (l'assenza): il nome e l'assenza solo con --includi-dati-personali.
+        std::string e = rifiuto(assente, false, particolari);
         EXPECT_EQ(e.substr(0, 9), "K-ERR-078") << e;
         C_E(e, "K-CTR-067: L'assegnazione del 2027-05-10 da' il turno T-LN a P-LN, che quel giorno non puo' farlo (dati personali: riservati).");
         for (const char* x : {"Verdi Lino", "assente", "FERIE", "(salute)"}) NON_C_E(e, x);
-        e = rifiuto(accorciata(false, true), personali, particolari);
+        e = rifiuto(assente, true, particolari);
+        EXPECT_EQ(e.substr(0, 9), "K-ERR-078") << e;
+        C_E(e, "K-CTR-067: L'assegnazione del 2027-05-10 da' il turno T-LN a P-LN (Verdi Lino), che quel giorno e' assente (FERIE).");
+        C_E(e, "Niente e' cambiato.");
+    }
+    for (const bool personali : {false, true}) {
+        // L'errore riservato (il mezzo che non puo' fare le linee): quale, solo con --includi-dati-particolari.
+        std::string e = rifiuto(mezzo, personali, false);
         EXPECT_EQ(e.substr(0, 9), "K-ERR-078") << e;
         C_E(e, "un errore nuovo");
-        C_E(e, "1 errore sui dati particolari (salute)");
-        C_E(e, "Niente e' cambiato.");
-        for (const char* x : {"K-CTR-069", "ALFA-01", "LINEA", "Per vederli"}) NON_C_E(e, x);
-        // Il registro che non torna (K-ERR-076): i codici, senza nessun nome.
-        PacchettoInMemoria m = una();
-        cambia(m, "linee.json", [](JsonDati& d) { d["lotti"][0]["contratto"] = "CT-SCU"; });
-        e = rifiuto(m, personali, particolari);
-        EXPECT_EQ(e.substr(0, 9), "K-ERR-076") << e;
-        C_E(e, "K-CTR-254");
-        C_E(e, "CT-SCU");
-        for (const char* x : {"Lotto A", "La linea delle 6.03", "Linee e supporto"}) NON_C_E(e, x);
+        C_E(e, "1 errore sui dati particolari (salute): qui si dice solo quanti sono; quali, con --includi-dati-particolari.");
+        for (const char* x : {"K-CTR-069", "ALFA-01", "LINEA"}) NON_C_E(e, x);
+        e = rifiuto(mezzo, personali, true);
+        C_E(e, "K-CTR-069: Nel turno T-LN il mezzo ALFA-01");
+        NON_C_E(e, "sui dati particolari (salute)");
     }
+    // Il registro che non torna (K-ERR-076): la stessa regola, con i nomi degli elementi solo con le opzioni.
+    PacchettoInMemoria m = una();
+    cambia(m, "linee.json", [](JsonDati& d) { d["lotti"][0]["contratto"] = "CT-SCU"; });
+    std::string e = rifiuto(m, false, false);
+    EXPECT_EQ(e.substr(0, 9), "K-ERR-076") << e;
+    C_E(e, "K-CTR-254");
+    C_E(e, "CT-SCU");
+    for (const char* x : {"Lotto A", "La linea delle 6.03", "Linee e supporto"}) NON_C_E(e, x);
+    C_E(rifiuto(m, true, false), "La linea delle 6.03");
 }

@@ -14,6 +14,7 @@
 namespace kzero::api::linee {
 
 inline constexpr const char* kFile = "linee.json";
+inline constexpr int kVersione = 2;   // un comando scrive sempre questa; la 1 (prima dei cambi temporanei) si legge ancora
 
 // Gli elementi che il registro da', nell'ordine del registro (codice, elemento). Una linea senza versioni di corsa non ha elementi.
 struct Elementi {
@@ -22,6 +23,12 @@ struct Elementi {
     std::map<kzero::Code, std::vector<kzero::Code>> lotti;
 };
 Elementi elementi(const kzero::LineRegister& r);
+
+// I campi di un calendario che il registro scrive, e che si confrontano (K-CTR-251 e quello che e' scritto a mano).
+JsonDati calendario_comune(const JsonDati& c);
+
+// Quello che la corsa fa in una versione o in una deviazione, senza i codici degli elementi: per vedere se sono uguali.
+JsonDati contenuto(const kzero::LineTripBody& v);
 
 // linee.json.
 JsonDati registro(const kzero::LineRegister& r);

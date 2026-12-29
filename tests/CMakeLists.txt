@@ -102,7 +102,8 @@ target_compile_options(test_schede_ditta PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_schede_ditta PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_schede_ditta PROPERTIES LABELS sicurezza)
 # K-045: le linee (registro, elementi, pezzi, comandi, controlli).
-add_executable(test_linee test_linee.cpp test_linee_comandi.cpp test_linee_controlli.cpp test_linee_riservatezza.cpp)
+add_executable(test_linee test_linee.cpp test_linee_comandi.cpp test_linee_controlli.cpp test_linee_riservatezza.cpp test_linee_temporanei.cpp
+               test_linee_temporanei_comandi.cpp test_linee_temporanei_controlli.cpp)
 target_link_libraries(test_linee PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -202,6 +203,18 @@ target_link_libraries(test_uscite_elenco PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_uscite_elenco PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_uscite_elenco PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_uscite_elenco PROPERTIES LABELS sicurezza)
+# K-046: la voce del registro degli accessi in tutti i comandi che scrivono nella cassaforte, una prova per comando.
+add_executable(test_registro_comandi test_registro_comandi.cpp)
+target_link_libraries(test_registro_comandi PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_registro_comandi PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_registro_comandi PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_registro_comandi PROPERTIES LABELS sicurezza)
+# K-046 (D1): i messaggi dei rifiuti che nominano un dato protetto.
+add_executable(test_rifiuti test_rifiuti.cpp)
+target_link_libraries(test_rifiuti PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_rifiuti PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_rifiuti PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_rifiuti PROPERTIES LABELS sicurezza)
 add_executable(test_registro test_registro.cpp)
 target_link_libraries(test_registro PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_registro PRIVATE ${KZERO_WARNINGS})
@@ -2956,7 +2969,7 @@ kzero_casa(punto_completa punti USCITA 0 FORMATO testo
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000001 ${K031_RIF} --scrivi @PACCHETTO@ ${K031_TUTTI})
 kzero_casa(punto_completa_gia_scritto punti USCITA 2 FORMATO testo ERRORE K-ERR-073
            RIGHE "documento: un altro modulo (inventato)" "autorizzata da: il padre (inventato)"
-           CONTIENE "Il punto PU-000002 ha gia' il documento: per un documento nuovo, si accorcia il punto (--fino-al)"
+           CONTIENE "Il documento del punto PU-000002 non si puo' completare (se c'e' gia' e' un dato particolare: si vede con --includi-dati-particolari, qui o in kzero schede-persona): per un documento nuovo, si accorcia il punto (--fino-al)"
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 ${K031_RIF} --scrivi @PACCHETTO@)
 # R-OBB "obbligatorio" (contratto CT-OBB): senza documento rifiutato, con il documento scritto. Sabotaggi: "obbligatorio" accettato senza
 # documento; la regola presa da un altro contratto.
@@ -3041,7 +3054,7 @@ kzero_casa(punto_togli_json e1 USCITA 0 FORMATO json SCHEMA scheda_persona
            CONTIENE "\"tolto\": true" "\"codice\": \"PP-05\""
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000002 --togli ${K031_RIF} --formato json)
 kzero_casa(punto_togli_con_eccezione punti USCITA 2 FORMATO testo ERRORE K-ERR-073
-           CONTIENE "Al punto PU-000003 e' legata l'eccezione alla consegna dal 2026-09-14: prima si toglie quella"
+           CONTIENE "Al punto PU-000003 e' legata un'eccezione alla consegna: prima si toglie quella (kzero consegna-persona --persona PT-000001 --dal GIORNO --togli"
            ARGOMENTI punto-persona @PACCHETTO@ --punto PU-000003 --togli ${K031_RIF} --scrivi @PACCHETTO@)
 # Accorciare (risposta dell'arbitro): solo prima dell'ultimo giorno e non prima del primo; i giorni prima non cambiano.
 kzero_casa(punto_accorciato punti USCITA 0 FORMATO testo
@@ -3139,11 +3152,11 @@ kzero_casa(consegna_accorciata_ultimo_venerdi punti USCITA 0 FORMATO testo
            ARGOMENTI schede-persona @PACCHETTO@ --scheda SP-000002 --data 2026-11-27 ${K031_TUTTI})
 kzero_casa(consegna_accorciata_prima_del_dal punti USCITA 2 FORMATO testo ERRORE K-ERR-069
            RIGHE "verso: ritorno" "luogo: F-PRADELLO"
-           CONTIENE "--fino-al (2026-09-10) e' prima del primo giorno dell'eccezione (2026-09-14): per toglierla tutta, --togli."
+           CONTIENE "--fino-al (2026-09-10) e' prima del primo giorno dell'eccezione (quale giorno e' un dato particolare: si vede con --includi-dati-particolari, qui o in kzero schede-persona): per toglierla tutta, --togli."
            ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2026-09-10 ${K031_RIF} --scrivi @PACCHETTO@)
 kzero_casa(consegna_allungata punti USCITA 2 FORMATO testo ERRORE K-ERR-069
            RIGHE "verso: ritorno" "luogo: F-PRADELLO"
-           CONTIENE "Un'eccezione si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (2027-06-30)."
+           CONTIENE "Un'eccezione si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (quale giorno e' un dato particolare: si vede con --includi-dati-particolari, qui o in kzero schede-persona)."
            ARGOMENTI consegna-persona @PACCHETTO@ --persona PT-000001 --dal 2026-09-14 --fino-al 2027-07-30 ${K031_RIF} --scrivi @PACCHETTO@)
 kzero_casa(consegna_dove_non_scende punti USCITA 0 FORMATO testo
            RIGHE "verso: ritorno" "luogo: F-MONTEBRINO" "giorni: martedi" "documento: modulo firmato il 10/9 (inventato)"
@@ -4823,6 +4836,75 @@ kzero_linee(linee_corsa_cambiata_a_mano due USCITA 0 FORMATO testo CONTIENE "K-C
 kzero_linee(linee_registro_incoerente due USCITA 1 FORMATO testo RESOCONTO CONTIENE "Errore K-CTR-254" "va rimesso com'era"
             MODIFICA SOSTITUISCI "linee.json" "\"ultimo_numero_corsa\": 2" "\"ultimo_numero_corsa\": 1"
             ARGOMENTI controlla @PACCHETTO@)
+# --- K-046: i cambi temporanei delle linee (deviazioni, interruzioni, date aggiunte) sul programma vero ---
+set(KZERO_K046 ${CMAKE_CURRENT_BINARY_DIR}/k046)
+add_test(NAME temporanei.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK045=${KZERO_K045} -DUSCITA=${KZERO_K046}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k046.cmake)
+set_tests_properties(temporanei.prepara PROPERTIES FIXTURES_REQUIRED k045 FIXTURES_SETUP k046 LABELS "programma;linee")
+function(kzero_temporanei nome)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(temporanei_${nome} BASE ${KZERO_K046}/due INGRESSO "${PW_K045}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.temporanei_${nome} PROPERTIES FIXTURES_REQUIRED k046 LABELS "programma;linee")
+endfunction()
+kzero_temporanei(deviazione_json USCITA 0 FORMATO json SCHEMA linea RIGHE "motivo: Altri lavori" "togli fermata: F-CASTELROVO-ALTO"
+                 CONTIENE "\"azione\": \"deviazione_nuova\"" "\"elemento\": \"C-CL-000001-D4\"" "\"giornate_cambiate\"" "\"al\": null"
+                 NON_CONTIENE "\"giornata_ferma\": true"
+                 PREPARA chiudi-deviazione @PACCHETTO@ --corsa CL-000001 --deviazione 3 --al 2027-05-14 ${K045_RIF} --utente TITOLARE --password-da-ingresso --scrivi @PACCHETTO@
+                 PREPARA_INGRESSO "${PW_K045}"
+                 ARGOMENTI nuova-deviazione @PACCHETTO@ --corsa CL-000001 --dal 2027-05-17 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(deviazione_anteprima USCITA 0 FORMATO testo RIGHE "motivo: Altri lavori" "orario: F-STAZIONE 06:00"
+                 CONTIENE "Anteprima (niente e' stato scritto: per scrivere, --scrivi)." "Deviazione 4 della corsa CL-000001 (B-C delle 6.03), nuova: dal 2026-12-01 al 2026-12-04"
+                          "Giornate che cambiano: 4 giornate, dal 2026-12-01 al 2026-12-04."
+                 ARGOMENTI nuova-deviazione @PACCHETTO@ --corsa CL-000001 --dal 2026-12-01 --al 2026-12-04 ${K045_RIF})
+kzero_temporanei(correggi_json USCITA 0 FORMATO json SCHEMA linea RIGHE "al: 2026-10-14" "motivo: Lavori finiti prima"
+                 CONTIENE "\"azione\": \"deviazione_corretta\"" "\"stato\": \"corretta\"" "\"motivo\""
+                 ARGOMENTI correggi-deviazione @PACCHETTO@ --corsa CL-000001 --deviazione 1 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(chiudi_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"deviazione_chiusa\"" "\"stato\": \"chiusa\""
+                 ARGOMENTI chiudi-deviazione @PACCHETTO@ --corsa CL-000001 --deviazione 3 --al 2027-05-14 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(riapri_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"interruzione_riaperta\"" "\"stato\": \"riaperta\""
+                 PREPARA chiudi-interruzione @PACCHETTO@ --corse CL-000002 --dal 2027-05-24 --al 2027-05-29 ${K045_RIF} --utente TITOLARE --password-da-ingresso --scrivi @PACCHETTO@
+                 PREPARA_INGRESSO "${PW_K045}"
+                 ARGOMENTI chiudi-interruzione @PACCHETTO@ --corse CL-000002 --dal 2027-05-24 --riapri ${K045_RIF} --formato json)
+kzero_temporanei(togli_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"deviazione_tolta\"" "\"dopo\": null"
+                 ARGOMENTI togli-deviazione @PACCHETTO@ --corsa CL-000001 --deviazione 2 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(interrompi_lotto_json USCITA 0 FORMATO json SCHEMA linea RIGHE "motivo: Neve"
+                 CONTIENE "\"azione\": \"interruzione_scritta\"" "\"decisa_da\": \"committente\"" "\"perche\": \"non_gira\"" "\"lotto\": \"LOTTO-A\""
+                 ARGOMENTI interrompi-corse @PACCHETTO@ --lotto LOTTO-A --dal 2027-01-18 --al 2027-01-20 --decisa-da committente ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(interrompi_altra_linea USCITA 2 FORMATO testo ERRORE K-ERR-076 RIGHE "motivo: Neve" CONTIENE "la corsa CL-000002 fa anche LN-000002" "Niente e' cambiato."
+                 ARGOMENTI interrompi-corse @PACCHETTO@ --lotto LOTTO-A --dal 2027-01-18 --al 2027-01-23 --decisa-da committente ${K045_RIF} --scrivi @PACCHETTO@)
+kzero_temporanei(interrompi_due_gruppi USCITA 2 FORMATO testo ERRORE K-ERR-015 CONTIENE "--lotto"
+                 ARGOMENTI interrompi-corse @PACCHETTO@ --lotto LOTTO-A --corse CL-000001 --dal 2027-01-18 --decisa-da committente ${K045_RIF})
+kzero_temporanei(correggi_interruzione_json USCITA 0 FORMATO json SCHEMA linea RIGHE "decisa da: azienda" CONTIENE "\"azione\": \"interruzione_corretta\"" "\"decisa_da\": \"azienda\""
+                 ARGOMENTI correggi-interruzione @PACCHETTO@ --corse CL-000001 --dal 2026-11-13 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(togli_interruzione_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"interruzione_tolta\""
+                 ARGOMENTI togli-interruzione @PACCHETTO@ --corse CL-000002 --dal 2027-05-24 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(date_json USCITA 0 FORMATO json SCHEMA linea RIGHE "motivo: Festa del paese" CONTIENE "\"azione\": \"date_aggiunte\"" "\"data\": \"2027-05-09\"" "\"deviazione\": 3"
+                 ARGOMENTI aggiungi-date-corsa @PACCHETTO@ --corsa CL-000001 --date 2027-05-09 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(togli_date_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"date_tolte\"" "\"stato\": \"tolta\""
+                 ARGOMENTI togli-date-corsa @PACCHETTO@ --corsa CL-000001 --date 2026-10-11 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_temporanei(numero_scritto_male USCITA 2 FORMATO testo ERRORE K-ERR-014 CONTIENE "--deviazione e' un numero da 1 in su"
+                 ARGOMENTI togli-deviazione @PACCHETTO@ --corsa CL-000001 --deviazione uno ${K045_RIF})
+kzero_temporanei(cambia_rifiutato USCITA 2 FORMATO testo ERRORE K-ERR-076 RIGHE "orario: F-STAZIONE 06:01"
+                 CONTIENE "la deviazione 3 (dal 2027-05-03, aperta)" "kzero chiudi-deviazione --corsa CL-000001 --deviazione 3 --al 2027-05-09"
+                 ARGOMENTI cambia-corsa-linea @PACCHETTO@ --corsa CL-000001 --dal 2027-05-10 ${K045_RIF} --scrivi @PACCHETTO@)
+kzero_temporanei(elenco USCITA 0 FORMATO testo
+                 CONTIENE "Deviazione 1, dal 2026-10-05 al 2026-10-16 (Lavori a Castelrovo)" "Deviazione 3, dal 2027-05-03 APERTA, adesso vale fino al 2027-06-10 (Ponte chiuso)"
+                          "Interruzione dal 2027-05-24 APERTA, adesso vale fino al 2027-06-05, decisa dall'azienda (Frana)" "Data aggiunta 2026-10-11 (Fiera): fa la deviazione 1."
+                 NON_CONTIENE "Errore"
+                 ARGOMENTI linee @PACCHETTO@)
+kzero_temporanei(elenco_json USCITA 0 FORMATO json SCHEMA elenco_linee CONTIENE "\"giornate_interrotte\"" "\"aperta\": true" "\"come\": \"deviazione\""
+                 ARGOMENTI linee @PACCHETTO@ --formato json)
+kzero_temporanei(controlla USCITA 0 FORMATO testo CONTIENE "; 0 errori" NON_CONTIENE "K-CTR-251" "K-CTR-013" "K-CTR-014" "K-CTR-015"
+                 ARGOMENTI controlla @PACCHETTO@)
+kzero_temporanei(giornata_deviata USCITA 0 FORMATO testo NON_CONTIENE "Errore" ARGOMENTI giornata @PACCHETTO@ --data 2026-10-07)
+kzero_temporanei(giornata_interrotta USCITA 0 FORMATO testo NON_CONTIENE "Errore" ARGOMENTI giornata @PACCHETTO@ --data 2026-11-13)
+add_test(NAME programma.temporanei_cassaforte
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK045=${KZERO_K046} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k046-cassaforte
+                 -DATTESI=deviazioni,interruzioni,date_aggiunte
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/cassaforte_k045.cmake)
+set_tests_properties(programma.temporanei_cassaforte PROPERTIES FIXTURES_REQUIRED k046 LABELS "programma;linee;sicurezza")
 # linee.json e la cassaforte (esporta, chiudi, richiudi); le uscite delle schede, dei posti, dei punti e dei legami identiche con e senza linee.
 add_test(NAME programma.linee_cassaforte
          COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK045=${KZERO_K045} -DUSCITA=${CMAKE_CURRENT_BINARY_DIR}/k045-cassaforte

@@ -65,9 +65,9 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
   scelta-giro` e nelle scritture delle schede della ditta, che vogliono gia' i dati personali e particolari.
 - **Linee** (K-045): i comandi delle linee scrivono `linee.json` e gli elementi che ne nascono con la stessa scrittura, solo per chi ha i dati
   personali e particolari (il tipo del servizio di una linea va nella cassaforte). `linee.json` e' tutto comune e resta fuori dalla cassaforte:
-  `chiudi`, `esporta` e `richiudi` lo tengono com'e'. `kzero linee` legge con i permessi che l'utente ha (solo dati comuni). I problemi nelle uscite
-  seguono la regola di `kzero controlla` e le opzioni `--includi-dati-*`; la voce del registro dice le classi mostrate anche con `--scrivi`; un
-  rifiuto dice solo codici (con `--scrivi` non lascia nessuna voce).
+  `chiudi`, `esporta` e `richiudi` lo tengono com'e', cambi temporanei compresi (K-046). `kzero linee` legge con i permessi che l'utente ha (solo dati comuni). I problemi nelle uscite
+  seguono la regola di `kzero controlla` e le opzioni `--includi-dati-*`, anche nei rifiuti (K-046); la voce del registro dice le classi mostrate anche
+  con `--scrivi`.
 - **Schede persona** (K-031): `kzero leggi-schede-persona` e i comandi a mano delle schede persona scrivono `schede_persona.json` nella
   cassaforte con la stessa scrittura dei comandi dell'elenco (`elenco::permessi`, `elenco::scrivi`), solo per chi ha i dati personali e
   particolari, con l'anteprima senza `--scrivi`; i valori dall'ingresso standard dopo la password, mai dagli argomenti; del file Excel si
@@ -253,7 +253,15 @@ parametri leggeri; il programma kzero non ha nessun parametro o variabile per ca
 - **Una voce** per ogni apertura e ogni azione: numero, data e ora UTC (dall'orologio del PC), utente, comando, classi
   aperte (decifrate) e classi mostrate nell'uscita, una nota senza dati personali (es. "giornata del 2026-10-22, mezzo
   ALFA-03", "aggiunto l'utente B con i dati personali"). Mai i dati. Anche chiusure, uscite in chiaro, utenti aggiunti e
-  tolti, password, conservazione.
+  tolti, password, conservazione. Le classi mostrate sono quelle chieste con `--includi-dati-*`, le stesse in anteprima e con `--scrivi` (K-046);
+  un comando che non mostra mai dei dati scrive "nessuna".
+- **Anche i rifiuti** (K-046): un comando che apre la cassaforte per scrivere e poi si ferma, per un errore di qualunque tipo, scrive prima la sua
+  voce, con le classi chieste entro i permessi e la nota `rifiutato: K-ERR-nnn` (solo il codice: il messaggio puo' nominare delle persone, e il
+  registro lo legge ogni utente), poi dice l'errore. La cassaforte e i file normali restano uguali byte per byte. Un errore prima dell'apertura
+  (un parametro, la password sbagliata) non lascia voci. Se la voce non si scrive il messaggio del rifiuto non esce (K-ERR-030).
+- **Cosa dice un rifiuto** (K-046, src/api/rifiuti.hpp): un dato protetto della cassaforte solo con l'opzione della sua classe, in anteprima e con
+  `--scrivi`; se no la frase senza il dato, con l'opzione per vederlo. Quello che l'utente ha scritto nell'ingresso dello stesso comando si puo'
+  dire. Un rifiuto dice comunque che il comando non si puo' fare, e a volte basta a capire qualcosa ("niente cambia"): per questo resta la voce.
 - **Prima la voce, poi i dati**: se la voce non si scrive, i dati non si aprono (K-ERR-030).
 - **A catena**: ogni voce contiene l'impronta BLAKE2b-256 di quella prima (la prima, quella del codice della cassaforte).
   In piu' la cassaforte, ogni volta che si riscrive, ricorda numero e impronta dell'ultima voce (**ancora**): un

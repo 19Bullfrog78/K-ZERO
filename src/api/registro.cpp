@@ -167,18 +167,21 @@ std::string scrivi(const Registro& r, const cassaforte::Cassaforte& c, std::uint
     Bytes id;
     cripto::da_esadecimale(c.riepilogo().id, id);
     if (id != r.id) throw std::logic_error("registro: di un'altra cassaforte");
+    return scrivi(r, versione_base, c.chiave_registro(versione_base));
+}
+
+std::string scrivi(const Registro& r, std::uint32_t versione_base, const Segreto& chiave) {
     JsonDati elenco = JsonDati::array();
     for (const Voce& v : r.voci) elenco.push_back(v.in_json());
     const std::string testo = elenco.dump(-1, ' ', false, JsonDati::error_handler_t::strict);
     cassaforte::formato::Scrittore w;
     w.byte(kMagia, sizeof kMagia);
     w.u16(kVersione);
-    w.byte(id);
+    w.byte(r.id);
     w.u32(versione_base);
     const Bytes ad = w.dati();
     const Bytes nonce = cripto::casuali(cripto::kNonce);
     w.byte(nonce);
-    const Segreto chiave = c.chiave_registro(versione_base);
     const Bytes cifrato = cripto::cifra(chiave, nonce.data(), reinterpret_cast<const unsigned char*>(testo.data()), testo.size(), ad);
     w.byte(cifrato);
     return std::string(w.dati().begin(), w.dati().end());

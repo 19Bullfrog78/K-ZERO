@@ -589,8 +589,8 @@ std::vector<DefinizioneComando> comandi_schede() {
                      p, Schema{"schede", 5}, esegui_leggi_schede});
     }
     {
-        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
-                                            parametro_dati_personali(), parametro_dati_particolari()};
+        // Senza --includi-dati-* (K-046, D2): l'uscita ha solo codici, non c'e' niente da mostrare.
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true)};
         DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa dell'argomento: con --scrivi la scheda si "
                                                   "toglie; senza, si vede soltanto (anteprima).");
         s.obbligatorio = false;
@@ -920,6 +920,8 @@ std::vector<DefinizioneComando> comandi_ditta() {
     };
     {
         auto p = base_scrittura("della scheda nuova");
+        // Senza --includi-dati-* (K-046, D2): una scheda nuova e' in bozza, non conta nei posti e non ha legami: non c'e' niente da mostrare.
+        p.erase(std::remove_if(p.begin(), p.end(), [](const DefinizioneParametro& x) { return x.nome.rfind("--includi-dati-", 0) == 0; }), p.end());
         p.push_back(parametro_codice("--contratto", "Il contratto della scheda (contratti.json): il committente e l'azienda vengono da li'.", true,
                                      [](Parametri& par, const std::string& v) { par.contratto = v; }));
         p.push_back(parametro_codice("--copia", "La scheda da copiare (codice o ID): una scheda del committente o un'altra scheda della ditta. Senza, "
@@ -1065,7 +1067,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_linee() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
-    const Schema uscita{"linea", 1};
+    const Schema uscita{"linea", 2};
     const auto scrittura = [](const std::string& di_che) {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
                                             parametro_dati_personali(), parametro_dati_particolari()};
@@ -1204,10 +1206,12 @@ std::vector<DefinizioneComando> comandi_linee() {
     {
         auto p = scrittura("del togliere");
         p.push_back(corsa());
-        p.push_back(versione("La versione da togliere: quella che aveva accorciato riprende la sua fine. Senza, tutta la corsa."));
+        p.push_back(versione("La versione da togliere: quella che aveva accorciato riprende la sua fine. Senza, tutta la corsa, con i suoi cambi temporanei."));
         c.push_back({"togli-corsa-linea",
                      "Toglie una versione di una corsa di linea, o tutta la corsa, scritta per errore. La versione accorciata riprende la sua fine, se nessuno l'ha "
-                     "cambiata dopo, mai oltre la fine di una linea e mai sopra un'altra versione. Si rifiuta se un suo elemento e' usato da altro." + anteprima,
+                     "cambiata dopo, mai oltre la fine di una linea e mai sopra un'altra versione. Con --versione si rifiuta se la versione ha delle deviazioni e, se e' l'unica, "
+                     "anche se la corsa ha interruzioni o date aggiunte: prima si tolgono, oppure si toglie la corsa intera (senza --versione). Si rifiuta se un suo elemento e' "
+                     "usato da altro." + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
     {
@@ -1222,6 +1226,149 @@ std::vector<DefinizioneComando> comandi_linee() {
                      "e la nota, anche nel gruppo di servizi (\"nome: ...\", \"nota: ...\" sull'ingresso)." + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
+    // --- I cambi temporanei di una corsa (K-046) ---
+    const auto deviazione = [] {
+        return parametro_codice("--deviazione", "Il numero della deviazione (kzero linee lo dice).", true, [](Parametri& par, const std::string& v) {
+            const bool cifre = !v.empty() && v.size() <= 5 && std::all_of(v.begin(), v.end(), [](char x) { return x >= '0' && x <= '9'; });
+            par.deviazione = cifre ? std::stoi(v) : -1;
+            if (par.deviazione == 0) par.deviazione = -1;
+        });
+    };
+    const auto dal = [](std::string descrizione) {
+        return parametro_data_valore("--dal", true, std::move(descrizione), [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); });
+    };
+    const auto al = [](std::string descrizione, std::vector<std::string> incompatibili) {
+        DefinizioneParametro x = parametro_data_valore("--al", false, std::move(descrizione), [](Parametri& par, const std::string& v) { par.al = kzero::day_from_text(v); });
+        x.incompatibili = std::move(incompatibili);
+        return x;
+    };
+    const auto riapri = [](std::string descrizione) {
+        DefinizioneParametro x;
+        x.nome = "--riapri";
+        x.tipo = TipoParametro::Interruttore;
+        x.incompatibili = {"--al"};
+        x.descrizione = std::move(descrizione);
+        x.applica = [](Parametri& par, const std::string&) { par.riapri = true; };
+        return x;
+    };
+    const auto elenco = [](const char* nome, std::string descrizione, std::vector<std::string> incompatibili, bool obbligatorio, void (*applica)(Parametri&, const std::string&)) {
+        DefinizioneParametro x;
+        x.nome = nome;
+        x.tipo = TipoParametro::Valore;
+        x.forma = FormaValore::Testo;
+        x.obbligatorio = obbligatorio;
+        x.incompatibili = std::move(incompatibili);
+        x.descrizione = std::move(descrizione);
+        x.applica = applica;
+        return x;
+    };
+    // Le corse di un'interruzione: una o piu' corse, tutte quelle di una o piu' linee, o di un lotto.
+    const auto gruppo = [&](std::vector<DefinizioneParametro>& p) {
+        p.push_back(elenco("--corse", "Una o piu' corse di linea, separate da \";\" (es. \"CL-000001;CL-000002\"). Serve uno solo tra --corse, --linee e --lotto.", {"--linee", "--lotto"}, false,
+                           [](Parametri& par, const std::string& v) { par.corse = v; }));
+        p.push_back(elenco("--linee", "Tutte le corse di una o piu' linee, separate da \";\" (es. \"LN-000001;LN-000002\").", {"--corse", "--lotto"}, false,
+                           [](Parametri& par, const std::string& v) { par.linee = v; }));
+        DefinizioneParametro l = lotto(false, "Tutte le corse delle linee del lotto.");
+        l.incompatibili = {"--corse", "--linee"};
+        p.push_back(l);
+    };
+    const std::string gruppo_testo = " Con --linee o --lotto si rifiuta, con l'elenco, se una corsa di quei giorni fa anche una linea che non e' tra quelle: si indicano le corse. O tutte o nessuna.";
+    {
+        auto p = scrittura("della deviazione");
+        p.push_back(corsa());
+        p.push_back(dal("Il primo giorno della deviazione: decide la versione, quella che vale quel giorno."));
+        p.push_back(al("L'ultimo giorno. Senza, la deviazione e' aperta: vale fino alla fine della versione.", {}));
+        c.push_back({"nuova-deviazione",
+                     "Scrive una deviazione: un cambio temporaneo del percorso o degli orari di una corsa di linea (lavori, una strada chiusa, il mercato). Parte dal contenuto della "
+                     "versione, con le stesse righe a pezzi di kzero cambia-corsa-linea sull'ingresso (\"togli fermata\", \"aggiungi fermata dopo LUOGO\", \"orario: LUOGO HH:MM\", "
+                     "\"km\"...), piu' \"motivo: ...\" e, se vale solo in alcuni giorni, \"giorni: giovedi\". La versione non si taglia e il codice della sua corsa non cambia: nasce una "
+                     "corsa in piu' (C-CL-000001-D1), da aggiungere nei turni senza togliere l'altra. Le linee e il calendario di base sono sempre quelli della versione." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("della correzione");
+        p.push_back(corsa());
+        p.push_back(deviazione());
+        c.push_back({"correggi-deviazione",
+                     "Corregge una deviazione scritta male, con lo stesso codice della corsa: \"dal\", \"al\" (o \"al: aperta\"), \"giorni\" (o \"giorni: della versione\"), \"motivo\" e le righe "
+                     "del contenuto. La correzione resta scritta con la data, il riferimento e l'utente. Se il pacchetto avrebbe un errore nuovo nei dati si ferma e lo dice." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("della chiusura");
+        p.push_back(corsa());
+        p.push_back(deviazione());
+        p.push_back(al("L'ultimo giorno di una deviazione aperta.", {"--riapri"}));
+        p.push_back(riapri("Toglie la fine: la deviazione torna aperta."));
+        c.push_back({"chiudi-deviazione", "Scrive l'ultimo giorno di una deviazione aperta (--al), o la riapre (--riapri). Dal giorno dopo la corsa torna da sola al percorso della versione." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("del togliere");
+        p.push_back(corsa());
+        p.push_back(deviazione());
+        c.push_back({"togli-deviazione",
+                     "Toglie una deviazione scritta per errore (una finita si lascia: dice com'era). Si rifiuta se la sua corsa e' usata da un turno, da un blocco o dal modo delle corse. Il numero "
+                     "non si da' piu'." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("dell'interruzione");
+        gruppo(p);
+        p.push_back(dal("Il primo giorno in cui le corse non si fanno."));
+        p.push_back(al("L'ultimo giorno. Senza, l'interruzione e' aperta: resta finche' non la si chiude.", {}));
+        DefinizioneParametro x = parametro_codice("--decisa-da", "Chi l'ha deciso: committente, azienda o causa_esterna (la neve, uno sciopero).", true,
+                                                  [](Parametri& par, const std::string& v) { par.decisa_da = v; });
+        p.push_back(x);
+        c.push_back({"interrompi-corse",
+                     "Scrive un'interruzione: i giorni in cui una o piu' corse di linea non si fanno (neve, sciopero, strada impraticabile), con \"motivo: ...\" sull'ingresso. Vale per tutte le "
+                     "versioni e le deviazioni, anche per quelle scritte dopo. Le corse del gruppo che in quei giorni non girano, o sono gia' ferme, si saltano e si dicono; si rifiuta sopra una "
+                     "data aggiunta o sopra un'altra interruzione." + gruppo_testo + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("della correzione");
+        gruppo(p);
+        p.push_back(dal("Il primo giorno dell'interruzione da correggere: la riconosce."));
+        c.push_back({"correggi-interruzione",
+                     "Corregge le interruzioni che cominciano quel giorno: \"dal\", \"al\" (o \"al: aperta\"), \"decisa da\", \"motivo\" sull'ingresso. Se quelle del gruppo non sono tutte uguali si "
+                     "rifiuta, con l'elenco." + gruppo_testo + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("della chiusura");
+        gruppo(p);
+        p.push_back(dal("Il primo giorno dell'interruzione: la riconosce."));
+        p.push_back(al("L'ultimo giorno di un'interruzione aperta.", {"--riapri"}));
+        p.push_back(riapri("Toglie la fine: l'interruzione torna aperta."));
+        c.push_back({"chiudi-interruzione", "Scrive l'ultimo giorno delle interruzioni aperte che cominciano quel giorno (--al), o le riapre (--riapri)." + gruppo_testo + anteprima, cartella, p, uscita,
+                     esegui_linea});
+    }
+    {
+        auto p = scrittura("del togliere");
+        gruppo(p);
+        p.push_back(dal("Il primo giorno dell'interruzione da togliere: la riconosce."));
+        c.push_back({"togli-interruzione", "Toglie le interruzioni scritte per errore che cominciano quel giorno (una finita si chiude, non si toglie)." + gruppo_testo + anteprima, cartella, p, uscita,
+                     esegui_linea});
+    }
+    const auto date = [&] {
+        return elenco("--date", "Uno o piu' giorni AAAA-MM-GG, separati da \";\" (es. \"2026-12-13;2026-12-20\").", {}, true, [](Parametri& par, const std::string& v) { par.date = v; });
+    };
+    {
+        auto p = scrittura("delle date");
+        p.push_back(corsa());
+        p.push_back(date());
+        c.push_back({"aggiungi-date-corsa",
+                     "Fa girare una corsa di linea in uno o piu' giorni che non sarebbero suoi (la fiera di domenica), con \"motivo: ...\" sull'ingresso. Dice con quale contenuto gira: la "
+                     "deviazione che prende quel giorno, se c'e', se no la versione. Si rifiuta se quel giorno la corsa gira gia', non ha nessuna versione o c'e' un'interruzione." + anteprima,
+                     cartella, p, uscita, esegui_linea});
+    }
+    {
+        auto p = scrittura("del togliere");
+        p.push_back(corsa());
+        p.push_back(date());
+        c.push_back({"togli-date-corsa", "Toglie una o piu' date aggiunte. Si rifiuta se una deviazione resterebbe senza nessun giorno in cui la corsa gira." + anteprima, cartella, p, uscita, esegui_linea});
+    }
     {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false),
                                             parametro_dati_personali(), parametro_dati_particolari()};
@@ -1231,8 +1378,10 @@ std::vector<DefinizioneComando> comandi_linee() {
         c.push_back({"linee",
                      "L'elenco delle linee, lotto per lotto: il contratto, lo stato (senza corse; gira o non gira nel periodo del pacchetto; da quando finisce e chi "
                      "l'ha deciso) e ogni versione delle sue corse con il periodo, i giorni, la prima e l'ultima fermata con l'ora, il pezzo della linea e i km come li "
-                     "ha scritti il committente (o \"non scritti\"). Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_linee", 1}, esegui_linee});
+                     "ha scritti il committente (o \"non scritti\"). Sotto ogni versione le sue deviazioni; sotto la corsa le interruzioni (chi l'ha deciso, quante "
+                     "giornate) e le date aggiunte; dice quali sono aperte e fin dove valgono adesso. Le giornate sono quelle in cui la corsa gira davvero, con a parte "
+                     "quelle interrotte. Legge soltanto.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_linee", 2}, esegui_linee});
     }
     return c;
 }
@@ -1811,7 +1960,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"scheda_persona", 6}, {"legami_persona", 4},           // K-039: finestre, ora e visto sulla scheda B
         {"scheda_persona", 7}, {"lettura_schede_persona", 1},   // K-040: i luoghi ricordati delle schede utente
         {"legami_persona", 5},                                  // K-041: i massimi dell'attesa al trasbordo
-        {"posti_liberi", 3},  {"decisione_giro", 1}, {"scheda_ditta", 1}};   // K-043: i problemi sui dati particolari, il numero dei disabili
+        {"posti_liberi", 3},  {"decisione_giro", 1}, {"scheda_ditta", 1},   // K-043: i problemi sui dati particolari, il numero dei disabili
+        {"linea", 1},         {"elenco_linee", 1}};             // K-046: i cambi temporanei delle linee
     return s;
 }
 

@@ -1309,10 +1309,68 @@ Formato: data - decisione - perche'.
   quello che si legge. Nei messaggi di K-ERR-076 e K-ERR-078 mai un dato personale o particolare e nessun nome, neanche con le opzioni: un rifiuto con
   `--scrivi` non lascia nessuna voce nel registro degli accessi, e quello che si vede deve stare nel registro. Per lo stesso motivo la voce di una
   scrittura delle linee dice le classi mostrate, come quella dell'anteprima (prima diceva sempre "nessuna"): `elenco::scrivi` e `accesso::cambia` le
-  ricevono dal comando.
+  ricevono dal comando. (La parte sui rifiuti e' superata dal K-046, qui sotto: un rifiuto lascia la sua voce e segue le opzioni.)
 - 2026-12-27 - K-045 - **I turni non cambiano da soli, e il consiglio e' "aggiungi", mai "sostituisci"** (mandato; P9): la corsa di prima serve ai
   giorni prima del cambio. L'uscita dice in quale turno, e prima o dopo quale corsa, perche' gli elementi di un turno vanno in ordine di orario. Se il
   turno fa un pezzo, l'ora e' quella del suo passaggio nella corsa nuova, mai del primo passaggio nello stesso luogo; se non si riconosce con certezza
   (le fermate non sono piu' le stesse e il luogo c'e' piu' volte, o non c'e' piu') l'uscita lo dice, senza un'ora (correzioni dell'arbitro, punto 3).
 - 2026-12-27 - K-045 - **Il tipo del servizio non si ricava mai dal registro** (mandato; K-017): che un servizio di linee.json sia di linea lo capisce
   chiunque legga il file (docs/sicurezza.md), ma il programma lo tratta come non noto per chi non ha il permesso, come per ogni altro servizio.
+- 2026-12-28 - K-046 - **La voce del registro degli accessi dice le classi mostrate in tutti i comandi che scrivono** (mandato, punto 0a): le classi non
+  hanno piu' un valore di base in `elenco::scrivi` e `accesso::cambia`, quindi un comando che non le dice non si compila. La voce dice le classi chieste
+  con `--includi-dati-*` (`accesso::classi_chieste`), le stesse in anteprima e con `--scrivi`: puo' dirne una che in quel caso non c'era, mai meno di
+  quello che si e' visto. Chi non mostra mai niente (i comandi della cassaforte, `sblocco`, `togli-scheda`) scrive `accesso::kNessunaClasse`. Una prova
+  per comando (tests/test_registro_comandi.cpp), e una che si ferma se un comando nuovo con `--scrivi` non ha la sua.
+- 2026-12-28 - K-046 - **Un rifiuto lascia la sua voce** (risposta dell'arbitro, D1 = C; cambia la regola del K-045 e quella del mandato, punto 0b): un
+  comando con `--scrivi` che si ferma dopo aver aperto la cassaforte scrive prima la voce nel registro degli accessi, poi dice l'errore. Perche': i
+  documenti dicono che ogni apertura scrive una voce, e un rifiuto apriva, decifrava e non scriveva niente; un elenco dei messaggi da correggere si
+  puo' sbagliare, la voce no; e chi prova a indovinare un dato con dei rifiuti ("niente cambia") adesso lascia traccia. Un punto solo,
+  `accesso::cambia`, per tutti i comandi, la cassaforte e le linee comprese, e per un errore di qualunque tipo (`kzero cancella` rifiutato passa di li'
+  anche lui). La nota ha solo il codice dell'errore, mai il messaggio: il registro lo legge ogni utente. La voce si cifra con la chiave di prima, presa
+  prima del cambiamento: la cassaforte in memoria puo' essere rimasta a meta'.
+- 2026-12-28 - K-046 - **Una regola sola per i messaggi dei rifiuti** (D1 b e c; src/api/rifiuti.hpp): un dato protetto della cassaforte si dice solo con
+  l'opzione della sua classe, in anteprima e con `--scrivi`, linee comprese; se no la frase senza il dato, con l'opzione e il comando per vederlo.
+  Undici messaggi (eccezioni alla consegna, deroghe, documento di un punto, accompagnatore, numero dei disabili, omonimo dell'elenco). Quello che
+  l'utente ha scritto nell'ingresso di quel comando si puo' dire.
+- 2026-12-28 - K-046 - **`togli-scheda` e `nuova-scheda-ditta` senza `--includi-dati-*`** (D2 = A): non mostrano mai dati protetti, e un'opzione che non
+  fa niente promette il falso. Se un giorno ne mostreranno, l'opzione torna con quel mandato.
+- 2026-12-28 - K-046 - **I cambi temporanei stanno nella corsa di linea, non in una versione nuova** (mandato, punto 1; proposte P1-P4): deviazioni (di una
+  versione), interruzioni e date aggiunte (della corsa) in linee.json versione 2. La versione non si taglia e il codice della sua corsa non cambia: i turni
+  restano com'erano, e finito il cambio si torna da soli al percorso normale. I giorni veri di una deviazione si ricavano dal periodo della versione e non si
+  riscrivono: cosi' annullare la fine di una linea la rimette com'era senza nessuna traccia.
+- 2026-12-28 - K-046 - **Una regola sola per il giorno** (P3): cosa fa la corsa un giorno lo dice `LineDays` nel nucleo; i conti dei comandi, l'elenco, i
+  rifiuti e gli elementi passano da li'. Una prova confronta la regola con i calendari scritti nei file, ogni giorno, su 60 registri. Interruzioni in tutti i
+  calendari della corsa (scritta solo in quello della deviazione farebbe tornare la corsa di prima proprio quel giorno); una data aggiunta in uno solo (vince su
+  `toglie`: nel calendario sbagliato la corsa girerebbe due volte).
+- 2026-12-28 - K-046 - **Due deviazioni non prendono mai lo stesso giorno, anche se la corsa quel giorno non gira** (D4 = A): una data aggiunta non e' mai
+  ambigua e un cambio del calendario di base non crea doppi. Il prezzo: per il mercato del giovedi' durante dei lavori, i giorni si scrivono anche nella
+  deviazione dei lavori. Il confronto e' fino alla fine che la versione riavrebbe, se l'ha tagliata la fine di una linea.
+- 2026-12-28 - K-046 - **Quello che e' scritto a mano in un calendario del registro non si perde in silenzio** (D3 = A; difetto del K-045: una sospensione per neve
+  scritta a mano spariva con "cambia", e quella di prima restava fuori periodo). Si guarda giorno per giorno: ci si ferma solo se in un giorno la corsa farebbe altro
+  da quello che dice il file oggi. Due corse lo stesso giorno, scritte a mano, sono un errore, non una scelta: togliendone una non ci si ferma.
+- 2026-12-28 - K-046 - **Un cambio temporaneo si aggiunge nel turno, mai al posto della corsa della versione** (mandato, punto 2): quella serve agli altri giorni.
+  Un'interruzione non tocca i turni: quei giorni la corsa non c'e'. Il programma dice cosa fare, non lo fa (il comando per i turni e' il K-047).
+- 2026-12-28 - K-046 - **Un'interruzione si riconosce dal suo primo giorno** e un comando su un gruppo (corse, linee, lotto) scrive tutte le corse o nessuna. Una corsa gia'
+  ferma in tutti quei giorni si salta e si dice (S5): non riceve la seconda interruzione, e se la prima finisce la seconda va scritta. Correggere, chiudere o togliere
+  un gruppo di interruzioni diverse si rifiuta (P5): il programma non sceglie quale.
+- 2026-12-28 - K-046 - **Le uscite `linea` ed `elenco_linee` alla versione 2** (P6, P7): `giornate_cambiate` accanto alle tolte e alle passate; nell'elenco le giornate
+  sono quelle in cui la corsa gira davvero, con a parte quelle interrotte. Un'idea non fatta: alla correzione delle linee di una versione con una linea sola, sistemare da
+  solo i pezzi delle deviazioni (D6).
+- 2026-12-28 - K-046 - **Quello che e' aperto si dice con un avviso finche' non lo si chiude** (K-CTR-255, mandato, punto 3): il programma non usa l'orologio, quindi non sa se una
+  deviazione o un'interruzione senza la fine e' finita davvero. Dice da quando e fin dove vale adesso; chiuderla la chiude una persona.
+- 2026-12-28 - K-046 - **K-CTR-254 dice solo quello che nessun comando puo' scrivere** (mandato, punto 3; D5 = A): cosi' dopo un comando riuscito `kzero controlla` non ha mai un
+  errore nuovo del registro. Quello che nasce da solo (l'`al` di una deviazione dopo la fine di una linea, una data rimasta senza versione) non e' un errore.
+- 2026-12-29 - K-046 - **"Togli" una versione non porta mai via un cambio temporaneo** (correzioni dell'arbitro, E1): con `--versione` si rifiuta se la versione ha
+  delle deviazioni, anche se e' l'unica della corsa; se e' l'unica anche con le interruzioni e le date aggiunte, che sparirebbero con la corsa. Li toglie tutti solo
+  chi toglie la corsa o la linea intera, e lo chiede apposta. Prima, con l'unica versione, il comando toglieva tutto e lo diceva soltanto.
+- 2026-12-29 - K-046 - **Il consiglio di un rifiuto e' una strada che arriva in fondo** (correzioni dell'arbitro, M2): per i giorni in cui nel file la corsa fa un altro
+  percorso i passi li calcola il nucleo (`line_deviation_steps`), con le date e nell'ordine in cui i comandi riescono, guardando il registro com'e' dopo il comando
+  rifiutato; le prove leggono i comandi dal messaggio, li eseguono e confrontano ogni giorno con il file. Il programma continua a non correggere niente da solo.
+- 2026-12-29 - K-046 - **Un giorno scritto nel registro con lo stesso percorso che ha nel file non e' perso** (correzioni, M2; accettata dall'arbitro: e' la regola di D3): se il comando
+  mette una deviazione in un giorno in cui il file, a mano, fa gia' quel percorso, non ci si ferma, anche se fino alla riscrittura dell'altro calendario la corsa risulta due volte. Se
+  no, con tutti e due i calendari scritti a mano, il consiglio del rifiuto si sarebbe rifiutato da solo. Il caso vicino, lo stesso giorno con un percorso **diverso**, si ferma come prima
+  (`LineeTemporaneiComandi.UnGiornoAManoSiScriveSoloConIlSuoPercorso`, con il suo sabotaggio).
+- 2026-12-29 - K-046 - **Le giornate contate seguono il registro, e quando il file diceva gia' un'altra cosa lo si dice** (correzioni dell'arbitro, E2): la corsa che nel file girava
+  due volte, quella gia' ferma, quella che girava gia'. "Fa lo stesso di prima" solo quando e' vero.
+- 2026-12-29 - K-046 - **La fine vera di una deviazione che si sposta si dice in un punto solo** (`fine_spostata`; correzioni dell'arbitro, E3): si confrontano i giorni veri prima e dopo,
+  per tutti i comandi; la deviazione che il comando sta scrivendo ha gia' la sua riga.

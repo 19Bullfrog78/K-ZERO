@@ -1382,6 +1382,39 @@ const Lettura& base_linee() {
     return base;
 }
 std::string registro_scritto(const kzero::LineRegister& r) { return linee::registro(r).dump(); }
+// K-046: le righe di una deviazione, su ogni versione del seme: accettata torna, sta nel registro, si rilegge uguale e i suoi elementi si fanno.
+void prova_deviazione(const kzero::LineInput& a, const Lettura& base, const kzero::Index& idx) {
+    for (std::size_t t = 0; t < base.pacchetto.line_register.trips.size(); ++t)
+        for (std::size_t k = 0; k < base.pacchetto.line_register.trips[t].versions.size(); ++k) {
+            kzero::LineRegister reg = base.pacchetto.line_register;
+            kzero::LineTrip& corsa = reg.trips[t];
+            const kzero::LineTripVersion& v = corsa.versions[k];
+            kzero::LineDeviation d;
+            static_cast<kzero::LineTripBody&>(d) = v;
+            d.number = 1000;
+            d.version = v.number;
+            d.from = a.from ? std::clamp(*a.from, v.valid.from, v.valid.to) : v.valid.from;
+            if (a.to && *a.to >= d.from) d.to = *a.to;
+            d.reason = a.reason ? *a.reason : "Prova";
+            d.mark = v.mark;
+            d.trip = "C-PROVA-D";
+            d.calendar = "CAL-PROVA-D";
+            kzero::LineTripVersion x = kzero::line_deviation_as_version(v, d);
+            const kzero::LineApply y = kzero::apply_line_input(x, a, false, reg, idx);
+            if (y.refusal != kzero::LineApply::Refusal::None) continue;
+            if (x.base != v.base) guasto("una deviazione ha cambiato il calendario di base");
+            static_cast<kzero::LineTripBody&>(d) = x;
+            if (a.days) d.days = *a.days;
+            if (kzero::line_content_fault(kzero::line_deviation_as_version(v, d), reg, idx).fault != kzero::LineContentFault::None) guasto("deviazione che non torna accettata");
+            corsa.deviations.push_back(d);
+            const std::string dopo = registro_scritto(reg);
+            Lettura riletta = base_senza("linee.json");
+            leggi_file("linee.json", dopo, riletta);
+            if (!riletta.usato("linee.json")) guasto("il registro con la deviazione non rispetta lo schema");
+            if (registro_scritto(riletta.pacchetto.line_register) != dopo) guasto("il registro con la deviazione non si rilegge uguale");
+            (void)linee::elementi(reg);
+        }
+}
 }  // namespace
 
 void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
@@ -1394,13 +1427,28 @@ void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
     const Lettura& base = base_linee();
     const kzero::Index idx(base.pacchetto);
     using Modo = kzero::LineInputMode;
-    for (const Modo modo : {Modo::NewLine, Modo::NewTrip, Modo::ChangeTrip, Modo::CorrectVersion, Modo::CorrectTrip, Modo::CorrectLine, Modo::Lot}) {
+    for (const Modo modo : {Modo::NewLine, Modo::NewTrip, Modo::ChangeTrip, Modo::CorrectVersion, Modo::CorrectTrip, Modo::CorrectLine, Modo::Lot, Modo::NewDeviation,
+                            Modo::CorrectDeviation, Modo::NewInterruption, Modo::CorrectInterruption, Modo::ExtraDays}) {
         const kzero::LineInput a = kzero::parse_line_input(r.righe, modo);
         const kzero::LineInput b = kzero::parse_line_input(r.righe, modo);
         if (a.fault != b.fault || a.line != b.line || a.field != b.field || a.edits.size() != b.edits.size() || a.stops.has_value() != b.stops.has_value())
             guasto("le stesse righe delle linee lette in due modi diversi");
         if (a.line < 0 || a.line > righe) guasto("riga del problema fuori dalle righe");
         if (a.fault != kzero::LineInputFault::None) continue;
+        const bool deviazione = modo == Modo::NewDeviation || modo == Modo::CorrectDeviation;                                       // K-046
+        const bool ferma = modo == Modo::NewInterruption || modo == Modo::CorrectInterruption || modo == Modo::ExtraDays;
+        if ((a.reason && (!(deviazione || ferma) || a.reason->empty() || a.reason->size() > 300)) || ((a.to_open || a.by || a.days_of_version) && !(deviazione || ferma)))
+            guasto("valori di un cambio temporaneo in un altro comando");
+        if (deviazione && a.base) guasto("il calendario di base in una deviazione: e' sempre quello della versione");
+        if (deviazione) {
+            prova_deviazione(a, base, idx);
+            continue;
+        }
+        if (ferma) {
+            if (a.lines || a.base || a.days || a.stops || !a.edits.empty() || a.connections || a.totals_set || a.name) guasto("contenuto in un'interruzione o in una data");
+            if (a.to && a.to_open) guasto("una fine scritta e aperta insieme");
+            continue;
+        }
         const bool versione = modo != Modo::CorrectTrip && modo != Modo::CorrectLine && modo != Modo::Lot;
         if (!versione && (a.from || a.to || a.lines || a.base || a.days || a.stops || !a.edits.empty() || a.connections || a.totals_set))
             guasto("valori della versione in un comando che non la cambia");
@@ -1466,6 +1514,11 @@ void scrivi_semi_linee(const std::string& cartella) {
     scrivi("seme-sposta", "sposta fermata: F-CASTELROVO-ALTO prima F-VALFONDA-PIAZZA\norario: F-CASTELROVO-ALTO 06:06\ntransito: F-VALFONDA-PIAZZA no\ncoincidenza: nessuna\n");
     scrivi("seme-anello", "togli fermata: F-STAZIONE/2\nlinea: LN-000001 / da F-STAZIONE / a F-PRADELLO\nlinea: LN-000002 / da F-PRADELLO / a F-LAGOBELLO\nnota: prova\n");
     scrivi("seme-lotto", "nome: Lotto A\nnota: Affidato a settembre.\n");
+    // I cambi temporanei (K-046).
+    scrivi("seme-deviazione", "motivo: Lavori\ngiorni: giovedi\ntogli fermata: F-CASTELROVO-ALTO\nkm: F-PRADELLO pieni 12,0\ntesto esposto: DEVIATA\n");
+    scrivi("seme-deviazione-corretta", "dal: 2026-10-06\nal: aperta\ngiorni: della versione\nmotivo: Lavori in piazza\norario: F-STAZIONE 06:00\n");
+    scrivi("seme-interruzione", "dal: 2027-02-02\nal: 2027-02-04\ndecisa da: causa esterna\nmotivo: Neve\n");
+    scrivi("seme-motivo", "motivo: Fiera\n");
 }
 
 int prova_semi_linee() {

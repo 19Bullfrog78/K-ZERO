@@ -125,7 +125,11 @@ dell'elemento, un dato particolare diventa "riservato"; si vedono solo con `--in
   resoconto da conservare.
 
 **Registro degli accessi** (K-010). Ogni apertura e ogni azione scrive una voce (utente, data e ora UTC dall'orologio del
-PC, comando, classi aperte e mostrate, una nota senza dati personali); se la voce non si scrive i dati non si aprono. Voci
+PC, comando, classi aperte e mostrate, una nota senza dati personali); se la voce non si scrive i dati non si aprono. Dal K-046
+anche un comando rifiutato dopo l'apertura lascia la sua voce (solo il codice dell'errore), prima di dire il messaggio: chi prova a
+indovinare un dato con dei comandi che si fermano lascia traccia. **Rischio che resta**: chi ha i due permessi puo' capire qualcosa dal solo
+fatto che il comando e' rifiutato (es. "niente cambia" conferma il valore scritto), anche senza le opzioni; la voce dice che ci ha provato, non
+che cosa. Voci
 a catena (ognuna contiene l'impronta di quella prima) e la cassaforte ricorda l'ultima voce scritta insieme a lei: una
 voce tolta, cambiata o spostata si scopre. Cifrato con una chiave che hanno tutti gli utenti; in un file accanto alla
 cassaforte, cosi' un comando che legge non riscrive i dati. Scritture atomiche (file temporaneo, poi sostituzione) e
@@ -181,7 +185,8 @@ le righe dell'indirizzo, il verso, il luogo, i giorni, il documento, chi l'ha au
 mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando); dal K-034 le righe di `kzero lega-persona` e le righe pronte di
 `kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`); dal K-045 le righe dei comandi delle
 linee (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`, `correggi-linea`, `lotto-linee`: bersaglio
-`linee-campi`), fino a 200 righe invece di 64, perche' una fermata e' una riga. Resta
+`linee-campi`), fino a 200 righe invece di 64, perche' una fermata e' una riga; dal K-046 anche quelle di deviazioni, interruzioni e date aggiunte (stesso
+bersaglio). Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -502,7 +507,8 @@ non ha una password; non protegge da tutto. Detto onestamente:
   scolastico, per disabili o altro. Con le linee scritte nel registro e quelle scritte a mano (che il registro non adotta) l'esclusione non e'
   certa, ma chi conosce l'azienda ci puo' arrivare; e' lo stesso ordine di rischio del calendario del servizio (caso C9 del K-021). Una casa non
   entra mai nel registro: una fermata in un luogo privato e' rifiutata dai comandi ed e' un errore in `kzero controlla` (K-CTR-254). Nomi, note e
-  riferimenti entrano nell'avviso sui nomi liberi (K-018).
+  riferimenti entrano nell'avviso sui nomi liberi (K-018); dal K-046 anche i motivi di deviazioni, interruzioni e date aggiunte ("senza nomi di persone": "neve"
+  va bene, chi l'ha chiesto no). Nei calendari il motivo di un'interruzione e' un testo fisso: un nome scritto per sbaglio sta in un posto solo e da' un avviso solo.
 - **Le schede della ditta e il riepilogo** (K-029). La scheda della ditta (`schede_ditta.json`) ha la stessa forma della copia di una
   scheda del committente: il tipo, "individualizzato", "attrezzato" e il numero dei disabili sono particolari (nella cassaforte, legati per
   codice della scheda e numero della versione), "a chi" dello stato mandata e' personale (D8: spesso e' il nome di una persona); il resto e'

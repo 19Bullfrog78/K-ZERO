@@ -511,6 +511,34 @@ TEST(SchedeDitta, SchedaCheNonTornaNonSiScrive) {
     EXPECT_NE(errore([&] { passo(base(), "nuova-scheda-ditta", n, {"verso: andata"}); }).find("da zero serve anche"), std::string::npos);
 }
 
+// K-046 (punto 0c): un orario oltre le 47:59 (il massimo del formato) e' una riga scritta male, non un errore interno (K-ERR-009): nelle righe
+// delle fermate intere e aggiunte, e nella riga "orario". Sabotaggio, uno per punto: l'orario letto senza il limite.
+TEST(SchedeDitta, OrarioOltreLe4759RigheIntere) {
+    const PacchettoInMemoria m = con_la_copia(base(), false);
+    Parametri p = par("prova", "2026-11-20");
+    p.scheda = "SD-000001";
+    const auto righe = [](const std::string& ora) { return std::vector<std::string>{"fermata: 07:00 / F-PRADELLO / sale 8", "fermata: " + ora + " / SC-PRIM / scende 8"}; };
+    EXPECT_EQ(errore([&] { passo(m, "cambia-scheda-ditta", p, righe("47:59")); }), "");
+    for (const char* ora : {"48:00", "99:59", "100:00"}) {
+        const std::string e = errore([&] { passo(m, "cambia-scheda-ditta", p, righe(ora)); });
+        EXPECT_EQ(e.rfind("K-ERR-050", 0), 0u) << ora << ": " << e;
+        EXPECT_NE(e.find("riga 2"), std::string::npos) << e;
+    }
+    const std::string e = errore([&] { passo(m, "cambia-scheda-ditta", p, {"aggiungi fermata dopo L-PRIM/3: 48:00 / F-PRADELLO"}); });
+    EXPECT_EQ(e.rfind("K-ERR-050", 0), 0u) << e;
+}
+TEST(SchedeDitta, OrarioOltreLe4759APezzi) {
+    const PacchettoInMemoria m = con_la_copia(base(), false);
+    Parametri p = par("prova", "2026-11-20");
+    p.scheda = "SD-000001";
+    EXPECT_EQ(errore([&] { passo(m, "cambia-scheda-ditta", p, {"orario: L-PRIM/4 47:59"}); }), "");
+    for (const char* ora : {"48:00", "99:59"}) {
+        const std::string e = errore([&] { passo(m, "cambia-scheda-ditta", p, {std::string("orario: L-PRIM/4 ") + ora}); });
+        EXPECT_EQ(e.rfind("K-ERR-050", 0), 0u) << ora << ": " << e;
+        EXPECT_NE(e.find("riga 1"), std::string::npos) << e;
+    }
+}
+
 // K-029 (P2): una scheda del committente con l'ID uguale al codice di una scheda della ditta si ferma nella lettura (K-CTR-160 v51).
 TEST(SchedeDitta, IdUgualeAlCodiceDiUnaSchedaDellaDitta) {
     const PacchettoInMemoria m = con_la_copia(base(), false);

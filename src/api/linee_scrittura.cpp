@@ -64,33 +64,73 @@ JsonDati corsa(const kzero::LineRegister& r, const kzero::LineTrip& t, const kze
     if (!v.note.empty()) c["nota"] = v.note;
     return c;
 }
-JsonDati calendario_della_versione(const kzero::LineTrip& t, const kzero::LineTripVersion& v) {
-    return {{"codice", v.calendar},
-            {"nome", "Corsa di linea " + t.code + (v.number > 1 ? " (versione " + std::to_string(v.number) + ")" : std::string())},
-            {"base", v.base},
-            {"dal", kzero::text_from_day(v.valid.from)},
-            {"al", kzero::text_from_day(v.valid.to)},
-            {"giorni", giorni_json(v.days)}};
+// Il motivo delle sospensioni fatte dal registro: fisso, come nel K-023. Quello vero, e chi l'ha deciso, stanno solo in linee.json.
+constexpr const char* kSospensione = "Interruzione della corsa di linea";
+
+// La deviazione che prende quel giorno (nullptr: la versione).
+const kzero::LineDeviation* deviazione_del(const kzero::LineTrip& t, const kzero::LineTripVersion& v, kzero::Day g) {
+    for (const kzero::LineDeviation& d : t.deviations)
+        if (kzero::line_deviation_takes(v, d, g)) return &d;
+    return nullptr;
+}
+// Il calendario di una versione (d = nullptr) o di una sua deviazione. Le date e le sospensioni si tagliano sul suo periodo (fuori sarebbero K-CTR-013).
+// Le interruzioni stanno in tutti i calendari della corsa; una data aggiunta in uno solo, quello del contenuto che vale quel giorno: vince su "toglie",
+// quindi nel calendario sbagliato farebbe girare la corsa due volte. Una data aggiunta di un giorno in cui la corsa gira gia' non cambia niente e resta.
+JsonDati calendario(const kzero::LineTrip& t, const kzero::LineTripVersion& v, const kzero::LineDeviation* d) {
+    const kzero::LineTripVersion x = d ? kzero::line_deviation_as_version(v, *d) : v;
+    const std::string quale = d ? " (deviazione " + std::to_string(d->number) + ")" : v.number > 1 ? " (versione " + std::to_string(v.number) + ")" : std::string();
+    JsonDati c = {{"codice", x.calendar},
+                  {"nome", "Corsa di linea " + t.code + quale},
+                  {"base", x.base},
+                  {"dal", kzero::text_from_day(x.valid.from)},
+                  {"al", kzero::text_from_day(x.valid.to)},
+                  {"giorni", giorni_json(x.days)}};
+    const auto dentro = [&](kzero::Day g) { return x.valid.from <= g && g <= x.valid.to; };
+    JsonDati date = JsonDati::array(), sospensioni = JsonDati::array(), toglie = JsonDati::array();
+    for (const kzero::LineExtraDay* e : kzero::line_extra_days_by_date(t))
+        if (dentro(e->date) && deviazione_del(t, v, e->date) == d &&
+            std::none_of(t.interruptions.begin(), t.interruptions.end(), [&](const kzero::LineInterruption& i) { return i.covers(e->date); }))
+            date.push_back(kzero::text_from_day(e->date));
+    for (const kzero::LineInterruption* i : kzero::line_interruptions_by_date(t)) {
+        const kzero::Day dal = std::max(i->from, x.valid.from), al = i->to ? std::min(*i->to, x.valid.to) : x.valid.to;
+        if (dal <= al) sospensioni.push_back({{"dal", kzero::text_from_day(dal)}, {"al", kzero::text_from_day(al)}, {"motivo", kSospensione}});
+    }
+    if (!d)
+        for (const kzero::LineDeviation* y : kzero::line_deviations_of(t, v.number))
+            if (const kzero::DateRange r = kzero::line_deviation_range(v, *y); r.from <= r.to) toglie.push_back(y->calendar);
+    if (!date.empty()) c["date_aggiunte"] = date;
+    if (!sospensioni.empty()) c["sospensioni"] = sospensioni;
+    if (!toglie.empty()) c["toglie"] = {{"calendari", toglie}};
+    return c;
 }
 
-// Il servizio e il calendario di una linea, dalle versioni di tutte le corse che la fanno (in ordine di corsa e di "dal").
+// Le corse che il registro fa, in ordine di "dal": ogni versione, poi le sue deviazioni con almeno un giorno nel periodo della versione.
+void ogni_corsa(const kzero::LineTrip& t, const std::function<void(const kzero::LineTripVersion&, const kzero::LineTripVersion&, const kzero::LineDeviation*)>& fai) {
+    for (const kzero::LineTripVersion* v : kzero::line_versions_by_date(t)) {
+        fai(*v, *v, nullptr);
+        for (const kzero::LineDeviation* d : kzero::line_deviations_of(t, v->number))
+            if (const kzero::LineTripVersion x = kzero::line_deviation_as_version(*v, *d); x.valid.from <= x.valid.to) fai(*v, x, d);
+    }
+}
+
+// Il servizio e il calendario di una linea, dalle versioni e dalle deviazioni di tutte le corse che la fanno (in ordine di corsa e di "dal").
 void servizio(const kzero::LineRegister& r, const kzero::ServiceLine& l, Elementi& e) {
     JsonDati calendari = JsonDati::array(), fermate = JsonDati::array();
     std::set<kzero::Code> luoghi;
     std::optional<kzero::DateRange> periodo;
     for (const kzero::LineTrip& t : r.trips)
-        for (const kzero::LineTripVersion* v : kzero::line_versions_by_date(t)) {
-            if (!v->does(l.code)) continue;
-            calendari.push_back(v->calendar);
-            periodo = periodo ? kzero::DateRange{std::min(periodo->from, v->valid.from), std::max(periodo->to, v->valid.to)} : v->valid;
+        ogni_corsa(t, [&](const kzero::LineTripVersion&, const kzero::LineTripVersion& v, const kzero::LineDeviation*) {
+            if (!v.does(l.code)) return;
+            calendari.push_back(v.calendar);
+            periodo = periodo ? kzero::DateRange{std::min(periodo->from, v.valid.from), std::max(periodo->to, v.valid.to)} : v.valid;
             // La domanda: i luoghi del suo pezzo, senza i transiti, ognuno una volta sola (due volte sarebbe K-CTR-175).
-            const kzero::LinePartsResolved p = kzero::resolve_line_parts(*v);
-            for (std::size_t i = 0; i < p.range.size() && i < v->lines.size(); ++i) {
-                if (v->lines[i].line.code != l.code) continue;
+            const kzero::LinePartsResolved p = kzero::resolve_line_parts(v);
+            for (std::size_t i = 0; i < p.range.size() && i < v.lines.size(); ++i) {
+                if (v.lines[i].line.code != l.code) continue;
                 for (std::size_t k = p.range[i].first; k <= p.range[i].second; ++k)
-                    if (!v->stops[k].transit && luoghi.insert(v->stops[k].place).second) fermate.push_back({{"luogo", v->stops[k].place}});
+                    if (!v.stops[k].transit && luoghi.insert(v.stops[k].place).second) fermate.push_back({{"luogo", v.stops[k].place}});
             }
-        }
+        });
     if (!periodo || l.service.empty()) return;
     JsonDati g = {{"codice", l.group}, {"tipo", "utenti_linea"}, {"verso", "andata"}, {"conteggi", "non_noti"}, {"fermate", fermate}};
     JsonDati s = {{"codice", l.service}, {"nome", l.name}};
@@ -114,10 +154,10 @@ void servizio(const kzero::LineRegister& r, const kzero::ServiceLine& l, Element
 Elementi elementi(const kzero::LineRegister& r) {
     Elementi e;
     for (const kzero::LineTrip& t : r.trips)
-        for (const kzero::LineTripVersion* v : kzero::line_versions_by_date(t)) {
-            e.corse.push_back({v->trip, corsa(r, t, *v)});
-            e.calendari.push_back({v->calendar, calendario_della_versione(t, *v)});
-        }
+        ogni_corsa(t, [&](const kzero::LineTripVersion& v, const kzero::LineTripVersion& x, const kzero::LineDeviation* d) {
+            e.corse.push_back({x.trip, corsa(r, t, x)});
+            e.calendari.push_back({x.calendar, calendario(t, v, d)});
+        });
     for (const kzero::ServiceLine& l : r.lines) servizio(r, l, e);
     for (const kzero::LineLot& x : r.lots) {
         std::vector<kzero::Code>& v = e.lotti[x.code];
@@ -125,6 +165,19 @@ Elementi elementi(const kzero::LineRegister& r) {
             if (l.lot && l.lot->code == x.code && !l.service.empty()) v.push_back(l.service);
     }
     return e;
+}
+
+namespace {
+JsonDati solo(const JsonDati& x, const std::vector<const char*>& campi) {
+    JsonDati o = JsonDati::object();
+    for (const char* c : campi)
+        if (x.contains(c)) o[c] = x.at(c);
+    return o;
+}
+}  // namespace
+
+JsonDati calendario_comune(const JsonDati& c) {
+    return solo(c, {"nome", "base", "dal", "al", "giorni", "date_aggiunte", "date_tolte", "sospensioni", "aggiunge", "toglie"});
 }
 
 // --- Il registro come documento ------------------------------------------------------------------------------------------------
@@ -149,16 +202,8 @@ JsonDati passaggio(const kzero::LinePoint& p) {
     if (p.occurrence) x["volta"] = p.occurrence;
     return x;
 }
-JsonDati versione_json(const kzero::LineTripVersion& v) {
-    JsonDati j = {{"numero", v.number}, {"dal", kzero::text_from_day(v.valid.from)}, {"al", kzero::text_from_day(v.valid.to)}, {"scritta", segno(v.mark)}};
-    con_correzioni(j, v.edits);
-    if (v.shortens) {
-        JsonDati a = {{"versione", v.shortens->version}, {"al_prima", kzero::text_from_day(v.shortens->previous_end)},
-                      {"al", kzero::text_from_day(v.shortens->end)}};
-        if (v.shortens->before_line_end) a["fine_annullabile"] = kzero::text_from_day(*v.shortens->before_line_end);
-        j["accorcia"] = a;
-    }
-    if (v.before_line_end) j["al_prima_della_fine"] = kzero::text_from_day(*v.before_line_end);
+// Quello che la corsa fa, in una versione o in una deviazione.
+void con_contenuto(JsonDati& j, const kzero::LineTripBody& v) {
     JsonDati linee = JsonDati::array();
     for (const kzero::LinePart& p : v.lines) {
         JsonDati x = {{"linea", p.line.code}};
@@ -167,8 +212,6 @@ JsonDati versione_json(const kzero::LineTripVersion& v) {
         linee.push_back(x);
     }
     j["linee"] = linee;
-    j["calendario_base"] = v.base;
-    j["giorni"] = giorni_json(v.days);
     JsonDati fermate = JsonDati::array();
     for (const kzero::LineStop& s : v.stops) {
         JsonDati x = {{"orario", kzero::text_from_minutes(s.time)}, {"luogo", s.place}};
@@ -189,13 +232,66 @@ JsonDati versione_json(const kzero::LineTripVersion& v) {
     if (!v.display_text.empty()) j["testo_esposto"] = v.display_text;
     if (!v.note.empty()) j["nota"] = v.note;
     j["elementi"] = {{"corsa", v.trip}, {"calendario", v.calendar}};
+}
+JsonDati versione_json(const kzero::LineTripVersion& v) {
+    JsonDati j = {{"numero", v.number}, {"dal", kzero::text_from_day(v.valid.from)}, {"al", kzero::text_from_day(v.valid.to)}, {"scritta", segno(v.mark)}};
+    con_correzioni(j, v.edits);
+    if (v.shortens) {
+        JsonDati a = {{"versione", v.shortens->version}, {"al_prima", kzero::text_from_day(v.shortens->previous_end)},
+                      {"al", kzero::text_from_day(v.shortens->end)}};
+        if (v.shortens->before_line_end) a["fine_annullabile"] = kzero::text_from_day(*v.shortens->before_line_end);
+        j["accorcia"] = a;
+    }
+    if (v.before_line_end) j["al_prima_della_fine"] = kzero::text_from_day(*v.before_line_end);
+    j["calendario_base"] = v.base;
+    j["giorni"] = giorni_json(v.days);
+    con_contenuto(j, v);
     return j;
+}
+const char* decisa_da(kzero::LineStopBy b) {
+    return b == kzero::LineStopBy::Company ? "azienda" : b == kzero::LineStopBy::External ? "causa_esterna" : "committente";
+}
+// I cambi temporanei di una corsa (K-046). Solo quello che c'e': una corsa senza e' scritta come nella versione 1.
+void con_i_cambi_temporanei(JsonDati& j, const kzero::LineTrip& t) {
+    JsonDati deviazioni = JsonDati::array(), interruzioni = JsonDati::array(), date = JsonDati::array();
+    for (const kzero::LineTripVersion* v : kzero::line_versions_by_date(t))
+        for (const kzero::LineDeviation* d : kzero::line_deviations_of(t, v->number)) {
+            JsonDati x = {{"numero", d->number}, {"versione", d->version}, {"dal", kzero::text_from_day(d->from)}};
+            if (d->to) x["al"] = kzero::text_from_day(*d->to);
+            if (d->days) x["giorni"] = giorni_json(*d->days);
+            x["motivo"] = d->reason;
+            x["scritta"] = segno(d->mark);
+            con_correzioni(x, d->edits);
+            con_contenuto(x, *d);
+            deviazioni.push_back(x);
+        }
+    for (const kzero::LineInterruption* i : kzero::line_interruptions_by_date(t)) {
+        JsonDati x = {{"dal", kzero::text_from_day(i->from)}};
+        if (i->to) x["al"] = kzero::text_from_day(*i->to);
+        x["decisa_da"] = decisa_da(i->by);
+        x["motivo"] = i->reason;
+        x["scritta"] = segno(i->mark);
+        con_correzioni(x, i->edits);
+        interruzioni.push_back(x);
+    }
+    for (const kzero::LineExtraDay* e : kzero::line_extra_days_by_date(t))
+        date.push_back({{"data", kzero::text_from_day(e->date)}, {"motivo", e->reason}, {"scritta", segno(e->mark)}});
+    if (!deviazioni.empty()) j["deviazioni"] = deviazioni;
+    if (!interruzioni.empty()) j["interruzioni"] = interruzioni;
+    if (!date.empty()) j["date_aggiunte"] = date;
 }
 
 }  // namespace
 
+JsonDati contenuto(const kzero::LineTripBody& v) {
+    JsonDati j = JsonDati::object();
+    con_contenuto(j, v);
+    j.erase("elementi");
+    return j;
+}
+
 JsonDati registro(const kzero::LineRegister& r) {
-    JsonDati d = {{"schema", "linee"}, {"schema_versione", 1}, {"ultimo_numero_linea", r.last_line}, {"ultimo_numero_corsa", r.last_trip}};
+    JsonDati d = {{"schema", "linee"}, {"schema_versione", kVersione}, {"ultimo_numero_linea", r.last_line}, {"ultimo_numero_corsa", r.last_trip}};
     if (!r.lots.empty()) {
         JsonDati a = JsonDati::array();
         for (const kzero::LineLot& x : r.lots) {
@@ -235,6 +331,7 @@ JsonDati registro(const kzero::LineRegister& r) {
         JsonDati v = JsonDati::array();
         for (const kzero::LineTripVersion* x : kzero::line_versions_by_date(t)) v.push_back(versione_json(*x));
         j["versioni"] = v;
+        con_i_cambi_temporanei(j, t);
         corse.push_back(j);
     }
     d["corse"] = corse;
@@ -244,6 +341,9 @@ JsonDati registro(const kzero::LineRegister& r) {
             JsonDati j = segno(x.mark);
             j["elemento"] = x.code;
             if (!x.versions.empty()) j["versioni"] = x.versions;
+            if (!x.deviations.empty()) j["deviazioni"] = x.deviations;
+            for (const auto& [campo, giorni] : {std::pair<const char*, const std::vector<kzero::Day>*>{"interruzioni", &x.interruptions}, {"date_aggiunte", &x.extra_days}})
+                for (const kzero::Day g : *giorni) j[campo].push_back(kzero::text_from_day(g));
             a.push_back(j);
         }
         d["tolte"] = a;
@@ -272,7 +372,11 @@ void unisci_servizio(JsonDati& x, const JsonDati& atteso) {
         }
     x["domanda"]["gruppi"].push_back(g);
 }
-void unisci_calendario(JsonDati& x, const JsonDati& atteso) { metti(x, atteso, {"nome", "base", "dal", "al", "giorni", "aggiunge"}); }
+// Tutto il calendario: quello che c'era scritto a mano (date, sospensioni, collegamenti) lo guarda prima scritto_a_mano, che ferma il comando se un
+// giorno si perderebbe (K-046, D3).
+void unisci_calendario(JsonDati& x, const JsonDati& atteso) {
+    metti(x, atteso, {"nome", "base", "dal", "al", "giorni", "date_aggiunte", "date_tolte", "sospensioni", "aggiunge", "toglie"});
+}
 void unisci_corsa(JsonDati& x, const JsonDati& atteso) { x = atteso; }
 
 std::map<kzero::Code, const JsonDati*> per_codice(const std::vector<std::pair<kzero::Code, JsonDati>>& v) {
@@ -373,12 +477,6 @@ std::map<std::string, JsonDati> documenti_dopo(const Lettura& vecchia, const kze
 
 namespace {
 
-JsonDati solo(const JsonDati& x, const std::vector<const char*>& campi) {
-    JsonDati o = JsonDati::object();
-    for (const char* c : campi)
-        if (x.contains(c)) o[c] = x.at(c);
-    return o;
-}
 JsonDati servizio_comune(const JsonDati& s, const kzero::Code& gruppo) {
     JsonDati o = solo(s, {"nome", "codici_esterni", "contratto", "calendario", "liberta_oraria"});
     if (s.contains("domanda"))
@@ -390,9 +488,6 @@ JsonDati servizio_comune(const JsonDati& s, const kzero::Code& gruppo) {
             o["gruppo"] = y;
         }
     return o;
-}
-JsonDati calendario_comune(const JsonDati& c) {
-    return solo(c, {"nome", "base", "dal", "al", "giorni", "date_aggiunte", "date_tolte", "sospensioni", "aggiunge", "toglie"});
 }
 const JsonDati* trova(const Lettura& l, const std::string& file, const char* elenco, const kzero::Code& codice) {
     const auto it = l.documenti.find(file);
@@ -440,12 +535,17 @@ std::vector<kzero::Problem> controlla_elementi(const Lettura& l) {
     std::set<kzero::Code> calendari_detti;   // delle versioni di cui il registro dice gia' un errore
     for (const kzero::LineTrip& t : r.trips)
         for (const kzero::LineTripVersion& v : t.versions)
-            if (detti.versions.count({t.code, v.number})) calendari_detti.insert(v.calendar);
+            if (detti.versions.count({t.code, v.number})) {
+                calendari_detti.insert(v.calendar);
+                for (const kzero::LineDeviation* d : kzero::line_deviations_of(t, v.number)) calendari_detti.insert(d->calendar);
+            }
     for (const kzero::ServiceLine& x : r.lines) {
         // Una linea con una versione di cui il registro dice gia' un errore: i suoi elementi dipendono da quella, niente avvisi in piu'.
         bool detta = detti.lines.count(x.code) > 0;
         for (const kzero::LineTrip& t : r.trips)
             for (const kzero::LineTripVersion& v : t.versions) detta = detta || (v.does(x.code) && detti.versions.count({t.code, v.number}) > 0);
+        for (const kzero::LineTrip& t : r.trips)   // anche per una deviazione con una linea che la sua versione non fa (K-CTR-254)
+            for (const kzero::LineDeviation& d : t.deviations) detta = detta || (d.does(x.code) && detti.versions.count({t.code, d.version}) > 0);
         // ... e nemmeno se nel file il suo calendario aggiunge quello di una versione detta (es. li' la linea e' scritta con un altro codice).
         if (const kzero::Calendar* k = idx.calendar(x.calendar))
             for (const kzero::CalendarLink& a : k->adds) detta = detta || calendari_detti.count(a.ref.code) > 0;
@@ -484,12 +584,12 @@ std::vector<kzero::Problem> controlla_elementi(const Lettura& l) {
             problema(3, x.src, {kzero::text_param("di", "Lotto " + x.code), kzero::text_param("lotto", x.code), kzero::text_param("campo", d)});
     }
     for (const kzero::LineTrip& t : r.trips)
-        for (const kzero::LineTripVersion& v : t.versions) {
-            if (detti.versions.count({t.code, v.number})) continue;
-            const std::string di = "Corsa di linea " + t.code + " (versione " + std::to_string(v.number) + ")";
-            confronta(di, v.src, "la corsa", "corse.json", "corse", v.trip, kzero::Element::Trip, *corse.at(v.trip), intero);
-            confronta(di, v.src, "il calendario", "calendari.json", "calendari", v.calendar, kzero::Element::Calendar, *calendari.at(v.calendar), calendario_comune);
-        }
+        ogni_corsa(t, [&](const kzero::LineTripVersion& v, const kzero::LineTripVersion& x, const kzero::LineDeviation* d) {
+            if (detti.versions.count({t.code, v.number})) return;
+            const std::string di = "Corsa di linea " + t.code + (d ? " (deviazione " + std::to_string(d->number) + ")" : " (versione " + std::to_string(v.number) + ")");
+            confronta(di, x.src, "la corsa", "corse.json", "corse", x.trip, kzero::Element::Trip, *corse.at(x.trip), intero);
+            confronta(di, x.src, "il calendario", "calendari.json", "calendari", x.calendar, kzero::Element::Calendar, *calendari.at(x.calendar), calendario_comune);
+        });
     return out;
 }
 

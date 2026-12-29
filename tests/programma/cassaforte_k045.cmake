@@ -1,14 +1,21 @@
 # K-Zero - prova sul programma (K-045): linee.json non si perde e non cambia con kzero esporta, richiudi e chiudi. Dal pacchetto chiuso "due"
 # di tests/programma/prepara_k045.cmake: l'uscita in chiaro ha lo stesso linee.json, byte per byte; richiusa nello stesso pacchetto e chiusa in
 # uno nuovo lo tiene, e kzero linee mostra lo stesso elenco. Poi una correzione a mano nell'uscita in chiaro (il nome del lotto nel registro e nel
-# gruppo) torna dentro con richiudi. Dati inventati.
-# Uso: cmake -DKZERO=<kzero> -DK045=<cartella preparata dal K-045> -DUSCITA=<cartella di lavoro> -P cassaforte_k045.cmake
+# gruppo) torna dentro con richiudi. Dal K-046 anche sul pacchetto di prepara_k046.cmake: deviazioni, interruzioni e date non si perdono. Dati inventati.
+# Uso: cmake -DKZERO=<kzero> -DK045=<cartella preparata dal K-045> -DUSCITA=<cartella di lavoro> [-DATTESI=campo,campo] -P cassaforte_k045.cmake
 cmake_minimum_required(VERSION 3.25)
 file(REMOVE_RECURSE "${USCITA}")
 file(MAKE_DIRECTORY "${USCITA}")
 file(COPY "${K045}/due/" DESTINATION "${USCITA}/chiuso")
 file(READ "${K045}/due/linee.json" registro)
 set(errori "")
+# Quello che il registro di partenza deve avere (separato da virgole): se no la prova non proverebbe niente.
+string(REPLACE "," ";" ATTESI "${ATTESI}")
+foreach(x IN LISTS ATTESI)
+  if(NOT registro MATCHES "\"${x}\"")
+    message(FATAL_ERROR "il registro di partenza non ha \"${x}\"")
+  endif()
+endforeach()
 function(kzero out)
   execute_process(COMMAND "${KZERO}" ${ARGN} --utente TITOLARE --password-da-ingresso INPUT_FILE "${K045}/pw" RESULT_VARIABLE r OUTPUT_VARIABLE o ERROR_VARIABLE e)
   if(NOT r EQUAL 0)

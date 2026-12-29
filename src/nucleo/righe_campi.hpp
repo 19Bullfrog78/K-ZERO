@@ -1,6 +1,7 @@
 #pragma once
 // K-Zero - i pezzi delle righe "campo: valore" che i comandi a mano leggono dall'ingresso standard: spazi, separatori, codici, numeri, km, giorni.
-// In comune tra le schede della ditta (K-029) e le linee (K-045). Le righe arrivano gia' pulite e nei limiti (l'API, campi_ingresso.hpp).
+// In comune tra le schede della ditta (K-029) e le linee (K-045); l'orario anche con le schede persona (K-046). Le righe arrivano gia' pulite e
+// nei limiti (l'API, campi_ingresso.hpp).
 
 #include <algorithm>
 #include <cctype>
@@ -78,6 +79,11 @@ inline std::optional<double> km_di(std::string t) {
     const double v = std::stod(t);
     if (v > 9999) return std::nullopt;
     return tre_decimali(v);
+}
+// Un orario HH:MM del formato: al massimo 47:59, come la definizione "orario" degli schemi (K-046: una funzione sola per tutte le righe).
+inline std::optional<Minutes> ora_di(const std::string& t) {
+    const auto m = minutes_from_text(t);
+    return m && *m < 48 * 60 ? m : std::nullopt;
 }
 inline std::optional<Weekday> giorno_di(const std::string& t) {
     static const char* nomi[] = {"lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"};

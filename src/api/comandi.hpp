@@ -79,7 +79,12 @@ struct Parametri {
     std::string linea;                    // --linea: la linea affidata (LN-000001)
     std::string linee;                    // --linee: una o piu' linee, separate da ";"
     std::string lotto;                    // --lotto: il lotto
-    std::string decisa_da;                // --decisa-da: chi ha deciso la fine (committente, azienda)
+    std::string decisa_da;                // --decisa-da: chi ha deciso la fine (committente, azienda) o l'interruzione (anche causa_esterna)
+    // I cambi temporanei delle linee (K-046)
+    int deviazione = 0;                   // --deviazione: il numero (da 1); 0 = non scritto, -1 = scritto male
+    std::string corse;                    // --corse: una o piu' corse di linea, separate da ";"
+    std::string date;                     // --date: uno o piu' giorni, separati da ";"
+    bool riapri = false;                  // --riapri: toglie la fine a una deviazione o a un'interruzione
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };
 

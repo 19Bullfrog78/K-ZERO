@@ -25,6 +25,7 @@
 #include "elenco_scrittura.hpp"
 #include "errori.hpp"
 #include "esecutori.hpp"
+#include "rifiuti.hpp"
 #include "riservatezza.hpp"
 
 namespace kzero::api {
@@ -111,7 +112,8 @@ std::string spiegazione_riga(kzero::RowFault f) {
     throw ErroreKZero(Errore::CampiScrittiMale, "Campi dall'ingresso, " + riga + m + ". Niente e' cambiato.");
 }
 
-[[noreturn]] void rifiuto(const kzero::ManualOutcome& o, const std::string& codice) {
+// vista: le classi chieste; altro_legato: l'utente con lo stesso nome e' legato a un luogo sensibile (il suo nome vuole tutte e due le opzioni).
+[[noreturn]] void rifiuto(const kzero::ManualOutcome& o, const std::string& codice, const Visibilita& vista, bool altro_legato) {
     std::string m;
     switch (o.refusal) {
         case kzero::ManualRefusal::NothingChanges: m = "i valori scritti sono quelli che l'utente " + codice + " ha gia': niente da cambiare"; break;
@@ -120,8 +122,13 @@ std::string spiegazione_riga(kzero::RowFault f) {
                 " (" + kzero::text_from_day(o.last_date) + "): le modifiche si scrivono in ordine di data (lo stesso giorno va bene)";
             break;
         case kzero::ManualRefusal::Homonym:
-            m = "nome e scuola sarebbero quelli dell'utente " + o.other + " (anche di prima di una correzione a mano): due utenti con lo "
-                "stesso nome nella stessa scuola non si distinguerebbero alla lettura del file";
+            // Dire il codice legherebbe a lui il nome appena scritto: solo con le opzioni del suo nome. Che sia legato si dice come nelle uscite di
+            // questi comandi: solo a chi ha chiesto i dati personali.
+            m = si_vede(vista, altro_legato ? Protetto::Legato : Protetto::Personale)
+                    ? "nome e scuola sarebbero quelli dell'utente " + o.other + " (anche di prima di una correzione a mano)"
+                    : "nome e scuola sarebbero quelli di un altro utente dell'elenco, anche di prima di una correzione a mano" +
+                          non_mostrato(altro_legato && vista.personali ? Protetto::Legato : Protetto::Personale, "quale");
+            m += ": due utenti con lo stesso nome nella stessa scuola non si distinguerebbero alla lettura del file";
             break;
         case kzero::ManualRefusal::TimesWithoutColumn:
             m = "gli orari dell'utente " + codice + " vengono da una lettura della versione 1, che non ricorda la colonna di ogni orario: "
@@ -207,7 +214,9 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         case Azione::Rimetti: c.esito = kzero::manual_restore(lista, par.utente_elenco, segno); break;
         case Azione::Cancella: c.esito = kzero::manual_delete(lista, par.utente_elenco); break;
     }
-    if (c.esito.refusal != kzero::ManualRefusal::None) rifiuto(c.esito, azione == Azione::Aggiungi ? std::string("nuovo") : par.utente_elenco);
+    if (c.esito.refusal != kzero::ManualRefusal::None)
+        rifiuto(c.esito, azione == Azione::Aggiungi ? std::string("nuovo") : par.utente_elenco, accesso::classi_chieste(par),
+                !c.esito.other.empty() && LegameSensibile(&idx).utente(c.esito.other));
     if (azione == Azione::Aggiungi) ultimo = c.esito.last_number;
     c.codice = c.esito.code;
     c.nuova = elenco::con_documento(vecchia, elenco::kFile, elenco::documento_con(vecchia, lista, ultimo));
@@ -440,7 +449,7 @@ Risultato esegui(Azione azione, const DefinizioneComando& comando, const Paramet
         azione == Azione::Aggiungi || azione == Azione::Cambia ? righe_dei_campi() : std::vector<std::string>{};
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
+                                            accesso::classi_chieste(par),
                                             std::string("anteprima della modifica a mano dell'elenco (") + nome_azione(azione) + ")" +
                                                 (par.utente_elenco.empty() ? std::string() : ": utente " + par.utente_elenco),
                                             accesso::ambiente());
@@ -454,7 +463,7 @@ Risultato esegui(Azione azione, const DefinizioneComando& comando, const Paramet
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola(azione, vecchia, par, righe, cartella.string());
         return std::make_pair(calcolo->nuova, calcolo->nota);
-    });
+    }, accesso::classi_chieste(par));
     return uscita(azione, comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 

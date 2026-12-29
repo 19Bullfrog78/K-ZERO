@@ -13,6 +13,7 @@
 #include "case_persona.hpp"
 #include "elenco.hpp"
 #include "ricerca.hpp"
+#include "righe_campi.hpp"
 #include "schede.hpp"
 
 namespace kzero {
@@ -1519,8 +1520,8 @@ PersonLines parse_person_lines(const std::vector<std::string>& lines, PersonLine
                 if (chiave(valore) == "no") {
                     d.remove = true;
                 } else {
-                    const auto m = minutes_from_text(valore);
-                    if (!m || *m >= 48 * 60) return male();
+                    const auto m = righe::ora_di(valore);
+                    if (!m) return male();
                     d.time = *m;
                 }
             } else if (mode == PersonLinesMode::Times) {
@@ -1528,8 +1529,8 @@ PersonLines parse_person_lines(const std::vector<std::string>& lines, PersonLine
                 if (v == "confermato") d.state = PersonTimeState::Confirmed;
                 else if (v == "provvisorio") d.state = PersonTimeState::Provisional;
                 else {
-                    const auto m = minutes_from_text(valore);
-                    if (!m || *m >= 48 * 60) return male();
+                    const auto m = righe::ora_di(valore);
+                    if (!m) return male();
                     d.state = PersonTimeState::Changed;
                     d.time = *m;
                 }
@@ -1666,8 +1667,8 @@ PersonLines parse_person_lines(const std::vector<std::string>& lines, PersonLine
                     std::sort(g.begin(), g.end());
                     in.weekdays = g;
                 } else if (campo == "dalle" || campo == "alle") {
-                    const auto m = minutes_from_text(valore);
-                    if (!m || *m >= 48 * 60) return male();
+                    const auto m = righe::ora_di(valore);
+                    if (!m) return male();
                     (campo == "dalle" ? in.from_time : in.to_time) = *m;
                 } else if (campo == "motivo") {
                     if (!testo(in.motive, false)) return male();

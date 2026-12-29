@@ -34,6 +34,7 @@
 #include "posti.hpp"
 #include "problemi_mostrati.hpp"
 #include "punti.hpp"
+#include "rifiuti.hpp"
 #include "riservatezza.hpp"
 #include "schede.hpp"
 #include "schede_ditta.hpp"
@@ -398,7 +399,14 @@ std::vector<std::string> righe_dall_ingresso(const char* aiuto) {
     throw ErroreKZero(Errore::CampiScrittiMale, "Valori dall'ingresso, " + riga + m + ". Niente e' cambiato.");
 }
 
-std::string spiegazione_contenuto(const kzero::CompanyCardFault& f, const kzero::Card& k) {
+// Quello che un rifiuto puo' dire del numero dei disabili (dato particolare, rifiuti.hpp): se l'utente l'ha chiesto, o se l'ha scritto lui in questo
+// ingresso; se no la frase senza il dato, con il comando che lo mostra (nuova-scheda-ditta non ha le opzioni).
+struct NelRifiuto {
+    bool disabili = false;
+    std::string dove;      // il comando che lo mostra (vuoto: nessun altro)
+    bool qui = true;       // questo comando ha --includi-dati-particolari
+};
+std::string spiegazione_contenuto(const kzero::CompanyCardFault& f, const kzero::Card& k, const NelRifiuto& vista) {
     const auto riga = [&](int i) {
         if (i < 0 || static_cast<std::size_t>(i) >= k.stops.size()) return std::string();
         return " (riga " + std::to_string(i + 1) + ", " + kzero::text_from_minutes(k.stops[static_cast<std::size_t>(i)].time) + " " +
@@ -431,12 +439,15 @@ std::string spiegazione_contenuto(const kzero::CompanyCardFault& f, const kzero:
         case kzero::CardFault::MoreAlightingThanOnBoard: return "scendono piu' persone di quelle a bordo" + riga(f.stop);
         case kzero::CardFault::TotalsBoarding:
         case kzero::CardFault::TotalsAlighting: return "le salite e le discese non tornano: alla fine resterebbe qualcuno a bordo";
-        case kzero::CardFault::TooManyDisabled: return "i disabili sono piu' delle persone a bordo (accompagnatore escluso)";
+        case kzero::CardFault::TooManyDisabled:
+            if (vista.disabili) return "i disabili sono piu' delle persone a bordo (accompagnatore escluso)";
+            return "le persone a bordo sono poche per un dato gia' scritto sulla scheda" +
+                   non_mostrato(Protetto::Particolare, "quale", vista.dove, vista.qui);
         default: return "la scheda non torna";
     }
 }
 
-[[noreturn]] void rifiuto(const kzero::CompanyCardApply& a, const kzero::Card& k) {
+[[noreturn]] void rifiuto(const kzero::CompanyCardApply& a, const kzero::Card& k, const NelRifiuto& vista) {
     const std::string riga = a.line > 0 ? " (riga " + std::to_string(a.line) + " dell'ingresso)" : "";
     std::string m;
     switch (a.refusal) {
@@ -454,7 +465,7 @@ std::string spiegazione_contenuto(const kzero::CompanyCardFault& f, const kzero:
             break;
         case kzero::CompanyCardApply::Refusal::StopEditConflict: m = "due righe sulla stessa fermata si contraddicono ('" + a.detail + "')" + riga; break;
         case kzero::CompanyCardApply::Refusal::NothingChanged: m = "nessun valore cambia"; break;
-        case kzero::CompanyCardApply::Refusal::Content: m = "la scheda non torna: " + spiegazione_contenuto(a.fault, k); break;
+        case kzero::CompanyCardApply::Refusal::Content: m = "la scheda non torna: " + spiegazione_contenuto(a.fault, k, vista); break;
         case kzero::CompanyCardApply::Refusal::None: break;
     }
     throw ErroreKZero(Errore::SchedaDittaNonAmmessa, "Scheda della ditta non scritta: " + m + ". Niente e' cambiato.");
@@ -772,8 +783,11 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                                      "): se deve prenderne il posto, kzero lega-scheda-ditta --scheda " + s.code + " --committente " + o->code +
                                      ". Senza legame e' un giro in piu'. Il programma non lega mai da solo.";
             }
+            const kzero::ServiceCard* copiata = par.copia.empty() ? nullptr : scheda_qualsiasi(p, par.copia);
+            const NelRifiuto vista{par.copia.empty() || in.disabled_set,
+                                   copiata && !copiata->company() ? "kzero posti-liberi --scheda " + copiata->code : std::string(), false};
             const kzero::CompanyCardApply a = kzero::apply_company_card_lines(v.card, cv, s.name, in, par.copia.empty(), ct->company.code, idx);
-            if (a.refusal != kzero::CompanyCardApply::Refusal::None && a.refusal != kzero::CompanyCardApply::Refusal::NothingChanged) rifiuto(a, v.card);
+            if (a.refusal != kzero::CompanyCardApply::Refusal::None && a.refusal != kzero::CompanyCardApply::Refusal::NothingChanged) rifiuto(a, v.card, vista);
             if (a.refusal == kzero::CompanyCardApply::Refusal::NothingChanged) {
                 // La copia senza modifiche: la scheda deve tornare lo stesso.
                 const kzero::CompanyCardFault f = kzero::company_card_prepare(v.card, idx);
@@ -781,7 +795,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                     kzero::CompanyCardApply x;
                     x.refusal = kzero::CompanyCardApply::Refusal::Content;
                     x.fault = f;
-                    rifiuto(x, v.card);
+                    rifiuto(x, v.card, vista);
                 }
             } else {
                 for (const std::string& w : a.what) u.cosa.push_back(w);
@@ -800,6 +814,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             kzero::ServiceCard& s = la_scheda();
             const kzero::CompanyCardLines in = kzero::parse_company_card_lines(righe, kzero::CompanyLinesMode::Card);
             if (in.fault != kzero::CompanyLinesFault::None) errore_righe(in);
+            const NelRifiuto vista{in.disabled_set || si_vede(accesso::classi_chieste(par), Protetto::Particolare), std::string(), true};
             kzero::CardVersion* aperta = nullptr;
             for (kzero::CardVersion& v : s.versions)
                 if (v.company && (v.company->state() == kzero::CompanyCardState::Draft || v.company->state() == kzero::CompanyCardState::Sent))
@@ -815,7 +830,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                                                                    " e' in bozza: si cambia quella (--versione serve solo ad aprire una versione nuova)");
                 const kzero::CompanyCardApply a =
                     kzero::apply_company_card_lines(aperta->card, *aperta->company, s.name, in, false, azienda_di(s.contract.code), idx);
-                if (a.refusal != kzero::CompanyCardApply::Refusal::None) rifiuto(a, aperta->card);
+                if (a.refusal != kzero::CompanyCardApply::Refusal::None) rifiuto(a, aperta->card, vista);
                 aperta->company->edits.push_back(kzero::CompanyCardEdit{segno, par.utente, a.what, {}});
                 u.cosa = a.what;
                 u.versione = aperta->number;
@@ -842,7 +857,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 cv.from_version = base->number;
                 cv.states.push_back(kzero::CompanyCardStateEntry{kzero::CompanyCardState::Draft, segno, par.utente, {}, {}, std::nullopt, {}});
                 const kzero::CompanyCardApply a = kzero::apply_company_card_lines(v.card, cv, s.name, in, false, azienda_di(s.contract.code), idx);
-                if (a.refusal != kzero::CompanyCardApply::Refusal::None && a.refusal != kzero::CompanyCardApply::Refusal::NothingChanged) rifiuto(a, v.card);
+                if (a.refusal != kzero::CompanyCardApply::Refusal::None && a.refusal != kzero::CompanyCardApply::Refusal::NothingChanged) rifiuto(a, v.card, vista);
                 if (!a.what.empty()) cv.edits.push_back(kzero::CompanyCardEdit{segno, par.utente, a.what, {}});
                 u.cosa = a.what;
                 v.company = cv;
@@ -1330,7 +1345,7 @@ Risultato esegui_scrittura(Azione azione, const DefinizioneComando& comando, con
         righe = righe_dall_ingresso("Scrivi \"vale: ditta\" o \"vale: committente\"; una riga vuota per finire.\n");
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
+                                            accesso::classi_chieste(par),
                                             std::string("anteprima delle schede della ditta (") + nome_azione(azione) + ")", accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -1342,7 +1357,7 @@ Risultato esegui_scrittura(Azione azione, const DefinizioneComando& comando, con
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola(azione, vecchia, par, righe);
         return std::make_pair(calcolo->nuova, calcolo->nota);
-    });
+    }, accesso::classi_chieste(par));
     return uscita(comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 

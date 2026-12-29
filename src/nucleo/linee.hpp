@@ -9,8 +9,11 @@
 // - ogni tratto della corsa sta in un pezzo e in uno solo; un passaggio si indica con il luogo e la volta, mai con il solo luogo;
 // - le versioni di una corsa non si sovrappongono mai; un buco e' ammesso (la corsa non gira); si ordinano per "dal", non per numero;
 // - i km che il committente non ha scritto sono "non scritti", mai 0;
-// - K-CTR-015 (calendario senza giorni) non guarda mai i calendari del registro: il registro tiene anche gli anni passati e futuri.
+// - K-CTR-015 (calendario senza giorni) non guarda mai i calendari del registro: il registro tiene anche gli anni passati e futuri;
+// - i cambi temporanei (K-046): deviazioni (di una versione), interruzioni e date aggiunte (della corsa). Cosa fa la corsa un giorno lo dice una
+//   regola sola, LineDays: tutti i conti passano da li'.
 
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -30,17 +33,80 @@ std::string line_code(int number);
 std::string line_trip_code(int number);
 std::optional<int> line_code_number(const std::string& prefix, const Code& code);
 
-// I calendari fatti dal registro (delle versioni e dei servizi): K-CTR-015 non li guarda; un calendario di base non puo' essere uno di questi.
+// I calendari fatti dal registro (delle versioni, delle deviazioni e dei servizi): K-CTR-015 non li guarda; un calendario di base non puo' essere uno di questi.
 std::set<Code> line_calendars(const LineRegister& r);
-// Il calendario fatto da una versione: la base, i giorni della settimana, il suo periodo.
+// Il calendario di una versione senza i cambi temporanei: la base, i giorni della settimana, il suo periodo.
 Calendar line_version_calendar(const LineTripVersion& v);
-// Quanti giorni gira la versione dentro un periodo.
+// Quanti giorni avrebbe la versione dentro un periodo, senza i cambi temporanei.
 int line_version_days(const LineTripVersion& v, DateRange within, const Index& idx);
 // La versione che vale quel giorno (nullptr = nessuna, un buco) e l'ultima che finisce prima.
 const LineTripVersion* line_version_on(const LineTrip& t, Day d);
 const LineTripVersion* line_version_before(const LineTrip& t, Day d);
 // Le versioni in ordine di "dal".
 std::vector<const LineTripVersion*> line_versions_by_date(const LineTrip& t);
+
+// --- I cambi temporanei (K-046) ---------------------------------------------------------------------------------------------
+
+// La versione con quel numero (nullptr: non c'e'). Le deviazioni di una versione, e le interruzioni e le date aggiunte, in ordine di giorno.
+const LineTripVersion* line_version(const LineTrip& t, int number);
+std::vector<const LineDeviation*> line_deviations_of(const LineTrip& t, int version);
+std::vector<const LineInterruption*> line_interruptions_by_date(const LineTrip& t);
+std::vector<const LineExtraDay*> line_extra_days_by_date(const LineTrip& t);
+// I giorni veri di una deviazione: dal - al dentro il periodo della versione, mai riscritti (to < from: nessuno).
+DateRange line_deviation_range(const LineTripVersion& v, const LineDeviation& d);
+// La deviazione prende quel giorno: e' nel suo periodo e, se ha i giorni scritti, e' uno di quelli. Anche se quel giorno la corsa non gira.
+bool line_deviation_takes(const LineTripVersion& v, const LineDeviation& d, Day day);
+// Il primo giorno in cui finisce una delle linee della versione (vuoto: nessuna ha una fine).
+std::optional<Day> line_first_end(const LineRegister& r, const LineTripVersion& v);
+// La fine della versione o, se l'ha tagliata la fine di una linea, quella che riprenderebbe annullandola: con questa si confrontano le deviazioni, se no
+// un taglio renderebbe sbagliato quello che era giusto.
+Day line_version_full_end(const LineRegister& r, const LineTripVersion& v);
+// Il primo giorno che prenderebbero tutte e due, fino a "fine" (line_version_full_end). Vuoto: nessuno.
+std::optional<Day> line_deviations_meet(const LineDeviation& a, const LineDeviation& b, Day fine);
+// La deviazione vista come una versione: il contenuto e i codici suoi, i giorni suoi o della versione, la base della versione, il periodo tagliato.
+LineTripVersion line_deviation_as_version(const LineTripVersion& v, const LineDeviation& d);
+
+// Cosa fa la corsa un giorno. UNA REGOLA per tutti (kzero linee, i conti dei comandi, i rifiuti, gli elementi), nell'ordine:
+// 1. nessuna versione: non gira; 2. un'interruzione: non gira; 3. una data aggiunta: gira; 4. un giorno della settimana della versione in cui vale il
+// calendario di base: gira; se no non gira. Se gira, il contenuto e' della deviazione che prende quel giorno, se c'e'; se no della versione.
+struct LineDay {
+    const LineTripVersion* version = nullptr;
+    const LineDeviation* deviation = nullptr;          // quella che prende il giorno, anche se la corsa non gira
+    const LineInterruption* interruption = nullptr;
+    const LineExtraDay* extra = nullptr;
+    bool planned = false;                              // punto 4, senza guardare interruzioni e date aggiunte
+    bool would_run() const { return version && (extra || planned); }   // senza guardare le interruzioni
+    bool runs() const { return would_run() && !interruption; }
+};
+class LineDays {
+public:
+    LineDays(const LineTrip& t, const Index& idx);     // t e idx devono restare
+    LineDay on(Day d) const;
+private:
+    const LineTrip& trip_;
+    const Index& idx_;
+    std::vector<Calendar> calendars_;                  // uno per versione, senza i cambi temporanei
+};
+// Il periodo di tutte le versioni della corsa (vuoto: nessuna).
+std::optional<DateRange> line_trip_range(const LineTrip& t);
+
+// Quando qualcuno ha scritto a mano in un calendario del registro, un giorno la corsa puo' fare un altro percorso da quello del registro: la versione al
+// posto della deviazione, o al contrario. I passi per scrivere quei giorni nel registro, nell'ordine in cui riescono: ogni deviazione resta con proprio i
+// giorni che ha nel file. Un giorno lasciato in mezzo divide la deviazione in due, al bordo la accorcia, se era l'unico la toglie; un giorno preso la allunga
+// se e' attaccato, se no ne vuole un'altra, scritta prima di toccare lei (se no andrebbe perso).
+struct LineDeviationStep {
+    enum class Kind { New, Correct, Remove } kind = Kind::Correct;
+    int number = 0;                    // la deviazione; per una nuova, quella di cui ha il motivo e le modifiche
+    Day from = 0;
+    std::optional<Day> to;             // vuoto = aperta
+    std::optional<Weekdays> days;      // vuoti = non si scrivono
+    bool rest = false;                 // New: il resto di una deviazione divisa, da scrivere dopo che lei e' stata accorciata
+};
+// before, after: la corsa prima e dopo il comando che riscriverebbe quei calendari (after sta in r). I passi si fanno prima del comando, ma con i giorni che
+// lui lascia, cosi' poi si puo' ripetere. by_hand: ogni giorno in cui il file dice un altro percorso dal registro, e quale (0 la versione, se no la
+// deviazione); lost: quelli che il comando perderebbe.
+std::vector<LineDeviationStep> line_deviation_steps(const LineTrip& before, const LineTrip& after, const LineRegister& r, const Index& idx,
+                                                    const std::map<Day, int>& by_hand, const std::map<Day, int>& lost);
 
 // --- I pezzi ------------------------------------------------------------------------------------------------------------------
 
@@ -120,6 +186,11 @@ enum class LineInputMode {
     CorrectTrip,    // kzero correggi-corsa-linea senza --versione: il nome e i codici della corsa
     CorrectLine,    // kzero correggi-linea
     Lot,            // kzero lotto-linee
+    NewDeviation,        // kzero nuova-deviazione (K-046)
+    CorrectDeviation,    // kzero correggi-deviazione
+    NewInterruption,     // kzero interrompi-corse
+    CorrectInterruption, // kzero correggi-interruzione
+    ExtraDays,           // kzero aggiungi-date-corsa
 };
 struct LineStopEdit {
     enum class Kind { Remove, AddAfter, AddBefore, MoveAfter, MoveBefore, Time, Departure, Transit, LoadedKm, EmptyKm } kind = Kind::Remove;
@@ -152,6 +223,11 @@ struct LineInput {
     std::optional<double> total_loaded, total_empty;
     std::optional<std::vector<Connection>> connections;
     std::optional<std::string> display_text, note;   // vuoto = togliere
+    // I cambi temporanei (K-046).
+    std::optional<std::string> reason;
+    bool to_open = false;                             // "al: aperta"
+    bool days_of_version = false;                     // "giorni: della versione"
+    std::optional<LineStopBy> by;
     LineInputFault fault = LineInputFault::None;
     std::string field;   // il campo della riga sbagliata
     int line = 0;
@@ -159,6 +235,8 @@ struct LineInput {
     bool empty() const;
 };
 LineInput parse_line_input(const std::vector<std::string>& rows, LineInputMode mode);
+// "committente", "azienda", "causa_esterna" (vuoto: un'altra parola).
+std::optional<LineStopBy> line_stop_by(const std::string& text);
 
 // Mette le righe nel contenuto di una versione (non "dal" e "al": li mette il comando). Niente cambia se c'e' un rifiuto.
 struct LineApply {
@@ -184,11 +262,13 @@ LineApply apply_line_input(LineTripVersion& v, const LineInput& in, bool from_ze
 // --- Controlli (kzero controlla) -----------------------------------------------------------------------------------------------------
 
 // K-CTR-010 (un riferimento del registro che non c'e', se nessun elemento lo dice gia'), K-CTR-009 (codici doppi), K-CTR-252 (versione tutta
-// dentro il periodo del pacchetto senza giorni), K-CTR-253 (versione fuori dalle date del contratto), K-CTR-254 (registro incoerente).
+// dentro il periodo del pacchetto senza giorni), K-CTR-253 (versione fuori dalle date del contratto), K-CTR-254 (registro incoerente), K-CTR-255 (una
+// deviazione o un'interruzione aperta).
 // K-CTR-251 (elementi diversi dal registro) lo fa l'API, con gli elementi come documenti (linee_scrittura.hpp).
 inline constexpr Check kLineChecks[] = {Check::LineElementChanged, Check::LineVersionWithoutDays, Check::LineVersionOutsideContract,
-                                        Check::LineRegisterInvalid};
-// Le versioni (codice della corsa e numero) e le linee di cui K-CTR-254 dice gia' qualcosa: per loro gli avvisi tacciono.
+                                        Check::LineRegisterInvalid, Check::LineTemporaryOpen};
+// Le versioni (codice della corsa e numero) e le linee di cui K-CTR-254 dice gia' qualcosa: per loro gli avvisi tacciono. Un errore su un cambio
+// temporaneo vale per tutte le versioni della corsa: i loro calendari dipendono da lui.
 struct LineReported {
     std::set<std::pair<Code, int>> versions;
     std::set<Code> lines;

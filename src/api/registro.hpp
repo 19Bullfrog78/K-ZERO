@@ -72,6 +72,9 @@ const Voce& aggiungi(Registro& r, Voce v);
 // un cambio delle chiavi: la cassaforte nuova la conserva nella sua storia).
 std::string scrivi(const Registro& r, const cassaforte::Cassaforte& c);
 std::string scrivi(const Registro& r, const cassaforte::Cassaforte& c, std::uint32_t versione_base);
+// Lo stesso con la chiave gia' presa (chiave_registro) prima di un cambiamento: la voce di un cambiamento rifiutato si scrive cosi', anche se la
+// cassaforte in memoria e' rimasta a meta' (K-046).
+std::string scrivi(const Registro& r, std::uint32_t versione_base, const cripto::Segreto& chiave);
 
 // Il registro nuovo di una cassaforte appena chiusa (id = 32 cifre esadecimali).
 Registro nuovo(const std::string& id);

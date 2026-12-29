@@ -273,7 +273,7 @@ Risultato esegui_richiudi(const DefinizioneComando& comando, const Parametri& pa
             return "dati richiusi: " + std::to_string(valori.personali) + " valori personali e " + std::to_string(valori.particolari) +
                    " particolari (chiusura numero " + std::to_string(generazione) + ")";
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     // Poi i file normali (il manifesto per ultimo, con il numero della chiusura): un'interruzione a meta' si vede (K-CTR-093)
     // e si ripara rifacendo la richiusura.
     riscrittura::scrivi_normali(chiusa, s, manifesto.id, generazione);
@@ -459,7 +459,7 @@ Risultato esegui_aggiungi_utente(const DefinizioneComando& comando, const Parame
             c.aggiungi_utente(par.nuovo_utente, permessi, nuova, *accesso::ambiente().politica);
             return "aggiunto " + cosa;
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     return dopo_cambio(comando, par, manifesto, r, "Aggiunto " + cosa + ".",
                        accesso::avviso(kzero::Check::PasswordWrittenByOther, 0, {{"nuovo", par.nuovo_utente}, {"chi", par.utente}}));
 }
@@ -476,7 +476,7 @@ Risultato esegui_togli_utente(const DefinizioneComando& comando, const Parametri
             c.togli_utente(par.utente_da_togliere);
             return "tolto l'utente " + par.utente_da_togliere + ": chiavi dei suoi dati rifatte e dati ricifrati";
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     return dopo_cambio(comando, par, manifesto, r,
                        "Tolto l'utente " + par.utente_da_togliere + ": le chiavi dei dati che aveva sono state rifatte e i dati "
                        "ricifrati; non apre piu' questa versione della cassaforte. Le copie vecchie del file restano leggibili "
@@ -499,7 +499,7 @@ Risultato esegui_password(const DefinizioneComando& comando, const Parametri& pa
             c.cambia_password(per, nuova, *accesso::ambiente().politica);
             return cosa;
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     std::optional<kzero::Problem> scritta_da_altri;
     if (per != par.utente)
         scritta_da_altri = accesso::avviso(kzero::Check::PasswordWrittenByOther, 1, {{"nuovo", per}, {"chi", par.utente}});
@@ -520,7 +520,7 @@ Risultato esegui_conservazione(const DefinizioneComando& comando, const Parametr
             c.cambia_conservazione(data);
             return "data di conservazione: " + data;
         },
-        accesso::ambiente());
+        accesso::ambiente(), accesso::kNessunaClasse);
     return dopo_cambio(comando, par, manifesto, r, "Data di conservazione dei dati cambiata: " + data + ".");
 }
 
@@ -548,10 +548,16 @@ Risultato esegui_cancella(const DefinizioneComando& comando, const Parametri& pa
     } catch (const cassaforte::ErroreCassaforte& e) {
         accesso::rilancia(e);
     }
-    if (!c->permessi().tutti())
-        throw ErroreKZero(Errore::PermessoMancante, "Cancellare la cassaforte distrugge tutti i dati: lo puo' fare solo chi ha i dati "
-                                                    "personali e particolari (l'utente " + par.utente + " ha " +
-                                                    cassaforte::testo_permessi(c->permessi()) + ").");
+    if (!c->permessi().tutti()) {
+        // K-046 (D1): la cassaforte e' stata aperta, quindi il rifiuto lascia la sua voce; la scrive accesso::cambia, con il suo blocco.
+        const std::string ha = cassaforte::testo_permessi(c->permessi());
+        c.reset();
+        blocco.reset();
+        accesso::cambia(cartella, manifesto, par.utente, password, comando.nome, [&](cassaforte::Cassaforte&) -> std::string {
+            throw ErroreKZero(Errore::PermessoMancante, "Cancellare la cassaforte distrugge tutti i dati: lo puo' fare solo chi ha i dati "
+                                                        "personali e particolari (l'utente " + par.utente + " ha " + ha + ").");
+        }, amb, accesso::kNessunaClasse);
+    }
     // Il registro sparisce con la cassaforte: il resoconto lo dice, letto prima (se si legge).
     std::size_t voci = 0;
     {

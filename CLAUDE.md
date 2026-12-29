@@ -203,7 +203,8 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   (es. il file del consorzio) li scrive solo li', mai in file in chiaro. Dati decifrati mai su disco ne' in file temporanei
   (l'unica eccezione e' l'uscita in chiaro esplicita di `kzero esporta --scrivi`). Ogni nuova uscita prende la visibilita'
   dai permessi e dai parametri insieme; un controllo o un calcolo che ha bisogno di una classe che l'utente non puo'
-  aprire dice "non verificato", mai un risultato fatto su dati mancanti. Ogni apertura scrive prima la voce del registro:
+  aprire dice "non verificato", mai un risultato fatto su dati mancanti. Ogni apertura, anche di un comando poi rifiutato (K-046: `accesso::cambia`,
+  nota "rifiutato: K-ERR-nnn"; i messaggi con dati protetti passano da src/api/rifiuti.hpp), scrive prima la voce del registro:
   senza voce, nessun dato.
 - IMPORTANTE (K-017): il tipo di un servizio o di un gruppo che l'utente non puo' leggere e' "non noto" (`MaybeKnown`) e non
   diventa mai un altro tipo. Ogni requisito che dipende dal tipo (oggi `kind_requirements`, e i regimi degli orari) con il tipo
@@ -303,6 +304,10 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   linea sono due cose; un cambio non tocca mai i giorni prima della sua data e un passaggio si indica con luogo e volta; i turni non cambiano da soli
   (la corsa nuova si aggiunge, quella di prima resta); km non scritti mai 0; K-CTR-015 non guarda i calendari del registro; il tipo del servizio non
   si ricava mai da li'.
+- Cambi temporanei delle linee (K-046): cosa fa la corsa un giorno lo dice solo `LineDays` (mai i calendari dei file, mai la sola versione); una deviazione e' di una
+  versione, con le sue linee e la sua base, e il suo periodo si ricava e non si riscrive mai; interruzioni e date aggiunte sono della corsa; una data aggiunta sta in un
+  calendario solo; due deviazioni non prendono mai lo stesso giorno; nel turno la corsa della deviazione si aggiunge, mai al posto dell'altra; quello che e' aperto lo
+  chiude una persona; quello che e' scritto a mano in un calendario del registro non si perde mai in silenzio.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

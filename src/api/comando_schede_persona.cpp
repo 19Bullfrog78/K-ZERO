@@ -35,6 +35,7 @@
 #include "excel.hpp"
 #include "case_persona.hpp"
 #include "legami_persona.hpp"
+#include "rifiuti.hpp"
 #include "riservatezza.hpp"
 #include "schede.hpp"
 #include "schede_persona.hpp"
@@ -1385,7 +1386,13 @@ kzero::PersonLines righe_lette(const std::vector<std::string>& righe, kzero::Per
     return l;
 }
 
-std::string spiegazione_modifica(const kzero::PersonEdit& e) {
+// Le frasi di un rifiuto senza il dato protetto (rifiuti.hpp, K-046): i dati di un'eccezione alla consegna, di una deroga, del documento di un punto e
+// dell'accompagnatore sono particolari.
+const char* kDoveSchedePersona = "kzero schede-persona";
+std::string non_si_vede(const std::string& cosa) { return non_mostrato(Protetto::Particolare, cosa, kDoveSchedePersona); }
+
+// vista: le classi chieste; accompagnatore_scritto: la riga "accompagnatore" e' nell'ingresso di questo comando.
+std::string spiegazione_modifica(const kzero::PersonEdit& e, const Visibilita& vista, bool accompagnatore_scritto) {
     switch (e.fault) {
         case kzero::PersonEditFault::PeriodMissing: return "una scheda nuova vuole \"dal\" e \"al\" (il periodo del committente)";
         case kzero::PersonEditFault::PeriodReversed: return "\"al\" e' prima di \"dal\"";
@@ -1398,7 +1405,10 @@ std::string spiegazione_modifica(const kzero::PersonEdit& e) {
         case kzero::PersonEditFault::PlaceUnknown: return "il luogo " + e.detail + " non c'e' nel pacchetto (luoghi.json)";
         case kzero::PersonEditFault::CompanyUnknown: return "l'azienda " + e.detail + " non c'e' nel pacchetto (aziende.json)";
         case kzero::PersonEditFault::CompanyOurs: return e.detail + " e' la nostra ditta: si scrive \"fa: nostra\"";
-        case kzero::PersonEditFault::EscortByAlone: return "\"accompagnatore di\" vuole l'accompagnatore (\"accompagnatore: si\")";
+        case kzero::PersonEditFault::EscortByAlone:
+            return "\"accompagnatore di\" vuole l'accompagnatore (\"accompagnatore: si\")" +
+                   (accompagnatore_scritto || si_vede(vista, Protetto::Particolare) ? std::string(": sulla scheda non c'e'")
+                                                                                   : non_si_vede("se la scheda ce l'ha"));
         case kzero::PersonEditFault::NoDays: return "la scheda non avrebbe nessun giorno con un'ora";
         case kzero::PersonEditFault::Unchanged: return "niente cambia rispetto alla versione da cui si parte";
         case kzero::PersonEditFault::None: break;
@@ -1551,7 +1561,8 @@ kzero::Day primo_giorno(kzero::Day da, kzero::Weekday w) {
 // le giudica kzero controlla). Fuori dall'orario del centro, o fuori dalla regola (o dal bordo della ditta) senza una deroga valida quel
 // giorno: K-ERR-071, niente cambia. Una deroga finita prima non basta (P10): il messaggio la ricorda, perche' si rinnovi.
 // La deroga scaduta (K-CTR-220 v1) nasce solo dopo (una scelta tolta, una versione nuova della scheda): la dice kzero controlla.
-void finestra_delle_scelte(const kzero::Package& p, const kzero::Index& idx, const kzero::PersonCard& s, kzero::Day dal, std::vector<GiornoScelto>& giorni) {
+void finestra_delle_scelte(const kzero::Package& p, const kzero::Index& idx, const kzero::PersonCard& s, kzero::Day dal, std::vector<GiornoScelto>& giorni,
+                           const Visibilita& vista) {
     struct Fuori {
         kzero::Minutes ora = 0;
         kzero::Day primo = 0;
@@ -1619,8 +1630,10 @@ void finestra_delle_scelte(const kzero::Package& p, const kzero::Index& idx, con
     for (const auto& [giorno, x] : regola)
         m += "; " + giorno_testo(giorno) + ", " + ora_testo(x.ora) + (x.solo_ditta ? ": fuori dal bordo della ditta" : ": fuori dalla regola") + quanti(x) +
              ", senza una deroga della scheda che lo ammetta: prima la deroga (kzero deroga-persona" +
-             (x.finita ? std::string(", o una nuova dopo quella finita il ") + kzero::text_from_day(x.finita->range.to) : std::string()) + ") [" +
-             x.regola + "]";
+             (x.finita && si_vede(vista, Protetto::Particolare) ? std::string(", o una nuova dopo quella finita il ") + kzero::text_from_day(x.finita->range.to)
+                                                                : std::string()) + ") [" + x.regola + "]";
+    // La stessa frase che una deroga finita ci sia o no: le deroghe sono sempre riservate nella stessa forma (K-035).
+    if (!regola.empty() && !si_vede(vista, Protetto::Particolare)) m += non_si_vede("se una deroga lo ammetteva prima");
     throw ErroreKZero(Errore::OrarioFuoriFinestra, m + ". Niente e' cambiato.");
 }
 
@@ -2203,6 +2216,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
     Uscita& u = c.u;
     u.azione = azione;
     const kzero::ManualMark segno{par.riferimento, *par.data_sblocco};
+    const Visibilita vista = accesso::classi_chieste(par);
+    const bool vede = si_vede(vista, Protetto::Particolare);   // i rifiuti che nominano un dato particolare (rifiuti.hpp)
     switch (azione) {
         case Azione::Nuova: {
             const kzero::Contract& ct = contratto_di(idx, par.contratto, nullptr);
@@ -2221,7 +2236,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                                                                            "anno: si cambia con kzero cambia-scheda-persona. Niente e' cambiato.");
             const kzero::PersonEdit e = kzero::apply_person_lines(nullptr, l, p, idx, nullptr, ct.company.code, anno);
             if (e.fault != kzero::PersonEditFault::None)
-                throw ErroreKZero(Errore::SchedaPersonaNonAmmessa, "La scheda non si puo' scrivere: " + spiegazione_modifica(e) + ". Niente e' cambiato.");
+                throw ErroreKZero(Errore::SchedaPersonaNonAmmessa, "La scheda non si puo' scrivere: " + spiegazione_modifica(e, vista, true) + ". Niente e' cambiato.");   // e' tutta nell'ingresso
             const kzero::Day dal = par.dal ? *par.dal : e.content.period.from;
             dal_nel_periodo(dal, e.content);
             if (!kzero::person_version_fits(nullptr, e.content, {dal, e.content.period.to}))
@@ -2269,7 +2284,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             const kzero::Contract& ct = contratto_di(idx, s.contract.code, nullptr);
             const kzero::PersonEdit e = kzero::apply_person_lines(&base->content, l, p, idx, profilo_della(p, s), ct.company.code, s.year);
             if (e.fault != kzero::PersonEditFault::None)
-                throw ErroreKZero(Errore::SchedaPersonaNonAmmessa, "La scheda " + s.code + " non si puo' cambiare: " + spiegazione_modifica(e) +
+                throw ErroreKZero(Errore::SchedaPersonaNonAmmessa, "La scheda " + s.code + " non si puo' cambiare: " + spiegazione_modifica(e, vista, l.escort_set) +
                                                                        ". Niente e' cambiato.");
             dal_nel_periodo(dal, e.content);
             if (!kzero::person_version_fits(&s, e.content, {dal, e.content.period.to}))
@@ -2459,7 +2474,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             }
             std::stable_sort(s.times.begin(), s.times.end(), [](const auto& a, const auto& b) { return a.day != b.day ? a.day < b.day : a.from < b.from; });
             std::stable_sort(s.who.begin(), s.who.end(), [](const auto& a, const auto& b) { return a.day != b.day ? a.day < b.day : a.from < b.from; });
-            if (orario) finestra_delle_scelte(p, idx, s, dal, u.giorni);
+            if (orario) finestra_delle_scelte(p, idx, s, dal, u.giorni, vista);
             c.nota = "scheda persona " + s.code + (orario ? ": scelte sull'orario" : ": scelte su chi fa") + " dal " + kzero::text_from_day(dal);
             break;
         }
@@ -2542,9 +2557,12 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                     throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Non c'e' un'eccezione alla consegna per " + chi + " (" + nome_verso(*l.direction) +
                                                                       ") dal " + kzero::text_from_day(dal) + ". Niente e' cambiato.");
                 if (trovate.size() > 1)
-                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Dal " + kzero::text_from_day(dal) + " ci sono " + std::to_string(trovate.size()) +
-                                                                      " eccezioni alla consegna per " + chi + " (" + nome_verso(*l.direction) +
-                                                                      "): scrivi anche la riga \"luogo: ...\". Niente e' cambiato.");
+                    throw ErroreKZero(Errore::ConsegnaNonAmmessa,
+                                      (vede ? "Dal " + kzero::text_from_day(dal) + " ci sono " + std::to_string(trovate.size()) + " eccezioni alla consegna per " + chi +
+                                                  " (" + nome_verso(*l.direction) + "): scrivi anche la riga \"luogo: ...\""
+                                            : "Per " + chi + " (" + nome_verso(*l.direction) + ") dal " + kzero::text_from_day(dal) +
+                                                  " serve anche la riga \"luogo: ...\"" + non_si_vede("quali eccezioni alla consegna ci sono")) +
+                                          ". Niente e' cambiato.");
                 kzero::DeliveryException& e = st.consegne[trovate.front()];
                 if (azione == Azione::ConsegnaTolta) {
                     u.consegna = e;
@@ -2555,12 +2573,13 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 // --fino-al: si accorcia soltanto (la revoca dell'autonomia); i giorni prima della fine nuova non cambiano.
                 const kzero::Day fino = *par.fino_al;
                 if (fino < e.range.from)
-                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "--fino-al (" + kzero::text_from_day(fino) + ") e' prima del primo giorno dell'eccezione (" +
-                                                                      kzero::text_from_day(e.range.from) + "): per toglierla tutta, --togli. Niente e' cambiato.");
+                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "--fino-al (" + kzero::text_from_day(fino) + ") e' prima del primo giorno dell'eccezione" +
+                                                                      (vede ? " (" + kzero::text_from_day(e.range.from) + ")" : non_si_vede("quale giorno")) +
+                                                                      ": per toglierla tutta, --togli. Niente e' cambiato.");
                 if (fino >= e.range.to)
-                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Un'eccezione si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno (" +
-                                                                      kzero::text_from_day(e.range.to) + "). Per allungarla, un'eccezione nuova con il "
-                                                                      "documento. Niente e' cambiato.");
+                    throw ErroreKZero(Errore::ConsegnaNonAmmessa, "Un'eccezione si accorcia soltanto: --fino-al deve essere prima del suo ultimo giorno" +
+                                                                      (vede ? " (" + kzero::text_from_day(e.range.to) + ")" : non_si_vede("quale giorno")) +
+                                                                      ". Per allungarla, un'eccezione nuova con il documento. Niente e' cambiato.");
                 u.al_prima = e.range.to;
                 e.shortened.push_back(kzero::Shortening{e.range.to, segno, par.utente});
                 e.range.to = fino;
@@ -2590,8 +2609,9 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 if (e.known && e.person == chi && e.direction == *l.direction && e.home == l.home && (l.home || e.place == *l.place) &&
                     kzero::first_common_day(e.range, e.days, {dal, *par.al}, giorni))
                     throw ErroreKZero(Errore::ConsegnaNonAmmessa, "C'e' gia' un'eccezione alla consegna per " + chi + " (" + nome_verso(*l.direction) +
-                                                                      ", stesso luogo) dal " + kzero::text_from_day(e.range.from) + " al " +
-                                                                      kzero::text_from_day(e.range.to) + " che si sovrappone. Niente e' cambiato.");
+                                                                      ", stesso luogo) che si sovrappone" +
+                                                                      (vede ? ", dal " + kzero::text_from_day(e.range.from) + " al " + kzero::text_from_day(e.range.to)
+                                                                            : non_si_vede("quando vale")) + ". Niente e' cambiato.");
             kzero::DeliveryException e;
             e.person = chi;
             e.direction = *l.direction;
@@ -2675,9 +2695,10 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 if (x.known && x.card == s.code && x.range.from <= g.range.to && x.range.to >= g.range.from)
                     for (kzero::Weekday w : giorni)
                         if (x.days.has(w))
-                            throw ErroreKZero(Errore::DerogaNonAmmessa, "C'e' gia' una deroga della scheda " + s.code + " il " + giorno_testo(w) +
-                                                                            ", dal " + kzero::text_from_day(x.range.from) + " al " +
-                                                                            kzero::text_from_day(x.range.to) + ", che si sovrappone. Niente e' cambiato.");
+                            throw ErroreKZero(Errore::DerogaNonAmmessa, "C'e' gia' una deroga della scheda " + s.code + " che si sovrappone" +
+                                                                            (vede ? ", il " + giorno_testo(w) + ", dal " + kzero::text_from_day(x.range.from) + " al " +
+                                                                                        kzero::text_from_day(x.range.to)
+                                                                                  : non_si_vede("quando vale")) + ". Niente e' cambiato.");
             // La finestra della deroga nei giorni del suo periodo: mai oltre l'orario del centro; deve servire almeno in un giorno.
             bool serve = false;
             for (kzero::Day d = dal; d <= *par.al; ++d) {
@@ -3043,9 +3064,9 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 for (const kzero::DeliveryException& x : st.consegne)
                     if (x.known && x.person == chi && x.direction == e.direction && !x.home && x.place == e.place &&
                         kzero::first_common_day(x.range, x.days, e.range, e.days))
-                        throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "C'e' gia' un'eccezione alla consegna per " + chi + " nello stesso luogo, dal " +
-                                                                       kzero::text_from_day(x.range.from) + " al " + kzero::text_from_day(x.range.to) +
-                                                                       ", che si sovrappone. Niente e' cambiato.");
+                        throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "C'e' gia' un'eccezione alla consegna per " + chi + " nello stesso luogo che si sovrappone" +
+                                                                       (vede ? ", dal " + kzero::text_from_day(x.range.from) + " al " + kzero::text_from_day(x.range.to)
+                                                                             : non_si_vede("quando vale")) + ". Niente e' cambiato.");
                 st.consegne.push_back(e);
                 std::stable_sort(st.consegne.begin(), st.consegne.end(), [](const auto& a, const auto& b) {
                     return std::make_tuple(a.person, static_cast<int>(a.direction), a.range.from) <
@@ -3080,9 +3101,10 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 if (!l.document || !l.authorized_by)
                     throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Servono le righe \"documento: ...\" e \"autorizzata da: ...\". Niente e' cambiato.");
                 if (pt.has_document)
-                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Il punto " + pt.code + " ha gia' il documento: per un documento nuovo, si accorcia il punto "
-                                                                                       "(--fino-al) e se ne scrive uno nuovo dal giorno dopo. Niente e' "
-                                                                                       "cambiato.");
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, (vede ? "Il punto " + pt.code + " ha gia' il documento"
+                                                                            : "Il documento del punto " + pt.code + " non si puo' completare" + non_si_vede("se c'e' gia'")) +
+                                                                                       ": per un documento nuovo, si accorcia il punto (--fino-al) e se ne scrive "
+                                                                                       "uno nuovo dal giorno dopo. Niente e' cambiato.");
                 pt.has_document = true;
                 pt.document = *l.document;
                 pt.authorized_by = *l.authorized_by;
@@ -3092,11 +3114,11 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             }
             if (azione == Azione::PuntoTolto) {
                 if (!legate.empty())
-                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Al punto " + pt.code + " e' legata l'eccezione alla consegna dal " +
-                                                                   kzero::text_from_day(legate.front()->range.from) + ": prima si toglie quella (kzero "
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "Al punto " + pt.code + " e' legata un'eccezione alla consegna: prima si toglie quella (kzero "
                                                                    "consegna-persona --persona " + legate.front()->person + " --dal " +
-                                                                   kzero::text_from_day(legate.front()->range.from) + " --togli, con \"verso: ritorno\"). "
-                                                                   "Niente e' cambiato.");
+                                                                   (vede ? kzero::text_from_day(legate.front()->range.from) : std::string("GIORNO")) +
+                                                                   " --togli, con \"verso: ritorno\")" + (vede ? "" : non_si_vede("da quando vale")) +
+                                                                   ". Niente e' cambiato.");
                 u.punto = pt;
                 const kzero::Code luogo = pt.place;
                 st.punti.erase(it);
@@ -3120,7 +3142,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                                                                kzero::text_from_day(pt.range.to) + "). Per allungarlo, un punto nuovo. Niente e' cambiato.");
             for (kzero::DeliveryException* e : legate)
                 if (e->range.from > fino)
-                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, "L'eccezione alla consegna legata al punto comincia dopo il " + kzero::text_from_day(fino) +
+                    throw ErroreKZero(Errore::PuntoPersonaNonAmmesso, (vede ? "L'eccezione alla consegna legata al punto comincia dopo il " + kzero::text_from_day(fino)
+                                                                         : "L'eccezione alla consegna legata al punto non si puo' accorciare cosi'" + non_si_vede("quando vale")) +
                                                                    ": prima si toglie quella. Niente e' cambiato.");
             u.al_prima = pt.range.to;
             pt.shortened.push_back(kzero::Shortening{pt.range.to, segno, par.utente});
@@ -4013,7 +4036,7 @@ Risultato esegui_scrittura(Azione azione, const DefinizioneComando& comando, con
     const std::string nota = std::string("schede persona (") + nome_azione(azione) + ")";
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari}, "anteprima delle " + nota,
+                                            accesso::classi_chieste(par), "anteprima delle " + nota,
                                             accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome, kCosaScritta);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -4025,7 +4048,7 @@ Risultato esegui_scrittura(Azione azione, const DefinizioneComando& comando, con
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola(azione, vecchia, par, righe, cartella.string());
         return std::make_pair(calcolo->nuova, calcolo->nota);
-    });
+    }, accesso::classi_chieste(par));
     return uscita(comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 
@@ -4237,7 +4260,7 @@ Risultato esegui_leggi_schede_persona(const DefinizioneComando& comando, const P
     const std::string nota_base = "schede persona, profilo " + par.profilo + ", contratto " + par.contratto + ", file " + file.impronta.substr(0, 16);
     if (!scrivere) {
         accesso::Apertura a = accesso::apri(cartella, manifesto, par.utente, password, comando.nome,
-                                            Visibilita{par.includi_dati_personali, par.includi_dati_particolari},
+                                            accesso::classi_chieste(par),
                                             "anteprima della lettura delle " + nota_base, accesso::ambiente());
         elenco::permessi(a.cassaforte.permessi(), par.utente, comando.nome, kCosaScritta);
         const ValoriCassaforte v = chiusura::valori_di(a.cassaforte);
@@ -4249,7 +4272,7 @@ Risultato esegui_leggi_schede_persona(const DefinizioneComando& comando, const P
     const cassaforte::Riepilogo r = elenco::scrivi(cartella, manifesto, par.utente, password, comando.nome, [&](const Lettura& vecchia) {
         calcolo = calcola_lettura(vecchia, par, foglio, scelte, cartella.string());
         return std::make_pair(calcolo->nuova, "lettura delle " + nota_base + ": " + nota_lettura(*calcolo));
-    });
+    }, accesso::classi_chieste(par));
     return uscita_lettura(comando, par, *calcolo, file.impronta, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 
