@@ -178,6 +178,7 @@ TEST(SaltiDelMezzo, DueLuoghiVicini) {
                     {"calendario: CAL-LV-FER", "mezzo: ALFA-X30", "inizio: L-RIMESSA-BETA", "fine: F-STAZIONE", "attivita: SOSTA / F-STAZIONE / 09:00-09:10"}).m;
     EXPECT_EQ(salti(y).size(), 1u);
     EXPECT_EQ(salti(metri(y, 150)).size(), 1u);
+    EXPECT_EQ(salti(metri(y, std::nullopt, 150)).size(), 1u);
     EXPECT_EQ(salti(metri(y, 150, 99)).size(), 1u);
     EXPECT_EQ(salti(metri(y, 150, 120)).size(), 0u);
     // Senza coordinate, e con un luogo privato.
