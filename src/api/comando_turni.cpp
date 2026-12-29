@@ -146,9 +146,9 @@ Json giornate_json(const Giornate& g, const std::set<Day>& tutti) {
 }
 std::string giornate_testo(const Giornate& g, const std::set<Day>& tutti) {
     const std::vector<kzero::DateRange> p = g.periodi(tutti);
+    if (p.size() > 5) return giornate(g.giorni.size()) + " tra il " + data(p.front().from) + " e il " + data(p.back().to);
     std::vector<std::string> v;
-    for (std::size_t i = 0; i < p.size() && i < 5; ++i) v.push_back(p[i].from == p[i].to ? "il " + data(p[i].from) : "dal " + data(p[i].from) + " al " + data(p[i].to));
-    if (p.size() > 5) v.push_back("...");
+    for (const kzero::DateRange& r : p) v.push_back(r.from == r.to ? "il " + data(r.from) : "dal " + data(r.from) + " al " + data(r.to));
     return giornate(g.giorni.size()) + ", " + elenco_di(v);
 }
 

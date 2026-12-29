@@ -794,6 +794,10 @@ void storia_a_caso(unsigned seme) {
         EXPECT_EQ(u.at("giornate_tolte").at("quante"), tolte);
         EXPECT_EQ(u.at("giornate_prima_della_data").at("quante"), passate);
         EXPECT_EQ(errori(dopo), 0);   // nessun errore nuovo, e mai due versioni lo stesso giorno
+        if (comando == "cambia-turno") {   // P4: tolta la versione appena nata, ogni giorno ha la stessa versione di prima, compresi i giorni senza turno e quelli nascosti dalla fine
+            const PacchettoInMemoria indietro = passo_turno(dopo, "togli-turno", riga(t + " --versione " + std::to_string(y.ultimo))).m;
+            EXPECT_EQ(turno_json(indietro, "T-CASO"), turno_json(m, "T-CASO")) << comando << " " << parametri;
+        }
         m = dopo;
         x = y;
         ++riusciti;
