@@ -298,7 +298,8 @@ RigheDelTurno leggi_righe(const std::vector<std::string>& righe, Righe quali) {
     int prima_intera = 0;
     for (const std::string& t : righe) {
         ++r.numero;
-        const auto [campo, valore] = campo_e_valore(t, r);
+        const auto letta = campo_e_valore(t, r);
+        const std::string &campo = letta.first, &valore = letta.second;   // non [campo, valore]: li usano le funzioni qui sotto (C++17)
         const std::string c = senza_accento(righe_ns::minuscolo(campo));
         const auto solo = [&](std::initializer_list<Righe> chi) {
             if (std::find(chi.begin(), chi.end(), quali) == chi.end()) r.male("\"" + campo + "\" non e' tra i valori che questo comando legge");
