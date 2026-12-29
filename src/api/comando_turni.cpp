@@ -347,6 +347,9 @@ struct Comando {
     static ShiftVersion& versione(Shift& s, int n) {
         for (ShiftVersion& v : s.versions)
             if (v.number == n) return v;
+        versione_non_trovata(s, n);
+    }
+    [[noreturn]] static void versione_non_trovata(const Shift& s, int n) {
         std::vector<std::string> ci_sono;
         for (const ShiftVersion& v : s.versions) ci_sono.push_back(std::to_string(v.number));
         non_trovato("Il turno " + s.code + " non ha la versione " + std::to_string(n) + " (ha: " + elenco_di(ci_sono) + ")");
@@ -402,7 +405,9 @@ struct Comando {
                 for (const ShiftVersion& x : da->versions) quali.push_back("--versione " + std::to_string(x.number) + " (" + quando_testo(x.when) + ")");
                 non_ammesso("il turno " + da->code + " ha piu' versioni: dire quale copiare: " + elenco_di(quali, "; "));
             }
-            v = par.versione ? versione(const_cast<Shift&>(*da), par.versione) : da->versions.front();
+            const ShiftVersion* quella = par.versione ? da->version(par.versione) : &da->versions.front();
+            if (!quella) versione_non_trovata(*da, par.versione);
+            v = *quella;
             v.born_from.reset();
             v.when.clear();
             v.edits.clear();
@@ -1273,7 +1278,6 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
              (s.at("ruolo") == "secondo_autista" ? "secondo autista" : s.at("ruolo").get<std::string>()) + ", " + giornate(s.at("giornate_nel_periodo").get<std::size_t>()) +
              (s.at("finisce_dal").is_null() ? "" : "; dal " + s.at("finisce_dal").get<std::string>() + " non c'e' piu'") + "\n";
         for (const Json& v : s.at("versioni")) {
-            std::vector<kzero::ShiftPeriod> q;
             const Shift& sh = *idx.shift(s.at("codice").get<std::string>());
             t += "  Versione " + std::to_string(v.at("versione").get<int>()) + ": " + quando_testo(sh.version(v.at("versione").get<int>())->when) + "; calendario " + v.at("calendario").get<std::string>() +
                  "; " + giornate(v.at("giornate_nel_periodo").get<std::size_t>());
