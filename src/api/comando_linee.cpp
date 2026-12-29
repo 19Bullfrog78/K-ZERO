@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -36,6 +37,7 @@
 #include "errori.hpp"
 #include "esecutori.hpp"
 #include "linee.hpp"
+#include "linee_a_mano.hpp"
 #include "linee_scrittura.hpp"
 #include "problemi_mostrati.hpp"
 #include "righe_campi.hpp"
@@ -863,279 +865,9 @@ void errori_nuovi(const Lettura& prima, const Lettura& dopo, Uscita& u) {
     }
 }
 
-// --- Quello che era scritto a mano nei calendari del registro (K-046, D3) ----------------------------------------------------------------------
-
-const JsonDati* calendario_nel_file(const Lettura& l, const Code& codice) {
-    const auto it = l.documenti.find("calendari.json");
-    if (it == l.documenti.end()) return nullptr;
-    for (const JsonDati& x : it->second.at("calendari"))
-        if (x.at("codice") == codice) return &x;
-    return nullptr;
-}
-// Cosa c'e' di diverso nel file, detto a una persona (i testi di un calendario sono comuni).
-std::string differenze(const JsonDati& nel_file, const JsonDati& atteso) {
-    std::vector<std::string> v;
-    const auto elenco = [](const JsonDati& x, const char* campo) { return x.contains(campo) ? x.at(campo) : JsonDati::array(); };
-    const auto in_piu = [](const JsonDati& a, const JsonDati& b) {
-        JsonDati o = JsonDati::array();
-        for (const JsonDati& x : a)
-            if (std::find(b.begin(), b.end(), x) == b.end()) o.push_back(x);
-        return o;
-    };
-    for (const bool mancano : {false, true}) {   // quello che c'e' in piu', poi quello del registro che qualcuno ha tolto
-        const JsonDati &a = mancano ? atteso : nel_file, &b = mancano ? nel_file : atteso;
-        const std::string prima = mancano ? "tolte le " : "";
-        for (const auto& [campo, nome] : {std::pair<const char*, const char*>{"date_aggiunte", "date aggiunte"}, {"date_tolte", "date tolte"}}) {
-            std::vector<std::string> date;
-            for (const JsonDati& x : in_piu(elenco(a, campo), elenco(b, campo))) date.push_back(x.get<std::string>());
-            if (!date.empty()) v.push_back(prima + nome + " " + elenco_di(date));
-        }
-        for (const JsonDati& x : in_piu(elenco(a, "sospensioni"), elenco(b, "sospensioni")))
-            v.push_back((mancano ? "tolta la sospensione dal " : "sospensione dal ") + x.at("dal").get<std::string>() + " al " + x.at("al").get<std::string>() +
-                        (mancano ? std::string() : " (motivo: " + x.at("motivo").get<std::string>() + ")"));
-    }
-    for (const char* campo : {"aggiunge", "toglie"})
-        if (nel_file.contains(campo) != atteso.contains(campo) || (atteso.contains(campo) && nel_file.at(campo) != atteso.at(campo)))
-            v.push_back(std::string("i collegamenti di \"") + campo + "\"");
-    for (const char* campo : {"nome", "base", "dal", "al", "giorni"})
-        if (nel_file.contains(campo) != atteso.contains(campo) || (atteso.contains(campo) && nel_file.at(campo) != atteso.at(campo))) v.push_back(std::string("\"") + campo + "\"");
-    if (v.empty()) v.push_back("un altro ordine delle date o delle sospensioni");
-    return elenco_di(v, "; ");
-}
-
-// Cosa fa la corsa un giorno secondo i calendari scritti nei file: kFerma, il percorso della versione (0), il numero di una deviazione, o kDueVolte.
-constexpr int kFerma = -1, kDueVolte = -2;
-struct QuelGiorno {
-    int cosa = kFerma;
-    std::vector<const kzero::LineTripBody*> corse;   // quelle che girano, con il loro contenuto
-};
-QuelGiorno secondo_i_file(const LineTrip& t, const kzero::Index& idx, Day d) {
-    QuelGiorno x;
-    const auto guarda = [&](const kzero::LineTripBody& corsa, int numero) {
-        const kzero::Calendar* k = idx.calendar(corsa.calendar);
-        if (!k || !kzero::calendar_active(*k, d, idx)) return;
-        x.cosa = x.corse.empty() ? numero : kDueVolte;
-        x.corse.push_back(&corsa);
-    };
-    for (const LineTripVersion& v : t.versions) guarda(v, 0);
-    for (const LineDeviation& y : t.deviations) guarda(y, y.number);
-    return x;
-}
-int secondo_il_registro(const kzero::LineDay& x) { return !x.runs() ? kFerma : x.deviation ? x.deviation->number : 0; }
 const LineDeviation* deviazione_numero(const LineTrip& t, int n) {
     const auto it = std::find_if(t.deviations.begin(), t.deviations.end(), [&](const LineDeviation& d) { return d.number == n; });
     return it == t.deviations.end() ? nullptr : &*it;
-}
-std::string quale_percorso(int cosa) { return cosa == 0 ? "il percorso della versione" : "la deviazione " + std::to_string(cosa); }
-// I giorni detti a una persona: uno per uno finche' sono pochi, se no in periodi; un periodo non passa mai sopra un giorno che non c'entra (rompe).
-std::string giorni_detti(const std::set<Day>& giorni, const std::function<bool(Day)>& rompe) {
-    std::vector<std::string> v;
-    if (giorni.size() <= 5) {
-        for (Day d : giorni) v.push_back(data(d));
-        return "il " + elenco_di(v);
-    }
-    std::vector<DateRange> periodi;
-    for (Day d : giorni) {
-        bool da_solo = periodi.empty();
-        for (Day g = da_solo ? d : periodi.back().to + 1; g < d && !da_solo; ++g) da_solo = rompe(g);
-        if (da_solo) periodi.push_back({d, d});
-        else periodi.back().to = d;
-    }
-    for (std::size_t i = 0; i < periodi.size() && i < 10; ++i)
-        v.push_back(periodi[i].from == periodi[i].to ? "il " + data(periodi[i].from) : periodo(periodi[i]));
-    if (periodi.size() > 10) v.push_back("e cosi' via");
-    return elenco_di(v) + " (" + std::to_string(giorni.size()) + " giorni)";
-}
-
-// Un passo di line_deviation_steps detto a una persona, con il comando e le date. Il comando rifiutato corregge proprio quella deviazione (sua_correzione): il
-// passo comprende gia' il periodo che chiedeva, e gli altri suoi valori vanno scritti li'.
-std::string passo_testo(const kzero::LineDeviationStep& x, const LineTrip& prima, bool sua_correzione, const Uscita& u) {
-    using Kind = kzero::LineDeviationStep::Kind;
-    const std::string corsa = " --corsa " + prima.code, lei = corsa + " --deviazione " + std::to_string(x.number);
-    if (x.kind == Kind::Remove) return "kzero togli-deviazione" + lei + " (non le resta nessun giorno)";
-    if (x.kind == Kind::New)
-        return "kzero nuova-deviazione" + corsa + " --dal " + data(x.from) + (x.to ? " --al " + data(*x.to) : std::string(", senza --al,")) + " con " +
-               (x.days ? "\"giorni: " + giorni_testo(*x.days) + "\" e " : std::string()) + "lo stesso motivo e le stesse modifiche della deviazione " + std::to_string(x.number) +
-               (x.rest ? "" : " (intanto in quei giorni la corsa risulta due volte: alla fine una sola)");
-    const LineDeviation& era = *deviazione_numero(prima, x.number);
-    std::vector<std::string> righe;
-    if (x.from != era.from) righe.push_back("\"dal: " + data(x.from) + "\"");
-    if (x.to != era.to) righe.push_back("\"al: " + (x.to ? data(*x.to) : std::string("aperta")) + "\"");
-    if (x.days) righe.push_back("\"giorni: " + giorni_testo(*x.days) + "\"");
-    if (sua_correzione && std::any_of(u.cosa.begin(), u.cosa.end(), [&](const std::string& c) { return c != "dal" && c != "al" && (c != "giorni" || !x.days); }))
-        righe.push_back("gli altri valori di questo comando");
-    return "kzero correggi-deviazione" + lei + " con " + elenco_di(righe);
-}
-
-// Un calendario del registro che questo comando riscrive e in cui qualcuno ha scritto a mano. Giorno a mano: il file, com'e', da' un risultato diverso dalla
-// regola di LineDays. Ci si ferma, con i giorni e i comandi per scriverli nel registro, se in un giorno a mano la corsa dopo farebbe altro da quello
-// che dice il file oggi, anche se quel giorno passa a un'altra versione o a una deviazione. Se non cambia nessun giorno si toglie, e si dice: anche i giorni
-// in cui nel file girava due volte, e quelli in cui cambia il registro ma non quello che la corsa faceva gia'. Una corsa o una linea tolta intera non e' una
-// riscrittura: si dice soltanto.
-void scritto_a_mano(const Lettura& vecchia, const Lettura& nuova, Uscita& u) {
-    const LineRegister &a = vecchia.pacchetto.line_register, &b = nuova.pacchetto.line_register;
-    const kzero::Index ia(vecchia.pacchetto), ib(nuova.pacchetto);
-    std::map<Code, JsonDati> dopo;
-    for (const auto& [c, x] : linee::elementi(b).calendari) dopo.emplace(c, x);
-    // Di chi e' il calendario: una corsa e il suo contenuto (0: la versione; se no la deviazione), oppure una linea.
-    struct DiChi {
-        const LineTrip* corsa = nullptr;
-        int versione = 0, deviazione = 0;
-        const ServiceLine* linea = nullptr;
-    };
-    std::map<Code, DiChi> chi;
-    for (const LineTrip& t : a.trips) {
-        for (const LineTripVersion& v : t.versions) chi[v.calendar] = {&t, v.number, 0, nullptr};
-        for (const LineDeviation& d : t.deviations) chi[d.calendar] = {&t, d.version, d.number, nullptr};
-    }
-    for (const ServiceLine& l : a.lines)
-        if (!l.calendar.empty()) chi[l.calendar] = {nullptr, 0, 0, &l};
-    std::vector<std::string> persi;
-    std::map<Code, std::map<Day, int>> percorsi;   // i giorni persi in cui nel file la corsa fa un altro percorso, e quale: i passi si dicono una volta per corsa
-    bool altri_comandi = false;                    // il messaggio dice anche delle interruzioni o delle date da scrivere
-    for (const auto& [codice, atteso] : linee::elementi(a).calendari) {
-        const auto poi = dopo.find(codice);
-        if (poi != dopo.end() && poi->second == atteso) continue;   // non si riscrive: quello che c'e' scritto a mano resta
-        const JsonDati* f = calendario_nel_file(vecchia, codice);
-        if (!f || linee::calendario_comune(*f) == linee::calendario_comune(atteso)) continue;
-        const DiChi& di = chi.at(codice);
-        const std::string cosa = "nel calendario " + codice + " c'era scritto a mano: " + differenze(*f, atteso);
-        const LineTrip* corsa_dopo = di.corsa ? b.trip(di.corsa->code) : nullptr;
-        if (di.corsa ? !corsa_dopo : !b.line(di.linea->code)) {
-            u.informazioni.push_back("Se ne va con " + (di.corsa ? "la corsa " + di.corsa->code : "la linea " + di.linea->code) + " anche quello che " + cosa + ".");
-            continue;
-        }
-        // I giorni da guardare: quelli del calendario nel file (anche le date fuori dal periodo) e quelli delle versioni, prima e dopo.
-        const kzero::Calendar& k = *ia.calendar(codice);
-        DateRange tutto = k.range;
-        const auto allarga = [&](const std::optional<DateRange>& x) {
-            if (x) tutto = {std::min(tutto.from, x->from), std::max(tutto.to, x->to)};
-        };
-        for (const kzero::DayEntry& x : k.added) allarga(DateRange{x.day, x.day});
-        std::vector<std::pair<const LineTrip*, const LineTrip*>> corse;   // prima e dopo: quella del calendario, o tutte quelle della linea
-        for (const LineTrip& t : a.trips)
-            if (di.corsa ? t.code == di.corsa->code : true) corse.push_back({&t, b.trip(t.code)});
-        for (const auto& [x, y] : corse) {
-            allarga(kzero::line_trip_range(*x));
-            if (y) allarga(kzero::line_trip_range(*y));
-        }
-        std::vector<kzero::LineDays> regola;
-        for (const auto& [x, y] : corse) regola.emplace_back(*x, ia);
-        std::vector<Day> ferma, gira;                        // i giorni persi: il file dice che non gira, che gira
-        std::map<std::pair<int, int>, std::set<Day>> altro;  // che fa un altro percorso: quale nel file, quale dopo
-        std::map<int, std::set<Day>> doppie;                 // girava due volte (cosa fa adesso): non si perde niente
-        std::map<std::pair<int, bool>, std::set<Day>> gia;   // il registro cambia, ma nel file la corsa faceva gia' quello che fa adesso; con lo stesso contenuto?
-        std::set<Day> ancora;                                // fa lo stesso percorso, ma due volte: quello scritto a mano in un altro calendario c'e' ancora
-        bool uguali = false;                                 // giorni a mano in cui non cambia niente
-        const kzero::Calendar* k_dopo = ib.calendar(codice);
-        std::optional<kzero::LineDays> regola_dopo;
-        if (corsa_dopo) regola_dopo.emplace(*corsa_dopo, ib);
-        for (Day d = tutto.from; d <= tutto.to; ++d) {
-            const bool nel_file = kzero::calendar_active(k, d, ia);
-            bool secondo_la_regola = false;
-            for (std::size_t i = 0; i < corse.size(); ++i) {
-                const kzero::LineDay x = regola[i].on(d);
-                if (!x.runs()) continue;
-                if (di.corsa) secondo_la_regola = x.version->number == di.versione && (x.deviation ? x.deviation->number : 0) == di.deviazione;
-                else secondo_la_regola = secondo_la_regola || (x.deviation ? x.deviation->does(di.linea->code) : x.version->does(di.linea->code));
-            }
-            if (nel_file == secondo_la_regola) continue;
-            if (di.corsa) {
-                const QuelGiorno era = secondo_i_file(*di.corsa, ia, d), sara = secondo_i_file(*corsa_dopo, ib, d);
-                const int oggi = era.cosa, poi_fa = sara.cosa;
-                const bool lo_stesso = std::all_of(sara.corse.begin(), sara.corse.end(), [&](const auto* x) { return !era.corse.empty() && linee::contenuto(*x) == linee::contenuto(*era.corse.front()); });
-                if (oggi == kDueVolte && poi_fa != kFerma) {   // due volte lo stesso giorno e' un errore: togliendone una non si perde niente
-                    doppie[poi_fa].insert(d);
-                } else if (oggi >= 0 && poi_fa == kDueVolte && lo_stesso) {   // il comando scrive quel giorno nel registro, con lo stesso percorso: non si perde (i passi, sotto)
-                    ancora.insert(d);
-                } else if (oggi == poi_fa) {
-                    if (secondo_il_registro(regola.front().on(d)) == secondo_il_registro(regola_dopo->on(d))) uguali = true;
-                    else gia[{oggi, lo_stesso}].insert(d);
-                } else if (oggi == kFerma) {
-                    ferma.push_back(d);
-                } else if (poi_fa == kFerma) {
-                    gira.push_back(d);
-                } else {
-                    altro[{oggi, poi_fa}].insert(d);
-                    percorsi[di.corsa->code][d] = oggi;
-                }
-            } else if (const bool poi_vale = k_dopo && kzero::calendar_active(*k_dopo, d, ib); poi_vale != nel_file) {
-                (nel_file ? gira : ferma).push_back(d);
-            } else {
-                uguali = true;
-            }
-        }
-        const std::string quale = di.corsa ? "la corsa " + di.corsa->code : "la linea " + di.linea->code, chi_corse = di.corsa ? "--corse " + di.corsa->code : "--linee " + di.linea->code;
-        const auto detti = [&](const std::set<Day>& g) {
-            return giorni_detti(g, [&](Day d) { return !g.count(d) && (di.corsa ? secondo_i_file(*di.corsa, ia, d).cosa != kFerma : kzero::calendar_active(k, d, ia)); });
-        };
-        if (ferma.empty() && gira.empty() && altro.empty()) {
-            std::string giorni;
-            for (const auto& [adesso, g] : doppie)
-                giorni += " Nel file " + quale + " girava due volte " + detti(g) + ": adesso " + (adesso == kDueVolte ? std::string("gira ancora due volte") : "una volta sola, e fa " + quale_percorso(adesso)) + ".";
-            for (const auto& [x, g] : gia)
-                giorni += " Nel file " + quale + (x.first == kFerma ? " era gia' ferma " : " faceva gia' " + quale_percorso(x.first) + " ") + detti(g) +
-                          (x.second ? ": le giornate contate seguono il registro, ma per chi viaggia in quei giorni non cambia niente." : ": adesso con il contenuto nuovo.");
-            if (!ancora.empty())
-                giorni += " Finche' non si riscrive anche il calendario dove quei giorni sono scritti a mano, " + quale + " risulta due volte, con lo stesso percorso, " + detti(ancora) + ".";
-            if (giorni.empty()) giorni = " Nei giorni scritti a mano " + quale + " fa lo stesso di prima.";
-            else if (uguali) giorni += " Negli altri giorni scritti a mano fa lo stesso di prima.";
-            u.informazioni.push_back("Attenzione: " + cosa + ". Adesso vale quello del registro delle linee, e quello che era scritto (anche il motivo) non c'e' piu'." + giorni);
-            continue;
-        }
-        const auto date = [](const std::vector<Day>& v) {
-            std::vector<std::string> x;
-            for (std::size_t i = 0; i < v.size() && i < 10; ++i) x.push_back(data(v[i]));
-            return elenco_di(x) + (v.size() > 10 ? " e altri " + std::to_string(v.size() - 10) + " giorni" : std::string());
-        };
-        std::vector<std::string> come;
-        if (!ferma.empty()) {   // un'interruzione per periodo: mai sopra un giorno in cui nel file la corsa gira
-            std::vector<DateRange> periodi;
-            for (Day d : ferma) {
-                bool gira_in_mezzo = periodi.empty();
-                for (Day g = periodi.empty() ? d : periodi.back().to + 1; g < d && !gira_in_mezzo; ++g)
-                    gira_in_mezzo = di.corsa ? secondo_i_file(*di.corsa, ia, g).cosa != kFerma : kzero::calendar_active(k, g, ia);
-                if (gira_in_mezzo) periodi.push_back({d, d});
-                else periodi.back().to = d;
-            }
-            std::vector<std::string> x;
-            for (std::size_t i = 0; i < periodi.size() && i < 5; ++i) x.push_back("--dal " + data(periodi[i].from) + " --al " + data(periodi[i].to));
-            come.push_back("nel file " + quale + " non gira il " + date(ferma) + ": scriverlo come interruzione (kzero interrompi-corse " + chi_corse + " " + elenco_di(x, ", poi ") +
-                           (periodi.size() > 5 ? ", e cosi' via" : "") + ")");
-        }
-        if (!gira.empty())
-            come.push_back("nel file " + quale + " gira anche il " + date(gira) + ": scriverlo come data aggiunta (kzero aggiungi-date-corsa" +
-                           (di.corsa ? " --corsa " + di.corsa->code : std::string()) + ")");
-        altri_comandi = altri_comandi || !come.empty();
-        for (const auto& [x, g] : altro)
-            come.push_back("nel file " + detti(g) + " " + quale + " fa " + quale_percorso(x.first) + ", dopo " + (x.second == kDueVolte ? std::string("girerebbe due volte") : "farebbe " + quale_percorso(x.second)));
-        persi.push_back(cosa + ". Con questo comando si perderebbe: " + elenco_di(come, "; "));
-    }
-    if (persi.empty()) return;
-    std::vector<std::string> passi;
-    bool al_posto = false;
-    const auto gli_altri = [&] {   // una deviazione si accorcia prima di scrivere le interruzioni e le date, e il suo resto dopo
-        if (altri_comandi) passi.push_back("quello che e' detto sopra per gli altri giorni");
-        altri_comandi = false;
-    };
-    for (const auto& [corsa, giorni] : percorsi) {   // un comando puo' perdere giorni di piu' corse (un'interruzione, la fine di una linea): ognuna con i suoi passi
-        const LineTrip &prima = *a.trip(corsa), &poi = *b.trip(corsa);
-        const kzero::LineDays regola(prima, ia);
-        std::map<Day, int> a_mano;
-        if (const std::optional<DateRange> r = kzero::line_trip_range(prima))
-            for (Day d = r->from; d <= r->to; ++d)
-                if (const int oggi = secondo_i_file(prima, ia, d).cosa; oggi >= 0 && oggi != secondo_il_registro(regola.on(d))) a_mano[d] = oggi;
-        for (const kzero::LineDeviationStep& x : kzero::line_deviation_steps(prima, poi, b, ib, a_mano, giorni)) {
-            const bool sua_correzione = x.kind != kzero::LineDeviationStep::Kind::New && u.deviazione == x.number &&
-                                        (u.azione == Azione::DeviazioneCorretta || u.azione == Azione::DeviazioneChiusa || u.azione == Azione::DeviazioneRiaperta);
-            al_posto = al_posto || sua_correzione;
-            if (x.rest) gli_altri();
-            passi.push_back(passo_testo(x, prima, sua_correzione, u));
-        }
-    }
-    if (!passi.empty()) gli_altri();
-    non_ammessa(elenco_di(persi, ". ") + (passi.empty() ? "" : ". Per scrivere quei giorni nel registro: " + elenco_di(passi, "; poi ")) +
-                (al_posto ? ". Non serve ripetere questo comando: e' gia' nei passi" : ". Poi ripetere il comando"));
 }
 
 // I problemi nel messaggio di un rifiuto (K-ERR-076 e K-ERR-078), con la regola di rifiuti.hpp (K-046): le opzioni del comando, in anteprima e con
@@ -2533,8 +2265,23 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
     for (const Code& x : c.fermate) chi_si_ferma(vecchia.pacchetto, *vecchia.pacchetto.line_register.trip(x), *c.r.trip(x), c.idx, u);
     Calcolo out;
     out.vecchia = vecchia;
-    out.nuova = schede::con_documenti(vecchia, linee::documenti_dopo(vecchia, vecchia.pacchetto.line_register, c.r));
-    scritto_a_mano(vecchia, out.nuova, u);
+    // Quello che e' scritto a mano nei calendari del registro (linee_a_mano.hpp): resta, l'ha deciso il comando, o ci si ferma.
+    std::map<std::string, JsonDati> documenti = linee::documenti_dopo(vecchia, vecchia.pacchetto.line_register, c.r);
+    out.nuova = schede::con_documenti(vecchia, documenti);
+    linee::ComandoAMano a_mano;
+    a_mano.tiene = azione == Azione::InterruzioneScritta || azione == Azione::DateAggiunte;
+    a_mano.corregge = azione == Azione::DeviazioneCorretta || azione == Azione::DeviazioneChiusa || azione == Azione::DeviazioneRiaperta ? u.deviazione : 0;
+    a_mano.cosa = u.cosa;
+    if (const std::map<Code, JsonDati> restano = linee::da_tenere(vecchia, out.nuova, a_mano); !restano.empty()) {
+        JsonDati calendari = out.nuova.documenti.at("calendari.json");
+        for (JsonDati& x : calendari.at("calendari"))
+            if (const auto k = restano.find(x.at("codice").get<std::string>()); k != restano.end()) x = k->second;
+        documenti["calendari.json"] = std::move(calendari);
+        out.nuova = schede::con_documenti(vecchia, documenti);
+    }
+    linee::AMano detto = linee::scritto_a_mano(vecchia, out.nuova, a_mano);
+    if (!detto.rifiuto.empty()) non_ammessa(detto.rifiuto);
+    u.informazioni.insert(u.informazioni.end(), std::make_move_iterator(detto.informazioni.begin()), std::make_move_iterator(detto.informazioni.end()));
     const kzero::Index nidx(out.nuova.pacchetto);
     giorno_per_giorno(vecchia.pacchetto.line_register, out.nuova.pacchetto.line_register, c.idx, nidx, segno_data(par), u);
     for (const LineTrip& t : out.nuova.pacchetto.line_register.trips)

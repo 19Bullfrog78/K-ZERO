@@ -1374,3 +1374,11 @@ Formato: data - decisione - perche'.
   due volte, quella gia' ferma, quella che girava gia'. "Fa lo stesso di prima" solo quando e' vero.
 - 2026-12-29 - K-046 - **La fine vera di una deviazione che si sposta si dice in un punto solo** (`fine_spostata`; correzioni dell'arbitro, E3): si confrontano i giorni veri prima e dopo,
   per tutti i comandi; la deviazione che il comando sta scrivendo ha gia' la sua riga.
+- 2026-12-29 - K-047 - **Un comando chiede conto solo dei giorni a mano che lo riguardano** (mandato, punto 0; D5 = A): `interrompi-corse` e `aggiungi-date-corsa` servono proprio a
+  portare nel registro una scritta alla volta, quindi le altre restano nel file com'erano, e lo si dice: prima, con un giorno tolto e uno aggiunto nello stesso calendario, si
+  rifiutavano a vicenda. "Lo riguarda" lo dice il registro (`LineDays` prima e dopo), non un elenco di casi. Gli altri comandi si fermano come prima. Un giorno che il comando
+  stesso decide (la versione che non arriva piu' li', l'interruzione che lo copre) non e' perso. Una data fuori da ogni versione resta per ogni comando: era un vicolo cieco.
+- 2026-12-29 - K-047 - **Una scritta senza effetto non ne prende uno dopo** (trovato dalla prova a caso): un giorno tolto alla versione mentre lo faceva la deviazione fermava la corsa
+  quando la deviazione si accorciava, in silenzio. Dove il file e il registro dicevano la stessa cosa, la dicono anche dopo il comando.
+- 2026-12-29 - K-047 - **I passi: prima le interruzioni e le date, poi le deviazioni** (nel K-046 era il contrario): adesso le prime due lasciano nel file il resto, quindi vanno sempre bene.
+  La prova a caso (`LineeAMano.IConsigliArrivanoSempreInFondo1`...) scrive a mano dei giorni a caso, esegue i comandi del messaggio e confronta ogni giorno con il file.

@@ -316,6 +316,7 @@ add_library(kzero_api STATIC
   src/api/comando_elenco_a_mano.cpp
   src/api/comando_schede.cpp
   src/api/schede_scrittura.cpp
+  src/api/linee_a_mano.cpp
   src/api/linee_scrittura.cpp
   src/api/comando_giornata.cpp
   src/api/comando_ore.cpp

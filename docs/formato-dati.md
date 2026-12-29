@@ -2314,7 +2314,17 @@ senza registro (es. nel demo), restano come sono: il registro non le adotta e no
 **Quello che e' scritto a mano in un calendario del registro** (K-046). Un comando che deve riscrivere quel calendario guarda, giorno per giorno, se si
 perderebbe qualcosa: un giorno in cui il file, com'e', dice una cosa diversa dalla regola del registro, e in cui dopo il comando la corsa farebbe altro da quello
 che dice il file oggi. In quel caso si ferma (K-ERR-076) e dice il calendario, i giorni e i comandi per scriverli nel registro (`kzero
-interrompi-corse`, `kzero aggiungi-date-corsa`). Se in un giorno nel file la corsa fa un **altro percorso** (la versione al posto della deviazione, o al
+interrompi-corse`, `kzero aggiungi-date-corsa`). Dal K-047 (src/api/linee_a_mano.hpp) ci si ferma solo se serve, e i messaggi dicono sempre se quel giorno la corsa gira o no:
+
+| Il giorno scritto a mano | Cosa succede |
+|---|---|
+| `interrompi-corse` o `aggiungi-date-corsa`, e il giorno non riguarda il comando | resta nel file com'era, con il suo motivo; l'uscita lo dice, con il comando per scriverlo. K-CTR-251 resta finche' non sono stati portati tutti nel registro |
+| ogni comando, e quel giorno la corsa non aveva nessuna versione (una data aggiunta dopo la fine) | resta nel file com'era; l'uscita dice di allungare la versione o di scriverne una |
+| il comando ha deciso che quel giorno la corsa non gira: non ha piu' nessuna versione (accorciata), e' dentro l'interruzione che si scrive, non e' piu' uno dei suoi giorni | non e' un giorno perso: si dice, e ci si va avanti |
+| una scritta che non cambiava niente, e che dopo il comando cambierebbe un giorno | non resta: quel giorno fa quello che dice il registro |
+| ogni altro giorno | il comando si ferma, con i passi |
+
+Se in un giorno nel file la corsa fa un **altro percorso** (la versione al posto della deviazione, o al
 contrario), il messaggio dice i passi con le date, nell'ordine in cui riescono, e ogni giorno resta com'era nel file:
 
 | Nel file | Nel registro | I passi |
@@ -2323,9 +2333,10 @@ contrario), il messaggio dice i passi con le date, nell'ordine in cui riescono, 
 | la versione, il primo o l'ultimo giorno | la deviazione | `correggi-deviazione` con `dal:` il giorno dopo, o `al:` il giorno prima; se era l'unico giorno, `togli-deviazione` |
 | la versione, sempre negli stessi giorni della settimana | la deviazione | `correggi-deviazione` con `giorni:` (quelli che restano) |
 | la deviazione, in un giorno attaccato al suo periodo | la versione | `correggi-deviazione` con `al:` (o `dal:`) quel giorno |
+| la versione, in un giorno in cui il registro non la fa girare (una domenica dentro la deviazione) | nessuno | `aggiungi-date-corsa` (per adesso quel giorno risulta due volte: la data la prende la deviazione), poi la deviazione divisa come nella prima riga |
 | la deviazione, in un giorno staccato | la versione | `nuova-deviazione` di quel giorno, con lo stesso motivo e le stesse modifiche. Finche' il calendario scritto a mano non si riscrive, quel giorno la corsa risulta due volte |
 
-Poi si ripete il comando; se e' proprio lui a correggere quella deviazione, i passi hanno gia' il periodo che chiedeva e non serve ripeterlo.
+Le interruzioni e le date vengono sempre prima, le deviazioni dopo. Poi si ripete il comando; se e' proprio lui a correggere quella deviazione, i passi hanno gia' il periodo che chiedeva e non serve ripeterlo.
 
 Quello che non cambia nessun giorno (una sospensione di domenica) si toglie, e l'uscita lo dice. Dice anche i giorni in cui nel file la corsa **girava due
 volte**, e cosa fa adesso, e quelli in cui il file diceva gia' quello che il comando scrive (era gia' ferma, girava gia'): le giornate contate seguono il

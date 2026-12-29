@@ -145,16 +145,17 @@ TEST(LineeTemporaneiControlli, QuelloCheNonEUnErrore) {
 
 // K-CTR-251 anche sugli elementi nuovi: la corsa e il calendario della deviazione, le sospensioni, le date, "toglie".
 TEST(LineeTemporaneiControlli, GliElementiCambiatiAMano) {
-    const auto prova = [](const char* file, const char* elenco, const char* codice, const char* campo, const std::function<void(JsonDati&)>& f) {
+    const auto prova = [](const char* file, const char* elenco, const char* codice, const char* campo, const std::function<void(JsonDati&)>& f, const char* attesi = "K-CTR-251 v0 x1") {
         const Controllo c = controlla(con(file, [&](JsonDati& d) { f(per_codice_json(d[elenco], codice)); }));
-        EXPECT_EQ(delle_linee(c), "K-CTR-251 v0 x1") << codice << " " << campo << "\n" << c.testo();
+        EXPECT_EQ(delle_linee(c), attesi) << codice << " " << campo << "\n" << c.testo();
         C_E(c.testo(), codice);
         C_E(c.testo(), std::string("non e' piu' come nel registro delle linee: e' diverso il campo \"") + campo + "\"");
     };
     prova("corse.json", "corse", "C-CL-000001-D1", "passaggi", [](JsonDati& x) { x["passaggi"][0]["orario"] = "06:04"; });
     prova("calendari.json", "calendari", "CAL-CL-000001-D1", "date_aggiunte", [](JsonDati& x) { x.erase("date_aggiunte"); });
     prova("calendari.json", "calendari", "CAL-CL-000001", "sospensioni", [](JsonDati& x) { x.erase("sospensioni"); });
-    prova("calendari.json", "calendari", "CAL-CL-000001", "toglie", [](JsonDati& x) { x["toglie"]["calendari"].erase(1); });
+    prova("calendari.json", "calendari", "CAL-CL-000001", "toglie", [](JsonDati& x) { x["toglie"]["calendari"].erase(1); },
+          "K-CTR-251 v0 x1, K-CTR-251 v4 x1");   // K-047: senza "toglie" quei giorni la corsa gira due volte, e lo dice
     const Controllo c = controlla(con("corse.json", [](JsonDati& d) {
         for (std::size_t i = 0; i < d["corse"].size(); ++i)
             if (d["corse"][i]["codice"] == "C-CL-000001-D2") return d["corse"].erase(i);

@@ -1045,7 +1045,9 @@ void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
                   "{di}: {cosa} {codice} non c'e' nel pacchetto. Il registro (linee.json) e' la fonte: rimettere l'elemento com'era.",
                   "{di}: nel gruppo di servizi {lotto} (gruppi_servizi.json) manca il servizio {codice}, che nel registro e' di quel lotto.",
                   "{di}: il gruppo di servizi {lotto} (gruppi_servizi.json) non e' quello del lotto nel registro: e' diverso il campo "
-                  "\"{campo}\"."}});
+                  "\"{campo}\".",
+                  "{di}: gira due volte {giorni}, per quello che e' scritto a mano {quanti:=|nel calendario|nei calendari} {calendari}. In un giorno la corsa fa un percorso solo: rimettere il "
+                  "calendario com'era, o portare quei giorni nel registro con i comandi delle linee."}});
     c.push_back({Check::LineVersionWithoutDays, "K-CTR-252", A, N, "Versione di una corsa di linea senza nessun giorno",
                  {corsa + "vale dal {dal} al {al}, tutto dentro il periodo del pacchetto, ma non gira in nessun giorno: i giorni della settimana "
                           "e il calendario di base {calendario} non danno nessun giorno in quel periodo."}});
