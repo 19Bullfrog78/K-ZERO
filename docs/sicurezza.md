@@ -186,7 +186,7 @@ mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando); dal K-
 `kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`); dal K-045 le righe dei comandi delle
 linee (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`, `correggi-linea`, `lotto-linee`: bersaglio
 `linee-campi`), fino a 200 righe invece di 64, perche' una fermata e' una riga; dal K-046 anche quelle di deviazioni, interruzioni e date aggiunte (stesso
-bersaglio). Resta
+bersaglio); dal K-047 le righe dei comandi dei turni (`kzero nuovo-turno`, `cambia-turno`, `correggi-turno`: bersaglio `turni-campi`), fino a 200. Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 

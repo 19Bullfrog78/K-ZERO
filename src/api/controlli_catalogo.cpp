@@ -1099,6 +1099,18 @@ void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
                   "versione scritta dopo." + chiudere + "chiudi-interruzione)."}});
 }
 
+// K-047: la storia dei turni.
+void aggiungi_storia_dei_turni(std::vector<DefinizioneControllo>& c) {
+    const std::string comandi = " Il file e' stato cambiato a mano: rimetterlo com'era, e usare i comandi (kzero cambia-turno, correggi-turno, togli-turno).";
+    c.push_back({Check::ShiftVersionsInvalid, "K-CTR-257", Livello::Errore, Classe::Comune, "La storia di un turno non torna",
+                 {"Turno {turno}: le versioni {versione} e {altra} valgono tutte e due {giorni}. Un giorno e' di una versione sola." + comandi,
+                  "Turno {turno}, versione {versione}: un periodo comincia il {dal} e finisce il {al}, prima di cominciare." + comandi,
+                  "Turno {turno}: il numero {versione} e' di due versioni. Un numero e' di una versione sola, anche dopo che e' stata tolta." + comandi,
+                  "Turno {turno}, versione {versione}: un'attivita' serve alla corsa {corsa}, che in quella versione non c'e'. Togliere la corsa da \"serve_a\", o metterla nel turno.",
+                  "Turno {turno}, versione {versione}: due dei suoi periodi hanno dei giorni in comune. Ogni giorno sta in un periodo solo." + comandi,
+                  "Turno {turno}, versione {versione}: e' scritto che e' nata dalla versione {madre}, che non c'e' o e' venuta dopo." + comandi}});
+}
+
 void aggiungi_posti(std::vector<DefinizioneControllo>& c) {
     const Livello E = Livello::Errore, A = Livello::Avviso;
     const Classe N = Classe::Comune, PA = Classe::Particolare;
@@ -2206,6 +2218,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_elenco(c);
         aggiungi_schede(c);
         aggiungi_punti(c);
+        aggiungi_storia_dei_turni(c);
         aggiungi_posti(c);
         aggiungi_schede_ditta(c);
         aggiungi_linee(c);

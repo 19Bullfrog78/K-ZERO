@@ -109,7 +109,7 @@ target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_linee PROPERTIES LABELS "linee;sicurezza")
 # K-047: i turni con la loro storia (i dati, i comandi, i controlli).
-add_executable(test_turni_versioni test_turni_versioni.cpp)
+add_executable(test_turni_versioni test_turni_versioni.cpp test_turni_comandi.cpp)
 target_link_libraries(test_turni_versioni PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_turni_versioni PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_turni_versioni PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}" KZERO_SORGENTI="${PROJECT_SOURCE_DIR}")
@@ -4749,6 +4749,43 @@ function(kzero_linee nome base)
               ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
   set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k045 LABELS "programma;linee")
 endfunction()
+# K-047: i turni, sul demo chiuso.
+function(kzero_turni nome)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(${nome} BASE ${KZERO_K045}/vuoto INGRESSO "${PW_K045}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.${nome} PROPERTIES FIXTURES_REQUIRED k045 LABELS "programma;turni")
+endfunction()
+set(K047_RIF --riferimento "riunione del 20/1" --data 2027-01-20)
+kzero_turni(turni_nuovo_json USCITA 0 FORMATO json SCHEMA turno
+            RIGHE "nome: Pulizie" "calendario: CAL-LV-FER" "mezzo: da assegnare" "inizio: L-RIMESSA-ALFA" "fine: L-RIMESSA-ALFA"
+                  "attivita: PULIZIA / L-RIMESSA-ALFA / 10:00-11:00 / giorni martedi, giovedi" "attivita: PRESA / L-RIMESSA-ALFA / 09:45-10:00"
+            CONTIENE "\"azione\": \"turno nuovo\"" "\"scritto\": true" "\"stato\": \"nuova\"" "\"inizio\": \"09:45\""
+            ARGOMENTI nuovo-turno @PACCHETTO@ --turno T-PULIZIE --azienda ALFA --ruolo autista ${K047_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_turni(turni_cambia_testo USCITA 0 FORMATO testo RIGHE "mezzo: ALFA-07"
+            CONTIENE "Anteprima (niente e' stato scritto: per scrivere, --scrivi)." "Turno T-SCUOLA-1: versione 2 nuova, vale dal 2027-02-01, solo martedi; parte dalla versione 1."
+                     "versione 1: con meno giorni, fino al 2027-01-31; dal 2027-02-01, solo lunedi, mercoledi, giovedi, venerdi, sabato, domenica"
+            ARGOMENTI cambia-turno @PACCHETTO@ --turno T-SCUOLA-1 --dal 2027-02-01 --giorni martedi ${K047_RIF})
+kzero_turni(turni_cambia_con_errori_json USCITA 0 FORMATO json SCHEMA turno RIGHE "mezzo: ALFA-06"
+            CONTIENE "\"giornata_ferma\": true" "\"altro_turno\": \"T-SCUOLA-3\"" "\"codice\": \"K-CTR-064\""
+            ARGOMENTI cambia-turno @PACCHETTO@ --turno T-SCUOLA-1 --dal 2027-02-01 --accetta-errori ${K047_RIF} --formato json)
+kzero_turni(turni_correggi_json USCITA 0 FORMATO json SCHEMA turno RIGHE "orario: VUOTO 07:37 / 07:38-07:48" "al: 2027-06-04"
+            CONTIENE "\"azione\": \"correzione della versione\"" "\"giornate_prima_della_data\""
+            ARGOMENTI correggi-turno @PACCHETTO@ --turno T-SCUOLA-1 --versione 1 ${K047_RIF} --formato json)
+kzero_turni(turni_fine_json USCITA 0 FORMATO json SCHEMA turno CONTIENE "\"azione\": \"fine\"" "\"dopo\": null" "\"corsa\": \"C-AM-1\""
+            ARGOMENTI fine-turno @PACCHETTO@ --turno T-SCUOLA-1 --dal 2027-03-01 ${K047_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_turni(turni_togli_json USCITA 0 FORMATO json SCHEMA turno CONTIENE "\"azione\": \"versione tolta\"" "\"stato\": \"tolta\""
+            PREPARA cambia-turno @PACCHETTO@ --turno T-SCUOLA-1 --dal 2027-02-01 ${K047_RIF} --utente TITOLARE --password-da-ingresso --scrivi @PACCHETTO@
+            PREPARA_INGRESSO "${PW_K045}" "nota: Da febbraio"
+            ARGOMENTI togli-turno @PACCHETTO@ --turno T-SCUOLA-1 --versione 2 ${K047_RIF} --formato json)
+kzero_turni(turni_usato_non_si_toglie USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-079
+            ARGOMENTI togli-turno @PACCHETTO@ --turno T-PRIMO ${K047_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_turni(turni_elenco_json USCITA 0 FORMATO json SCHEMA elenco_turni CONTIENE "\"come_si_indica\": \"VUOTO 07:35\"" "\"competenze_richieste\": \"riservato\""
+            ARGOMENTI turni @PACCHETTO@ --formato json)
+kzero_turni(turni_elenco_del_giorno_json USCITA 0 FORMATO json SCHEMA elenco_turni CONTIENE "\"data\": \"2026-10-22\"" "\"PEDANA\""
+            ARGOMENTI turni @PACCHETTO@ --data 2026-10-22 --azienda ALFA --includi-dati-personali --includi-dati-particolari --formato json)
+kzero_prova(turni_elenco_in_chiaro USCITA 0 FORMATO testo CONTIENE "T-PRIMO \"Primo\"  azienda ALFA, autista, 255 giornate" ARGOMENTI turni ${KZERO_DEMO} --turno T-PRIMO)
+kzero_prova(turni_elenco_sconosciuto USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-080 ARGOMENTI turni ${KZERO_DEMO} --turno T-NIENTE --formato json)
 set(K045_RIF --riferimento "mail del 20/1" --data 2027-01-20)
 kzero_linee(linee_nuova_anteprima vuoto USCITA 0 FORMATO testo
             RIGHE "nome: Estiva del lago" "corsa: Estiva delle 9" "dal: 2027-06-14" "al: 2027-08-27" "calendario: CAL-FERIALI" "giorni: tutti"

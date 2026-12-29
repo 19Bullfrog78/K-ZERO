@@ -1401,6 +1401,63 @@ rimessa (alcune attivita' tolte per brevita'):
 }
 ```
 
+**I comandi dei turni** (K-047). Scrivono solo in un pacchetto chiuso, con i permessi dei dati personali e particolari, come quelli delle linee: `--riferimento`, `--data` (oggi: il programma non
+usa l'orologio), `--utente`, i valori sull'ingresso standard dopo la password (una riga per valore, al massimo 200; scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Il **quando** sta nei
+parametri, il **cosa** sull'ingresso. Valgono per tutti i turni, anche quelli scritti a mano: un file della versione 1 passa alla 2 da solo.
+
+| Comando | Cosa fa |
+|---|---|
+| `nuovo-turno` | un turno nuovo, da capo o dalla copia di un altro. Il codice lo sceglie chi scrive |
+| `cambia-turno` | da `--dal`, fino a `--al`, solo in `--giorni`: una versione nuova, dal contenuto di quella che vale quei giorni. I giorni prima non cambiano mai |
+| `correggi-turno` | con `--versione`: era scritta male (contenuto, `dal`, `al`, `giorni`); senza: il nome del turno |
+| `fine-turno` | da quel giorno il turno non c'e' piu'; `--togli` lo rimette com'era |
+| `togli-turno` | un turno scritto per errore, o una sua versione |
+| `turni` | l'elenco: legge soltanto, anche un pacchetto in chiaro |
+
+Le righe:
+
+```
+nome: Primo                      (nuovo-turno, e correggi-turno senza --versione)
+calendario: CAL-LV-FER
+mezzo: ALFA-05                   (oppure: abituale, da assegnare, nessuno)
+inizio: L-RIMESSA-ALFA
+fine: L-RIMESSA-ALFA
+competenze: PEDANA, ELETTRICO    (o: nessuna)
+nota: ...                        (o: nessuna)
+corsa: C-LIN-549 / da F-PRADELLO / a F-VALFONDA-PIAZZA 17:04 / assistente azienda
+attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1 / calendario CAL-SCUOLA-LV / giorni martedi / serve a C-LIN-533 / nota ...
+```
+
+Le righe `corsa` e `attivita` mettono gli elementi da capo. Per cambiarne solo alcuni (mai insieme alle prime): `aggiungi corsa: ...`, `aggiungi attivita: ...`, `togli: VUOTO 07:35`, `sostituisci
+VUOTO 07:35: attivita: ...`, `orario: VUOTO 07:35 / 07:40-07:50`. Tutte le righe parlano del turno **com'era**. Un'attivita' si indica con il tipo e l'ora d'inizio, una corsa con il codice; se
+non basta, con quello che la distingue (`luogo`, `verso`, `calendario` o `senza calendario`, `giorni` o `senza giorni`, `fine`, `numero`): il messaggio da' le scelte gia' pronte, e `kzero turni`
+dice per ogni elemento come si indica. L'**ordine** lo mette il programma: ora d'inizio, poi di fine. Una corsa a cui serve un'attivita' non si toglie se la stessa scrittura non toglie o cambia
+anche l'attivita'.
+
+**Di chi sono i giorni.**
+1. `cambia-turno` prende giorni solo dalla versione da cui parte, che diventa la sua `nata_da`. Se nel periodo ne valgono piu' d'una si ferma, con il comando pronto per ognuna. Se `--al` va oltre la
+   fine di quella versione si rifiuta, e dice come fare.
+2. Un cambio, o una correzione delle date, che lascerebbe un'altra versione senza giorni si rifiuta.
+3. In un periodo senza turno (l'estate) `cambia-turno` copia l'ultima versione di prima, senza `nata_da`: togliendola, quei giorni tornano senza turno.
+4. Togliendo una versione, i suoi giorni tornano alla sua `nata_da`, e le versioni nate da lei passano a quella. Se non c'e', i giorni restano senza turno: l'uscita li conta.
+5. Correggendo le date, i giorni lasciati tornano allo stesso modo; quelli in piu' si prendono solo dalla `nata_da`, o dai giorni senza turno.
+
+**Gli errori.** Un errore **dentro** il turno, e un'assegnazione del singolo giorno in un giorno che resterebbe senza turno, si rifiutano sempre (K-ERR-079). Un errore **tra** i turni (la stessa
+corsa, persona o mezzo in due posti, un pezzo di corsa che manca) o un altro errore nuovo nei dati si rifiuta di base (K-ERR-078), con la strada:
+
+| Caso | Senza errori | Se no |
+|---|---|---|
+| una corsa da un turno a un altro | prima toglierla dal primo, poi metterla nel secondo | - |
+| scambiare due mezzi | in tre comandi: uno dei due passa a `da assegnare`, poi l'altro, poi il primo | con `--accetta-errori`, in due |
+| spostare il punto di cambio di una corsa divisa | non c'e' un ordine | `--accetta-errori`, poi l'altro turno |
+
+Con `--accetta-errori` l'uscita mette in evidenza gli errori rimasti aperti, come si chiudono e quale altro turno scrivere: fino ad allora `kzero giornata` resta ferma. Un errore che c'era gia' non
+ferma. Gli errori sugli orari di lavoro si dicono, non fermano.
+
+**L'uscita** ([docs/schema/turno.v1.schema.json](schema/turno.v1.schema.json)) dice le versioni che cambiano, le giornate vere che cambiano e quelle gia' passate, per ogni gruppo di giornate uguali
+inizio, fine, durata, km e mezzo prima e dopo, i giorni che restano senza turno, le corse che restano senza turno e i problemi nuovi. Le giornate si contano nel periodo del pacchetto. I km non
+scritti non sono mai 0: si conta quanti elementi non li hanno. L'elenco ha la sua uscita ([docs/schema/elenco_turni.v1.schema.json](schema/elenco_turni.v1.schema.json)).
+
 ### rotazioni.json
 
 Una **rotazione** e' un ciclo di passi che si ripete: per ogni passo e ogni persona, i turni che fa oppure

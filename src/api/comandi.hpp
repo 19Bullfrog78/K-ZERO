@@ -85,6 +85,11 @@ struct Parametri {
     std::string corse;                    // --corse: una o piu' corse di linea, separate da ";"
     std::string date;                     // --date: uno o piu' giorni, separati da ";"
     bool riapri = false;                  // --riapri: toglie la fine a una deviazione o a un'interruzione
+    // Turni (K-047)
+    std::string turno;                    // --turno: il codice del turno
+    std::string azienda;                  // --azienda: l'azienda del turno nuovo, o quella dell'elenco
+    std::string ruolo;                    // --ruolo: autista, assistente, secondo-autista
+    bool accetta_errori = false;          // --accetta-errori: scrive anche con un errore tra turni, che un altro comando chiudera'
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };
 

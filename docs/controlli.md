@@ -707,6 +707,14 @@ K-CTR-251 confronta anche la corsa e il calendario di ogni deviazione, le sospen
 non quelli tolti da interruzioni e deviazioni. K-CTR-015 non guarda neanche i calendari delle deviazioni. Un errore su un cambio temporaneo zittisce gli avvisi su tutte
 le versioni della corsa: i loro calendari dipendono da lui.
 
+## La storia dei turni (K-047)
+
+Un turno ha delle versioni, ognuna con i suoi periodi (formato-dati.md, "turni.json"). I controlli **senza date** (K-CTR-054, 055 variante 0, 056 varianti 0 e 1, 059) guardano ogni versione
+da sola; quelli di un giorno usano la versione di quel giorno; "questa corsa la usa un turno?" le guarda tutte. K-CTR-102 (corse senza km) solo le versioni con delle date dentro il periodo del
+pacchetto.
+- **K-CTR-257** (errore): il file cambiato a mano. Un problema solo per lo stesso fatto: un periodo rovesciato non conta tra quelli che si toccano, una corsa di `serve_a` che non esiste la dice
+  K-CTR-010, due versioni con lo stesso numero non si confrontano giorno per giorno.
+
 ## Schede persona (K-031)
 
 Le schede persona (formato-dati.md, "schede_persona.json"): la richiesta di trasporto di una persona (di solito con disabilita'), letta dal
@@ -1227,3 +1235,4 @@ Un nuovo controllo prende il codice successivo all'ultimo.
 | K-CTR-253 | avviso | Corsa di linea fuori dalle date del contratto | (K-045) La versione vale, in tutto o in parte, prima dell'inizio o dopo la fine del contratto di una delle sue linee (contratti.json, `valido_dal` e `valido_al`). | Controllare le date del contratto o il periodo della versione. |
 | K-CTR-254 | errore | Registro delle linee incoerente | (K-045) `linee.json` cambiato a mano: versioni sovrapposte (0), `dal` dopo `al` (1), pezzi sbagliati (2), linea che non c'e' (3), lotto che non c'e' (4), lotto e linea con contratti diversi (5), versione oltre la fine della linea (6), codice oltre l'ultimo numero (7), contenuto che non torna (8), numero di versione ripetuto (9); dal K-046 i cambi temporanei: deviazione di una versione che non c'e' (10), `dal` dopo `al` (11), un giorno in due deviazioni (12), un giorno che la versione non ha (13), linee diverse da quelle della versione (14), pezzi (15) o contenuto (16) che non tornano, numero ripetuto (17), interruzioni sovrapposte (18), data aggiunta dentro un'interruzione (19), deviazione che comincia fuori dalla versione (20), data aggiunta scritta due volte (21). | Il file lo scrivono i comandi: rimetterlo com'era. |
 | K-CTR-255 | avviso | Cambio temporaneo di una corsa di linea ancora aperto | (K-046) Una deviazione (0) o un'interruzione (1) di `linee.json` senza `al`: resta finche' una persona non la chiude, perche' il programma non usa l'orologio. Dice il giorno in cui comincia e fin dove vale adesso (la fine della versione, o dell'ultima versione della corsa). 2: l'interruzione aperta adesso non ferma nessun giorno. | Quando finisce: `kzero chiudi-deviazione` o `kzero chiudi-interruzione` con `--al`. |
+| K-CTR-257 | errore | La storia di un turno non torna | (K-047) `turni.json` versione 2 cambiato a mano: due versioni valgono lo stesso giorno, con i giorni (0); un periodo con `dal` dopo `al` (1); lo stesso numero a due versioni (2); un'attivita' con in `serve_a` una corsa che in quella versione non c'e' (3); due periodi della stessa versione con dei giorni in comune (4); `nata_da` di una versione che non c'e' o venuta dopo (5). Nessun comando puo' scriverli. Solo dati comuni. |

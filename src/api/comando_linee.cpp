@@ -40,6 +40,7 @@
 #include "linee_a_mano.hpp"
 #include "linee_scrittura.hpp"
 #include "problemi_mostrati.hpp"
+#include "problemi_nuovi.hpp"
 #include "righe_campi.hpp"
 #include "schede_scrittura.hpp"
 #include "turni.hpp"
@@ -867,73 +868,9 @@ std::vector<std::string> usati(const kzero::Package& p, const CheSeNeVa& via, co
     return out;
 }
 
-// --- Gli errori nuovi di kzero controlla ----------------------------------------------------------------------------------------------------
-
-// Un errore e' lo stesso di prima se ha lo stesso controllo e gli stessi elementi, non la stessa posizione (togliendo un elemento le posizioni
-// scorrono). Uno che c'era gia' in altri giorni e' nuovo per i giorni in piu'.
-struct Chiave {
-    std::string testo;
-    bool operator<(const Chiave& o) const { return testo < o.testo; }
-};
-Chiave chiave_di(const kzero::Problem& p) {
-    std::string k = std::to_string(static_cast<int>(p.check)) + "|" + std::to_string(p.variant);
-    for (const kzero::Param& x : p.params) {
-        if (x.kind == kzero::Param::Kind::Days || x.name == "prima") continue;   // "prima": la posizione di un codice doppio
-        k += "|" + x.name + "=" + x.text + ":" + std::to_string(x.number) + ":" + std::to_string(x.decimal);
-    }
-    return {k};
-}
-void errori_nuovi(const Lettura& prima, const Lettura& dopo, Uscita& u) {
-    struct Visti {
-        int quanti = 0;
-        std::set<Day> giorni;
-    };
-    const auto errori = [](const Lettura& l) {
-        std::vector<kzero::Problem> v;
-        for (kzero::Problem& p : kzero::check_package(l.pacchetto))
-            if (definizione_controllo(p.check).livello == Livello::Errore) v.push_back(std::move(p));
-        return v;
-    };
-    std::map<Chiave, Visti> gia;
-    for (const kzero::Problem& p : errori(prima)) {
-        Visti& x = gia[chiave_di(p)];
-        ++x.quanti;
-        for (const kzero::Param& q : p.params)
-            if (q.kind == kzero::Param::Kind::Days) x.giorni.insert(q.days.begin(), q.days.end());
-    }
-    for (kzero::Problem& p : errori(dopo)) {
-        const auto it = gia.find(chiave_di(p));
-        bool con_giorni = false, nuovo = it == gia.end();
-        for (kzero::Param& q : p.params) {
-            if (q.kind != kzero::Param::Kind::Days) continue;
-            con_giorni = true;
-            if (it == gia.end()) continue;
-            q.days.erase(std::remove_if(q.days.begin(), q.days.end(), [&](Day d) { return it->second.giorni.count(d) > 0; }), q.days.end());
-            nuovo = nuovo || !q.days.empty();
-        }
-        if (!con_giorni && it != gia.end()) nuovo = --it->second.quanti < 0;
-        if (nuovo) u.errori.push_back(std::move(p));
-    }
-}
-
 const LineDeviation* deviazione_numero(const LineTrip& t, int n) {
     const auto it = std::find_if(t.deviations.begin(), t.deviations.end(), [&](const LineDeviation& d) { return d.number == n; });
     return it == t.deviations.end() ? nullptr : &*it;
-}
-
-// I problemi nel messaggio di un rifiuto (K-ERR-076 e K-ERR-078), con la regola di rifiuti.hpp (K-046): le opzioni del comando, in anteprima e con
-// --scrivi, dicono quale errore e' e i nomi; senza opzioni gli elementi solo con il codice, e quelli che rivelano un dato particolare si contano
-// soltanto. Fermano tutti allo stesso modo.
-std::string problemi_di_un_rifiuto(const std::vector<kzero::Problem>& v, const Lettura& l, const Visibilita& vista) {
-    const bool con_i_nomi = vista.personali || vista.particolari;
-    const Presentatore pr(con_i_nomi ? &l.pacchetto : nullptr, con_i_nomi ? &l.versioni : nullptr, vista);
-    const ProblemiMostrati f = problemi_mostrati(v, tutti_i_controlli(), l, vista);
-    std::vector<std::string> t;
-    for (const std::size_t i : f.mostrati) t.push_back(definizione_controllo(v[i].check).codice + ": " + pr.messaggio(v[i]));
-    if (f.errori_riservati)
-        t.push_back(std::to_string(f.errori_riservati) + (f.errori_riservati == 1 ? " errore" : " errori") +
-                    " sui dati particolari (salute): qui si dice solo quanti sono; quali, con --includi-dati-particolari.");
-    return elenco_di(t, " ");
 }
 
 // --- Il comando -----------------------------------------------------------------------------------------------------------------------------------
@@ -2342,7 +2279,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                 }))
                 base_piu_corta(t, v, nidx, u);
     // Gli errori nuovi: "correggi" e "togli" si fermano per quelli nei dati, mai per quelli del piano (D1).
-    errori_nuovi(vecchia, out.nuova, u);
+    u.errori = problemi_nuovi(vecchia, out.nuova, false);
     const bool si_ferma = azione == Azione::CorreggiVersione || azione == Azione::CorreggiCorsa || azione == Azione::CorreggiLinea || azione == Azione::TogliLinea ||
                           azione == Azione::TogliVersione || azione == Azione::TogliCorsa || azione == Azione::LottoTolto || azione == Azione::DeviazioneCorretta ||
                           azione == Azione::DeviazioneTolta || azione == Azione::InterruzioneCorretta || azione == Azione::InterruzioneTolta || azione == Azione::DateTolte;

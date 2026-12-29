@@ -218,10 +218,15 @@ public:
     // La versione del turno che vale il giorno d (K-047): nei suoi periodi, nel suo calendario, prima della chiusura del turno;
     // nullptr = quel giorno il turno non c'e'. Due versioni lo stesso giorno sono un errore (K-CTR-257): vale il numero piu' basso.
     const ShiftVersion* version_on(const Shift& s, Day d) const;
+    // Quello che il turno fa il giorno d (versione, elementi, inizio e fine, quando usa il mezzo), senza dire chi lo fa ne' con quale mezzo. Falso: non c'e'.
+    bool what_it_does(const Shift& s, Day d, ShiftDay& sd) const;
     // Il turno c'e' il giorno d: ha una versione, con almeno una corsa o un'attivita'.
     bool shift_on(const Shift& s, Day d) const;
     // In quanti giorni del periodo del pacchetto c'e' il turno, con tutte le sue versioni.
     int shift_days(const Shift& s) const;
+
+    // La corsa e' fatta da una scheda (i km dei passaggi coprono tratti piu' lunghi: part_km).
+    bool card_trip(const Code& trip) const { return card_trips_.count(trip) > 0; }
 
     // Usi dei mezzi ammessi per un servizio del pacchetto, per ogni tipo possibile (allowed_uses_by_kind), calcolati una volta
     // sola.

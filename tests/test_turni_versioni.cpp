@@ -374,7 +374,7 @@ TEST(TurniVersioni, ICodiciChePrimaCErano) {
     EXPECT_EQ(kzero::api::turni::documento(l.pacchetto), documento(m, "turni.json"));
 }
 
-// Le competenze di due versioni (dato particolare) si legano al numero, mai alla posizione: chiuso, con le versioni scambiate di posto nel file, e riaperto, ognuna ha
+// Le competenze di due versioni (dato particolare) si legano al numero, mai alla posizione: chiuso, con le versioni scambiate di posto e cambiate nel file, e riaperto, ognuna ha
 // le sue. Sabotaggio: la chiave tolta dallo schema.
 TEST(TurniVersioni, LeCompetenzeDiDueVersioniNonSiScambiano) {
     namespace fs = std::filesystem;
@@ -401,6 +401,7 @@ TEST(TurniVersioni, LeCompetenzeDiDueVersioniNonSiScambiano) {
     JsonDati d = JsonDati::parse(leggi_file(turni));
     JsonDati& vv = per_codice_json(d["turni"], "T-SCUOLA-1")["versioni"];
     std::swap(vv[0], vv[1]);
+    for (JsonDati& v : vv) v["nota"] = "Cambiata a mano nel file";   // si legano al numero, non al resto del contenuto
     scrivi(turni, kzero::api::chiusura::testo_file(d));
     const auto esportate = [&](const char* dove) {
         amb.password = {pw};

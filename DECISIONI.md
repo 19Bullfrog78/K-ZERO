@@ -1389,3 +1389,11 @@ Formato: data - decisione - perche'.
   `fine` e' gia' il luogo dove il turno finisce.
 - 2026-12-29 - K-047 - **Un turno di turni.json versione 1 da' le stesse uscite di prima** (punto 1d): anche nei consigli delle linee, che per un turno con una versione sola senza date
   non guardano il calendario, come prima. La giornata non dice il numero della versione: lo dice `kzero turni --data` (P8).
+- 2026-12-29 - K-047 - **"Cambia" prende giorni a una versione sola, e se ne valgono piu' d'una si ferma** (D2 = A, P4): con le versioni di un giorno solo della settimana e' facile cambiarne una
+  per sbaglio. Il rifiuto da' il comando pronto per ognuna.
+- 2026-12-29 - K-047 - **Gli errori tra turni si possono scrivere, ma solo chiedendolo** (P5): `--accetta-errori`. Spostare il punto di cambio di una corsa divisa non ha un ordine senza errori, e
+  un'opzione che vale anche per gli errori dentro il turno sarebbe un modo di scrivere un turno sbagliato: per quelli non vale mai, ne' per un'assegnazione che resterebbe senza turno.
+- 2026-12-29 - K-047 - **Il codice del turno lo sceglie chi scrive, e non si riusa mai** (D3 = A): e' quello che si scrive a mano nelle rotazioni. `codici_visti` ricorda anche i turni tolti a mano dal
+  file. Limite: un turno scritto e tolto a mano tra due comandi non si vede.
+- 2026-12-29 - K-047 - **I km che non si sanno si contano, non si sommano**: un viaggio a vuoto senza km scritti non e' 0. La giornata (K-008) lo conta ancora 0, come prima: cambiarlo e' un'altra
+  uscita (P8).

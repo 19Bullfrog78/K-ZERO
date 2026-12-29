@@ -77,3 +77,84 @@ inline JsonDati nella_giornata(const PacchettoInMemoria& m, const char* data, co
 }
 
 }  // namespace kzero::prove::turni
+
+// --- I comandi dei turni sul pacchetto in memoria --------------------------------------------------------------------------------------------------------------------
+namespace kzero::prove::turni {
+
+inline Passo passo_turno(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-10-01") {
+    kzero::api::Parametri p = par(data);
+    if (f) f(p);
+    const kzero::api::TurnoSu x = kzero::api::turno_su(*kzero::api::trova_comando(comando), p, lettura(m), righe);
+    return {da_lettura(x.nuova), x.uscita.uscita};
+}
+inline std::string errore_turno(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-10-01") {
+    return errore([&] { passo_turno(m, comando, f, righe, data); });
+}
+inline JsonDati uscita_json(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const std::vector<std::string>& righe = {}, const char* data = "2026-10-01") {
+    return JsonDati::parse(passo_turno(m, comando, [&](auto& p) { if (f) f(p); p.formato = kzero::api::Formato::Json; }, righe, data).uscita);
+}
+inline kzero::api::Risultato elenco_turni(const PacchettoInMemoria& m, const Cambia& f = {}, bool json = false, kzero::api::Visibilita mostra = {false, false}) {
+    kzero::api::Parametri p;
+    p.argomenti = {"prova"};
+    if (f) f(p);
+    p.formato = json ? kzero::api::Formato::Json : kzero::api::Formato::Testo;
+    p.includi_dati_personali = mostra.personali;
+    p.includi_dati_particolari = mostra.particolari;
+    kzero::api::accesso::LetturaPerComando lc;
+    lc.lettura = lettura(m);
+    lc.visibilita = {true, true};
+    return kzero::api::turni_su(*kzero::api::trova_comando("turni"), p, std::move(lc));
+}
+// I parametri scritti come sulla riga di comando: "--turno T-X --dal 2027-02-01 --giorni "martedi, giovedi" --accetta-errori".
+inline Cambia riga(const std::string& t) {
+    return [t](kzero::api::Parametri& p) {
+        std::vector<std::string> v;
+        std::string x;
+        bool dentro = false, c_e = false;
+        for (char c : t + " ") {
+            if (c == '"') {
+                dentro = !dentro;
+                c_e = true;
+            } else if (c == ' ' && !dentro) {
+                if (!x.empty() || c_e) v.push_back(x);
+                x.clear();
+                c_e = false;
+            } else {
+                x += c;
+            }
+        }
+        for (std::size_t i = 0; i < v.size(); ++i) {
+            const std::string& n = v[i];
+            const auto valore = [&]() -> const std::string& { return v.at(++i); };
+            if (n == "--turno") p.turno = valore();
+            else if (n == "--dal") p.dal = giorno(valore());
+            else if (n == "--al") p.al = giorno(valore());
+            else if (n == "--giorni") p.giorni = valore();
+            else if (n == "--versione") p.versione = std::stoi(valore());
+            else if (n == "--copia") p.copia = valore();
+            else if (n == "--azienda") p.azienda = valore();
+            else if (n == "--ruolo") p.ruolo = valore();
+            else if (n == "--data") p.data = giorno(valore());
+            else if (n == "--togli") p.togli = true;
+            else if (n == "--accetta-errori") p.accetta_errori = true;
+            else if (n == "--includi-dati-personali") p.includi_dati_personali = true;
+            else if (n == "--includi-dati-particolari") p.includi_dati_particolari = true;
+            else throw std::logic_error("parametro non previsto: " + n);
+        }
+    };
+}
+// La versione del turno quel giorno (0: il turno non c'e').
+inline int versione_del(const Lettura& l, const std::string& turno, Day d) {
+    const Index idx(l.pacchetto);
+    const Shift* s = idx.shift(turno);
+    int quale = 0;
+    if (!s || s->closed_on(d)) return 0;
+    for (const ShiftVersion& v : s->versions)
+        if (const Calendar* k = idx.calendar(v.calendar.code); v.covers(d) && calendar_active(*k, d, idx)) {
+            if (quale) throw std::logic_error("il " + text_from_day(d) + " ha due versioni");
+            quale = v.number;
+        }
+    return quale;
+}
+
+}  // namespace kzero::prove::turni

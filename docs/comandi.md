@@ -103,6 +103,12 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   chiuso>]` e i valori sull'ingresso standard dopo la password; legge soltanto: `./build/kzero linee <cartella> [--contratto CODICE] [--lotto
   CODICE] [--linea LN-000001]`. Prove con dati inventati: tests/test_linee.cpp, tests/test_linee_comandi.cpp, tests/test_linee_riservatezza.cpp e le
   prove `linee_*` sul programma (tests/programma/prepara_k045.cmake e riservatezza_k045.cmake); solo quest'area: `ctest --test-dir build -L linee`.
+- Turni (K-047, docs/formato-dati.md "I comandi dei turni"): `./build/kzero nuovo-turno <pacchetto chiuso> --turno CODICE (--azienda CODICE --ruolo autista|assistente|secondo-autista |
+  --copia CODICE [--versione N]) [--dal AAAA-MM-GG] [--al AAAA-MM-GG] [--giorni "martedi, giovedi"]`, `cambia-turno ... --turno CODICE --dal AAAA-MM-GG [--al AAAA-MM-GG] [--giorni ...]
+  [--versione N]`, `correggi-turno ... --turno CODICE [--versione N]`, `fine-turno ... --turno CODICE (--dal AAAA-MM-GG | --togli)`, `togli-turno ... --turno CODICE [--versione N]`; tutti con
+  `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--accetta-errori] [--scrivi <pacchetto chiuso>]` e i valori sull'ingresso standard dopo la password; legge soltanto: `./build/kzero turni
+  <cartella> [--turno CODICE] [--azienda CODICE] [--data AAAA-MM-GG]`. Prove con dati inventati: tests/test_turni_versioni.cpp (i dati), tests/test_turni_comandi.cpp (i comandi) e le prove `turni_*`
+  sul programma; solo quest'area: `ctest --test-dir build -L turni`.
 - I cambi temporanei delle linee (K-046, stesso posto): `./build/kzero nuova-deviazione <pacchetto chiuso> --corsa CL-000001 --dal AAAA-MM-GG [--al
   AAAA-MM-GG]`, `correggi-deviazione ... --corsa CL-000001 --deviazione N`, `chiudi-deviazione ... --corsa CL-000001 --deviazione N (--al AAAA-MM-GG |
   --riapri)`, `togli-deviazione ... --corsa CL-000001 --deviazione N`, `interrompi-corse ... (--corse "CL-000001;CL-000002" | --linee "LN-000001;LN-000002" |

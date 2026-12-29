@@ -285,6 +285,7 @@ add_library(kzero_nucleo STATIC
   src/nucleo/schede_persona.cpp
   src/nucleo/tempo.cpp
   src/nucleo/turni.cpp
+  src/nucleo/turni_storia.cpp
 )
 target_include_directories(kzero_nucleo PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/nucleo)
 target_compile_options(kzero_nucleo PRIVATE ${KZERO_WARNINGS})
@@ -349,6 +350,9 @@ add_library(kzero_api STATIC
   src/api/riservatezza.cpp
   src/api/schemi_dati.cpp
   src/api/testi_liberi.cpp
+  src/api/comando_turni.cpp
+  src/api/problemi_nuovi.cpp
+  src/api/turni_righe.cpp
   src/api/turni_scrittura.cpp
   src/api/unicode.cpp
   src/api/uscita.cpp

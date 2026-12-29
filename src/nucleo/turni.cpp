@@ -658,6 +658,61 @@ int Planner::shift_days(const Shift& s) const {
     return n;
 }
 
+bool Planner::what_it_does(const Shift& s, Day d, ShiftDay& sd) const {
+    const ShiftVersion* v = version_on(s, d);
+    if (!v) return false;
+    sd.shift = &s;
+    sd.version = v;
+    sd.day = d;
+    const CompanySettings* settings = idx_.settings(s.company.code);
+    for (const ShiftItem& item : v->items) {
+        if (!item_on(item, d)) continue;   // corsa o attivita' che quel giorno non c'e' (o pezzo sbagliato: K-CTR-054)
+        PlannedItem pi;
+        pi.item = &item;
+        if (item.is_trip) {
+            const TripItem& ti = trip_items_.at(&item);
+            const Trip* t = ti.trip;
+            const PartResolution& pr = ti.part;
+            pi.trip = t;
+            pi.from = pr.from;
+            pi.to = pr.to;
+            pi.whole = pr.from == 0 && pr.to + 1 == t->passages.size();
+            pi.start = t->passages[pr.from].time;
+            pi.end = t->passages[pr.to].time;
+            if (pi.whole) {
+                pi.loaded_km = t->loaded_km();
+                pi.empty_km = t->empty_km();
+            } else {
+                // K-021: in una corsa fatta da una scheda i km di un passaggio coprono il tratto dal passaggio prima che ha dei
+                // km: se i capi del pezzo non ne hanno, i km del pezzo non si sanno (contati 0, con l'avviso K-CTR-172).
+                const PartKm k = part_km(*t, pr.from, pr.to, card_trips_.count(t->code) > 0);
+                pi.loaded_km = k.loaded;
+                pi.empty_km = k.empty;
+                pi.km_known = k.known;
+            }
+        } else {
+            const ShiftActivity& a = item.activity;
+            pi.start = a.start;
+            pi.end = a.end;
+            pi.empty_km = a.empty_km.value_or(0.0);
+            const ActivityType* type = settings ? CompanySettings::find_in(settings->activities, a.type.code) : nullptr;
+            pi.uses_vehicle = !type || type->uses_vehicle;
+        }
+        sd.items.push_back(pi);
+    }
+    if (sd.items.empty()) return false;   // quel giorno il turno non ha niente da fare: non c'e'
+    sd.start = sd.items.front().start;
+    sd.end = sd.items.front().end;
+    for (const PlannedItem& pi : sd.items) {
+        sd.start = std::min(sd.start, pi.start);
+        sd.end = std::max(sd.end, pi.end);
+        if (!pi.uses_vehicle) continue;
+        sd.vehicle_start = sd.vehicle_start ? std::min(*sd.vehicle_start, pi.start) : pi.start;
+        sd.vehicle_end = sd.vehicle_end ? std::max(*sd.vehicle_end, pi.end) : pi.end;
+    }
+    return true;
+}
+
 std::vector<ShiftDay> Planner::day(Day d) const {
     std::vector<ShiftDay> out;
     if (!days_.in_period(d)) return out;
@@ -676,59 +731,8 @@ std::vector<ShiftDay> Planner::day(Day d) const {
     }
 
     for (std::size_t si = 0; si < p_.shifts.size(); ++si) {
-        const Shift& s = p_.shifts[si];
-        const ShiftVersion* v = version_on(s, d);
-        if (!v) continue;
         ShiftDay sd;
-        sd.shift = &s;
-        sd.version = v;
-        sd.day = d;
-        const CompanySettings* settings = idx_.settings(s.company.code);
-        for (const ShiftItem& item : v->items) {
-            if (!item_on(item, d)) continue;   // corsa o attivita' che quel giorno non c'e' (o pezzo sbagliato: K-CTR-054)
-            PlannedItem pi;
-            pi.item = &item;
-            if (item.is_trip) {
-                const TripItem& ti = trip_items_.at(&item);
-                const Trip* t = ti.trip;
-                const PartResolution& pr = ti.part;
-                pi.trip = t;
-                pi.from = pr.from;
-                pi.to = pr.to;
-                pi.whole = pr.from == 0 && pr.to + 1 == t->passages.size();
-                pi.start = t->passages[pr.from].time;
-                pi.end = t->passages[pr.to].time;
-                if (pi.whole) {
-                    pi.loaded_km = t->loaded_km();
-                    pi.empty_km = t->empty_km();
-                } else {
-                    // K-021: in una corsa fatta da una scheda i km di un passaggio coprono il tratto dal passaggio prima che ha dei
-                    // km: se i capi del pezzo non ne hanno, i km del pezzo non si sanno (contati 0, con l'avviso K-CTR-172).
-                    const PartKm k = part_km(*t, pr.from, pr.to, card_trips_.count(t->code) > 0);
-                    pi.loaded_km = k.loaded;
-                    pi.empty_km = k.empty;
-                    pi.km_known = k.known;
-                }
-            } else {
-                const ShiftActivity& a = item.activity;
-                pi.start = a.start;
-                pi.end = a.end;
-                pi.empty_km = a.empty_km.value_or(0.0);
-                const ActivityType* type = settings ? CompanySettings::find_in(settings->activities, a.type.code) : nullptr;
-                pi.uses_vehicle = !type || type->uses_vehicle;
-            }
-            sd.items.push_back(pi);
-        }
-        if (sd.items.empty()) continue;   // quel giorno il turno non ha niente da fare: non c'e'
-        sd.start = sd.items.front().start;
-        sd.end = sd.items.front().end;
-        for (const PlannedItem& pi : sd.items) {
-            sd.start = std::min(sd.start, pi.start);
-            sd.end = std::max(sd.end, pi.end);
-            if (!pi.uses_vehicle) continue;
-            sd.vehicle_start = sd.vehicle_start ? std::min(*sd.vehicle_start, pi.start) : pi.start;
-            sd.vehicle_end = sd.vehicle_end ? std::max(*sd.vehicle_end, pi.end) : pi.end;
-        }
+        if (!what_it_does(p_.shifts[si], d, sd)) continue;
         sd.rotation_candidates = std::move(rotation_candidates[si]);
         resolve_person(sd);
         person_facts(sd);

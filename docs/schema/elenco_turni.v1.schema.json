@@ -1,0 +1,445 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - elenco dei turni, versione 1",
+  "description": "Uscita JSON di kzero turni (K-047): i turni con le loro versioni, i giorni in cui ci sono e gli elementi in ordine. Con --data solo quello che vale quel giorno.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "pacchetto",
+    "data",
+    "dati_personali_inclusi",
+    "dati_particolari_inclusi",
+    "turni"
+  ],
+  "properties": {
+    "schema": {
+      "const": "elenco_turni"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "pacchetto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "dal",
+        "al"
+      ],
+      "properties": {
+        "codice": {
+          "type": "string"
+        },
+        "dal": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "al": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      }
+    },
+    "data": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "--data; null: tutti i giorni."
+    },
+    "dati_personali_inclusi": {
+      "type": "boolean"
+    },
+    "dati_particolari_inclusi": {
+      "type": "boolean"
+    },
+    "turni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "nome",
+          "azienda",
+          "ruolo",
+          "finisce_dal",
+          "giornate_nel_periodo",
+          "versioni"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "nome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "azienda": {
+            "type": "string"
+          },
+          "ruolo": {
+            "enum": [
+              "autista",
+              "assistente",
+              "secondo_autista"
+            ]
+          },
+          "finisce_dal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "Il primo giorno senza il turno."
+          },
+          "giornate_nel_periodo": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "versioni": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "versione",
+                "nata_da",
+                "quando",
+                "calendario",
+                "giornate_nel_periodo",
+                "prima_giornata",
+                "ultima_giornata",
+                "mezzo",
+                "inizio",
+                "fine",
+                "competenze_richieste",
+                "nota",
+                "scritta",
+                "elementi"
+              ],
+              "properties": {
+                "versione": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "nata_da": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "quando": {
+                  "$ref": "#/definitions/quando"
+                },
+                "calendario": {
+                  "type": "string"
+                },
+                "giornate_nel_periodo": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "prima_giornata": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "ultima_giornata": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "mezzo": {
+                  "type": "string"
+                },
+                "inizio": {
+                  "$ref": "#/definitions/luogo"
+                },
+                "fine": {
+                  "$ref": "#/definitions/luogo"
+                },
+                "competenze_richieste": {
+                  "description": "Dato particolare: \"riservato\" senza --includi-dati-particolari.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "const": "riservato"
+                    }
+                  ]
+                },
+                "nota": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scritta": {
+                  "description": "Quando, con quale riferimento e da chi; null: scritta a mano nel file.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "data",
+                        "riferimento",
+                        "utente"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        },
+                        "riferimento": {
+                          "type": "string"
+                        },
+                        "utente": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "elementi": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "tipo",
+                      "codice",
+                      "come_si_indica",
+                      "dalle",
+                      "alle",
+                      "giornate_nel_periodo",
+                      "assistente",
+                      "nota",
+                      "nome",
+                      "da",
+                      "a",
+                      "intera",
+                      "km_pieni",
+                      "km_vuoti",
+                      "calendario",
+                      "giorni",
+                      "serve_a"
+                    ],
+                    "properties": {
+                      "tipo": {
+                        "enum": [
+                          "corsa",
+                          "attivita"
+                        ]
+                      },
+                      "codice": {
+                        "type": "string"
+                      },
+                      "come_si_indica": {
+                        "type": "string",
+                        "description": "Come si scrive per indicarlo nei comandi (es. VUOTO 07:35): mai ambiguo."
+                      },
+                      "dalle": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                      },
+                      "alle": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                      },
+                      "giornate_nel_periodo": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "assistente": {
+                        "enum": [
+                          "azienda",
+                          "committente",
+                          null
+                        ]
+                      },
+                      "nota": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "nome": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "da": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/luogo"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "a": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/luogo"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "intera": {
+                        "type": "boolean",
+                        "description": "false: il turno fa solo un pezzo della corsa."
+                      },
+                      "km_pieni": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "null: non scritti, mai 0."
+                      },
+                      "km_vuoti": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "null: non scritti, mai 0."
+                      },
+                      "calendario": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "giorni": {
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "enum": [
+                            "lunedi",
+                            "martedi",
+                            "mercoledi",
+                            "giovedi",
+                            "venerdi",
+                            "sabato",
+                            "domenica"
+                          ]
+                        }
+                      },
+                      "serve_a": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "periodo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dal",
+        "al",
+        "giorni"
+      ],
+      "properties": {
+        "dal": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "null: dall'inizio."
+        },
+        "al": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "null: senza fine."
+        },
+        "giorni": {
+          "description": "I giorni della settimana; null: tutti.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "enum": [
+              "lunedi",
+              "martedi",
+              "mercoledi",
+              "giovedi",
+              "venerdi",
+              "sabato",
+              "domenica"
+            ]
+          }
+        }
+      }
+    },
+    "quando": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/periodo"
+      },
+      "description": "I periodi della versione, uno dopo l'altro; vuoto: sempre."
+    },
+    "luogo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "nome"
+      ],
+      "properties": {
+        "codice": {
+          "type": "string"
+        },
+        "nome": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Un luogo privato: il codice, se non si vedono i dati personali."
+        }
+      }
+    }
+  }
+}

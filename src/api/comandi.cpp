@@ -1062,6 +1062,156 @@ std::vector<DefinizioneComando> comandi_ditta() {
     return c;
 }
 
+// K-047: i turni. Come le linee: pacchetto chiuso per scrivere, i due permessi, i valori sull'ingresso standard, anteprima senza --scrivi. Il QUANDO sta nei parametri.
+std::vector<DefinizioneComando> comandi_turni() {
+    std::vector<DefinizioneComando> c;
+    const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
+    const Schema uscita{"turno", 1};
+    const auto interruttore = [](const char* nome, std::string descrizione, std::vector<std::string> incompatibili, void (*applica)(Parametri&, const std::string&)) {
+        DefinizioneParametro t;
+        t.nome = nome;
+        t.tipo = TipoParametro::Interruttore;
+        t.incompatibili = std::move(incompatibili);
+        t.descrizione = std::move(descrizione);
+        t.applica = applica;
+        return t;
+    };
+    const auto accetta = [&] {
+        return interruttore("--accetta-errori",
+                            "Scrive anche se il pacchetto avrebbe un errore nuovo tra due turni (la stessa corsa, la stessa persona o lo stesso mezzo in due posti, un pezzo di corsa che manca) o un "
+                            "altro errore nei dati: kzero giornata resta ferma finche' non lo si chiude, e l'uscita dice come. Mai per un errore dentro il turno, ne' per un'assegnazione in un "
+                            "giorno senza il turno.",
+                            {}, [](Parametri& par, const std::string&) { par.accetta_errori = true; });
+    };
+    const auto scrittura = [](const std::string& di_che) {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true), parametro_dati_personali(), parametro_dati_particolari()};
+        DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa dell'argomento: con --scrivi si scrive; senza, si vede soltanto (anteprima).");
+        s.obbligatorio = false;
+        p.push_back(s);
+        DefinizioneParametro r;
+        r.nome = "--riferimento";
+        r.tipo = TipoParametro::Valore;
+        r.forma = FormaValore::Testo;
+        r.obbligatorio = true;
+        r.descrizione = "Il riferimento " + di_che + " (es. la riunione, la lettera del committente). Dato comune: senza nomi di persone.";
+        r.applica = [](Parametri& par, const std::string& v) { par.riferimento = v; };
+        p.push_back(r);
+        p.push_back(parametro_data_valore("--data", true, "La data di oggi, scritta dall'utente (il programma non usa l'orologio): i giorni prima sono \"gia' passati\".",
+                                          [](Parametri& par, const std::string& v) { par.data_sblocco = kzero::day_from_text(v); }));
+        return p;
+    };
+    const auto turno = [](std::string descrizione, bool obbligatorio = true) {
+        return parametro_codice("--turno", std::move(descrizione), obbligatorio, [](Parametri& par, const std::string& v) { par.turno = v; });
+    };
+    const auto dal = [](bool obbligatorio, std::string descrizione) {
+        return parametro_data_valore("--dal", obbligatorio, std::move(descrizione), [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); });
+    };
+    const auto al = [](std::string descrizione) {
+        return parametro_data_valore("--al", false, std::move(descrizione), [](Parametri& par, const std::string& v) { par.al = kzero::day_from_text(v); });
+    };
+    const auto giorni = [](std::string descrizione) {
+        DefinizioneParametro g;
+        g.nome = "--giorni";
+        g.tipo = TipoParametro::Valore;
+        g.forma = FormaValore::Testo;
+        g.descrizione = std::move(descrizione);
+        g.applica = [](Parametri& par, const std::string& v) { par.giorni = v; };
+        return g;
+    };
+    const auto versione = [](std::string descrizione) {
+        return parametro_codice("--versione", std::move(descrizione), false, [](Parametri& par, const std::string& v) {
+            const bool cifre = !v.empty() && v.size() <= 5 && std::all_of(v.begin(), v.end(), [](char x) { return x >= '0' && x <= '9'; });
+            par.versione = cifre ? std::stoi(v) : -1;
+            if (par.versione == 0) par.versione = -1;
+        });
+    };
+    const auto azienda = [](std::string descrizione) {
+        return parametro_codice("--azienda", std::move(descrizione), false, [](Parametri& par, const std::string& v) { par.azienda = v; });
+    };
+    const std::string anteprima = " Serve chi ha i dati personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.";
+    const std::string quanto = " Dice, prima e dopo, inizio, fine, durata, km a pieno e a vuoto, le giornate che cambiano e quelle gia' passate, le corse che restano senza turno e i problemi nuovi.";
+    {
+        auto p = scrittura("del turno nuovo");
+        p.push_back(turno("Il codice del turno nuovo, scelto da chi scrive (es. T-MATTINA): resta lo stesso per tutta la vita del turno. Un codice gia' usato, anche da un turno tolto, si rifiuta."));
+        p.push_back(azienda("L'azienda del turno (con --copia, senza, quella del turno copiato); poi non si cambia."));
+        p.push_back(parametro_codice("--ruolo", "Il ruolo di chi fa il turno: autista, assistente (a bordo) o secondo-autista (con --copia, senza, quello del turno copiato); poi non si cambia.", false,
+                                     [](Parametri& par, const std::string& v) { par.ruolo = v; }));
+        p.push_back(dal(false, "Il primo giorno del turno; senza, dall'inizio."));
+        p.push_back(al("L'ultimo giorno del turno; senza, senza fine."));
+        p.push_back(giorni("I giorni della settimana, dentro il calendario (es. \"lunedi, mercoledi\"); senza, tutti."));
+        p.push_back(parametro_codice("--copia", "Il turno da cui copiare il contenuto: sull'ingresso si scrive solo quello che cambia.", false,
+                                     [](Parametri& par, const std::string& v) { par.copia = v; }));
+        p.push_back(versione("Con --copia: la versione da copiare (serve se il turno ne ha piu' d'una)."));
+        p.push_back(accetta());
+        c.push_back({"nuovo-turno",
+                     "Scrive un turno nuovo. Sull'ingresso \"nome\", \"calendario\", \"mezzo\" (un codice, abituale, da assegnare o nessuno), \"inizio\", \"fine\" (i luoghi), una riga \"corsa: "
+                     "CODICE / da LUOGO / a LUOGO\" per corsa o pezzo di corsa e una \"attivita: TIPO / LUOGO / verso LUOGO / HH:MM-HH:MM / km vuoti N\" per attivita' (anche \"calendario\", "
+                     "\"giorni\", \"serve a CORSA\", \"nota\"), \"competenze\", \"nota\". L'ordine lo mette il programma, dagli orari. Chi lo fa si scrive ancora a mano (rotazioni, servizi "
+                     "fissi, assegnazioni)." + anteprima,
+                     cartella, p, uscita, esegui_turno});
+    }
+    {
+        auto p = scrittura("del cambio");
+        p.push_back(turno("Il turno (codice)."));
+        p.push_back(dal(true, "Il primo giorno del cambio: i giorni prima non cambiano mai."));
+        p.push_back(al("L'ultimo giorno del cambio; senza, fino alla fine della versione che si cambia."));
+        p.push_back(giorni("Solo in questi giorni della settimana (es. \"martedi\"): gli altri restano com'erano."));
+        p.push_back(versione("Quale versione cambiare, se in quel periodo ne valgono piu' d'una (il messaggio le elenca, con il comando pronto)."));
+        p.push_back(accetta());
+        c.push_back({"cambia-turno",
+                     "Cambia un turno da una data: una versione nuova, dal contenuto di quella che vale quei giorni, con solo le cose che cambiano sull'ingresso: i campi di kzero nuovo-turno, o le "
+                     "modifiche a pezzi \"aggiungi corsa\", \"aggiungi attivita\", \"togli: VUOTO 07:35\", \"sostituisci VUOTO 07:35: attivita: ...\", \"orario: VUOTO 07:35 / 07:40-07:50\". Il "
+                     "programma sistema da solo le date e i giorni delle altre versioni." + quanto + anteprima,
+                     cartella, p, uscita, esegui_turno});
+    }
+    {
+        auto p = scrittura("della correzione");
+        p.push_back(turno("Il turno (codice)."));
+        p.push_back(versione("La versione scritta male (contenuto, \"dal\", \"al\", \"giorni\"). Senza, si corregge il nome del turno."));
+        p.push_back(accetta());
+        c.push_back({"correggi-turno",
+                     "Corregge una versione di un turno scritta male, senza farne un'altra, anche nei giorni gia' passati (l'uscita dice quali cambiano). Le righe sono quelle di kzero cambia-turno, "
+                     "piu' \"dal\", \"al\" e \"giorni\": i giorni lasciati tornano alla versione da cui era nata, e quelli in piu' si prendono solo da li'. Se un'altra versione ha ancora lo stesso "
+                     "pezzo sbagliato lo dice, con il comando pronto. L'azienda e il ruolo non si cambiano." + quanto + anteprima,
+                     cartella, p, uscita, esegui_turno});
+    }
+    {
+        auto p = scrittura("della fine");
+        p.push_back(turno("Il turno (codice)."));
+        DefinizioneParametro d = dal(false, "Il primo giorno senza il turno.");
+        d.incompatibili = {"--togli"};
+        p.push_back(d);
+        p.push_back(interruttore("--togli", "Annulla la fine: il turno torna com'era.", {"--dal"}, [](Parametri& par, const std::string&) { par.togli = true; }));
+        p.push_back(accetta());
+        c.push_back({"fine-turno",
+                     "Scrive la fine di un turno: da quel giorno non c'e' piu', e i giorni gia' fatti restano. L'uscita dice l'ultimo giorno con il turno. Si rifiuta se da quel giorno ha "
+                     "un'assegnazione del singolo giorno, con le date. Con --togli la annulla." + quanto + anteprima,
+                     cartella, p, uscita, esegui_turno});
+    }
+    {
+        auto p = scrittura("del togliere");
+        p.push_back(turno("Il turno (codice)."));
+        p.push_back(versione("Solo questa versione: i suoi giorni tornano a quella da cui era nata. Senza, tutto il turno."));
+        p.push_back(accetta());
+        c.push_back({"togli-turno",
+                     "Toglie un turno scritto per errore, o una sua versione. Un turno nominato da una rotazione, da un servizio fisso, da un'assegnazione o da chi lo evita non si toglie: il messaggio "
+                     "dice da chi. Il codice e il numero non si riusano. Un turno fatto davvero non si toglie: si chiude (kzero fine-turno)." + quanto + anteprima,
+                     cartella, p, uscita, esegui_turno});
+    }
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false), parametro_dati_personali(), parametro_dati_particolari()};
+        p.push_back(turno("Solo questo turno.", false));
+        p.push_back(azienda("Solo i turni di questa azienda."));
+        p.push_back(parametro_data_valore("--data", false, "Solo quello che vale quel giorno: i turni che ci sono, con la loro versione e gli elementi di quel giorno.",
+                                          [](Parametri& par, const std::string& v) { par.data = kzero::day_from_text(v); }));
+        c.push_back({"turni",
+                     "Elenca i turni: le versioni con i loro periodi, in quanti giorni c'e' ognuna, il mezzo, i luoghi e gli elementi in ordine, con ore, luoghi, km (\"non scritti\" se mancano, mai 0) e "
+                     "come si indicano nei comandi. Legge soltanto, anche un pacchetto in chiaro.",
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_turni", 1}, esegui_turni});
+    }
+    return c;
+}
+
 // K-045: le linee. Come i comandi delle schede della ditta (pacchetto chiuso, i permessi dei dati personali e particolari, i valori
 // sull'ingresso standard, --riferimento e --data obbligatori, anteprima senza --scrivi); l'elenco legge soltanto.
 std::vector<DefinizioneComando> comandi_linee() {
@@ -1904,6 +2054,7 @@ std::vector<DefinizioneComando> crea_comandi() {
     for (DefinizioneComando& x : comandi_posti()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_ditta()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_linee()) c.push_back(std::move(x));
+    for (DefinizioneComando& x : comandi_turni()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_persone()) c.push_back(std::move(x));
     for (auto& comando : c)
         std::sort(comando.parametri.begin(), comando.parametri.end(),

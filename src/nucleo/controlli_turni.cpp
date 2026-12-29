@@ -14,6 +14,7 @@
 #include "controlli.hpp"
 #include "orari.hpp"
 #include "turni.hpp"
+#include "turni_storia.hpp"
 
 namespace kzero {
 
@@ -90,6 +91,7 @@ private:
     // --- Controlli senza date ---------------------------------------------------------------------------------
 
     void statics() {
+        check_shift_versions(p_, idx_, out_);   // K-047
         // Pezzi di corsa, ordine degli elementi, mezzo e ruolo, ricovero vicino a casa.
         // Ogni versione da sola (K-047).
         for (const Shift& s : p_.shifts)

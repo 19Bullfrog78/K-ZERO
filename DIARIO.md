@@ -2114,6 +2114,11 @@
   turno con una versione sola, senza date: 318 uscite di prima e di dopo confrontate byte per byte (giornata, ore, controlla; testo e JSON; demo e pacchetti di prova), nessuna diversa.
   La nota di una corsa nel turno, ammessa dallo schema della versione 1 e mai letta, adesso si legge e si conserva: nel passaggio alla 2 si sarebbe persa. Un falso allarme scritto per
   `turni[].nota` vale anche per la nota della versione (P10).
+  **Punto 2, i comandi.** nuovo-turno, cambia-turno, correggi-turno, fine-turno, togli-turno e turni. I giorni si spostano con un conto su insiemi di giorni (src/nucleo/turni_storia.cpp), non sulle
+  date scritte. Quattro prove a caso (seme fisso) confrontano ogni giorno, dopo ogni comando, con un modello separato: hanno trovato che, con un turno chiuso, un cambio poteva prendere dei
+  giorni nascosti dopo la fine a un'altra versione, e annullare la fine diventava impossibile. Corretto. Provati fino in fondo: spostare una corsa (due comandi, nessun errore in mezzo), scambiare
+  due mezzi (tre comandi senza errori, o due con `--accetta-errori`), spostare il punto di cambio (serve l'opzione). K-CTR-257 (la storia cambiata a mano) e K-ERR-079, K-ERR-080. Il conto dei
+  problemi nuovi e il testo dei rifiuti sono adesso in comune con le linee (src/api/problemi_nuovi.cpp).
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
