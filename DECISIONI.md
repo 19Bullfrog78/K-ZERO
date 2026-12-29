@@ -1382,3 +1382,10 @@ Formato: data - decisione - perche'.
   quando la deviazione si accorciava, in silenzio. Dove il file e il registro dicevano la stessa cosa, la dicono anche dopo il comando.
 - 2026-12-29 - K-047 - **I passi: prima le interruzioni e le date, poi le deviazioni** (nel K-046 era il contrario): adesso le prime due lasciano nel file il resto, quindi vanno sempre bene.
   La prova a caso (`LineeAMano.IConsigliArrivanoSempreInFondo1`...) scrive a mano dei giorni a caso, esegue i comandi del messaggio e confronta ogni giorno con il file.
+- 2026-12-29 - K-047 - **Un turno e' un codice per tutta la vita, con delle versioni; una versione ha un contenuto e un elenco di periodi** (D1 = A). Con un periodo solo, "il martedi' un altro
+  mezzo fino a marzo" faceva tre copie dello stesso contenuto, e una correzione ne sistemava una sola. Le versioni stanno in turni.json, senza un registro a parte: un turno, a differenza di
+  una linea, non fa elementi in altri file.
+- 2026-12-29 - K-047 - **La chiusura di un turno non taglia le versioni** (P1): si ricava ogni volta, e toglierla rimette tutto com'era senza ricordare niente. Si chiama `chiusura` perche'
+  `fine` e' gia' il luogo dove il turno finisce.
+- 2026-12-29 - K-047 - **Un turno di turni.json versione 1 da' le stesse uscite di prima** (punto 1d): anche nei consigli delle linee, che per un turno con una versione sola senza date
+  non guardano il calendario, come prima. La giornata non dice il numero della versione: lo dice `kzero turni --data` (P8).

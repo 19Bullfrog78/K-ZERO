@@ -489,23 +489,26 @@ private:
         // Turni, rotazioni, servizi fissi, assegnazioni del giorno, blocchi; turni da evitare nelle preferenze.
         for (const Shift& s : p_.shifts) {
             ref(s.company, Element::Company);
-            ref(s.calendar, Element::Calendar);
-            if (s.vehicle) ref(*s.vehicle, Element::Vehicle);
-            ref(s.start_place, Element::Place);
-            ref(s.end_place, Element::Place);
-            for (const ShiftItem& it : s.items) {
-                if (it.is_trip) {
-                    ref(it.trip.trip, Element::Trip);
-                    for (const auto* point : {&it.trip.from, &it.trip.to})
-                        if (*point) ref((*point)->place, Element::Place);
-                } else {
-                    ref_in(it.activity.type, Element::ActivityType, s.company.code);
-                    ref(it.activity.place, Element::Place);
-                    if (it.activity.to_place) ref(*it.activity.to_place, Element::Place);
-                    if (it.activity.calendar) ref(*it.activity.calendar, Element::Calendar);
+            for (const ShiftVersion& v : s.versions) {   // K-047: tutte le versioni
+                ref(v.calendar, Element::Calendar);
+                if (v.vehicle) ref(*v.vehicle, Element::Vehicle);
+                ref(v.start_place, Element::Place);
+                ref(v.end_place, Element::Place);
+                for (const ShiftItem& it : v.items) {
+                    if (it.is_trip) {
+                        ref(it.trip.trip, Element::Trip);
+                        for (const auto* point : {&it.trip.from, &it.trip.to})
+                            if (*point) ref((*point)->place, Element::Place);
+                    } else {
+                        ref_in(it.activity.type, Element::ActivityType, s.company.code);
+                        ref(it.activity.place, Element::Place);
+                        if (it.activity.to_place) ref(*it.activity.to_place, Element::Place);
+                        if (it.activity.calendar) ref(*it.activity.calendar, Element::Calendar);
+                        for (const Ref& t : it.activity.serves) ref(t, Element::Trip);
+                    }
                 }
+                for (const Ref& k : v.competences) ref_in(k, Element::Competence, s.company.code);
             }
-            for (const Ref& k : s.competences) ref_in(k, Element::Competence, s.company.code);
         }
         for (const Rotation& r : p_.rotations)
             for (const RotationRow& row : r.rows) {
@@ -626,8 +629,9 @@ private:
             if (s.start && s.end) times(s.src, *s.start, *s.end);
         }
         for (const Shift& s : p_.shifts)
-            for (const ShiftItem& it : s.items)
-                if (!it.is_trip) times(it.src, it.activity.start, it.activity.end);
+            for (const ShiftVersion& v : s.versions)
+                for (const ShiftItem& it : v.items)
+                    if (!it.is_trip) times(it.src, it.activity.start, it.activity.end);
         for (const Rotation& r : p_.rotations) optional_dates(r.src, r.from, r.to, false);
         for (const Block& b : p_.blocks) optional_dates(b.src, b.from, b.to, false);
     }
@@ -1402,7 +1406,8 @@ private:
                 needed = needed || (v.company.code == c.code && (v.use || !v.use_authorizations.empty()));
             for (const Person& x : p_.persons) needed = needed || (x.company.code == c.code && !x.licences.empty());
             for (const Shift& s : p_.shifts)
-                needed = needed || (s.company.code == c.code && s.role != ShiftRole::Escort && s.vehicle_mode != ShiftVehicleMode::None);
+                needed = needed || (s.company.code == c.code && s.role != ShiftRole::Escort &&
+                                    std::any_of(s.versions.begin(), s.versions.end(), [](const ShiftVersion& v) { return v.vehicle_mode != ShiftVehicleMode::None; }));
             if (needed) add(Check::CompanyWithoutNorms, c.src, {ref_param("azienda", Element::Company, c.code)});
         }
     }

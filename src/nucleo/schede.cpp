@@ -1620,13 +1620,12 @@ CardRemoval remove_card(std::vector<ServiceCard>& cards, std::vector<RemovedCard
     }
     for (const CardVersion& v : via) {
         for (const Shift& s : p.shifts)
-            for (const ShiftItem& i : s.items)
-                if (i.is_trip && i.trip.trip.code == v.trip) {
-                    out.refusal = CardRemovalRefusal::TripInUse;
-                    out.user = s.code;
-                    out.trip = v.trip;
-                    return out;
-                }
+            if (shift_uses_trip(s, v.trip)) {
+                out.refusal = CardRemovalRefusal::TripInUse;
+                out.user = s.code;
+                out.trip = v.trip;
+                return out;
+            }
         for (const Block& b : p.blocks)
             for (const Ref& t : b.trips)
                 if (t.code == v.trip) {
@@ -1963,17 +1962,18 @@ void check_cards(const Package& p, const Index& idx, std::vector<Problem>& out) 
     // K-CTR-172: un turno con un pezzo di una corsa di una scheda i cui km non si sanno.
     const std::set<Code> da_schede = card_trips(p);
     for (const Shift& sh : p.shifts)
-        for (const ShiftItem& it : sh.items) {
-            if (!it.is_trip || !da_schede.count(it.trip.trip.code)) continue;
-            const Trip* t = idx.trip(it.trip.trip.code);
-            if (!t) continue;
-            const PartResolution r = resolve_part(it.trip, *t);
-            if (r.problem != PartProblem::None || (r.from == 0 && r.to + 1 == t->passages.size())) continue;
-            const PartKm k = part_km(*t, r.from, r.to, true);
-            if (!k.known)   // variante 0: un capo senza km; 1: tutti e due
-                add(Check::CardTripPartKmUnknown, it.src, {ref_param("turno", Element::Shift, sh.code), ref_param("corsa", Element::Trip, t->code)},
-                    k.ends_without_km == 2 ? 1 : 0);
-        }
+        for (const ShiftVersion& sv : sh.versions)
+            for (const ShiftItem& it : sv.items) {
+                if (!it.is_trip || !da_schede.count(it.trip.trip.code)) continue;
+                const Trip* t = idx.trip(it.trip.trip.code);
+                if (!t) continue;
+                const PartResolution r = resolve_part(it.trip, *t);
+                if (r.problem != PartProblem::None || (r.from == 0 && r.to + 1 == t->passages.size())) continue;
+                const PartKm k = part_km(*t, r.from, r.to, true);
+                if (!k.known)   // variante 0: un capo senza km; 1: tutti e due
+                    add(Check::CardTripPartKmUnknown, it.src, {ref_param("turno", Element::Shift, sh.code), ref_param("corsa", Element::Trip, t->code)},
+                        k.ends_without_km == 2 ? 1 : 0);
+            }
     // K-029: le schede della ditta (K-CTR-201 ... 204).
     check_company_cards(p, idx, out);
 }

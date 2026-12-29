@@ -49,7 +49,7 @@ Solo il manifesto e' obbligatorio; un file che manca vuol dire "nessun elemento 
 | `persone.json` | no | Persone delle aziende: autisti e assistenti, ruoli, rapporto, ore, disponibilita', abilitazioni, competenze, preferenze |
 | `assenze.json` | no | Assenze programmate delle persone: periodo e tipo, mai la causa |
 | `fermi.json` | no | Fermi programmati dei mezzi (es. revisione) |
-| `turni.json` | no | Turni del giorno: corse intere o a pezzi e attivita' in ordine, mezzo, luoghi di inizio e fine, calendario |
+| `turni.json` | no | Turni del giorno, con la loro storia (dalla versione 2): corse intere o a pezzi e attivita' in ordine, mezzo, luoghi di inizio e fine, calendario |
 | `rotazioni.json` | no | Rotazioni: cicli di passi (giorni o mesi) con i turni di ogni persona |
 | `servizi_fissi.json` | no | Turni assegnati sempre alla stessa persona nei giorni di un calendario |
 | `assegnazioni.json` | no | Assegnazioni del singolo giorno: sostituzioni, scambi, un mezzo al posto di un altro, lavori occasionali |
@@ -1304,14 +1304,45 @@ Il **turno del giorno** e' l'unita' di base del lavoro di una persona in un gior
 giorni in cui vale. Il turno non dice chi lo fa: lo dicono le rotazioni, i servizi fissi e le assegnazioni del
 singolo giorno (sotto). La **giornata della persona** (i turni che fa in un giorno) e la **giornata del mezzo** (i
 turni che lo usano) sono due viste degli stessi turni: non si scrivono due volte. Schema:
-[docs/schema/turni.v1.schema.json](schema/turni.v1.schema.json).
+[docs/schema/turni.v2.schema.json](schema/turni.v2.schema.json) (dal K-047; la [docs/schema/turni.v1.schema.json](schema/turni.v1.schema.json), senza storia, si legge ancora, e un
+comando scrive sempre la 2).
+
+**Il turno e le sue versioni** (versione 2, K-047). Il codice, il nome, l'azienda e il ruolo sono del **turno**, per tutta la sua vita: rotazioni, servizi fissi, assegnazioni ed
+`evita_turni` puntano al codice e non cambiano. Quello che il turno e' in certi giorni (mezzo, luoghi, corse, attivita', competenze) sta in una **versione**:
 
 | Campo | Obbl. | Classe | Significato |
 |---|---|---|---|
-| `turni[].codice` | si' | comune | Codice del turno |
+| `turni[].codice` | si' | comune | Codice del turno: mai riusato, nemmeno quello di un turno tolto |
 | `turni[].nome` | no | comune | Nome dato dall'azienda (es. "Primo", "Festivo 3"): solo un nome |
-| `turni[].azienda` | si' | comune | Azienda del turno |
-| `turni[].ruolo` | si' | comune | `autista`, `assistente` (a bordo) o `secondo_autista` (viaggi lunghi, affiancamento di un autista nuovo) |
+| `turni[].azienda` | si' | comune | Azienda del turno. Non si cambia: si chiude il turno e se ne fa uno nuovo |
+| `turni[].ruolo` | si' | comune | `autista`, `assistente` (a bordo) o `secondo_autista` (viaggi lunghi, affiancamento di un autista nuovo). Non si cambia |
+| `turni[].chiusura` | no | comune | `dal`: il primo giorno **senza** il turno. Le versioni restano come sono: togliere la chiusura rimette tutto com'era |
+| `turni[].scritta`, `correzioni[]` | no | comune | Quando, con quale riferimento e da chi, come nelle linee. Senza `scritta`: scritto a mano nel file |
+| `turni[].versioni[]` | si' | comune | Almeno una. In piu' dei campi della tabella sotto: |
+| `versioni[].numero` | si' | comune | Mai riusato nel turno. Riconosce la versione anche nella cassaforte: le competenze si legano al numero, mai alla posizione |
+| `versioni[].nata_da` | no | comune | La versione da cui ha preso i giorni: togliendo questa, tornano a lei. Manca se non li ha presi a nessuna |
+| `versioni[].quando[]` | no | comune | I periodi in cui vale, uno dopo l'altro: `dal`, `al`, `giorni` (della settimana), tutti facoltativi. Senza `quando`: sempre |
+| `tolti[]` | no | comune | Quello che i comandi hanno tolto: `elemento` (il turno), `versioni` (senza: tutto il turno), data, riferimento, utente |
+| `codici_visti[]` | no | comune | I codici di tutti i turni che un comando ha trovato, anche di quelli poi tolti a mano dal file: non si danno piu' |
+
+Il turno c'e' in un giorno se il giorno e' in un periodo della versione, il suo calendario vale e il turno non e' chiuso. **Un giorno e' di una versione sola**; un giorno senza versione il
+turno non c'e' (non e' scoperto). Due versioni possono avere le stesse date: "il martedi' un altro mezzo, dal 1 febbraio" sono due versioni, e la 1 tiene gli altri giorni:
+
+```json
+"versioni": [
+  { "numero": 1, "quando": [ { "al": "2027-01-31" },
+                             { "dal": "2027-02-01", "giorni": ["lunedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"] } ], "...": "..." },
+  { "numero": 2, "nata_da": 1, "quando": [ { "dal": "2027-02-01", "giorni": ["martedi"] } ], "...": "..." }
+]
+```
+
+Chi legge un turno usa la versione di quel giorno (piano, ore, giornata, controlli di un giorno, quello che i comandi delle linee dicono dei turni). Guardano **tutte** le versioni i controlli
+senza date (ognuna da sola), i testi liberi, e ogni "questa corsa la usa un turno?": una corsa usata solo in una versione vecchia non si toglie, perche' serve ai giorni gia' fatti.
+
+Nella versione 1 questi campi stanno in `turni[]`, dalla 2 in `turni[].versioni[]`:
+
+| Campo | Obbl. | Classe | Significato |
+|---|---|---|---|
 | `turni[].calendario` | si' | comune | Giorni in cui vale il turno (calendari.json) |
 | `turni[].mezzo` | si' | comune | `modo`: `preciso` (con il `codice` del mezzo), `abituale` (il mezzo abituale di chi fa il turno), `da_assegnare`, `nessuno` (riserva, officina, ufficio; turni da assistente e da secondo autista) |
 | `turni[].inizio`, `fine` | si' | comune | Luogo di inizio e di fine (rimessa, ricovero esterno o punto di sosta) |
@@ -1331,6 +1362,8 @@ Un **elemento** e' una corsa oppure un'attivita':
 | `dalle`, `alle` | si' | Orari dell'attivita' (anche oltre le 24:00) |
 | `km_vuoti` | no | Km a vuoto dell'attivita', come li scrive chi pianifica (un dato, non un calcolo) |
 | `calendario` | no | Giorni in cui c'e' l'attivita' (dentro quelli del turno); assente = tutti i giorni del turno |
+| `giorni` | no | Versione 2: i giorni della settimana in cui c'e' l'attivita', oltre al calendario (senza creare un calendario nuovo) |
+| `serve_a` | no | Versione 2: le corse a cui serve l'attivita', tutte nella stessa versione del turno. L'attivita' c'e' solo nei giorni in cui gira **almeno una** di loro, oltre al suo calendario e ai suoi giorni |
 | `nota` | no | Note |
 
 **Inizio e fine del turno** non si scrivono: si ricavano dalla prima e dall'ultima corsa o attivita' di ogni giorno

@@ -2110,6 +2110,10 @@
   versione; una domenica dentro l'interruzione che si scrive. La regola sta in un file suo (src/api/linee_a_mano.cpp): resta, l'ha deciso il comando, o ci si ferma. La prova a caso ne ha
   trovato un altro: una scritta senza effetto che ne prendeva uno dopo. Prove del K-046 che cambiano: i passi (il rifiuto adesso lo fa scattare `correggi-corsa-linea` con un
   calendario di base gemello, perche' `interrompi-corse` non si ferma piu'), l'ordine dei passi con un'interruzione, e l'avviso in piu' quando a un calendario si toglie "toglie".
+  **Punto 1, i dati.** turni.json versione 2: il turno tiene il codice, il nome, l'azienda e il ruolo; il resto sta in versioni con un elenco di periodi (D1 = A). La 1 si legge ancora ed e' un
+  turno con una versione sola, senza date: 318 uscite di prima e di dopo confrontate byte per byte (giornata, ore, controlla; testo e JSON; demo e pacchetti di prova), nessuna diversa.
+  La nota di una corsa nel turno, ammessa dallo schema della versione 1 e mai letta, adesso si legge e si conserva: nel passaggio alla 2 si sarebbe persa. Un falso allarme scritto per
+  `turni[].nota` vale anche per la nota della versione (P10).
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.

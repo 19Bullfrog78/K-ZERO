@@ -1446,6 +1446,20 @@ struct VehicleStop {
     Source src;
 };
 
+// Il segno di una modifica a mano: il riferimento (es. la mail) e la data. Dell'elenco utenti (K-020), delle schede, delle linee e dei turni.
+struct ManualMark {
+    std::string reference;   // dato comune (entra nell'avviso sui nomi liberi)
+    Day date = 0;            // scritta dall'utente (il programma non usa l'orologio)
+};
+struct LineMark {            // quando, con quale riferimento e da chi (linee, K-045; turni, K-047)
+    ManualMark mark;
+    Code user;
+};
+struct LineEdit {            // una correzione: quali cose (mai i valori)
+    LineMark mark;
+    std::vector<std::string> what;
+};
+
 // --- Turni del giorno, rotazioni, servizi fissi, assegnazioni del singolo giorno, blocchi -----------------
 // Il turno del giorno e' l'unita' di base: il lavoro di una persona in un giorno. Chi lo fa lo dicono tre modi, dal
 // piu' generale al piu' preciso (vince il piu' preciso, turno per turno): rotazione, servizio fisso, assegnazione del
@@ -1467,6 +1481,7 @@ struct ShiftTrip {
     Ref trip;
     std::optional<TripPoint> from, to;
     std::optional<EscortProvider> escort;   // chi fornisce l'assistente su questa corsa, se diverso dal contratto
+    std::string note;                     // ammessa nel file, non mostrata da nessuna uscita
 };
 
 // Attivita' senza passeggeri (tipo dall'elenco dell'azienda): luogo, orari, eventuali km a vuoto scritti a mano.
@@ -1477,6 +1492,8 @@ struct ShiftActivity {
     Minutes start = 0, end = 0;
     std::optional<double> empty_km;
     std::optional<Ref> calendar;   // giorni in cui c'e' l'attivita' (dentro quelli del turno)
+    std::optional<Weekdays> days;  // turni.json versione 2 (K-047): solo certi giorni della settimana, oltre al calendario
+    std::vector<Ref> serves;       // versione 2: le corse a cui serve (nella stessa versione del turno): c'e' solo se ne gira almeno una
     std::string note;
 };
 
@@ -1487,11 +1504,18 @@ struct ShiftItem {
     Source src;
 };
 
-struct Shift {
-    Code code;
-    std::string name;   // nome dato dall'azienda (es. "Primo")
-    Ref company;
-    ShiftRole role = ShiftRole::Driver;
+// Un periodo in cui vale una versione (K-047): senza dal = dall'inizio, senza al = senza fine, senza giorni = tutti.
+struct ShiftPeriod {
+    std::optional<Day> from, to;
+    std::optional<Weekdays> days;
+    Source src;
+    bool covers(Day d) const { return (!from || d >= *from) && (!to || d <= *to) && (!days || days->has(weekday_of(d))); }
+};
+// Quello che il turno e' in certi giorni. Un giorno e' di una versione sola. Un turno di turni.json versione 1 ha una versione sola, senza periodi.
+struct ShiftVersion {
+    int number = 1;                  // mai riusato nel turno; la riconosce anche nella cassaforte
+    std::optional<int> born_from;    // la versione da cui ha preso i giorni: togliendo questa tornano a lei
+    std::vector<ShiftPeriod> when;   // vuoto = sempre
     Ref calendar;
     ShiftVehicleMode vehicle_mode = ShiftVehicleMode::None;
     std::optional<Ref> vehicle;   // solo con il mezzo preciso
@@ -1500,7 +1524,41 @@ struct Shift {
     std::vector<ShiftItem> items;
     std::vector<Ref> competences;   // competenze richieste (dato particolare)
     std::string note;
+    std::optional<LineMark> mark;   // vuoto = scritta a mano nel file
+    std::vector<LineEdit> edits;
     Source src;
+
+    // I suoi periodi, senza guardare il calendario ne' la chiusura del turno.
+    bool covers(Day d) const {
+        return when.empty() || std::any_of(when.begin(), when.end(), [d](const ShiftPeriod& p) { return p.covers(d); });
+    }
+};
+struct ShiftClosing {   // il turno finisce: il primo giorno senza; le versioni restano come sono
+    Day from = 0;
+    std::optional<LineMark> mark;
+};
+struct Shift {
+    Code code;          // lo stesso per tutta la vita: rotazioni, servizi fissi, assegnazioni e preferenze puntano a lui
+    std::string name;   // nome dato dall'azienda (es. "Primo")
+    Ref company;
+    ShiftRole role = ShiftRole::Driver;
+    std::optional<ShiftClosing> closing;
+    std::optional<LineMark> mark;
+    std::vector<LineEdit> edits;
+    std::vector<ShiftVersion> versions;
+    Source src;
+
+    bool closed_on(Day d) const { return closing && d >= closing->from; }
+    const ShiftVersion* version(int number) const {
+        for (const ShiftVersion& v : versions)
+            if (v.number == number) return &v;
+        return nullptr;
+    }
+};
+struct RemovedShift {   // tolto perche' scritto per errore: un turno intero (versions vuoto) o delle versioni
+    Code code;
+    std::vector<int> versions;
+    LineMark mark;
 };
 
 enum class RotationUnit { Day, Month };   // passi di un giorno o di un mese di calendario
@@ -1844,10 +1902,7 @@ enum class StopMatch { ExternalCode, Name };
 // arriva dopo e' piu' vecchio o piu' nuovo delle mail: si ricorda il valore di prima (l'ultimo venuto dal file, o quello scritto
 // all'aggiunta di un utente aggiunto a mano) e alla lettura vince l'informazione piu' nuova; quando non si puo' sapere, resta la
 // modifica a mano e un avviso lo dice (docs/formato-dati.md, "Modifiche a mano").
-struct ManualMark {
-    std::string reference;   // dato comune (entra nell'avviso sui nomi liberi)
-    Day date = 0;            // scritta dall'utente (il programma non usa l'orologio)
-};
+// (ManualMark sta sopra i turni.)
 enum class ListField { Name, Home, School, Class, Section, Status, Stop, Routes, Times, OutOfList };
 struct ListUser;
 // Un campo cambiato a mano e non ancora confermato dal file. "before" tiene il valore di prima, solo in quel campo (gli altri
@@ -2666,14 +2721,7 @@ struct GiroChoice {
 // Il registro delle linee (linee.json, docs/formato-dati.md). Due cose distinte: la LINEA AFFIDATA (quello che il committente affida e
 // paga, dentro un contratto e forse un lotto) e la CORSA DI LINEA (il viaggio del mezzo, con le sue versioni nel tempo). Una versione dice
 // quali linee fa, ognuna con il suo pezzo: linee e pezzi stanno nella versione, non sulla corsa. Tutto comune.
-struct LineMark {            // quando, con quale riferimento e da chi
-    ManualMark mark;
-    Code user;
-};
-struct LineEdit {            // una correzione: quali cose (mai i valori)
-    LineMark mark;
-    std::vector<std::string> what;
-};
+// (LineMark e LineEdit stanno sopra i turni.)
 // Un passaggio di una versione: il luogo e, se la corsa ci passa piu' volte, la volta (0 = non scritta).
 struct LinePoint {
     Code place;
@@ -2848,6 +2896,8 @@ struct Package {
     std::vector<Absence> absences;
     std::vector<VehicleStop> stops;
     std::vector<Shift> shifts;
+    std::vector<RemovedShift> removed_shifts;   // turni.json versione 2 (K-047): quello che i comandi hanno tolto
+    std::vector<Code> seen_shifts;              // i codici dei turni visti dai comandi: non si danno piu', nemmeno se tolti a mano dal file
     std::vector<Rotation> rotations;
     std::vector<FixedAssignment> fixed;
     std::vector<DayAssignment> day_assignments;

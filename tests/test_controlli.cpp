@@ -406,7 +406,7 @@ TEST(Controlli, K_CTR_052_abilitazioni_senza_norme) {
     EXPECT_TRUE(segnala(p, Check::CompanyWithoutNorms, 0, "pacchetto.json", "/aziende/1"));   // restano i turni con i mezzi
     std::vector<Shift> turni;
     for (const Shift& t : p.shifts)
-        if (t.company.code != "BETA" || t.vehicle_mode == ShiftVehicleMode::None) turni.push_back(t);
+        if (t.company.code != "BETA" || t.versions[0].vehicle_mode == ShiftVehicleMode::None) turni.push_back(t);
     p.shifts = turni;
     EXPECT_EQ(quanti(p, Check::CompanyWithoutNorms), 0);
 }

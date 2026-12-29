@@ -80,18 +80,19 @@ Shift& turno(Package& p, const std::string& codice, const std::string& azienda, 
     s.code = codice;
     s.company = Ref{azienda, dove("turni.json", pnt + "/azienda")};
     s.role = ruolo;
-    s.calendar = Ref{cal, dove("turni.json", pnt + "/calendario")};
-    s.vehicle_mode = modo;
-    if (!mezzo.empty()) s.vehicle = Ref{mezzo, dove("turni.json", pnt + "/mezzo/codice")};
-    s.vehicle_src = dove("turni.json", pnt + "/mezzo");
+    ShiftVersion& v = s.versions.emplace_back();   // una versione sola, senza date (turni.json versione 1)
+    v.calendar = Ref{cal, dove("turni.json", pnt + "/calendario")};
+    v.vehicle_mode = modo;
+    if (!mezzo.empty()) v.vehicle = Ref{mezzo, dove("turni.json", pnt + "/mezzo/codice")};
+    v.vehicle_src = dove("turni.json", pnt + "/mezzo");
     const std::string rimessa = azienda == "BETA" ? "L-RIMESSA-BETA" : "L-RIMESSA-ALFA";
-    s.start_place = Ref{rimessa, dove("turni.json", pnt + "/inizio")};
-    s.end_place = Ref{rimessa, dove("turni.json", pnt + "/fine")};
+    v.start_place = Ref{rimessa, dove("turni.json", pnt + "/inizio")};
+    v.end_place = Ref{rimessa, dove("turni.json", pnt + "/fine")};
     for (std::size_t k = 0; k < elementi.size(); ++k) {
         elementi[k].src = dove("turni.json", pnt + "/elementi/" + std::to_string(k));
-        s.items.push_back(elementi[k]);
+        v.items.push_back(elementi[k]);
     }
-    s.src = dove("turni.json", pnt);
+    s.src = v.src = dove("turni.json", pnt);
     p.shifts.push_back(s);
     return p.shifts.back();
 }
@@ -652,21 +653,21 @@ TEST(Turni, cambio_dell_autista_a_meta_corsa) {
     EXPECT_EQ(quanti(p, Check::TripInTwoShifts), 0);
     EXPECT_EQ(quanti(p, Check::VehicleOverlap), 0);
     // Buco: il primo pezzo finisce una fermata prima di dove parte il secondo.
-    p.shifts[0].items[0].trip.to = TripPoint{Ref{"F-VALFONDA-PIAZZA", {}}, std::nullopt, {}};
-    p.shifts[1].items[0].trip.from = TripPoint{Ref{"F-CASTELROVO-ALTO", {}}, std::nullopt, {}};
+    p.shifts[0].versions[0].items[0].trip.to = TripPoint{Ref{"F-VALFONDA-PIAZZA", {}}, std::nullopt, {}};
+    p.shifts[1].versions[0].items[0].trip.from = TripPoint{Ref{"F-CASTELROVO-ALTO", {}}, std::nullopt, {}};
     EXPECT_TRUE(segnala(p, Check::TripPartsGap, 0, "turni.json", "/turni/1/elementi/0"));
     // Sovrapposizione: il primo pezzo arriva fino in fondo.
-    p.shifts[0].items[0].trip.to.reset();
+    p.shifts[0].versions[0].items[0].trip.to.reset();
     EXPECT_TRUE(segnala(p, Check::TripInTwoShifts, 0, "turni.json", "/turni/1/elementi/0"));
 }
 
 TEST(Turni, K_CTR_054_pezzo_di_corsa_che_non_si_trova) {
     Package p = base();
     turno(p, "T", "ALFA", "CAL-FERIALI", {pezzo("C-LIN-533", "F-SORGENTA", "")}, ShiftVehicleMode::Specific, "ALFA-X30");
-    p.shifts[0].items[0].trip.from->src = dove("turni.json", "/turni/0/elementi/0/da");
+    p.shifts[0].versions[0].items[0].trip.from->src = dove("turni.json", "/turni/0/elementi/0/da");
     EXPECT_TRUE(segnala(p, Check::ShiftPartInvalid, 0, "turni.json", "/turni/0/elementi/0/da"));
-    p.shifts[0].items[0].trip.from.reset();
-    p.shifts[0].items[0].trip.to = TripPoint{Ref{"F-STAZIONE", {}}, std::nullopt, dove("turni.json", "/turni/0/elementi/0/a")};
+    p.shifts[0].versions[0].items[0].trip.from.reset();
+    p.shifts[0].versions[0].items[0].trip.to = TripPoint{Ref{"F-STAZIONE", {}}, std::nullopt, dove("turni.json", "/turni/0/elementi/0/a")};
     EXPECT_TRUE(segnala(p, Check::ShiftPartInvalid, 2, "turni.json", "/turni/0/elementi/0/a"));   // finisce dove comincia
 }
 
@@ -718,7 +719,7 @@ TEST(Turni, K_CTR_059_ricovero_esterno_con_l_impostazione_mai) {
     Package p = base();
     p.company_settings[0].shelter = ShelterNearHome::Never;
     Shift& s = turno_semplice(p, "T", "CAL-LV", "07:00", "12:00");
-    s.end_place = Ref{"PR-01", dove("turni.json", "/turni/0/fine")};
+    s.versions[0].end_place = Ref{"PR-01", dove("turni.json", "/turni/0/fine")};
     EXPECT_TRUE(segnala(p, Check::ShiftAtShelterNever, 0, "turni.json", "/turni/0/fine"));
     p.company_settings[0].shelter = ShelterNearHome::Allowed;
     EXPECT_EQ(quanti(p, Check::ShiftAtShelterNever), 0);
@@ -785,7 +786,7 @@ TEST(Turni, K_CTR_068_autista_senza_abilitazione_o_autorizzazione) {
     // Con la D1: basta per un mezzo di 16 posti lungo 6,2 m (ALFA-01), non per un mezzo senza lunghezza.
     a.licences.push_back({Ref{"D1", {}}, std::nullopt, "", {}});
     EXPECT_EQ(quanti(p, Check::DriverWithoutLicence), 0);
-    p.shifts[0].vehicle = Ref{"ALFA-02", {}};
+    p.shifts[0].versions[0].vehicle = Ref{"ALFA-02", {}};
     EXPECT_TRUE(segnala(p, Check::DriverWithoutLicence, 0, "rotazioni.json", "/rotazioni/0/righe/0"));
     // Patente scaduta: un fatto con la data, avviso e turno scoperto.
     Package q = base();
@@ -832,7 +833,7 @@ TEST(Turni, K_CTR_071_persona_senza_competenza) {
     // Competenza richiesta dal turno.
     Package q = base();
     Shift& s = turno_semplice(q, "T", "CAL-LV", "07:00", "12:00");
-    s.competences = {Ref{"LINEA-B610", {}}};
+    s.versions[0].competences = {Ref{"LINEA-B610", {}}};
     rotazione(q, "ROT", 1, "2026-10-12", {{"P-D", {"T"}}});
     EXPECT_TRUE(segnala(q, Check::PersonWithoutCompetence, 0, "rotazioni.json", "/rotazioni/0/righe/0"));
 }
@@ -930,7 +931,7 @@ TEST(Turni, K_CTR_086_087_assistente) {
     Package q = base();
     turno(q, "DIS", "ALFA", "CAL-LMG", {corsa("C-VAL-3")}, ShiftVehicleMode::Specific, "ALFA-03");
     EXPECT_EQ(quanti(q, Check::EscortWithoutPerson), 0);   // fornito dal committente: nessuna persona dell'azienda
-    q.shifts[0].items[0].trip.escort = EscortProvider::Company;
+    q.shifts[0].versions[0].items[0].trip.escort = EscortProvider::Company;
     EXPECT_TRUE(segnala(q, Check::EscortProviderDiffers, 0, "turni.json", "/turni/0/elementi/0"));
 }
 

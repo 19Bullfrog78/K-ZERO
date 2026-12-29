@@ -49,6 +49,7 @@ struct RotationCandidate {
 // Il turno in un giorno.
 struct ShiftDay {
     const Shift* shift = nullptr;
+    const ShiftVersion* version = nullptr;   // K-047: la versione di quel giorno (mezzo, luoghi, elementi, competenze)
     Day day = 0;
     std::vector<PlannedItem> items;   // solo corse e attivita' che valgono quel giorno, nell'ordine del turno
     Minutes start = 0, end = 0;       // ricavati dalla prima e dall'ultima corsa o attivita' (anche oltre le 24:00)
@@ -103,6 +104,14 @@ struct ShiftDay {
     // Punto dei dati in cui e' scritto il mezzo (assegnazione del giorno o turno).
     const Source& vehicle_position() const;
 };
+
+// K-047: una versione qualunque del turno ha quella corsa (intera o un pezzo)? "Questa corsa la usa un turno?" guarda sempre tutte le versioni: una corsa usata
+// solo in una versione vecchia non si toglie.
+bool shift_uses_trip(const Shift& s, const Code& trip);
+bool version_uses_trip(const ShiftVersion& v, const Code& trip);
+
+// K-047: le date dei periodi della versione (e la chiusura del turno) toccano quel periodo? Senza guardare il calendario: una versione senza date si'.
+bool version_dates_in(const Shift& s, const ShiftVersion& v, DateRange period);
 
 // Inizio assoluto di un orario di un giorno: minuti dall'inizio del 1970-01-01 (per confrontare giorni diversi,
 // anche a cavallo della mezzanotte).
@@ -203,10 +212,15 @@ public:
     std::vector<ShiftDay> day(Day d) const;
 
     // L'elemento del turno c'e' nel giorno d? Una corsa se vale il suo calendario (e il pezzo si trova nella corsa),
-    // un'attivita' se vale il suo calendario (o non ne ha). Il calendario del turno si guarda a parte.
+    // un'attivita' se vale il suo calendario (o non ne ha), se e' uno dei suoi giorni e, se serve a delle corse, se ne gira almeno
+    // una (K-047). I giorni della versione del turno si guardano a parte.
     bool item_on(const ShiftItem& item, Day d) const;
-    // In quanti giorni del periodo del pacchetto c'e' il turno: vale il suo calendario e quel giorno ha almeno una corsa
-    // o un'attivita'.
+    // La versione del turno che vale il giorno d (K-047): nei suoi periodi, nel suo calendario, prima della chiusura del turno;
+    // nullptr = quel giorno il turno non c'e'. Due versioni lo stesso giorno sono un errore (K-CTR-257): vale il numero piu' basso.
+    const ShiftVersion* version_on(const Shift& s, Day d) const;
+    // Il turno c'e' il giorno d: ha una versione, con almeno una corsa o un'attivita'.
+    bool shift_on(const Shift& s, Day d) const;
+    // In quanti giorni del periodo del pacchetto c'e' il turno, con tutte le sue versioni.
     int shift_days(const Shift& s) const;
 
     // Usi dei mezzi ammessi per un servizio del pacchetto, per ogni tipo possibile (allowed_uses_by_kind), calcolati una volta
@@ -232,6 +246,7 @@ private:
     Index idx_;
     CalendarDays days_;
     std::unordered_map<const ShiftItem*, TripItem> trip_items_;
+    std::unordered_map<const ShiftItem*, std::vector<const ShiftItem*>> serves_;   // K-047: le corse della stessa versione a cui serve un'attivita'
     std::set<Code> card_trips_;   // K-021: le corse fatte da una scheda (i km dei passaggi coprono tratti piu' lunghi)
     std::unordered_map<const Service*, UsesByKind> service_uses_;
     // Per ogni rotazione, riga e passo: i turni del passo (posizioni in Package::shifts) e la persona della riga.

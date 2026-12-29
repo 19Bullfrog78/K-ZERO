@@ -401,7 +401,7 @@ campi controllati, ultima versione di ogni file (una prova li confronta con il p
 | `tempi_sosta.json` | `tempi.nota` |
 | `persone.json` | `persone[].codice`, `persone[].prestiti[].accordo` |
 | `fermi.json` | `fermi[].nota` |
-| `turni.json` | `turni[].codice`, `turni[].elementi[].nota`, `turni[].nome`, `turni[].nota` |
+| `turni.json` | `tolti[].riferimento`, `turni[].chiusura.scritta.riferimento`, `turni[].codice`, `turni[].correzioni[].riferimento`, `turni[].nome`, `turni[].scritta.riferimento`, `turni[].versioni[].correzioni[].riferimento`, `turni[].versioni[].elementi[].nota`, `turni[].versioni[].nota`, `turni[].versioni[].scritta.riferimento` |
 | `rotazioni.json` | `rotazioni[].codice`, `rotazioni[].nome` |
 | `servizi_fissi.json` | `servizi_fissi[].codice` |
 | `blocchi.json` | `blocchi[].codice`, `blocchi[].nota` |

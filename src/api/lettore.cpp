@@ -1860,8 +1860,68 @@ std::optional<TripPoint> punto_corsa(const JsonDati& o, const char* k, const std
     return TripPoint{c.ref(o.at(k), "luogo", pk), c.orario_opz(o.at(k), "orario"), c.src(pk)};
 }
 
+LineMark segno_a_mano(const JsonDati& j, const Conversione& c) {
+    return {{j.at("riferimento").get<std::string>(), c.data(j.at("data"))}, j.at("utente").get<std::string>()};
+}
+std::optional<LineMark> scritta_opz(const JsonDati& j, const Conversione& c) {
+    return j.contains("scritta") ? std::optional<LineMark>(segno_a_mano(j.at("scritta"), c)) : std::nullopt;
+}
+std::vector<LineEdit> correzioni_a_mano(const JsonDati& j, const Conversione& c) {
+    std::vector<LineEdit> v;
+    for (const auto& e : c.elenco(j, "correzioni")) v.push_back({segno_a_mano(e, c), e.at("cosa").get<std::vector<std::string>>()});
+    return v;
+}
+
+// Quello che un turno e' in certi giorni: nella versione 1 di turni.json sta nel turno stesso (p: il suo punto nel file), dalla 2 in ogni sua versione (K-047).
+ShiftVersion versione_del_turno(const JsonDati& s, const std::string& p, const Conversione& c) {
+    ShiftVersion x;
+    x.calendar = c.ref(s, "calendario", p);
+    const auto& m = s.at("mezzo");
+    x.vehicle_mode = valore_di<ShiftVehicleMode>({{"preciso", ShiftVehicleMode::Specific}, {"abituale", ShiftVehicleMode::Usual},
+                                                  {"da_assegnare", ShiftVehicleMode::ToAssign}, {"nessuno", ShiftVehicleMode::None}},
+                                                 m.at("modo").get<std::string>());
+    x.vehicle = c.ref_opz(m, "codice", p + "/mezzo");
+    x.vehicle_src = c.src(p + "/mezzo");
+    x.start_place = c.ref(s, "inizio", p);
+    x.end_place = c.ref(s, "fine", p);
+    const auto& el = s.at("elementi");
+    for (std::size_t k = 0; k < el.size(); ++k) {
+        const auto& e = el[k];
+        const std::string pe = indice(p + "/elementi", k);
+        ShiftItem y;
+        y.src = c.src(pe);
+        if (e.contains("corsa")) {
+            y.is_trip = true;
+            y.trip.trip = c.ref(e, "corsa", pe);
+            y.trip.from = punto_corsa(e, "da", pe, c);
+            y.trip.to = punto_corsa(e, "a", pe, c);
+            if (e.contains("assistente"))
+                y.trip.escort = e.at("assistente").get<std::string>() == "azienda" ? EscortProvider::Company : EscortProvider::Client;
+            y.trip.note = c.testo(e, "nota");
+        } else {
+            y.is_trip = false;
+            y.activity.type = c.ref(e, "attivita", pe);
+            y.activity.place = c.ref(e, "luogo", pe);
+            y.activity.to_place = c.ref_opz(e, "verso", pe);
+            y.activity.start = c.orario(e.at("dalle"));
+            y.activity.end = c.orario(e.at("alle"));
+            y.activity.empty_km = c.decimale(e, "km_vuoti");
+            y.activity.calendar = c.ref_opz(e, "calendario", pe);
+            if (e.contains("giorni")) y.activity.days = c.giorni(e.at("giorni"));
+            y.activity.serves = riferimenti(e, "serve_a", pe, c);
+            y.activity.note = c.testo(e, "nota");
+        }
+        x.items.push_back(y);
+    }
+    x.competences = riferimenti(s, "competenze_richieste", p, c);
+    x.note = c.testo(s, "nota");
+    x.src = c.src(p);
+    return x;
+}
+
 void turni(const JsonDati& d, Package& pk) {
     const Conversione c("turni.json");
+    const bool con_versioni = d.at("schema_versione").get<int>() >= 2;
     const auto& v = d.at("turni");
     for (std::size_t i = 0; i < v.size(); ++i) {
         const auto& s = v[i];
@@ -1873,46 +1933,42 @@ void turni(const JsonDati& d, Package& pk) {
         x.role = valore_di<ShiftRole>({{"autista", ShiftRole::Driver}, {"assistente", ShiftRole::Escort},
                                        {"secondo_autista", ShiftRole::SecondDriver}},
                                       s.at("ruolo").get<std::string>());
-        x.calendar = c.ref(s, "calendario", p);
-        const auto& m = s.at("mezzo");
-        x.vehicle_mode = valore_di<ShiftVehicleMode>({{"preciso", ShiftVehicleMode::Specific}, {"abituale", ShiftVehicleMode::Usual},
-                                                      {"da_assegnare", ShiftVehicleMode::ToAssign}, {"nessuno", ShiftVehicleMode::None}},
-                                                     m.at("modo").get<std::string>());
-        x.vehicle = c.ref_opz(m, "codice", p + "/mezzo");
-        x.vehicle_src = c.src(p + "/mezzo");
-        x.start_place = c.ref(s, "inizio", p);
-        x.end_place = c.ref(s, "fine", p);
-        const auto& el = s.at("elementi");
-        for (std::size_t k = 0; k < el.size(); ++k) {
-            const auto& e = el[k];
-            const std::string pe = indice(p + "/elementi", k);
-            ShiftItem y;
-            y.src = c.src(pe);
-            if (e.contains("corsa")) {
-                y.is_trip = true;
-                y.trip.trip = c.ref(e, "corsa", pe);
-                y.trip.from = punto_corsa(e, "da", pe, c);
-                y.trip.to = punto_corsa(e, "a", pe, c);
-                if (e.contains("assistente"))
-                    y.trip.escort = e.at("assistente").get<std::string>() == "azienda" ? EscortProvider::Company : EscortProvider::Client;
-            } else {
-                y.is_trip = false;
-                y.activity.type = c.ref(e, "attivita", pe);
-                y.activity.place = c.ref(e, "luogo", pe);
-                y.activity.to_place = c.ref_opz(e, "verso", pe);
-                y.activity.start = c.orario(e.at("dalle"));
-                y.activity.end = c.orario(e.at("alle"));
-                y.activity.empty_km = c.decimale(e, "km_vuoti");
-                y.activity.calendar = c.ref_opz(e, "calendario", pe);
-                y.activity.note = c.testo(e, "nota");
-            }
-            x.items.push_back(y);
-        }
-        x.competences = riferimenti(s, "competenze_richieste", p, c);
-        x.note = c.testo(s, "nota");
         x.src = c.src(p);
+        if (!con_versioni) {
+            x.versions.push_back(versione_del_turno(s, p, c));
+            pk.shifts.push_back(std::move(x));
+            continue;
+        }
+        if (s.contains("chiusura")) x.closing = ShiftClosing{c.data(s.at("chiusura").at("dal")), scritta_opz(s.at("chiusura"), c)};
+        x.mark = scritta_opz(s, c);
+        x.edits = correzioni_a_mano(s, c);
+        const auto& versioni = s.at("versioni");
+        for (std::size_t k = 0; k < versioni.size(); ++k) {
+            const auto& j = versioni[k];
+            const std::string pv = indice(p + "/versioni", k);
+            ShiftVersion y = versione_del_turno(j, pv, c);
+            y.number = j.at("numero").get<int>();
+            y.born_from = c.intero(j, "nata_da");
+            const auto& quando = c.elenco(j, "quando");
+            for (std::size_t q = 0; q < quando.size(); ++q) {
+                ShiftPeriod z{c.data_opz(quando[q], "dal"), c.data_opz(quando[q], "al"), std::nullopt, c.src(indice(pv + "/quando", q))};
+                if (quando[q].contains("giorni")) z.days = c.giorni(quando[q].at("giorni"));
+                y.when.push_back(std::move(z));
+            }
+            y.mark = scritta_opz(j, c);
+            y.edits = correzioni_a_mano(j, c);
+            x.versions.push_back(std::move(y));
+        }
         pk.shifts.push_back(std::move(x));
     }
+    for (const auto& t : c.elenco(d, "tolti")) {
+        RemovedShift x;
+        x.code = t.at("elemento").get<std::string>();
+        for (const auto& n : c.elenco(t, "versioni")) x.versions.push_back(n.get<int>());
+        x.mark = segno_a_mano(t, c);
+        pk.removed_shifts.push_back(std::move(x));
+    }
+    for (const auto& t : c.elenco(d, "codici_visti")) pk.seen_shifts.push_back(t.get<std::string>());
 }
 
 void rotazioni(const JsonDati& d, Package& pk) {

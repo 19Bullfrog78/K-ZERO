@@ -108,6 +108,12 @@ target_link_libraries(test_linee PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_linee PROPERTIES LABELS "linee;sicurezza")
+# K-047: i turni con la loro storia (i dati, i comandi, i controlli).
+add_executable(test_turni_versioni test_turni_versioni.cpp)
+target_link_libraries(test_turni_versioni PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_turni_versioni PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_turni_versioni PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}" KZERO_SORGENTI="${PROJECT_SOURCE_DIR}")
+gtest_discover_tests(test_turni_versioni PROPERTIES LABELS "turni;sicurezza")
 
 # K-031: le schede persona (tests/esempi/k031-persone).
 add_executable(test_schede_persona test_schede_persona.cpp)
