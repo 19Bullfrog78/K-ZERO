@@ -2120,10 +2120,14 @@
   - (K-046) Il contenuto di una deviazione non segue le correzioni della sua versione: l'uscita di "correggi" dice quali deviazioni ne hanno uno loro. Una deviazione che
     dopo un cambio del calendario di base non ha piu' nessun giorno non ha un avviso suo, se non e' aperta (idea I1 delle domande del K-046). Un rifiuto dice comunque che
     il comando non si puo' fare: chi ha i due permessi puo' capire qualcosa di un dato protetto anche senza le opzioni, ma lascia la sua voce nel registro.
-  - (K-046) Quello che e' scritto a mano nei calendari del registro, trovato nelle correzioni e non toccato: (a) con due cose diverse nello stesso calendario (un giorno fermo e una
-    data in piu') ogni comando si ferma per l'altra, e con i comandi non se ne esce: bisogna rimettere il calendario com'era (`esporta`, la modifica, `richiudi`); lo stesso, in
-    qualche caso raro, con scritte a mano in tutti e due i calendari, della versione e della deviazione; (b) una domenica scritta a mano nel calendario della versione, dentro
-    una deviazione: il messaggio dice di scriverla con `aggiungi-date-corsa`, ma nel registro quel giorno e' della deviazione, e alla fine la corsa fa quella (l'uscita lo dice).
+  - (K-046; si fa nel K-047, decisione dell'arbitro) Un giorno tolto e un giorno aggiunto a mano nello **stesso** calendario del registro si bloccano a vicenda: `interrompi-corse` si
+    ferma per il giorno aggiunto, `aggiungi-date-corsa` per quello tolto. Via d'uscita di oggi, provata: togliere a mano dal calendario una delle due scritte (`esporta`, la modifica,
+    `richiudi`), poi usare i due comandi, **prima** quello per la scritta rimasta nel file (se no si ferma ancora per lei), poi quello per la scritta tolta. Alla fine ogni giorno e'
+    come diceva il file. Lo stesso, in qualche caso raro, con scritte a mano che cambiano dei giorni in tutti e due i calendari, della versione e della deviazione.
+  - (K-046) Una domenica scritta a mano nel calendario della versione, dentro una deviazione: il messaggio dice di scriverla con `aggiungi-date-corsa`, ma nel registro quel giorno e' della
+    deviazione, e alla fine la corsa fa quella (l'uscita lo dice).
+  - (K-046) Un giorno scritto a mano nel calendario della sola deviazione, e una deviazione nuova con un percorso **diverso** su quel giorno: il comando non si ferma, perche' non riscrive
+    quel calendario (com'era gia'). Alla riscrittura vale il registro, e l'uscita dice il giorno e cosa fa adesso.
   - Non ancora: spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-048); il comando per i turni (K-047).
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
