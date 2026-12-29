@@ -672,7 +672,8 @@ TEST(LineeTemporaneiComandi, IlConsiglioAlPostoDelComando) {
     PacchettoInMemoria x = m;
     for (const std::string& comando : c.comandi) x = esegui(x, comando, {"motivo: Lavori piu' lunghi", kPiuPresto[1]}, {"motivo: Lavori piu' lunghi"});
     EXPECT_EQ(percorsi(x), atteso);
-    for (const JsonDati& d : corsa_json(x).at("deviazioni")) EXPECT_EQ(d.at("motivo"), "Lavori piu' lunghi");
+    const JsonDati corretta = corsa_json(x);
+    for (const JsonDati& d : corretta.at("deviazioni")) EXPECT_EQ(d.at("motivo"), "Lavori piu' lunghi");
     a_posto(x, "corretta");
     // Chiudere una deviazione aperta, quando il file la fa finire un giorno prima.
     const PacchettoInMemoria aperta = a_mano(con_deviazione("2027-03-01", ""), "CAL-CL-000001-D1", campo("date_tolte", {"2027-03-19"}));
@@ -694,10 +695,10 @@ TEST(LineeTemporaneiComandi, IlConsiglioAlPostoDelComando) {
     a_posto(x, "tolta");
 }
 
-// Uno per uno: i giorni ai due bordi della deviazione (dentro e fuori), quelli accanto a un fine settimana, uno lontano e uno dopo una festa. Sempre in fondo.
+// Altri giorni, uno per uno, dentro e fuori: accanto a un fine settimana, a due giorni dal bordo, dopo una festa. Sempre in fondo.
 TEST(LineeTemporaneiComandi, IlConsiglioGiornoPerGiorno) {
     const Cambia neve = ferma("CL-000001", "2027-03-05", "2027-03-05");
-    for (const char* g : {"2027-02-25", "2027-02-26", "2027-03-01", "2027-03-02", "2027-03-08", "2027-03-12", "2027-03-15", "2027-03-18", "2027-03-19", "2027-03-22", "2027-03-23", "2027-03-30"}) {
+    for (const char* g : {"2027-02-25", "2027-03-02", "2027-03-08", "2027-03-12", "2027-03-30"}) {
         SCOPED_TRACE(g);
         const PacchettoInMemoria m = a_mano(marzo(), "CAL-CL-000001-D1", campo(gira(marzo(), g) == "C-CL-000001" ? "date_aggiunte" : "date_tolte", {g}));
         std::map<Day, std::string> nel_file = percorsi(m);
