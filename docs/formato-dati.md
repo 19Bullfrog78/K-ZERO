@@ -2314,8 +2314,22 @@ senza registro (es. nel demo), restano come sono: il registro non le adotta e no
 **Quello che e' scritto a mano in un calendario del registro** (K-046). Un comando che deve riscrivere quel calendario guarda, giorno per giorno, se si
 perderebbe qualcosa: un giorno in cui il file, com'e', dice una cosa diversa dalla regola del registro, e in cui dopo il comando la corsa farebbe altro da quello
 che dice il file oggi. In quel caso si ferma (K-ERR-076) e dice il calendario, i giorni e i comandi per scriverli nel registro (`kzero
-interrompi-corse`, `kzero aggiungi-date-corsa`). Quello che non cambia nessun giorno (una sospensione di domenica) si toglie, e l'uscita lo dice. I comandi
-che non riscrivono quel calendario non lo toccano.
+interrompi-corse`, `kzero aggiungi-date-corsa`). Se in un giorno nel file la corsa fa un **altro percorso** (la versione al posto della deviazione, o al
+contrario), il messaggio dice i passi con le date, nell'ordine in cui riescono, e ogni giorno resta com'era nel file:
+
+| Nel file | Nel registro | I passi |
+|---|---|---|
+| la versione, in mezzo alla deviazione (il 10 marzo di una dal 1 al 19) | la deviazione | `correggi-deviazione` con `al:` il giorno prima (il 9), poi `nuova-deviazione` dal giorno dopo (dall'11 al 19) con lo stesso motivo e le stesse modifiche |
+| la versione, il primo o l'ultimo giorno | la deviazione | `correggi-deviazione` con `dal:` il giorno dopo, o `al:` il giorno prima; se era l'unico giorno, `togli-deviazione` |
+| la versione, sempre negli stessi giorni della settimana | la deviazione | `correggi-deviazione` con `giorni:` (quelli che restano) |
+| la deviazione, in un giorno attaccato al suo periodo | la versione | `correggi-deviazione` con `al:` (o `dal:`) quel giorno |
+| la deviazione, in un giorno staccato | la versione | `nuova-deviazione` di quel giorno, con lo stesso motivo e le stesse modifiche. Finche' il calendario scritto a mano non si riscrive, quel giorno la corsa risulta due volte |
+
+Poi si ripete il comando; se e' proprio lui a correggere quella deviazione, i passi hanno gia' il periodo che chiedeva e non serve ripeterlo.
+
+Quello che non cambia nessun giorno (una sospensione di domenica) si toglie, e l'uscita lo dice. Dice anche i giorni in cui nel file la corsa **girava due
+volte**, e cosa fa adesso, e quelli in cui il file diceva gia' quello che il comando scrive (era gia' ferma, girava gia'): le giornate contate seguono il
+registro, ma per chi viaggia in quei giorni non cambia niente. I comandi che non riscrivono quel calendario non lo toccano.
 
 **I km.** I km di una riga vanno dalla fermata prima. **Un tratto con i soli km pieni e' tutto a pieno**: i suoi vuoti sono 0, e la somma delle
 righe li conta cosi' (`route_km`, il conto dei 50 km degli orari di lavoro). Un **totale** che il committente non ha scritto e' invece "non
@@ -2343,7 +2357,7 @@ scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea vers
 | `kzero correggi-linea <pacchetto> --linea LN` | Il nome, i codici del committente, il lotto (`lotto: nessuno`). Il contratto non si cambia |
 | `kzero fine-linee <pacchetto> (--linee "LN;LN" \| --lotto L) --dal X --decisa-da committente\|azienda` | X e' il primo giorno in cui le linee non si fanno piu'. Si rifiuta, con l'elenco, se dal giorno X una corsa fa anche una linea che non finisce, o se una versione comincia da X in poi. Con `--togli` (senza `--dal` e `--decisa-da`) la annulla |
 | `kzero togli-linea <pacchetto> --linea LN` | Una linea scritta per errore, con le sue corse (una linea persa ha una fine) |
-| `kzero togli-corsa-linea <pacchetto> --corsa CL [--versione N]` | Una versione, o tutta la corsa, scritta per errore |
+| `kzero togli-corsa-linea <pacchetto> --corsa CL [--versione N]` | Una versione, o tutta la corsa, scritta per errore. Con `--versione` si rifiuta se la versione ha delle deviazioni e, se e' l'unica (con lei se ne va la corsa), anche se la corsa ha interruzioni o date aggiunte: dice quali e le due strade, toglierle prima oppure togliere la corsa intera, senza `--versione` |
 | `kzero linee <pacchetto> [--contratto CT] [--lotto L] [--linea LN]` | L'elenco, lotto per lotto. Legge soltanto (anche un pacchetto in chiaro). Sotto ogni versione le sue deviazioni, sotto la corsa le interruzioni e le date aggiunte; dice cosa e' aperto e fin dove vale adesso; le giornate sono quelle in cui la corsa gira davvero, con a parte quelle interrotte. Uscita JSON: [elenco_linee versione 2](schema/elenco_linee.v2.schema.json) (la [versione 1](schema/elenco_linee.v1.schema.json) non si produce piu') |
 
 *I cambi temporanei* (K-046; cosa sono: sopra, "I cambi temporanei"):
@@ -2403,9 +2417,12 @@ turni e in quali assegnazioni del singolo giorno la corsa non c'e'. Per una **da
 
 *Con dei cambi temporanei* gli altri comandi si comportano cosi'. "Cambia" da X si rifiuta se una deviazione della versione vale ancora da X in poi: il
 messaggio dice come chiuderla o toglierla. "Correggi" una versione si rifiuta se una deviazione resterebbe fuori dal periodo, senza giorni, con un giorno
-che la versione non ha piu' o con altre linee; se cambia il contenuto dice quali deviazioni ne hanno uno loro, che non cambia. "Togli" una versione con delle
-deviazioni si rifiuta; togliere la corsa o la linea intera le toglie tutte, e lo dice. La fine di una linea si rifiuta se una deviazione comincia da quel giorno
-in poi; se no taglia la deviazione con la versione, e annullata la rida'. Tutte le giornate che i comandi contano sono quelle vere.
+che la versione non ha piu' o con altre linee; se cambia il contenuto dice quali deviazioni ne hanno uno loro, che non cambia. "Togli" una versione
+(`--versione`) con delle deviazioni si rifiuta sempre, anche se e' l'unica della corsa; se e' l'unica si rifiuta anche con delle interruzioni o delle date
+aggiunte, che sparirebbero con la corsa. Solo togliere la corsa intera (senza `--versione`) o la linea intera le toglie tutte, e lo dice. La fine di una linea si rifiuta se una deviazione comincia da quel giorno
+in poi; se no taglia la deviazione con la versione, e annullata la rida'. Ogni comando che sposta la fine vera di una deviazione che non sta scrivendo lui (la
+versione corretta, una versione tolta che allunga quella di prima, la fine di una linea scritta o annullata) dice quale, fino a quando valeva e fino a quando
+vale adesso. Tutte le giornate che i comandi contano sono quelle vere.
 
 *Gli errori nuovi.* Prima di scrivere ogni comando confronta gli errori di `kzero controlla` prima e dopo. Un errore nuovo **nei dati** ferma
 `kzero giornata`: i comandi che correggono e tolgono si fermano (K-ERR-078), gli altri lo dicono in evidenza. Un errore nuovo **del piano** (gli

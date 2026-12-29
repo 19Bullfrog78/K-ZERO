@@ -1360,3 +1360,16 @@ Formato: data - decisione - perche'.
   deviazione o un'interruzione senza la fine e' finita davvero. Dice da quando e fin dove vale adesso; chiuderla la chiude una persona.
 - 2026-12-28 - K-046 - **K-CTR-254 dice solo quello che nessun comando puo' scrivere** (mandato, punto 3; D5 = A): cosi' dopo un comando riuscito `kzero controlla` non ha mai un
   errore nuovo del registro. Quello che nasce da solo (l'`al` di una deviazione dopo la fine di una linea, una data rimasta senza versione) non e' un errore.
+- 2026-12-29 - K-046 - **"Togli" una versione non porta mai via un cambio temporaneo** (correzioni dell'arbitro, E1): con `--versione` si rifiuta se la versione ha
+  delle deviazioni, anche se e' l'unica della corsa; se e' l'unica anche con le interruzioni e le date aggiunte, che sparirebbero con la corsa. Li toglie tutti solo
+  chi toglie la corsa o la linea intera, e lo chiede apposta. Prima, con l'unica versione, il comando toglieva tutto e lo diceva soltanto.
+- 2026-12-29 - K-046 - **Il consiglio di un rifiuto e' una strada che arriva in fondo** (correzioni dell'arbitro, M2): per i giorni in cui nel file la corsa fa un altro
+  percorso i passi li calcola il nucleo (`line_deviation_steps`), con le date e nell'ordine in cui i comandi riescono, guardando il registro com'e' dopo il comando
+  rifiutato; le prove leggono i comandi dal messaggio, li eseguono e confrontano ogni giorno con il file. Il programma continua a non correggere niente da solo.
+- 2026-12-29 - K-046 - **Un giorno scritto nel registro con lo stesso percorso che ha nel file non e' perso** (correzioni dell'arbitro, M2): se il comando mette una deviazione
+  in un giorno in cui il file, a mano, fa gia' quel percorso, non ci si ferma, anche se fino alla riscrittura dell'altro calendario la corsa risulta due volte. Se no, con
+  tutti e due i calendari scritti a mano, il consiglio del rifiuto si sarebbe rifiutato da solo. Con un contenuto diverso ci si ferma come prima.
+- 2026-12-29 - K-046 - **Le giornate contate seguono il registro, e quando il file diceva gia' un'altra cosa lo si dice** (correzioni dell'arbitro, E2): la corsa che nel file girava
+  due volte, quella gia' ferma, quella che girava gia'. "Fa lo stesso di prima" solo quando e' vero.
+- 2026-12-29 - K-046 - **La fine vera di una deviazione che si sposta si dice in un punto solo** (`fine_spostata`; correzioni dell'arbitro, E3): si confrontano i giorni veri prima e dopo,
+  per tutti i comandi; la deviazione che il comando sta scrivendo ha gia' la sua riga.

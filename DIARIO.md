@@ -2084,6 +2084,24 @@
   (`RegistroDeiComandiTutti.ChiNonMostraMaiNonHaLeOpzioni`), una data scritta a mano che entra nel registro con `aggiungi-date-corsa`
   (`LineeTemporaneiComandi.LaDataAManoEntraNelRegistro`) e la prova della cassaforte, che adesso controlla che il registro di partenza abbia davvero deviazioni,
   interruzioni e date.
+- **2026-12-29 - K-046, correzioni dell'arbitro** (stesso ramo e stessa proposta; due mandati: E1, M1, M2 e l'aggiunta E2, E3). Prima le prove, rosse sul programma di
+  prima, poi le correzioni.
+  **E1.** `togli-corsa-linea --versione` si rifiuta sempre se la versione ha delle deviazioni, anche se e' l'unica; se e' l'unica anche con le interruzioni o le date
+  aggiunte. Il messaggio dice quali sono, i comandi per toglierle e l'altra strada (la corsa intera, senza `--versione`). Senza `--versione`, con `togli-linea` e per una corsa
+  senza cambi temporanei niente cambia. Cambiano il messaggio con due versioni (le due strade) e l'aiuto del comando.
+  **M1.** Il programma era giusto: tre prove separate per un gruppo di interruzioni diverse solo per la fine, solo per chi l'ha decisa, solo per il motivo, ognuna con i tre
+  comandi.
+  **M2.** Un giorno in cui nel file, a mano, la corsa fa un altro percorso: il messaggio dice i passi con le date e i comandi (accorciare, dividere, allungare, togliere la
+  deviazione, scriverne un'altra, i giorni della settimana), nell'ordine in cui riescono. Li calcola il nucleo (`line_deviation_steps`, src/nucleo/linee.hpp). Le prove
+  leggono i comandi dal messaggio, li eseguono e confrontano ogni giorno con il file. Il caso al contrario si puo' costruire (una data aggiunta, o `al` e `giorni` cambiati, nel
+  calendario della deviazione). Un punto del comportamento cambia: un giorno che il comando scrive nel registro con lo stesso percorso che ha nel file non e' piu' "perso"
+  (DECISIONI.md), se no con tutti e due i calendari scritti a mano il consiglio si rifiutava da solo.
+  **E2.** Quello che e' scritto a mano e si toglie senza fermarsi: l'uscita dice i giorni in cui nel file la corsa girava due volte e cosa fa adesso, e quelli in cui era gia'
+  ferma o girava gia' (le giornate contate seguono il registro, per chi viaggia non cambia niente). "Fa lo stesso di prima" solo quando e' vero.
+  **E3.** `fine_spostata`, un punto solo per tutti i comandi: la fine vera di una deviazione che si sposta (versione corretta, versione tolta, fine di una linea scritta o
+  annullata) si dice con il giorno di prima e quello di adesso. `fine-linee` passa di li'.
+  Prove: 23 nuove (da 2360 a 2383), in test_linee_temporanei.cpp e test_linee_temporanei_comandi.cpp; nessuna prova di prima cambia risultato. Sabotaggi su copie separate, tutti
+  presi; l'elenco caso -> prova e' nel resoconto per l'arbitro.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
@@ -2102,6 +2120,10 @@
   - (K-046) Il contenuto di una deviazione non segue le correzioni della sua versione: l'uscita di "correggi" dice quali deviazioni ne hanno uno loro. Una deviazione che
     dopo un cambio del calendario di base non ha piu' nessun giorno non ha un avviso suo, se non e' aperta (idea I1 delle domande del K-046). Un rifiuto dice comunque che
     il comando non si puo' fare: chi ha i due permessi puo' capire qualcosa di un dato protetto anche senza le opzioni, ma lascia la sua voce nel registro.
+  - (K-046) Quello che e' scritto a mano nei calendari del registro, trovato nelle correzioni e non toccato: (a) con due cose diverse nello stesso calendario (un giorno fermo e una
+    data in piu') ogni comando si ferma per l'altra, e con i comandi non se ne esce: bisogna rimettere il calendario com'era (`esporta`, la modifica, `richiudi`); lo stesso, in
+    qualche caso raro, con scritte a mano in tutti e due i calendari, della versione e della deviazione; (b) una domenica scritta a mano nel calendario della versione, dentro
+    una deviazione: il messaggio dice di scriverla con `aggiungi-date-corsa`, ma nel registro quel giorno e' della deviazione, e alla fine la corsa fa quella (l'uscita lo dice).
   - Non ancora: spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-048); il comando per i turni (K-047).
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.

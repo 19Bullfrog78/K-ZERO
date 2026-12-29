@@ -173,6 +173,139 @@ std::optional<DateRange> line_trip_range(const LineTrip& t) {
     return r;
 }
 
+namespace {
+const LineDeviation* deviazione_numero(const LineTrip& t, int n) {
+    for (const LineDeviation& d : t.deviations)
+        if (d.number == n) return &d;
+    return nullptr;
+}
+// Dei giorni di fila di una deviazione, senza in mezzo un giorno in cui la corsa gira e non la fa.
+struct GiorniDiFila {
+    std::vector<Day> giorni;
+    bool suoi = false;   // nei giorni della settimana e nella versione della deviazione: basta il periodo. Se no ne vogliono una loro
+};
+}  // namespace
+
+std::vector<LineDeviationStep> line_deviation_steps(const LineTrip& before, const LineTrip& after, const LineRegister& r, const Index& idx,
+                                                    const std::map<Day, int>& by_hand, const std::map<Day, int>& lost) {
+    using Kind = LineDeviationStep::Kind;
+    // Chi fa ogni giorno in cui la corsa girerebbe (0: la versione), con i giorni persi al loro posto. Le interruzioni non contano: la deviazione prende
+    // anche quei giorni. Un giorno in cui comincia a girare solo con il comando non fa un pezzo da solo: scritta prima, la deviazione non avrebbe giorni.
+    std::map<Day, int> chi;
+    const LineDays regola(after, idx), regola_prima(before, idx);
+    if (const std::optional<DateRange> tutto = line_trip_range(after))
+        for (Day d = tutto->from; d <= tutto->to; ++d)
+            if (const LineDay x = regola.on(d); x.would_run() && (lost.count(d) || regola_prima.on(d).would_run())) chi[d] = x.deviation ? x.deviation->number : 0;
+    std::vector<int> quali, prendono;   // prima quelle che lasciano dei giorni, poi quelle che li prendono: mai due sullo stesso giorno
+    const auto una_volta = [&](std::vector<int>& v, int n) {
+        if (n > 0 && std::find(v.begin(), v.end(), n) == v.end()) v.push_back(n);
+    };
+    for (const auto& [d, n] : lost)
+        if (const auto it = chi.find(d); it != chi.end() && it->second != n) {
+            una_volta(quali, it->second);
+            una_volta(prendono, n);
+            it->second = n;
+        }
+    for (int n : prendono) una_volta(quali, n);
+
+    std::vector<LineDeviationStep> out, resto;
+    for (const int n : quali) {
+        const LineDeviation* x = deviazione_numero(after, n);   // vuota: il comando la toglie
+        if (!deviazione_numero(before, n)) continue;            // scritta da questo comando: nei file non c'e' ancora
+        const LineTripVersion* v = x ? line_version(after, x->version) : nullptr;
+        const auto suo = [&](Day d) { return x && v->valid.from <= d && d <= v->valid.to && (!x->days || x->days->has(weekday_of(d))); };
+        const auto a_mano = [&](Day d) {
+            const auto it = by_hand.find(d);
+            return it != by_hand.end() && it->second == n;
+        };
+        // Una deviazione non prende mai un giorno di un'altra, nemmeno uno in cui la corsa non gira (la festa di un'altra che vale solo il martedi'). Una senza
+        // giorni scritti comincia al primo giorno di questo tratto o dopo: il giorno preso glielo toglie, e lei comincia dopo.
+        const auto libero = [&](Day da, Day a) {
+            for (Day d = da; d <= a; ++d)
+                for (const LineDeviation& y : after.deviations)
+                    if (const LineTripVersion* w = line_version(after, y.version); y.number != n && y.days && w && line_deviation_takes(*w, y, d)) return false;
+            return true;
+        };
+        std::vector<GiorniDiFila> pezzi;
+        std::vector<Day> non_suoi;   // giorni che prenderebbe anche lei, ma che fa un altro
+        int suoi = -1, altri = -1;   // il pezzo che continua
+        for (const auto& [d, q] : chi) {
+            int& pezzo = suo(d) ? suoi : altri;
+            if (suo(d)) altri = -1;
+            if (q != n) {
+                if (suo(d)) non_suoi.push_back(d);
+                pezzo = -1;
+                continue;
+            }
+            if (pezzo < 0 || !libero(pezzi[static_cast<std::size_t>(pezzo)].giorni.back() + 1, d - 1) ||
+                line_version_on(after, d) != line_version_on(after, pezzi[static_cast<std::size_t>(pezzo)].giorni.back())) {
+                pezzo = static_cast<int>(pezzi.size());
+                pezzi.push_back({{}, suo(d)});
+            }
+            pezzi[static_cast<std::size_t>(pezzo)].giorni.push_back(d);
+        }
+        // Piu' di due pezzi, ma sempre gli stessi giorni della settimana: basta scrivere quelli.
+        if (x && pezzi.size() > 2) {
+            LineDeviation y = *x;
+            y.days = Weekdays();
+            for (const auto& [d, q] : chi)
+                if (q == n) y.days->add(weekday_of(d));
+            bool torna = std::all_of(chi.begin(), chi.end(), [&](const auto& c) { return line_deviation_takes(*v, y, c.first) == (c.second == n); });
+            for (int i = 0; i < 7; ++i) torna = torna && (!y.days->has(static_cast<Weekday>(i)) || v->days.has(static_cast<Weekday>(i)));
+            for (const LineDeviation& z : after.deviations)
+                torna = torna && (z.number == n || z.version != x->version || !line_deviations_meet(y, z, line_version_full_end(r, *v)));
+            if (torna) {
+                out.push_back({Kind::Correct, n, x->from, x->to, y.days, false});
+                continue;
+            }
+        }
+        // Il periodo di un pezzo suo: fin dove arriva la deviazione, o fino al giorno prima (o dal giorno dopo) di uno che fa un altro.
+        const auto dal = [&](const GiorniDiFila& p) {
+            const Day d = p.giorni.front();
+            if (x->to && d > *x->to) return d;
+            const auto q = std::lower_bound(non_suoi.begin(), non_suoi.end(), d);
+            return q != non_suoi.begin() && *(q - 1) >= x->from ? *(q - 1) + 1 : std::min(x->from, d);
+        };
+        const auto al = [&](const GiorniDiFila& p) -> std::optional<Day> {
+            const Day d = p.giorni.back();
+            if (d < x->from) return d;
+            const auto q = std::upper_bound(non_suoi.begin(), non_suoi.end(), d);
+            if (q != non_suoi.end() && (!x->to || *q <= *x->to)) return *q - 1;
+            return x->to ? std::optional<Day>(std::max(*x->to, d)) : std::nullopt;
+        };
+        // Resta la stessa deviazione, con lo stesso codice della corsa, un pezzo dentro il suo periodo: quello con piu' giorni presi a mano, che riscrivendola
+        // andrebbero persi, o il primo. Se il suo periodo non ha piu' giorni, il primo pezzo suo.
+        const GiorniDiFila* resta = nullptr;
+        std::ptrdiff_t quanti = -1;
+        for (const GiorniDiFila& p : pezzi) {
+            const bool dentro = p.suoi && p.giorni.back() >= x->from && (!x->to || p.giorni.front() <= *x->to);
+            const std::ptrdiff_t suoi_a_mano = dentro ? std::count_if(p.giorni.begin(), p.giorni.end(), a_mano) : -1;
+            if (p.suoi && (!resta || suoi_a_mano > quanti)) {
+                resta = &p;
+                quanti = suoi_a_mano;
+            }
+        }
+        // Prima i giorni presi a mano che lei non tiene, poi lei; il resto, che oggi e' ancora suo, dopo tutte.
+        for (const GiorniDiFila& p : pezzi) {
+            if (&p == resta) continue;
+            const std::optional<Weekdays> giorni = p.suoi ? x->days : std::nullopt;
+            for (std::size_t i = 0, k = 0; i < p.giorni.size(); i = k) {
+                const bool preso = a_mano(p.giorni[i]);
+                for (k = i; k < p.giorni.size() && a_mano(p.giorni[k]) == preso;) ++k;
+                if (preso) out.push_back({Kind::New, n, p.giorni[i], p.giorni[k - 1], giorni, false});
+                else resto.push_back({Kind::New, n, i > 0 ? p.giorni[i - 1] + 1 : dal(p), k < p.giorni.size() ? std::optional<Day>(p.giorni[k] - 1) : al(p), giorni, true});
+            }
+        }
+        if (resta) {
+            if (dal(*resta) != x->from || al(*resta) != x->to) out.push_back({Kind::Correct, n, dal(*resta), al(*resta), std::nullopt, false});
+        } else if (x) {
+            out.push_back({Kind::Remove, n, x->from, x->to, std::nullopt, false});
+        }
+    }
+    out.insert(out.end(), resto.begin(), resto.end());
+    return out;
+}
+
 // --- I pezzi ------------------------------------------------------------------------------------------------------------------
 
 LinePoint line_point_at(const std::vector<LineStop>& stops, std::size_t i) {

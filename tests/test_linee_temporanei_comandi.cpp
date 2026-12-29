@@ -6,6 +6,8 @@
 // Il pacchetto: la linea 1 (B-C, lunedi' - venerdi', CL-000001) nel lotto LOTTO-A, la linea 2 fuori, la corsa del sabato CL-000002 che fa tutte e due.
 #include <gtest/gtest.h>
 
+#include <regex>
+
 #include "linee_prove.hpp"
 
 using namespace kzero;
@@ -344,6 +346,45 @@ TEST(LineeTemporaneiComandi, UnGruppoDiInterruzioniDiverse) {
     EXPECT_FALSE(corsa_json(passo(u, "togli-interruzione", tutte).m).contains("interruzioni"));
 }
 
+// Correzioni del K-046, M1: diverse per una cosa sola. Ognuna basta per il rifiuto, in tutti e tre i comandi: "togli" le toglierebbe tutte e due, "correggi" e
+// "chiudi" scriverebbero in tutte e due i valori della prima.
+struct UnaInterruzione {
+    const char* al;    // "" = aperta
+    const char* chi;
+    const char* motivo;
+};
+void gruppo_rifiutato(const UnaInterruzione& a, const UnaInterruzione& b, const char* chiudi_al) {
+    PacchettoInMemoria m = passo(due(), "interrompi-corse", ferma("CL-000001", "2026-11-09", a.al, a.chi), {std::string("motivo: ") + a.motivo}).m;
+    m = passo(m, "interrompi-corse", ferma("CL-000002", "2026-11-09", b.al, b.chi), {std::string("motivo: ") + b.motivo}).m;
+    const auto tutte = [](auto& p) { p.corse = "CL-000001;CL-000002"; p.dal = giorno("2026-11-09"); };
+    const auto chiudi = [&](auto& p) {
+        tutte(p);
+        if (*chiudi_al) p.al = giorno(chiudi_al);
+        else p.riapri = true;
+    };
+    for (const auto& [comando, f, righe] : std::vector<std::tuple<std::string, Cambia, Righe>>{
+             {"correggi-interruzione", tutte, {"motivo: Strada chiusa"}}, {"chiudi-interruzione", chiudi, {}}, {"togli-interruzione", tutte, {}}}) {
+        const std::string e = errore(m, comando, f, righe);
+        C_E(e, "K-ERR-076") << comando;
+        C_E(e, "le interruzioni che cominciano il 2026-11-09 non sono tutte uguali: CL-000001, l'interruzione dal 2026-11-09") << comando;
+        C_E(e, "Indicare le corse, quelle uguali insieme (--corse)") << comando;
+        // Una alla volta si puo'.
+        for (const char* una : {"CL-000001", "CL-000002"})
+            EXPECT_EQ(errore(m, comando, [&, &f = f](auto& p) { f(p); p.corse = una; }, righe), "") << comando << " " << una;
+    }
+}
+TEST(LineeTemporaneiComandi, UnGruppoDiverseSoloPerLaFine) {
+    gruppo_rifiutato({"2026-11-14", "azienda", "Neve"}, {"2026-11-21", "azienda", "Neve"}, "");
+}
+TEST(LineeTemporaneiComandi, UnGruppoDiverseSoloPerChiLHaDecisa) {
+    gruppo_rifiutato({"2026-11-14", "azienda", "Neve"}, {"2026-11-14", "committente", "Neve"}, "");
+    gruppo_rifiutato({"", "azienda", "Neve"}, {"", "causa_esterna", "Neve"}, "2026-11-21");   // aperte: "chiudi" con --al
+}
+TEST(LineeTemporaneiComandi, UnGruppoDiverseSoloPerIlMotivo) {
+    gruppo_rifiutato({"2026-11-14", "azienda", "Neve"}, {"2026-11-14", "azienda", "Frana"}, "");
+    gruppo_rifiutato({"", "azienda", "Neve"}, {"", "azienda", "Frana"}, "2026-11-21");
+}
+
 // Le date aggiunte: con quale contenuto girano, e i rifiuti.
 TEST(LineeTemporaneiComandi, DateAggiunte) {
     PacchettoInMemoria m = passo(due(), "nuova-deviazione", dev("2026-10-05", "2026-10-16"), kSalta).m;
@@ -418,6 +459,323 @@ TEST(LineeTemporaneiComandi, LaDataAManoEntraNelRegistro) {
     const Passo p = passo(a.m, "cambia-corsa-linea", cambia_, righe);
     EXPECT_EQ(gira(p.m, "2027-03-14"), "C-CL-000001-V2");
     a_posto(p.m, "la data passa alla versione nuova");
+}
+
+// Correzioni del K-046, M2: nel file, in un giorno, la corsa fa un altro percorso (la versione al posto della deviazione, o al contrario). Il comando che lo
+// perderebbe si ferma, e il messaggio dice i comandi con le date. La prova li legge dal messaggio e li esegue: chi li segue arriva fino in fondo.
+const Righe kPiuPresto = {"motivo: Lavori sulla strada", "orario: F-STAZIONE 05:55"}, kAncoraPrima = {"motivo: Mercato", "orario: F-STAZIONE 05:50"};
+// Quello che fa la corsa ogni giorno (niente: ""), detto con il contenuto: una deviazione divisa in due ha due codici ma lo stesso contenuto.
+std::map<Day, std::string> percorsi(const PacchettoInMemoria& m, const char* corsa = "CL-000001") {
+    const Lettura l = lettura(m);
+    const LineTrip& t = *l.pacchetto.line_register.trip(corsa);
+    std::map<Code, std::string> contenuto;
+    for (const LineTripVersion& v : t.versions) contenuto[v.trip] = scrittura::contenuto(v).dump();
+    for (const LineDeviation& d : t.deviations) contenuto[d.trip] = scrittura::contenuto(d).dump();
+    std::map<Day, std::string> out;
+    for (const auto& [d, c] : giorni_della_corsa(l, corsa)) out[d] = contenuto.at(c);
+    return out;
+}
+struct Consiglio {
+    std::vector<std::string> comandi;
+    bool ripetere = true;
+};
+Consiglio consiglio(const std::string& e) {
+    Consiglio c;
+    c.ripetere = contiene(e, ". Poi ripetere il comando. Niente e' cambiato.");
+    EXPECT_NE(c.ripetere, contiene(e, ". Non serve ripetere questo comando: e' gia' nei passi. Niente e' cambiato.")) << e;
+    std::smatch x;
+    if (!std::regex_search(e, x, std::regex("Per scrivere quei giorni nel registro: (.*?)\\. (Poi ripetere|Non serve)"))) {
+        ADD_FAILURE() << "nessun consiglio in:\n" << e;
+        return c;
+    }
+    std::string passi = x[1];
+    for (std::size_t i; (i = passi.find("; poi ")) != std::string::npos; passi = passi.substr(i + 6)) c.comandi.push_back(passi.substr(0, i));
+    c.comandi.push_back(passi);
+    return c;
+}
+// Esegue un comando del consiglio. stesse: il motivo e le modifiche della deviazione 1, da riscrivere in quella nuova (la 2 e' sempre kAncoraPrima); altri: "gli
+// altri valori di questo comando".
+PacchettoInMemoria esegui(const PacchettoInMemoria& m, const std::string& comando, const Righe& stesse, const Righe& altri = {}) {
+    std::smatch x;
+    if (std::regex_match(comando, x, std::regex("kzero togli-deviazione --corsa (\\S+) --deviazione (\\d+) \\(non le resta nessun giorno\\)")))
+        return passo(m, "togli-deviazione", quale(std::stoi(x[2]), "", false, x.str(1).c_str())).m;
+    if (std::regex_match(comando, x, std::regex("kzero correggi-deviazione --corsa (\\S+) --deviazione (\\d+) con (.*)"))) {
+        Righe righe;
+        const std::string valori = x[3];
+        const std::regex riga("\"([^\"]*)\"");
+        for (std::sregex_iterator i(valori.begin(), valori.end(), riga), fine; i != fine; ++i) righe.push_back((*i)[1]);
+        if (contiene(valori, "gli altri valori di questo comando")) righe.insert(righe.end(), altri.begin(), altri.end());
+        return passo(m, "correggi-deviazione", quale(std::stoi(x[2]), "", false, x.str(1).c_str()), righe).m;
+    }
+    if (std::regex_match(comando, x, std::regex("kzero nuova-deviazione --corsa (\\S+) --dal (\\S+?)(?: --al (\\S+)|, senza --al,) con (?:\"(giorni: [^\"]*)\" e )?lo stesso motivo e le stesse "
+                                                "modifiche della deviazione (\\d+)(?: \\(intanto in quei giorni la corsa risulta due volte: alla fine una sola\\))?"))) {
+        Righe righe = x[5] == "2" ? kAncoraPrima : stesse;
+        if (x[4].matched) righe.push_back(x[4]);
+        return passo(m, "nuova-deviazione", dev(x.str(2).c_str(), x.str(3).c_str(), x.str(1).c_str()), righe).m;
+    }
+    ADD_FAILURE() << "comando non riconosciuto: " << comando;
+    return m;
+}
+PacchettoInMemoria a_mano(const PacchettoInMemoria& m, const char* calendario, const std::function<void(JsonDati&)>& f) {
+    PacchettoInMemoria x = m;
+    cambia(x, "calendari.json", [&](JsonDati& d) { f(per_codice_json(d["calendari"], calendario)); });
+    return x;
+}
+std::function<void(JsonDati&)> campo(const char* nome, const JsonDati& valore) {
+    return [=](JsonDati& c) { c[nome] = valore; };
+}
+// Il rifiuto, i comandi attesi nel messaggio, il comando ripetuto: tutto riesce, e ogni giorno la corsa fa quello che diceva il file. Il comando e' uno qualunque
+// che riscrive i calendari della corsa: ferma la corsa per la neve in un giorno che non c'entra (di base il venerdi' 5 marzo).
+void segui_il_consiglio(const PacchettoInMemoria& m, const std::vector<std::string>& attesi, const std::string& quale, const char* dal = "2027-03-05", const char* al = "2027-03-05") {
+    SCOPED_TRACE(quale);
+    const Cambia neve = ferma("CL-000001", dal, al);
+    std::map<Day, std::string> nel_file = percorsi(m);
+    for (Day d = giorno(dal); d <= giorno(al); ++d) nel_file.erase(d);
+    const std::string e = errore(m, "interrompi-corse", neve, {"motivo: Neve"});
+    C_E(e, "K-ERR-076");
+    const Consiglio c = consiglio(e);
+    EXPECT_EQ(c.comandi, attesi) << e;
+    EXPECT_TRUE(c.ripetere);
+    PacchettoInMemoria x = m;
+    for (const std::string& comando : c.comandi) x = esegui(x, comando, kPiuPresto);
+    const Passo p = passo(x, "interrompi-corse", neve, {"motivo: Neve"});
+    EXPECT_EQ(percorsi(p.m), nel_file);
+    a_posto(p.m, quale);
+}
+const std::string kCorreggi1 = "kzero correggi-deviazione --corsa CL-000001 --deviazione 1 con ", kNuova = "kzero nuova-deviazione --corsa CL-000001 --dal ",
+                  kStesse = " con lo stesso motivo e le stesse modifiche della deviazione 1", kPresi = kStesse + " (intanto in quei giorni la corsa risulta due volte: alla fine una sola)";
+PacchettoInMemoria con_deviazione(const char* dal, const char* al, const Righe& altre = {}) {
+    Righe r = kPiuPresto;
+    r.insert(r.end(), altre.begin(), altre.end());
+    return passo(due(), "nuova-deviazione", dev(dal, al), r).m;
+}
+const PacchettoInMemoria& marzo() {
+    static const PacchettoInMemoria m = con_deviazione("2027-03-01", "2027-03-19");
+    return m;
+}
+
+// Il rifiuto: nel file la versione al posto della deviazione, e al contrario.
+TEST(LineeTemporaneiComandi, UnPercorsoAManoNonSiPerde) {
+    const PacchettoInMemoria versione = a_mano(marzo(), "CAL-CL-000001-D1", campo("date_tolte", {"2027-03-10"}));
+    EXPECT_EQ(gira(versione, "2027-03-10"), "C-CL-000001");
+    std::string e = errore(versione, "interrompi-corse", ferma("CL-000001", "2027-03-05", "2027-03-05"), {"motivo: Neve"});
+    C_E(e, "K-ERR-076: Linee non scritte: nel calendario CAL-CL-000001-D1 c'era scritto a mano: date tolte 2027-03-10. Con questo comando si perderebbe: nel file il 2027-03-10 la corsa CL-000001 "
+           "fa il percorso della versione, dopo farebbe la deviazione 1. Per scrivere quei giorni nel registro: ");
+    // Al contrario: la deviazione vale solo il giovedi', e nel file fa anche un mercoledi'.
+    const PacchettoInMemoria deviazione = a_mano(con_deviazione("2027-03-01", "2027-03-19", {"giorni: giovedi"}), "CAL-CL-000001-D1", campo("date_aggiunte", {"2027-03-10"}));
+    EXPECT_EQ(gira(deviazione, "2027-03-10"), "C-CL-000001-D1");
+    e = errore(deviazione, "interrompi-corse", ferma("CL-000001", "2027-03-15", "2027-03-15"), {"motivo: Neve"});
+    C_E(e, "K-ERR-076: Linee non scritte: nel calendario CAL-CL-000001-D1 c'era scritto a mano: date aggiunte 2027-03-10. Con questo comando si perderebbe: nel file il 2027-03-10 la corsa CL-000001 "
+           "fa la deviazione 1, dopo farebbe il percorso della versione. Per scrivere quei giorni nel registro: ");
+    // Un comando che non riscrive quel calendario non si ferma, e quello che c'e' scritto a mano resta.
+    const Passo altro = passo(versione, "nuova-deviazione", dev("2027-04-05", "2027-04-09"), kSalta);
+    EXPECT_EQ(gira(altro.m, "2027-03-10"), "C-CL-000001");
+}
+
+// La versione in un giorno della deviazione: in mezzo, al bordo, tutti i giorni; il consiglio fino in fondo.
+TEST(LineeTemporaneiComandi, IlConsiglioPerUnGiornoDellaVersione) {
+    const auto tolte = [](const PacchettoInMemoria& m, const JsonDati& date) { return a_mano(m, "CAL-CL-000001-D1", campo("date_tolte", date)); };
+    segui_il_consiglio(tolte(marzo(), {"2027-03-10"}), {kCorreggi1 + "\"al: 2027-03-09\"", kNuova + "2027-03-11 --al 2027-03-19" + kStesse}, "in mezzo");
+    segui_il_consiglio(tolte(marzo(), {"2027-03-01"}), {kCorreggi1 + "\"dal: 2027-03-02\""}, "il primo");
+    segui_il_consiglio(tolte(marzo(), {"2027-03-19"}), {kCorreggi1 + "\"al: 2027-03-18\""}, "l'ultimo");
+    segui_il_consiglio(tolte(marzo(), {"2027-03-01", "2027-03-10", "2027-03-11", "2027-03-19"}),
+                       {kCorreggi1 + "\"dal: 2027-03-02\", \"al: 2027-03-09\"", kNuova + "2027-03-12 --al 2027-03-18" + kStesse}, "il primo, due in mezzo, l'ultimo");
+    // Comincia di sabato: il primo giorno in cui gira e' lunedi'. Un pezzo senza nessun giorno non si consiglia, il comando lo rifiuterebbe.
+    segui_il_consiglio(tolte(con_deviazione("2027-02-27", "2027-03-21"), {"2027-03-01"}), {kCorreggi1 + "\"dal: 2027-03-02\""}, "il primo in cui gira");
+    segui_il_consiglio(tolte(con_deviazione("2027-02-27", "2027-03-21"), {"2027-03-19"}), {kCorreggi1 + "\"al: 2027-03-18\""}, "l'ultimo in cui gira");
+    segui_il_consiglio(tolte(con_deviazione("2027-03-06", "2027-03-08"), {"2027-03-08"}), {"kzero togli-deviazione --corsa CL-000001 --deviazione 1 (non le resta nessun giorno)"}, "l'unico",
+                       "2027-03-05", "2027-03-06");
+    // Aperta: la seconda meta' resta aperta.
+    segui_il_consiglio(tolte(con_deviazione("2027-03-01", ""), {"2027-03-10"}), {kCorreggi1 + "\"al: 2027-03-09\"", kNuova + "2027-03-11, senza --al," + kStesse}, "aperta");
+    // Con i giorni scritti: anche la seconda meta'.
+    segui_il_consiglio(tolte(con_deviazione("2027-03-01", "2027-03-19", {"giorni: mercoledi, venerdi"}), {"2027-03-10"}),
+                       {kCorreggi1 + "\"al: 2027-03-09\"", kNuova + "2027-03-11 --al 2027-03-19 con \"giorni: mercoledi, venerdi\" e" + kStesse.substr(4)}, "con i giorni");
+    // Tutti i mercoledi': basta scrivere i giorni, senza dividerla in quattro.
+    segui_il_consiglio(tolte(marzo(), {"2027-03-03", "2027-03-10", "2027-03-17"}), {kCorreggi1 + "\"giorni: lunedi, martedi, giovedi, venerdi\""}, "tutti i mercoledi'");
+}
+// Al contrario, la deviazione in un giorno della versione: attaccato la allunga, staccato ne vuole un'altra di quel giorno.
+TEST(LineeTemporaneiComandi, IlConsiglioPerUnGiornoDellaDeviazione) {
+    const auto aggiunte = [](const PacchettoInMemoria& m, const JsonDati& date) { return a_mano(m, "CAL-CL-000001-D1", campo("date_aggiunte", date)); };
+    segui_il_consiglio(aggiunte(marzo(), {"2027-03-22"}), {kCorreggi1 + "\"al: 2027-03-22\""}, "il primo giorno dopo");   // lunedi', dopo un venerdi'
+    segui_il_consiglio(aggiunte(marzo(), {"2027-02-26"}), {kCorreggi1 + "\"dal: 2027-02-26\""}, "l'ultimo giorno prima");
+    segui_il_consiglio(a_mano(marzo(), "CAL-CL-000001-D1", campo("al", "2027-03-26")), {kCorreggi1 + "\"al: 2027-03-26\""}, "\"al\" cambiato a mano");
+    segui_il_consiglio(aggiunte(marzo(), {"2027-03-24"}), {kNuova + "2027-03-24 --al 2027-03-24" + kPresi}, "staccato");
+    segui_il_consiglio(aggiunte(marzo(), {"2027-02-24", "2027-03-24", "2027-03-25"}), {kNuova + "2027-02-24 --al 2027-02-24" + kPresi, kNuova + "2027-03-24 --al 2027-03-25" + kPresi},
+                       "staccati, prima e dopo");
+    const PacchettoInMemoria giovedi = con_deviazione("2027-03-01", "2027-03-19", {"giorni: giovedi"});
+    segui_il_consiglio(aggiunte(giovedi, {"2027-03-10"}), {kNuova + "2027-03-10 --al 2027-03-10" + kPresi}, "un altro giorno della settimana");
+    segui_il_consiglio(aggiunte(giovedi, {"2027-03-25"}), {kCorreggi1 + "\"al: 2027-03-25\""}, "il giovedi' dopo");
+    segui_il_consiglio(a_mano(giovedi, "CAL-CL-000001-D1", campo("giorni", {"mercoledi", "giovedi"})), {kCorreggi1 + "\"giorni: mercoledi, giovedi\""}, "\"giorni\" cambiato a mano");
+    // Una data aggiunta nel registro nel mezzo: allungarla cambierebbe anche quella domenica, quindi la deviazione non si allunga.
+    const PacchettoInMemoria fiera = passo(marzo(), "aggiungi-date-corsa", date("2027-03-21"), {"motivo: Fiera"}).m;
+    segui_il_consiglio(aggiunte(fiera, {"2027-03-22"}), {kNuova + "2027-03-22 --al 2027-03-22" + kPresi}, "una domenica aggiunta in mezzo");
+    // Anche il calendario della versione ha una scritta a mano che non c'entra (una domenica): il primo passo lo riscrive, e non deve fermarsi per il 24, che e' il
+    // giorno che sta scrivendo.
+    segui_il_consiglio(aggiunte(a_mano(marzo(), "CAL-CL-000001", campo("date_tolte", {"2027-05-02"})), {"2027-03-24"}), {kNuova + "2027-03-24 --al 2027-03-24" + kPresi},
+                       "tutti e due i calendari a mano");
+    // Insieme: prima il giorno preso (se no andrebbe perso), poi la deviazione divisa.
+    segui_il_consiglio(a_mano(marzo(), "CAL-CL-000001-D1",
+                              [](JsonDati& c) {
+                                  c["date_tolte"] = {"2027-03-10"};
+                                  c["date_aggiunte"] = {"2027-03-24"};
+                              }),
+                       {kNuova + "2027-03-24 --al 2027-03-24" + kPresi, kCorreggi1 + "\"al: 2027-03-09\"", kNuova + "2027-03-11 --al 2027-03-19" + kStesse}, "uno preso e uno lasciato");
+    // Il pezzo con i giorni presi a mano resta lui la deviazione 1: accorciandola prima, quei giorni andrebbero persi.
+    segui_il_consiglio(a_mano(marzo(), "CAL-CL-000001-D1",
+                              [](JsonDati& c) {
+                                  c["date_tolte"] = {"2027-03-10"};
+                                  c["al"] = "2027-03-23";
+                              }),
+                       {kCorreggi1 + "\"dal: 2027-03-11\", \"al: 2027-03-23\"", kNuova + "2027-03-01 --al 2027-03-09" + kStesse}, "allungata e divisa");
+    // Giorni presi prima e dopo, e uno lasciato in mezzo: quelli presi dal pezzo che non resta si scrivono a parte, prima.
+    segui_il_consiglio(a_mano(marzo(), "CAL-CL-000001-D1",
+                              [](JsonDati& c) {
+                                  c["date_tolte"] = {"2027-03-10"};
+                                  c["date_aggiunte"] = {"2027-02-26", "2027-03-22"};
+                              }),
+                       {kNuova + "2027-03-22 --al 2027-03-22" + kPresi, kCorreggi1 + "\"dal: 2027-02-26\", \"al: 2027-03-09\"", kNuova + "2027-03-11 --al 2027-03-21" + kStesse},
+                       "presi ai due bordi, lasciato in mezzo");
+}
+
+// Il primo passo di quel caso, da solo: lo stesso percorso del file passa, e l'uscita dice che per ora la corsa risulta due volte; un percorso diverso no.
+TEST(LineeTemporaneiComandi, UnGiornoAManoSiScriveSoloConIlSuoPercorso) {
+    const PacchettoInMemoria m = a_mano(a_mano(marzo(), "CAL-CL-000001-D1", campo("date_aggiunte", {"2027-03-24"})), "CAL-CL-000001", campo("date_tolte", {"2027-05-02"}));
+    const Passo p = passo(m, "nuova-deviazione", dev("2027-03-24", "2027-03-24"), kPiuPresto);
+    C_E(p.uscita, "Finche' non si riscrive anche il calendario dove quei giorni sono scritti a mano, la corsa CL-000001 risulta due volte, con lo stesso percorso, il 2027-03-24.");
+    const std::string e = errore(m, "nuova-deviazione", dev("2027-03-24", "2027-03-24"), kAncoraPrima);
+    C_E(e, "K-ERR-076");
+    C_E(e, "nel file il 2027-03-24 la corsa CL-000001 fa la deviazione 1, dopo girerebbe due volte");
+}
+
+// Due deviazioni vicine, e nel file un giorno passa dall'una all'altra: chi lo lascia si corregge prima, se no lo prenderebbero in due.
+TEST(LineeTemporaneiComandi, IlConsiglioTraDueDeviazioni) {
+    const std::string correggi2 = "kzero correggi-deviazione --corsa CL-000001 --deviazione 2 con ", stesse2 = " con lo stesso motivo e le stesse modifiche della deviazione 2";
+    const PacchettoInMemoria m = passo(marzo(), "nuova-deviazione", dev("2027-03-20", "2027-04-09"), kAncoraPrima).m;
+    const auto passa = [&](const char* g) { return a_mano(a_mano(m, "CAL-CL-000001-D1", campo("date_aggiunte", {g})), "CAL-CL-000001-D2", campo("date_tolte", {g})); };
+    segui_il_consiglio(passa("2027-03-22"), {correggi2 + "\"dal: 2027-03-23\"", kCorreggi1 + "\"al: 2027-03-22\""}, "attaccato");
+    segui_il_consiglio(passa("2027-03-24"), {correggi2 + "\"al: 2027-03-23\"", kNuova + "2027-03-24 --al 2027-03-24" + kPresi, kNuova + "2027-03-25 --al 2027-04-09" + stesse2}, "staccato");
+    // La seconda vale solo il martedi', e l'8 dicembre (festa, non gira) e' suo: la prima non puo' allungarsi fin dopo.
+    PacchettoInMemoria f = passo(con_deviazione("2026-12-01", "2026-12-07"), "nuova-deviazione", dev("2026-12-08", "2026-12-29"), {kAncoraPrima[0], kAncoraPrima[1], "giorni: martedi"}).m;
+    f = a_mano(f, "CAL-CL-000001-D1", campo("date_aggiunte", {"2026-12-09"}));
+    segui_il_consiglio(f, {kNuova + "2026-12-09 --al 2026-12-09" + kPresi}, "una festa di un'altra in mezzo", "2026-12-03", "2026-12-03");
+}
+
+// Il comando corregge proprio quella deviazione: i passi danno gia' il periodo che chiedeva, e ripeterlo metterebbe due deviazioni sullo stesso giorno.
+TEST(LineeTemporaneiComandi, IlConsiglioAlPostoDelComando) {
+    const PacchettoInMemoria m = a_mano(marzo(), "CAL-CL-000001-D1", campo("date_tolte", {"2027-03-10"}));
+    std::map<Day, std::string> atteso = percorsi(m);
+    const std::string lei = atteso.at(giorno("2027-03-19"));
+    for (const char* g : {"2027-03-22", "2027-03-23", "2027-03-24", "2027-03-25", "2027-03-26"}) atteso.at(giorno(g)) = lei;   // quello che chiede il comando
+    Consiglio c = consiglio(errore(m, "correggi-deviazione", quale(1), {"al: 2027-03-26", "motivo: Lavori piu' lunghi"}));
+    EXPECT_FALSE(c.ripetere);
+    ASSERT_EQ(c.comandi, (std::vector<std::string>{kCorreggi1 + "\"al: 2027-03-09\", gli altri valori di questo comando", kNuova + "2027-03-11 --al 2027-03-26" + kStesse}));
+    PacchettoInMemoria x = m;
+    for (const std::string& comando : c.comandi) x = esegui(x, comando, {"motivo: Lavori piu' lunghi", kPiuPresto[1]}, {"motivo: Lavori piu' lunghi"});
+    EXPECT_EQ(percorsi(x), atteso);
+    for (const JsonDati& d : corsa_json(x).at("deviazioni")) EXPECT_EQ(d.at("motivo"), "Lavori piu' lunghi");
+    a_posto(x, "corretta");
+    // Chiudere una deviazione aperta, quando il file la fa finire un giorno prima.
+    const PacchettoInMemoria aperta = a_mano(con_deviazione("2027-03-01", ""), "CAL-CL-000001-D1", campo("date_tolte", {"2027-03-19"}));
+    atteso = percorsi(aperta);
+    for (auto& [d, cosa] : atteso)
+        if (d > giorno("2027-03-19")) cosa = atteso.at(giorno("2027-02-26"));
+    c = consiglio(errore(aperta, "chiudi-deviazione", quale(1, "2027-03-19")));
+    EXPECT_FALSE(c.ripetere);
+    ASSERT_EQ(c.comandi, (std::vector<std::string>{kCorreggi1 + "\"al: 2027-03-18\""}));
+    EXPECT_EQ(percorsi(esegui(aperta, c.comandi.front(), kPiuPresto)), atteso);
+    // Toglierla, quando nel file fa anche un giorno della versione: quel giorno vuole una deviazione sua, poi si toglie.
+    const PacchettoInMemoria in_piu = a_mano(marzo(), "CAL-CL-000001-D1", campo("date_aggiunte", {"2027-03-24"}));
+    c = consiglio(errore(in_piu, "togli-deviazione", quale(1)));
+    EXPECT_TRUE(c.ripetere);
+    ASSERT_EQ(c.comandi, (std::vector<std::string>{kNuova + "2027-03-24 --al 2027-03-24" + kPresi}));
+    x = passo(esegui(in_piu, c.comandi.front(), kPiuPresto), "togli-deviazione", quale(1)).m;
+    EXPECT_EQ(gira(x, "2027-03-10"), "C-CL-000001");
+    EXPECT_EQ(gira(x, "2027-03-24"), "C-CL-000001-D2");
+    a_posto(x, "tolta");
+}
+
+// Uno per uno: i giorni ai due bordi della deviazione (dentro e fuori), quelli accanto a un fine settimana, uno lontano e uno dopo una festa. Sempre in fondo.
+TEST(LineeTemporaneiComandi, IlConsiglioGiornoPerGiorno) {
+    const Cambia neve = ferma("CL-000001", "2027-03-05", "2027-03-05");
+    for (const char* g : {"2027-02-25", "2027-02-26", "2027-03-01", "2027-03-02", "2027-03-08", "2027-03-12", "2027-03-15", "2027-03-18", "2027-03-19", "2027-03-22", "2027-03-23", "2027-03-30"}) {
+        SCOPED_TRACE(g);
+        const PacchettoInMemoria m = a_mano(marzo(), "CAL-CL-000001-D1", campo(gira(marzo(), g) == "C-CL-000001" ? "date_aggiunte" : "date_tolte", {g}));
+        std::map<Day, std::string> nel_file = percorsi(m);
+        nel_file.erase(giorno("2027-03-05"));
+        PacchettoInMemoria x = m;
+        for (const std::string& comando : consiglio(errore(m, "interrompi-corse", neve, {"motivo: Neve"})).comandi) x = esegui(x, comando, kPiuPresto);
+        EXPECT_EQ(percorsi(passo(x, "interrompi-corse", neve, {"motivo: Neve"}).m), nel_file);
+    }
+}
+
+// Un giorno fermo a mano (nel calendario della versione e in quello della deviazione) e uno della versione: l'interruzione va scritta quando la deviazione e' gia'
+// accorciata, e il resto della deviazione dopo. Prima di cosi' ogni comando perderebbe uno dei due giorni.
+TEST(LineeTemporaneiComandi, IlConsiglioConAncheUnInterruzione) {
+    PacchettoInMemoria m = a_mano(marzo(), "CAL-CL-000001-D1", campo("date_tolte", {"2027-03-10", "2027-03-16"}));
+    m = a_mano(m, "CAL-CL-000001", campo("date_tolte", {"2027-03-16"}));
+    std::map<Day, std::string> nel_file = percorsi(m);
+    const std::string e = errore(m, "interrompi-corse", ferma("CL-000001", "2027-03-05", "2027-03-05"), {"motivo: Neve"});
+    C_E(e, "nel file la corsa CL-000001 non gira il 2027-03-16: scriverlo come interruzione (kzero interrompi-corse --corse CL-000001 --dal 2027-03-16 --al 2027-03-16)");
+    const Consiglio c = consiglio(e);
+    ASSERT_EQ(c.comandi, (std::vector<std::string>{kCorreggi1 + "\"al: 2027-03-09\"", "quello che e' detto sopra per gli altri giorni", kNuova + "2027-03-11 --al 2027-03-19" + kStesse}));
+    PacchettoInMemoria x = esegui(m, c.comandi[0], kPiuPresto);
+    x = passo(x, "interrompi-corse", ferma("CL-000001", "2027-03-16", "2027-03-16"), {"motivo: Neve"}).m;
+    x = esegui(x, c.comandi[2], kPiuPresto);
+    x = passo(x, "interrompi-corse", ferma("CL-000001", "2027-03-05", "2027-03-05"), {"motivo: Neve"}).m;
+    nel_file.erase(giorno("2027-03-05"));
+    EXPECT_EQ(percorsi(x), nel_file);
+    a_posto(x, "con l'interruzione");
+}
+
+// Correzioni del K-046, E2 a): nel file la corsa girava due volte. Non ci si ferma, ma l'uscita dice in quali giorni e cosa fa adesso.
+TEST(LineeTemporaneiComandi, NelFileGiravaDueVolte) {
+    const PacchettoInMemoria m = a_mano(marzo(), "CAL-CL-000001", [](JsonDati& c) { c.erase("toglie"); });
+    EXPECT_THROW(gira(m, "2027-03-10"), std::logic_error);   // due volte
+    const Passo p = passo(m, "nuova-deviazione", dev("2027-04-05", "2027-04-09"), kSalta);
+    C_E(p.uscita, "Nel file la corsa CL-000001 girava due volte dal 2027-03-01 al 2027-03-19 (15 giorni): adesso una volta sola, e fa la deviazione 1.");
+    NON_C_E(p.uscita, "fa lo stesso di prima");
+    a_posto(p.m, "una volta sola");
+    // Un giorno solo della versione, fatto anche dalla deviazione: adesso fa la versione.
+    const auto due_volte = campo("date_aggiunte", {"2027-03-24"});
+    const PacchettoInMemoria uno = a_mano(a_mano(marzo(), "CAL-CL-000001-D1", due_volte), "CAL-CL-000001", due_volte);
+    const Passo q = passo(uno, "interrompi-corse", ferma("CL-000001", "2027-03-05", "2027-03-05"), {"motivo: Neve"});
+    C_E(q.uscita, "Nel file la corsa CL-000001 girava due volte il 2027-03-24: adesso una volta sola, e fa il percorso della versione.");
+    a_posto(q.m, "la versione");
+    // Tre insieme il 10 marzo, che e' della deviazione 1: la versione e la deviazione 2 a mano. Il comando riscrive solo il calendario della versione: restano in due.
+    PacchettoInMemoria tre = passo(marzo(), "nuova-deviazione", dev("2027-05-03", "2027-05-07"), kAncoraPrima).m;
+    for (const char* k : {"CAL-CL-000001", "CAL-CL-000001-D2"}) tre = a_mano(tre, k, campo("date_aggiunte", {"2027-03-10"}));
+    C_E(passo(tre, "nuova-deviazione", dev("2027-04-05", "2027-04-09"), kSalta).uscita, "girava due volte il 2027-03-10: adesso gira ancora due volte.");
+}
+
+// E2 b): le giornate contate seguono il registro; se nel file la corsa era gia' ferma, o girava gia', per chi viaggia non cambia niente, e l'uscita lo dice.
+TEST(LineeTemporaneiComandi, NelFileEraGiaFerma) {
+    const PacchettoInMemoria m = a_mano(due(), "CAL-CL-000001", campo("sospensioni", JsonDati::array({{{"dal", "2027-03-10"}, {"al", "2027-03-12"}, {"motivo", "Neve sul passo"}}})));
+    const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-12"), {"motivo: Neve"});
+    C_E(p.uscita, "Non gira piu': 3 giornate, dal 2027-03-10 al 2027-03-12.");
+    C_E(p.uscita, "Nel file la corsa CL-000001 era gia' ferma il 2027-03-10, 2027-03-11, 2027-03-12: le giornate contate seguono il registro, ma per chi viaggia in quei giorni non cambia niente.");
+    NON_C_E(p.uscita, "fa lo stesso di prima");
+    // Un giorno in piu' di quelli scritti a mano: la riga dice solo quelli.
+    const Passo q = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-09", "2027-03-12"), {"motivo: Neve"});
+    C_E(q.uscita, "Non gira piu': 4 giornate");
+    C_E(q.uscita, "era gia' ferma il 2027-03-10, 2027-03-11, 2027-03-12:");
+    // Insieme a un giorno a mano in cui non cambia niente: il 16 marzo, che resta scritto nel calendario della deviazione.
+    PacchettoInMemoria due_cose = a_mano(marzo(), "CAL-CL-000001", campo("date_tolte", {"2027-04-07"}));
+    due_cose = a_mano(due_cose, "CAL-CL-000001-D1", campo("date_tolte", {"2027-03-16"}));
+    const Passo r = passo(due_cose, "interrompi-corse", ferma("CL-000001", "2027-04-07", "2027-04-07"), {"motivo: Neve"});
+    C_E(r.uscita, "era gia' ferma il 2027-04-07: le giornate contate seguono il registro, ma per chi viaggia in quei giorni non cambia niente. Negli altri giorni scritti a mano fa lo stesso di prima.");
+    EXPECT_EQ(gira(r.m, "2027-03-16"), "C-CL-000001");
+}
+TEST(LineeTemporaneiComandi, NelFileGiravaGia) {
+    const PacchettoInMemoria m = a_mano(due(), "CAL-CL-000001", campo("date_aggiunte", {"2027-03-14"}));
+    const Passo p = passo(m, "aggiungi-date-corsa", date("2027-03-14"), {"motivo: Fiera"});
+    C_E(p.uscita, "Giornate che cambiano: 1 giornata, il 2027-03-14.");
+    C_E(p.uscita, "Nel file la corsa CL-000001 faceva gia' il percorso della versione il 2027-03-14: le giornate contate seguono il registro, ma per chi viaggia in quei giorni non cambia niente.");
+    NON_C_E(p.uscita, "fa lo stesso di prima");
+    // Lo stesso comando cambia anche l'orario: per chi viaggia qualcosa cambia, e non dice di no.
+    const PacchettoInMemoria lunga = a_mano(marzo(), "CAL-CL-000001-D1", campo("al", "2027-03-22"));
+    const Passo q = passo(lunga, "correggi-deviazione", quale(1), {"al: 2027-03-22", "orario: F-STAZIONE 05:50"});
+    C_E(q.uscita, "Nel file la corsa CL-000001 faceva gia' la deviazione 1 il 2027-03-22: adesso con il contenuto nuovo.");
+    NON_C_E(q.uscita, "non cambia niente");
 }
 
 // kzero linee: deviazioni sotto la versione, interruzioni e date sotto la corsa, quello che e' aperto, le giornate vere.

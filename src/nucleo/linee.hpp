@@ -13,6 +13,7 @@
 // - i cambi temporanei (K-046): deviazioni (di una versione), interruzioni e date aggiunte (della corsa). Cosa fa la corsa un giorno lo dice una
 //   regola sola, LineDays: tutti i conti passano da li'.
 
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -88,6 +89,24 @@ private:
 };
 // Il periodo di tutte le versioni della corsa (vuoto: nessuna).
 std::optional<DateRange> line_trip_range(const LineTrip& t);
+
+// Quando qualcuno ha scritto a mano in un calendario del registro, un giorno la corsa puo' fare un altro percorso da quello del registro: la versione al
+// posto della deviazione, o al contrario. I passi per scrivere quei giorni nel registro, nell'ordine in cui riescono: ogni deviazione resta con proprio i
+// giorni che ha nel file. Un giorno lasciato in mezzo divide la deviazione in due, al bordo la accorcia, se era l'unico la toglie; un giorno preso la allunga
+// se e' attaccato, se no ne vuole un'altra, scritta prima di toccare lei (se no andrebbe perso).
+struct LineDeviationStep {
+    enum class Kind { New, Correct, Remove } kind = Kind::Correct;
+    int number = 0;                    // la deviazione; per una nuova, quella di cui ha il motivo e le modifiche
+    Day from = 0;
+    std::optional<Day> to;             // vuoto = aperta
+    std::optional<Weekdays> days;      // vuoti = non si scrivono
+    bool rest = false;                 // New: il resto di una deviazione divisa, da scrivere dopo che lei e' stata accorciata
+};
+// before, after: la corsa prima e dopo il comando che riscriverebbe quei calendari (after sta in r). I passi si fanno prima del comando, ma con i giorni che
+// lui lascia, cosi' poi si puo' ripetere. by_hand: ogni giorno in cui il file dice un altro percorso dal registro, e quale (0 la versione, se no la
+// deviazione); lost: quelli che il comando perderebbe.
+std::vector<LineDeviationStep> line_deviation_steps(const LineTrip& before, const LineTrip& after, const LineRegister& r, const Index& idx,
+                                                    const std::map<Day, int>& by_hand, const std::map<Day, int>& lost);
 
 // --- I pezzi ------------------------------------------------------------------------------------------------------------------
 

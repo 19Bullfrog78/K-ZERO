@@ -1206,10 +1206,12 @@ std::vector<DefinizioneComando> comandi_linee() {
     {
         auto p = scrittura("del togliere");
         p.push_back(corsa());
-        p.push_back(versione("La versione da togliere: quella che aveva accorciato riprende la sua fine. Senza, tutta la corsa."));
+        p.push_back(versione("La versione da togliere: quella che aveva accorciato riprende la sua fine. Senza, tutta la corsa, con i suoi cambi temporanei."));
         c.push_back({"togli-corsa-linea",
                      "Toglie una versione di una corsa di linea, o tutta la corsa, scritta per errore. La versione accorciata riprende la sua fine, se nessuno l'ha "
-                     "cambiata dopo, mai oltre la fine di una linea e mai sopra un'altra versione. Si rifiuta se un suo elemento e' usato da altro." + anteprima,
+                     "cambiata dopo, mai oltre la fine di una linea e mai sopra un'altra versione. Con --versione si rifiuta se la versione ha delle deviazioni e, se e' l'unica, "
+                     "anche se la corsa ha interruzioni o date aggiunte: prima si tolgono, oppure si toglie la corsa intera (senza --versione). Si rifiuta se un suo elemento e' "
+                     "usato da altro." + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
     {

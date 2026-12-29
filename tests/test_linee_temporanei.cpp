@@ -367,6 +367,56 @@ TEST(LineeTemporanei, LaFineEIlSuoAnnullamento) {
     nessun_errore(c.m, "corretta dopo la fine");
 }
 
+// Correzioni del K-046, E3: un comando che sposta la fine vera di una deviazione che non sta scrivendo lui lo dice: quale, fino a quando valeva e fino a quando
+// vale adesso. Un punto solo per tutti i comandi, lo stesso di fine-linee.
+TEST(LineeTemporanei, CorreggiLaVersioneSpostaLaFineDellaDeviazione) {
+    const PacchettoInMemoria m = con_cambi(due(), [](LineRegister& r) {
+        LineTrip& t = corsa_del(r, "CL-000001");
+        t.deviations = {deviazione(t, 1, 1, "2026-10-05", "2026-10-16"), deviazione(t, 2, 1, "2027-03-01", "")};
+    });
+    const auto v1 = [](auto& p) { p.corsa = "CL-000001"; p.versione = 1; };
+    const Passo prima = passo(m, "correggi-corsa-linea", v1, {"al: 2027-05-28"});
+    C_E(prima.uscita, "Corsa CL-000001: la deviazione 2 (dal 2027-03-01, aperta) adesso vale fino al 2027-05-28, l'ultimo giorno della versione; prima valeva fino al 2027-06-10.");
+    NON_C_E(prima.uscita, "la deviazione 1");   // la sua fine non si sposta
+    const Passo dopo = passo(m, "correggi-corsa-linea", v1, {"al: 2027-06-18"});
+    C_E(dopo.uscita, "la deviazione 2 (dal 2027-03-01, aperta) adesso vale fino al 2027-06-18, l'ultimo giorno della versione; prima valeva fino al 2027-06-10.");
+}
+TEST(LineeTemporanei, TogliUnaVersioneSpostaLaFineDellaDeviazione) {
+    const PacchettoInMemoria due_versioni = passo(due(), "cambia-corsa-linea", [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-02-01"); }, {"orario: F-STAZIONE 06:01"}).m;
+    const PacchettoInMemoria m = con_cambi(due_versioni, [](LineRegister& r) {
+        LineTrip& t = corsa_del(r, "CL-000001");
+        t.deviations = {deviazione(t, 1, 1, "2027-01-11", "")};
+    });
+    const Passo p = passo(m, "togli-corsa-linea", [](auto& q) { q.corsa = "CL-000001"; q.versione = 2; });
+    C_E(p.uscita, "Corsa CL-000001: la deviazione 1 (dal 2027-01-11, aperta) adesso vale fino al 2027-06-10, l'ultimo giorno della versione; prima valeva fino al 2027-01-31.");
+}
+TEST(LineeTemporanei, LaFineAnnullataSpostaLaFineDellaDeviazione) {
+    const PacchettoInMemoria m = con_cambi(due(), [](LineRegister& r) {
+        LineTrip& t = corsa_del(r, "CL-000001");
+        t.deviations = {deviazione(t, 1, 1, "2027-03-01", "2027-05-07")};
+        corsa_del(r, "CL-000002").versions.front().valid.to = giorno("2027-02-27");
+    });
+    const Passo f = passo(m, "fine-linee", [](auto& p) { p.linee = "LN-000001"; p.dal = giorno("2027-04-05"); p.decisa_da = "committente"; });
+    C_E(f.uscita, "Corsa CL-000001: la deviazione 1 (dal 2027-03-01 al 2027-05-07) adesso vale fino al 2027-04-04, l'ultimo giorno della versione; prima valeva fino al 2027-05-07. Nel registro "
+                  "resta com'era: annullata la fine, torna da sola.");
+    const Passo a = passo(f.m, "fine-linee", [](auto& p) { p.linee = "LN-000001"; p.togli = true; });
+    C_E(a.uscita, "Corsa CL-000001: la deviazione 1 (dal 2027-03-01 al 2027-05-07) adesso vale fino al 2027-05-07; prima valeva fino al 2027-04-04.");
+}
+TEST(LineeTemporanei, SeLaFineDellaDeviazioneNonSiSpostaNonSiDice) {
+    const PacchettoInMemoria m = con_cambi(due(), [](LineRegister& r) {
+        LineTrip& t = corsa_del(r, "CL-000001");
+        t.deviations = {deviazione(t, 1, 1, "2026-10-05", "2026-10-16"), deviazione(t, 2, 1, "2027-03-01", "")};
+    });
+    const auto v1 = [](auto& p) { p.corsa = "CL-000001"; p.versione = 1; };
+    NON_C_E(passo(m, "correggi-corsa-linea", v1, {"nota: aspettare il treno"}).uscita, "valeva fino al");
+    NON_C_E(passo(m, "correggi-corsa-linea", v1, {"dal: 2026-09-15"}).uscita, "valeva fino al");
+    NON_C_E(passo(m, "togli-deviazione", [](auto& p) { p.corsa = "CL-000001"; p.deviazione = 1; }).uscita, "valeva fino al");
+    // Quella che scrive il comando la dice la sua riga ("prima ..."), non anche questa.
+    const Passo c = passo(m, "chiudi-deviazione", [](auto& p) { p.corsa = "CL-000001"; p.deviazione = 2; p.al = giorno("2027-03-19"); });
+    C_E(c.uscita, "chiusa, dal 2027-03-01 al 2027-03-19 (prima dal 2027-03-01, aperta)");
+    NON_C_E(c.uscita, "valeva fino al");
+}
+
 // S3: cominciata il sabato (la corsa gira dal lunedi' al venerdi'), con la linea che finisce il lunedi': la fine si scrive, e lo dice.
 TEST(LineeTemporanei, UnaFineCheLasciaLaDeviazioneSenzaGiorni) {
     const PacchettoInMemoria m = con_cambi(due(), [](LineRegister& r) {
@@ -420,6 +470,108 @@ TEST(LineeTemporanei, TogliConUnaDeviazione) {
     EXPECT_EQ(lettura(q.m).pacchetto.line_register.trip("CL-000002")->deviations.size(), 1u);
     nessun_errore(q.m, "linea tolta");
     uguali_ogni_giorno(q.m, "linea tolta");
+}
+
+// Correzioni del K-046, E1: "togli" una versione non porta mai via dei cambi temporanei, nemmeno se e' l'unica e con lei se ne va la corsa.
+const Cambia kTogliVersione1 = [](auto& p) { p.corsa = "CL-000001"; p.versione = 1; };
+const Cambia kTogliCorsa = [](auto& p) { p.corsa = "CL-000001"; };
+
+TEST(LineeTemporanei, TogliLUnicaVersioneConUnaDeviazione) {
+    const PacchettoInMemoria m = con_cambi(due(), [](LineRegister& r) {
+        LineTrip& t = corsa_del(r, "CL-000001");
+        t.deviations = {deviazione(t, 1, 1, "2026-10-05", "2026-10-16")};
+    });
+    const std::string e = errore(m, "togli-corsa-linea", kTogliVersione1);
+    C_E(e, "K-ERR-076");
+    C_E(e, "la versione 1 e' l'unica della corsa CL-000001, e con lei se ne andrebbero anche i cambi temporanei della corsa: la deviazione 1 (dal 2026-10-05 al 2026-10-16)");
+    C_E(e, "Niente e' cambiato.");
+}
+
+// Anche le interruzioni da sole, e le date aggiunte da sole: sparirebbero con la corsa.
+TEST(LineeTemporanei, TogliLUnicaVersioneConInterruzioniODate) {
+    const PacchettoInMemoria ferma = con_cambi(due(), [](LineRegister& r) { corsa_del(r, "CL-000001").interruptions = {interruzione("2026-11-02", "2026-11-03")}; });
+    std::string e = errore(ferma, "togli-corsa-linea", kTogliVersione1);
+    C_E(e, "K-ERR-076");
+    C_E(e, "se ne andrebbero anche i cambi temporanei della corsa: l'interruzione dal 2026-11-02 al 2026-11-03 (decisa da una causa esterna, Neve). Due strade");
+    const PacchettoInMemoria date = con_cambi(due(), [](LineRegister& r) { corsa_del(r, "CL-000001").extra_days = {data_aggiunta("2026-10-11")}; });
+    e = errore(date, "togli-corsa-linea", kTogliVersione1);
+    C_E(e, "K-ERR-076");
+    C_E(e, "se ne andrebbero anche i cambi temporanei della corsa: la data aggiunta del 2026-10-11. Due strade");
+    // Se la corsa ha un'altra versione, le interruzioni e le date restano con lei: niente rifiuto.
+    const PacchettoInMemoria con_due = passo(con_cambi(ferma, [](LineRegister& r) { corsa_del(r, "CL-000001").extra_days = {data_aggiunta("2026-10-11")}; }), "cambia-corsa-linea",
+                                             [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-02-01"); }, {"orario: F-STAZIONE 06:01"}).m;
+    const Passo p = passo(con_due, "togli-corsa-linea", [](auto& q) { q.corsa = "CL-000001"; q.versione = 2; });
+    const LineTrip resta = *lettura(p.m).pacchetto.line_register.trip("CL-000001");
+    EXPECT_EQ(resta.interruptions.size(), 1u);
+    EXPECT_EQ(resta.extra_days.size(), 1u);
+}
+
+// Il messaggio dice quali sono e le due strade; tutte e due portano fino in fondo.
+TEST(LineeTemporanei, TogliUnaVersioneDiceLeDueStrade) {
+    const PacchettoInMemoria m = con_cambi(due(), [](LineRegister& r) {
+        LineTrip& t = corsa_del(r, "CL-000001");
+        t.deviations = {deviazione(t, 1, 1, "2026-10-05", "2026-10-16"), deviazione(t, 2, 1, "2027-03-01", "")};
+        t.interruptions = {interruzione("2026-11-02", "2026-11-03"), interruzione("2027-05-31", "", LineStopBy::Company, "Sciopero")};
+        t.extra_days = {data_aggiunta("2026-09-27"), data_aggiunta("2026-10-11")};
+    });
+    const std::string e = errore(m, "togli-corsa-linea", kTogliVersione1);
+    C_E(e, "la deviazione 1 (dal 2026-10-05 al 2026-10-16), la deviazione 2 (dal 2027-03-01, aperta), l'interruzione dal 2026-11-02 al 2026-11-03 (decisa da una causa esterna, Neve), "
+           "l'interruzione dal 2027-05-31, aperta (decisa dall'azienda, Sciopero), la data aggiunta del 2026-09-27, la data aggiunta del 2026-10-11");
+    C_E(e, "Due strade: toglierli prima (kzero togli-deviazione --corsa CL-000001 --deviazione 1; kzero togli-deviazione --corsa CL-000001 --deviazione 2; kzero togli-interruzione --corse "
+           "CL-000001 --dal 2026-11-02; kzero togli-interruzione --corse CL-000001 --dal 2027-05-31; kzero togli-date-corsa --corsa CL-000001 --date \"2026-09-27;2026-10-11\") e ripetere il "
+           "comando");
+    C_E(e, "oppure togliere la corsa intera, con tutti i suoi cambi temporanei (kzero togli-corsa-linea --corsa CL-000001, senza --versione)");
+    // La prima strada, nell'ordine del messaggio.
+    PacchettoInMemoria x = m;
+    for (const int n : {1, 2}) x = passo(x, "togli-deviazione", [n](auto& p) { p.corsa = "CL-000001"; p.deviazione = n; }).m;
+    for (const char* dal : {"2026-11-02", "2027-05-31"}) x = passo(x, "togli-interruzione", [dal](auto& p) { p.corse = "CL-000001"; p.dal = giorno(dal); }).m;
+    x = passo(x, "togli-date-corsa", [](auto& p) { p.corsa = "CL-000001"; p.date = "2026-09-27;2026-10-11"; }).m;
+    x = passo(x, "togli-corsa-linea", kTogliVersione1).m;
+    EXPECT_FALSE(lettura(x).pacchetto.line_register.trip("CL-000001"));
+    nessun_errore(x, "la prima strada");
+    // La seconda.
+    const PacchettoInMemoria y = passo(m, "togli-corsa-linea", kTogliCorsa).m;
+    EXPECT_FALSE(lettura(y).pacchetto.line_register.trip("CL-000001"));
+    nessun_errore(y, "la seconda strada");
+    // Con due versioni: la deviazione della versione, il comando per toglierla e la corsa intera, che toglie anche le altre versioni.
+    const PacchettoInMemoria due_versioni = con_cambi(passo(due(), "cambia-corsa-linea", [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-02-01"); }, {"orario: F-STAZIONE 06:01"}).m,
+                                                      [](LineRegister& r) {
+                                                          LineTrip& t = corsa_del(r, "CL-000001");
+                                                          t.deviations = {deviazione(t, 1, 1, "2026-10-05", "2026-10-16"), deviazione(t, 2, 2, "2027-03-01", "")};
+                                                          t.interruptions = {interruzione("2026-11-02", "2026-11-03")};
+                                                      });
+    const std::string d = errore(due_versioni, "togli-corsa-linea", [](auto& p) { p.corsa = "CL-000001"; p.versione = 2; });
+    C_E(d, "la versione 2 della corsa CL-000001 ha una deviazione, che senza di lei non direbbe piu' niente: la deviazione 2 (dal 2027-03-01, aperta). Due strade: toglierla prima (kzero "
+           "togli-deviazione --corsa CL-000001 --deviazione 2) e ripetere il comando");
+    C_E(d, "oppure togliere la corsa intera, con le altre versioni e tutti i suoi cambi temporanei (kzero togli-corsa-linea --corsa CL-000001, senza --versione)");
+    NON_C_E(d, "interruzione");   // resta con l'altra versione
+}
+
+// Senza --versione, e con togli-linea, com'era: se ne va tutto, e lo dice.
+TEST(LineeTemporanei, TogliLaCorsaOLaLineaInteraResta) {
+    const PacchettoInMemoria una = con_registro(pacchetto_demo(), registro({linea(1, "La linea delle 6.03")}, {corsa(1, "B-C delle 6.03", {versione(1, "2026-09-14", "2027-06-10", {pezzo("LN-000001")},
+                                                                                                                                                   lun_ven(), fermate_bc())})}));
+    const PacchettoInMemoria m = con_cambi(una, [](LineRegister& r) {
+        LineTrip& t = corsa_del(r, "CL-000001");
+        t.deviations = {deviazione(t, 1, 1, "2026-10-05", "2026-10-16")};
+        t.interruptions = {interruzione("2026-11-02", "2026-11-03")};
+        t.extra_days = {data_aggiunta("2026-10-11")};
+    });
+    for (const auto& [comando, f] : std::vector<std::pair<std::string, Cambia>>{{"togli-corsa-linea", kTogliCorsa}, {"togli-linea", [](auto& p) { p.linea = "LN-000001"; }}}) {
+        const Passo p = passo(m, comando, f);
+        C_E(p.uscita, "Con la corsa CL-000001 se ne vanno anche i suoi cambi temporanei: 1 deviazione, 1 interruzione, 1 data aggiunta.");
+        EXPECT_FALSE(lettura(p.m).pacchetto.line_register.trip("CL-000001")) << comando;
+        nessun_errore(p.m, comando);
+    }
+}
+
+// L'unica versione di una corsa senza cambi temporanei: com'era, se ne va la corsa e lo dice.
+TEST(LineeTemporanei, TogliLUnicaVersioneSenzaCambi) {
+    const Passo p = passo(due(), "togli-corsa-linea", kTogliVersione1);
+    C_E(p.uscita, "tolta la versione 1 (la corsa non c'e' piu'; il codice non si da' piu').");
+    NON_C_E(p.uscita, "cambi temporanei");
+    EXPECT_FALSE(lettura(p.m).pacchetto.line_register.trip("CL-000001"));
+    nessun_errore(p.m, "l'unica versione");
 }
 
 // Un turno che usa la corsa di una deviazione ferma "togli"; le giornate tolte e quelle passate sono quelle vere.
