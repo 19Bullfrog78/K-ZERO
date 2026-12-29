@@ -1797,13 +1797,10 @@ TEST(Unione, OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve) {
         pacchetti.push_back({"k037-visto", k037});
     }
     {
-        // K-047: gli stessi turni alla versione 2 (le competenze nella versione del turno).
-        for (const PacchettoDiProva& p : pacchetti_delle_prove())
-            if (p.nome == "/esempi/k012-servizi") {
-                InMemoria v2 = p.chiaro;
-                v2.file["turni.json"] = kzero::api::turni::documento(leggi_pacchetto(v2).pacchetto).dump(2);
-                pacchetti.push_back({"k012-servizi-turni-v2", v2});
-            }
+        // K-047: i turni del demo alla versione 2 (le competenze nella versione del turno).
+        InMemoria v2 = demo_in_chiaro();
+        v2.file["turni.json"] = kzero::api::turni::documento(leggi_pacchetto(v2).pacchetto).dump(2);
+        pacchetti.push_back({"demo-turni-v2", v2});
     }
     for (const PacchettoDiProva& p : pacchetti)
         for (const auto& [file, testo] : p.chiaro.file) {
