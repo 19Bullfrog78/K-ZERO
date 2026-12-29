@@ -3,7 +3,7 @@
 // K-021 "schede-righe" (le tre tabelle delle schede dei servizi); K-027 "punti-campi" (le righe dei punti degli utenti); K-028 "giri-campi" (le
 // righe dei limiti dei posti e delle scelte sui giri); K-029 "ditta-campi" (le righe delle schede della ditta); K-031 "persone-righe" (il foglio
 // delle schede persona) e "persone-campi" (le righe dei comandi a mano delle schede persona); K-045 "linee-campi" (le righe dei
-// comandi delle linee).
+// comandi delle linee); K-047 "turni-campi" (le righe dei comandi dei turni).
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>

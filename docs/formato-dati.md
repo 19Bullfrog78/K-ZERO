@@ -439,8 +439,9 @@ di lavoro), che si legge ancora, [docs/schema/aziende.v2.schema.json](schema/azi
 ancora (senza le categorie di tempo: avviso K-CTR-101), [docs/schema/aziende.v1.schema.json](schema/aziende.v1.schema.json);
 versione 5 (K-032: il bordo della ditta sulle finestre dei centri, `finestre_centri`)
 [docs/schema/aziende.v5.schema.json](schema/aziende.v5.schema.json), che si legge ancora; versione 6 (K-041: l'attesa massima della
-ditta al trasbordo, `attesa_massima_trasbordo_minuti`) [docs/schema/aziende.v6.schema.json](schema/aziende.v6.schema.json). Per
-passare alla 3, alla 4, alla 5 o alla 6 si scrive `"schema_versione"`: nient'altro cambia (la 4, la 5 e la 6 aggiungono un campo
+ditta al trasbordo, `attesa_massima_trasbordo_minuti`) [docs/schema/aziende.v6.schema.json](schema/aziende.v6.schema.json), che si legge ancora; versione 7
+(K-047: i metri sotto cui due luoghi sono lo stesso posto per il mezzo, `stesso_posto_metri`) [docs/schema/aziende.v7.schema.json](schema/aziende.v7.schema.json). Per
+passare alla 3, alla 4, alla 5, alla 6 o alla 7 si scrive `"schema_versione"`: nient'altro cambia (la 4, la 5, la 6 e la 7 aggiungono un campo
 facoltativo; nelle versioni di prima il campo nuovo e' fermato dallo schema).
 
 | Campo | Obbl. | Classe | Significato |
@@ -464,6 +465,7 @@ facoltativo; nelle versioni di prima il campo nuovo e' fermato dallo schema).
 | `aziende[].parole_sulla_salute[]` | no (v4) | comune | K-018: parole ed espressioni in piu' di quelle delle norme del paese che per l'azienda lasciano capire un dato sulla salute (es. il nome di un centro, una sigla usata in azienda): per l'avviso K-CTR-137 sui testi dell'azienda e su quelli che non sono di un'azienda (docs/controlli.md, "Testi comuni") |
 | `aziende[].finestre_centri[]` | no (v5) | comune | K-032: il **bordo della ditta**, per centro (`scuola`, un centro di `scuole.json`): `andata_minuti` e `ritorno_minuti` (con la finestra del regolamento: arrivo dall'apertura a tanti minuti dopo, partenza da tanti minuti prima della chiusura alla chiusura) oppure `anticipo_minuti` (con l'orario fisso: arrivo almeno tanti minuti prima dell'appuntamento), `nota`. Solo piu' stretto della regola: piu' largo, con l'altra forma, su una scuola o due volte e' un errore (K-CTR-223). Sotto, "Finestre dei centri" |
 | `aziende[].attesa_massima_trasbordo_minuti` | no (v6) | comune | K-041: l'**attesa massima della ditta al trasbordo** della catena, in minuti (un numero intero da 0 a 1440): quanto la persona puo' aspettare la scheda B (all'andata dall'arrivo della scheda A alla partenza della B, al ritorno dall'arrivo della B alla partenza della A), un numero solo per l'andata e il ritorno, 0 ammesso. Vale per le schede utente dei contratti dell'azienda; con il limite del regolamento vale il piu' stretto (un limite della ditta piu' largo non allarga niente e non e' un errore). Oltre il limite solo un avviso (K-CTR-248). Il perche' si scrive nella `nota` dell'azienda. Sotto, "Legami persona -> scheda servizio" (la catena) |
+| `aziende[].stesso_posto_metri` | no (v7) | comune | K-047: sotto questi metri, in linea d'aria, per il mezzo due luoghi sono **lo stesso posto** (le due fermate di fronte, la piazza e la scuola accanto): l'avviso K-CTR-256 tace. Un numero intero da 1 a 500. Spegne solo l'avviso: i km non cambiano. In un passaggio del mezzo tra due aziende serve il numero di tutte e due, e vale il piu' piccolo. Senza il numero l'avviso c'e' |
 | `aziende[].nota` | no | comune | Note |
 
 Le impostazioni sono solo dati: il costo delle scelte lo mostrera' il calcolo. Nel codice non c'e' nessun tipo di

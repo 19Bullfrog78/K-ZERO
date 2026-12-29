@@ -1734,6 +1734,7 @@ struct CompanySettings {
     std::optional<TripModes> trip_modes;       // OUT o tachigrafo (K-011 aggiunta 1)
     std::vector<std::string> health_words;     // versione 4 (K-018): parole sulla salute dell'azienda, in piu' delle norme
     std::vector<CompanyCenterWindow> center_windows;   // versione 5 (K-032): il bordo della ditta sulle finestre dei centri
+    std::optional<int> same_place_m;                   // versione 7 (K-047): sotto questi metri, in linea d'aria, per il mezzo e' lo stesso posto (K-CTR-256)
     std::optional<int> max_transfer_wait_min;          // versione 6 (K-041): l'attesa massima della ditta al trasbordo della catena
     std::string note;
     Source src;

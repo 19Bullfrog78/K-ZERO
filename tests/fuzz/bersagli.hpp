@@ -107,12 +107,18 @@ void scrivi_semi_linee(const std::string& cartella);
 // Anche il seme di linee.json (tests/fuzz/semi) nel suo bersaglio.
 int prova_semi_linee();
 
+// K-047: le righe dei comandi dei turni scritte sull'ingresso (turni-campi): lette due volte allo stesso modo, applicate a ogni turno del demo; un turno accettato e' in ordine di
+// orario, rispetta lo schema e si rilegge uguale; uno rifiutato non cambia. Ogni elemento si indica in un modo che lo trova.
+void prova_turni_campi(const std::uint8_t* dati, std::size_t n);
+void scrivi_semi_turni(const std::string& cartella);
+int prova_semi_turni();
+
 // I file del formato, cioe' i bersagli "pacchetto-<file>".
 std::vector<std::string> file_del_formato();
 
 // Esegue il bersaglio con quel nome ("pacchetto-corse.json", "parametri", "date-e-orari", "cassaforte",
 // "cassaforte-voci", "registro", "registro-voci", "password", "elenco-archivio", "elenco-foglio", "elenco-righe", "elenco-campi", "schede-righe",
-// "punti-campi", "giri-campi", "ditta-campi", "persone-righe", "persone-campi", "linee-campi"); false se non esiste.
+// "punti-campi", "giri-campi", "ditta-campi", "persone-righe", "persone-campi", "linee-campi", "turni-campi"); false se non esiste.
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n);
 
 }  // namespace kzero::fuzz

@@ -1009,6 +1009,7 @@ void aziende(const JsonDati& d, Package& pk) {
                                         c.intero(fin[k], "anticipo_minuti"), c.src(pf)});
         }
         x.max_transfer_wait_min = c.intero(a, "attesa_massima_trasbordo_minuti");   // versione 6 (K-041)
+        x.same_place_m = c.intero(a, "stesso_posto_metri");                          // versione 7 (K-047)
         const auto& spec = c.elenco(a, "speciali_esigenze");
         for (std::size_t k = 0; k < spec.size(); ++k) {
             const std::string ps = indice(p + "/speciali_esigenze", k);

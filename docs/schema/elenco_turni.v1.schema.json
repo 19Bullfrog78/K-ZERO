@@ -121,7 +121,8 @@
                 "competenze_richieste",
                 "nota",
                 "scritta",
-                "elementi"
+                "elementi",
+                "salti_del_mezzo"
               ],
               "properties": {
                 "versione": {
@@ -357,6 +358,75 @@
                         "items": {
                           "type": "string"
                         }
+                      }
+                    }
+                  }
+                },
+                "salti_del_mezzo": {
+                  "description": "K-CTR-256: gli elementi che cominciano dove il mezzo non e'; null: non controllato, servono i dati personali.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "dove",
+                      "dopo",
+                      "prima",
+                      "altro_turno",
+                      "mezzo_a",
+                      "comincia_a",
+                      "metri",
+                      "giornate"
+                    ],
+                    "properties": {
+                      "dove": {
+                        "enum": [
+                          "inizio",
+                          "in_mezzo",
+                          "fine",
+                          "passaggio"
+                        ]
+                      },
+                      "dopo": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "L'elemento che ha lasciato il mezzo li'; null: l'inizio del turno."
+                      },
+                      "prima": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "L'elemento che comincia altrove; null: la fine del turno."
+                      },
+                      "altro_turno": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Il turno che ha lasciato il mezzo, in un passaggio."
+                      },
+                      "mezzo_a": {
+                        "$ref": "#/definitions/luogo"
+                      },
+                      "comincia_a": {
+                        "$ref": "#/definitions/luogo"
+                      },
+                      "metri": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "In linea d'aria; null: mancano le coordinate, o un luogo e' privato."
+                      },
+                      "giornate": {
+                        "type": "integer",
+                        "minimum": 0
                       }
                     }
                   }

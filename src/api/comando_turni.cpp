@@ -28,6 +28,7 @@
 #include "problemi_nuovi.hpp"
 #include "rifiuti.hpp"
 #include "righe_campi.hpp"
+#include "salti_mezzo.hpp"
 #include "schede_scrittura.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
@@ -1130,6 +1131,20 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
         const kzero::Place* l = idx.place(c);
         return {{"codice", c}, {"nome", l ? vista.campo(l->src, "nome", l->name, l->code) : Json(nullptr)}};
     };
+    // I salti del mezzo (K-CTR-256): chi non puo' aprire i dati personali non li vede, perche' con il mezzo abituale conta chi fa il turno.
+    const bool salti_noti = lc.lettura.leggibili.personali;
+    std::map<const ShiftVersion*, std::vector<const kzero::VehicleJump*>> salti;
+    std::vector<kzero::VehicleJump> tutti_i_salti;
+    if (salti_noti) {
+        if (par.data) {
+            kzero::VehicleJumps j(idx);
+            j.day(piano.day(*par.data));
+            tutti_i_salti = j.found();
+        } else {
+            tutti_i_salti = kzero::vehicle_jumps(piano);
+        }
+        for (const kzero::VehicleJump& j : tutti_i_salti) salti[j.version].push_back(&j);
+    }
     Json elenco = Json::array();
     for (const Shift& s : p.shifts) {
         if ((!par.turno.empty() && s.code != par.turno) || (!par.azienda.empty() && s.company.code != par.azienda)) continue;
@@ -1222,6 +1237,15 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
                 elementi.push_back(e);
             }
             x["elementi"] = elementi;
+            Json sj = salti_noti ? Json::array() : Json(nullptr);
+            if (const auto i = salti.find(&v); i != salti.end())
+                for (const kzero::VehicleJump* k : i->second)
+                    sj.push_back({{"dove", k->kind == kzero::VehicleJump::Kind::End ? "fine" : k->kind == kzero::VehicleJump::Kind::Handover ? "passaggio" : k->before ? "in_mezzo" : "inizio"},
+                                  {"dopo", k->before ? Json(kzero::item_words(*k->before, k->before_start)) : Json(nullptr)},
+                                  {"prima", k->after ? Json(kzero::item_words(*k->after, k->after_start)) : Json(nullptr)},
+                                  {"altro_turno", k->other ? Json(k->other->code) : Json(nullptr)}, {"mezzo_a", luogo(k->from)}, {"comincia_a", luogo(k->to)},
+                                  {"metri", k->metres ? Json(static_cast<int>(*k->metres + 0.5)) : Json(nullptr)}, {"giornate", k->days.size()}});
+            x["salti_del_mezzo"] = sj;
             versioni.push_back(x);
         }
         t["versioni"] = versioni;
@@ -1276,8 +1300,15 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
                 if (!e.at("nota").is_null()) t += "; nota: " + e.at("nota").get<std::string>();
                 t += "\n";
             }
+            for (const Json& k : v.at("salti_del_mezzo").is_null() ? Json::array() : v.at("salti_del_mezzo")) {
+                t += "    SALTO: " + (k.at("altro_turno").is_null() ? std::string() : "il turno " + k.at("altro_turno").get<std::string>() + " lascia qui il mezzo, ") + "il mezzo e' a " + nome_luogo(k.at("mezzo_a")) +
+                     (k.at("dopo").is_null() ? ", dove comincia il turno" : ", dopo " + k.at("dopo").get<std::string>()) + ", ma " +
+                     (k.at("prima").is_null() ? std::string("il turno finisce") : k.at("prima").get<std::string>() + " comincia") + " a " + nome_luogo(k.at("comincia_a")) +
+                     (k.at("metri").is_null() ? "" : " (" + std::to_string(k.at("metri").get<int>()) + " metri in linea d'aria)") + ": " + giornate(k.at("giornate").get<std::size_t>()) + " (K-CTR-256)\n";
+            }
         }
     }
+    if (!salti_noti) t += "\nSe il mezzo e' dove comincia ogni elemento (K-CTR-256): non controllato, servono i dati personali, che l'utente non puo' aprire.\n";
     return {t, 0};
 }
 

@@ -2119,6 +2119,10 @@
   giorni nascosti dopo la fine a un'altra versione, e annullare la fine diventava impossibile. Corretto. Provati fino in fondo: spostare una corsa (due comandi, nessun errore in mezzo), scambiare
   due mezzi (tre comandi senza errori, o due con `--accetta-errori`), spostare il punto di cambio (serve l'opzione). K-CTR-257 (la storia cambiata a mano) e K-ERR-079, K-ERR-080. Il conto dei
   problemi nuovi e il testo dei rifiuti sono adesso in comune con le linee (src/api/problemi_nuovi.cpp).
+  **Punto 3, il mezzo non e' dove comincia la corsa.** K-CTR-256, con la catena del mezzo dentro la giornata: sul demo, su tutti e 365 i giorni, nessun avviso; guardando ogni turno da solo ce ne
+  sarebbero due falsi (T-PRIMO e T-SECONDO, il cambio a Valfonda). Sui pacchetti k011-orari e k012-servizi due avvisi veri (T-RIENTRO-BETA). I metri dell'azienda per due luoghi vicini in
+  aziende.json versione 7. Il generatore della prova di scala scrive adesso anche i viaggi a vuoto tra una corsa e l'altra: resta "0 errori, 1 avviso", e togliendone uno in mezzo a 10 turni
+  diversi escono esattamente 10 avvisi in piu'. Con il mezzo abituale si guarda quello della persona prevista, non di chi alla fine fa il turno: quest'ultimo puo' dipendere dal tipo di servizio.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
@@ -2127,9 +2131,9 @@
     segue una linea per anni accumula una corsa per versione, e dal K-046 una per deviazione (idea I1, un comando per aggiornare i turni: K-047). In un anello con le
     fermate cambiate il passaggio del pezzo puo' non riconoscersi: il posto lo sceglie chi scrive il turno.
   - Nessun controllo sul mezzo: posti, porte e uso non si guardano per una linea.
-  - `kzero giornata` mostra i km non scritti come 0, o una somma a meta' (K-048); `kzero linee` invece li dice.
+  - `kzero giornata` mostra i km non scritti come 0, o una somma a meta' (un mandato dopo); `kzero linee` invece li dice.
   - Una linea non puo' avere due pezzi staccati nella stessa corsa.
-  - Una corsa che fa due linee risulta "promiscuo" nella categoria della corsa, come ogni corsa con piu' servizi (K-048).
+  - Una corsa che fa due linee risulta "promiscuo" nella categoria della corsa, come ogni corsa con piu' servizi (un mandato dopo).
   - Il nome della corsa di linea vale per tutte le sue versioni: non si puo' avere un nome per quella di prima e uno per quella di adesso.
   - Il contratto di una linea non cambia: un rinnovo con un contratto nuovo e' una linea nuova.
   - Il tipo cambiato a mano sul servizio di una linea (servizi.json): nessun avviso, perche' il tipo e' un dato particolare e K-CTR-251 lo
@@ -2141,7 +2145,13 @@
     perche' nel registro c'e' gia' l'altra. Prima si toglie quella con il suo comando (`togli-interruzione`, `togli-date-corsa`).
   - (K-046) Un giorno scritto a mano nel calendario della sola deviazione, e una deviazione nuova con un percorso **diverso** su quel giorno: il comando non si ferma, perche' non riscrive
     quel calendario (com'era gia'). Alla riscrittura vale il registro, e l'uscita dice il giorno e cosa fa adesso.
-  - Non ancora: spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-048); il comando per i turni (K-047).
+  - Non ancora: spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (un mandato dopo).
+- (K-047) I turni: i limiti che restano.
+  - K-CTR-256 si ferma alla giornata: non guarda **dove il mezzo ha passato la notte**. Un mezzo lasciato la sera in un posto e preso la mattina dopo in un altro non da' nessun avviso.
+  - Un mezzo che resta fermo tra due turni e che qualcuno sposta senza un turno (es. l'officina) da' l'avviso: lo spostamento va scritto in un turno.
+  - Un luogo privato non e' mai "lo stesso posto" di un altro, anche con i metri dell'azienda: spegnere l'avviso direbbe che la casa e' li' vicino.
+  - Le rotazioni, i servizi fissi e le assegnazioni del giorno si scrivono ancora a mano. Lo stesso per i turni quando una linea cambia: lo dicono i comandi delle linee (K-048).
+  - Un turno scritto e tolto a mano dal file tra due comandi non lascia traccia: il suo codice si potrebbe riusare.
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
   - Nessun comando scrive i limiti: si scrivono a mano nel JSON (per i luoghi privati con `esporta`, la modifica e `richiudi`).

@@ -328,6 +328,20 @@ TEST(TurniComandi, FineEFineAnnullata) {
     ERRORE(demo_2(), "fine-turno", "--turno T-SCUOLA-1 --dal 2026-09-01", R{}, "K-ERR-079", "resterebbe senza nessun giorno");
 }
 
+// I giorni dopo la fine del turno non si vedono, ma restano di chi li aveva: un cambio, o una correzione, non li prende a un'altra versione, se no annullare la fine darebbe due
+// versioni allo stesso giorno. Trovato dalle prove a caso.
+TEST(TurniComandi, IGiorniNascostiDallaFineRestanoDiChiLiAveva) {
+    PacchettoInMemoria m = passo_turno(demo_2(), "correggi-turno", riga("--turno T-RISERVA --versione 1"), {"al: 2027-01-31"}).m;
+    m = passo_turno(m, "cambia-turno", riga("--turno T-RISERVA --dal 2027-04-01"), {"nota: Due"}).m;   // nel buco: senza madre
+    m = passo_turno(m, "fine-turno", riga("--turno T-RISERVA --dal 2027-03-01")).m;                    // la 2 adesso non si vede
+    const PacchettoInMemoria tre = passo_turno(passo_turno(m, "cambia-turno", riga("--turno T-RISERVA --dal 2027-02-02"), {"nota: Tre"}).m, "fine-turno", riga("--turno T-RISERVA --togli")).m;
+    EXPECT_EQ(da_assegnare(tre, "T-RISERVA", "2027-02-02"), 3);
+    EXPECT_EQ(da_assegnare(tre, "T-RISERVA", "2027-03-23"), 3);
+    EXPECT_EQ(da_assegnare(tre, "T-RISERVA", "2027-04-02"), 2);
+    EXPECT_EQ(errori(tre), 0);
+    ERRORE(m, "correggi-turno", "--turno T-RISERVA --versione 1", R{"al: 2027-05-31"}, "K-ERR-079", "quei giorni li ha gia' la versione 2");
+}
+
 // Un'assegnazione del singolo giorno in un giorno che resta senza turno: sempre rifiutato, con le date, anche con l'opzione (fine, cambia, correggi, togli). Sabotaggio:
 // con l'opzione passa.
 TEST(TurniComandi, UnAssegnazioneInUnGiornoSenzaTurno) {

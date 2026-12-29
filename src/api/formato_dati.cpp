@@ -8,11 +8,12 @@ const std::vector<FileDati>& file_dati() {
         {"pacchetto.json", "pacchetto", {1, 2, 3}, true,
          "Manifesto: aziende, periodo, origine, livello dei dati, fuso orario, valuta, impostazioni, cassaforte; dalla versione 3 i "
          "falsi allarmi sui testi comuni."},
-        {"aziende.json", "aziende", {1, 2, 3, 4, 5, 6}, false,
+        {"aziende.json", "aziende", {1, 2, 3, 4, 5, 6, 7}, false,
          "Elenchi e impostazioni di ogni azienda: attivita', assenze, fermi, competenze, norme, ricovero, abbinamento; dalla "
          "versione 2 le categorie di tempo, le soste non scritte, le scelte sugli orari e la chiave del rientro; dalla versione 3 il "
          "tipo di servizio ncc nel modo delle corse; dalla versione 4 le parole sulla salute dell'azienda; dalla versione 5 il bordo "
-         "della ditta sulle finestre dei centri; dalla versione 6 l'attesa massima della ditta al trasbordo."},
+         "della ditta sulle finestre dei centri; dalla versione 6 l'attesa massima della ditta al trasbordo; dalla versione 7 i metri "
+         "sotto cui due luoghi sono lo stesso posto per il mezzo."},
         {"norme.json", "norme", {1, 2, 3, 4}, false,
          "Norme di un paese: abilitazioni, usi dei mezzi, requisiti per guidare, usi per tipo di servizio, con la fonte; dalla "
          "versione 2 le leggi e i contratti collettivi sugli orari di lavoro (regimi) e i cambi dell'ora; dalla versione 3 il tipo "

@@ -1102,6 +1102,12 @@ void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
 // K-047: la storia dei turni.
 void aggiungi_storia_dei_turni(std::vector<DefinizioneControllo>& c) {
     const std::string comandi = " Il file e' stato cambiato a mano: rimetterlo com'era, e usare i comandi (kzero cambia-turno, correggi-turno, togli-turno).";
+    const std::string rimedio = " Se il mezzo ci va, scriverlo: un'attivita' che usa il mezzo (es. un viaggio a vuoto) da {da} a {a}, con i km a vuoto. A piedi, o con un'altra auto, il mezzo resta "
+                                "dov'era.";
+    c.push_back({Check::ShiftVehicleJump, "K-CTR-256", Livello::Avviso, Classe::Comune, "Il mezzo non e' dove comincia la corsa o l'attivita' dopo",
+                 {"Nel turno {turno} il mezzo e' a {da}, {dopo}, ma {prima} comincia a {a}{distanza}, {giorni}." + rimedio,
+                  "Nel turno {turno} alla fine il mezzo e' a {da}, {dopo}, ma il turno finisce a {a}{distanza}, {giorni}." + rimedio,
+                  "Il turno {altro} lascia il mezzo a {da}, {dopo}, ma nel turno {turno}, che lo prende dopo, {prima} comincia a {a}{distanza}, {giorni}." + rimedio}});
     c.push_back({Check::ShiftVersionsInvalid, "K-CTR-257", Livello::Errore, Classe::Comune, "La storia di un turno non torna",
                  {"Turno {turno}: le versioni {versione} e {altra} valgono tutte e due {giorni}. Un giorno e' di una versione sola." + comandi,
                   "Turno {turno}, versione {versione}: un periodo comincia il {dal} e finisce il {al}, prima di cominciare." + comandi,
@@ -2292,6 +2298,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::PairingNotRespected, P},
             {Check::ShiftVehicleToAssign, P},
             {Check::PersonWithoutShifts, P},
+            {Check::ShiftVehicleJump, P},       // K-047: con il mezzo abituale conta chi fa il turno
             {Check::VehicleNeverUsed, P},
             {Check::EscortWithoutPerson, P},
             {Check::EscortProviderDiffers, P},
@@ -2340,7 +2347,8 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
                                   Check::VehicleAgainstConstraint, Check::OtherCompanyWithoutLoan, Check::BlockedTripOtherVehicle,
                                   Check::PersonRoleMismatch, Check::RecurringShiftPersonFact, Check::RecurringShiftVehicleFact,
                                   Check::PreferenceNotRespected, Check::PairingNotRespected, Check::ShiftVehicleToAssign,
-                                  Check::PersonWithoutShifts, Check::VehicleNeverUsed, Check::EscortWithoutPerson, Check::EscortProviderDiffers})
+                                  Check::PersonWithoutShifts, Check::VehicleNeverUsed, Check::EscortWithoutPerson, Check::EscortProviderDiffers,
+                                  Check::ShiftVehicleJump})
                 if (d.controllo == t) {
                     if (!d.richiede_personali || d.richiede_particolari) throw std::logic_error("controllo dei turni con i requisiti sbagliati");
                     d.turni = true;

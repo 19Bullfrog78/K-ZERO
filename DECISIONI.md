@@ -1397,3 +1397,7 @@ Formato: data - decisione - perche'.
   file. Limite: un turno scritto e tolto a mano tra due comandi non si vede.
 - 2026-12-29 - K-047 - **I km che non si sanno si contano, non si sommano**: un viaggio a vuoto senza km scritti non e' 0. La giornata (K-008) lo conta ancora 0, come prima: cambiarlo e' un'altra
   uscita (P8).
+- 2026-12-29 - K-047 - **K-CTR-256 segue il mezzo, non la persona** (decisione del supervisore: avviso sempre). A piedi il mezzo resta dov'e'. Con il mezzo in piu' turni la catena passa dall'uno
+  all'altro: se no ogni cambio dell'autista lungo la corsa darebbe due avvisi falsi. Si usano la persona e il mezzo previsti: chi fa davvero il turno puo' dipendere dal tipo di servizio (K-014).
+- 2026-12-29 - K-047 - **"Lo stesso posto" e' un numero dell'azienda, mai del programma** (D4 = A), al massimo 500 metri, e spegne solo l'avviso. Un luogo privato non e' mai lo stesso posto di un
+  altro, e la distanza non si dice: tutte e due le cose direbbero dov'e' la casa.

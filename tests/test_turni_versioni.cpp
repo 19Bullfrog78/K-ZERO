@@ -1,6 +1,8 @@
 // K-Zero - prove dei turni con la loro storia (K-047, punto 1): turni.json versione 2, la versione 1 che si legge ancora con le stesse uscite, e ogni posto che legge un turno
 // con la versione di quel giorno, o con tutte. Dati inventati (il demo).
 #include <cmath>
+#include <set>
+#include <sstream>
 
 #include "cassaforte_prove.hpp"
 #include "chiusura.hpp"
@@ -78,6 +80,22 @@ TEST(TurniVersioni, DallaVersione1Alla2NonSiPerdeNiente) {
     }
 }
 
+namespace {
+std::string in_ordine(const std::string& uscita, bool json) {
+    if (json) {
+        JsonDati d = JsonDati::parse(uscita);
+        std::sort(d["problemi"].begin(), d["problemi"].end());
+        return d.dump(1);
+    }
+    std::multiset<std::string> righe;
+    std::istringstream in(uscita);
+    for (std::string r; std::getline(in, r);) righe.insert(r);
+    std::string t;
+    for (const std::string& r : righe) t += r + "\n";
+    return t;
+}
+}  // namespace
+
 // Le uscite sono le stesse con il file della versione 1 e con quello della 2 (le posizioni nei file, a parte). Sabotaggio: un campo letto in un altro posto.
 TEST(TurniVersioni, LeUsciteSonoLeStesse) {
     for (const char* cartella : {"esempi/demo", "tests/esempi/k011-orari"}) {
@@ -89,7 +107,8 @@ TEST(TurniVersioni, LeUsciteSonoLeStesse) {
                     EXPECT_EQ(giornata(uno, d, json, mostra).uscita, giornata(due, d, json, mostra).uscita) << cartella << " " << d;
                 const Cambia mese = [](auto& p) { p.dal = giorno("2026-10-05"); p.al = giorno("2026-11-08"); };
                 EXPECT_EQ(leggi(uno, "ore", mese, json, mostra).uscita, leggi(due, "ore", mese, json, mostra).uscita) << cartella;
-                EXPECT_EQ(leggi(uno, "controlla", {}, json, mostra).uscita, pulita(leggi(due, "controlla", {}, json, mostra).uscita)) << cartella;
+                // Gli stessi problemi; l'ordine segue la posizione nel file, che qui cambia.
+                EXPECT_EQ(in_ordine(leggi(uno, "controlla", {}, json, mostra).uscita, json), in_ordine(pulita(leggi(due, "controlla", {}, json, mostra).uscita), json)) << cartella;
             }
     }
 }
@@ -294,6 +313,62 @@ TEST(TurniVersioni, MezzoEKmDiOgniVersione) {
     };
     EXPECT_EQ(senza_km(da("2027-09-01")), senza_km(da("2028-01-01")));
     EXPECT_EQ(senza_km(da("2027-08-31")), senza_km(da("2027-09-01")) + 1);
+}
+
+// K-CTR-257: quello che nessun comando puo' scrivere, una variante alla volta, e un problema solo per lo stesso fatto. Sabotaggi: ogni variante.
+TEST(TurniVersioni, LaStoriaCambiataAMano) {
+    const auto dice = [](const std::function<void(JsonDati&)>& f) {
+        const PacchettoInMemoria m = nel_turno(scuola_cambia(), "T-SCUOLA-1", f);
+        std::string t;
+        const kzero::prove::linee::Controllo c = controlla(m);
+        for (const std::string& x : c.messaggi)
+            if (contiene(x, "K-CTR-257")) t += x + "\n";
+        std::string quali;
+        for (const auto& [k, n] : c.codici)
+            if (contiene(k, "K-CTR-257") || contiene(k, "K-CTR-010")) quali += k + " x" + std::to_string(n) + "\n";
+        return quali + t;
+    };
+    EXPECT_EQ(dice([](JsonDati&) {}), "");
+    std::string t = dice([](JsonDati& t) { versione(t, 2)["quando"] = da("2027-01-25"); });
+    C_E(t, "K-CTR-257 v0 x1");
+    C_E(t, "Turno T-SCUOLA-1 (Scuola 1): le versioni 1 e 2 valgono tutte e due dal 2027-01-25 al 2027-01-29 (5 giorni)");
+    // Due calendari che non si toccano: le stesse date non sono un errore.
+    EXPECT_EQ(dice([](JsonDati& t) {
+        versione(t, 1).erase("quando");
+        versione(t, 2).erase("quando");
+        versione(t, 2)["calendario"] = "CAL-SAB-FER";
+        versione(t, 2)["elementi"].erase(versione(t, 2)["elementi"].begin() + 1);
+    }), "");
+    t = dice([](JsonDati& t) { versione(t, 2)["quando"] = {{{"dal", "2027-05-01"}, {"al", "2027-04-01"}}, {{"dal", "2027-02-01"}, {"al", "2027-02-28"}}}; });
+    C_E(t, "K-CTR-257 v1 x1");
+    C_E(t, "un periodo comincia il 2027-05-01 e finisce il 2027-04-01");
+    EXPECT_FALSE(contiene(t, "v4"));
+    t = dice([](JsonDati& t) {
+        versione(t, 2)["numero"] = 1;
+        t["versioni"][1].erase("nata_da");
+    });
+    C_E(t, "K-CTR-257 v2 x1");
+    C_E(t, "il numero 1 e' di due versioni");
+    t = dice([](JsonDati& t) { versione(t, 2)["elementi"][2]["serve_a"] = {"C-LIN-533"}; });
+    C_E(t, "K-CTR-257 v3 x1");
+    C_E(t, "un'attivita' serve alla corsa C-LIN-533");
+    t = dice([](JsonDati& t) { versione(t, 2)["elementi"][2]["serve_a"] = {"C-CHE-NON-C-E"}; });   // la dice K-CTR-010
+    EXPECT_FALSE(contiene(t, "K-CTR-257"));
+    C_E(t, "K-CTR-010 v0 x1");
+    t = dice([](JsonDati& t) { versione(t, 2)["quando"] = {{{"dal", "2027-02-01"}, {"al", "2027-03-31"}}, {{"dal", "2027-03-15"}}}; });
+    C_E(t, "K-CTR-257 v4 x1");
+    EXPECT_EQ(dice([](JsonDati& t) {   // gli stessi giorni, ma mai lo stesso giorno della settimana
+        versione(t, 2)["quando"] = {{{"dal", "2027-02-01"}, {"giorni", {"martedi"}}}, {{"dal", "2027-02-01"}, {"giorni", {"giovedi"}}}};
+    }), "");
+    for (const int madre : {2, 3, 7}) {
+        t = dice([&](JsonDati& t) { versione(t, 2)["nata_da"] = madre; });
+        C_E(t, "K-CTR-257 v5 x1");
+        C_E(t, "e' nata dalla versione " + std::to_string(madre));
+    }
+    // I comandi su un turno con un errore nella storia si fermano, e dicono quale; gli altri turni si cambiano lo stesso.
+    const PacchettoInMemoria rotto = nel_turno(scuola_cambia(), "T-SCUOLA-1", [](JsonDati& t) { versione(t, 2)["nata_da"] = 7; });
+    C_E(errore_turno(rotto, "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-03-01"), {"nota: X"}), "il turno ha gia' un errore nella sua storia (K-CTR-257");
+    EXPECT_NO_THROW(passo_turno(rotto, "cambia-turno", riga("--turno T-RISERVA --dal 2027-03-01"), {"nota: X"}));
 }
 
 // --- Quello che le linee dicono dei turni ---------------------------------------------------------------------------------------------------------------------------

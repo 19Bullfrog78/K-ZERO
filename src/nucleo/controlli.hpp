@@ -177,6 +177,7 @@ enum class Check {
     LineVersionOutsideContract,   // una versione che vale fuori dalle date del contratto (K-CTR-253)
     LineRegisterInvalid,          // il registro cambiato a mano: versioni, pezzi, linee, lotti, fine, codici; dal K-046 i cambi temporanei (K-CTR-254)
     LineTemporaryOpen,            // una deviazione o un'interruzione senza la fine (K-CTR-255, K-046)
+    ShiftVehicleJump,             // il mezzo non e' dove comincia l'elemento dopo, o il turno dopo (K-CTR-256, K-047)
     ShiftVersionsInvalid,         // la storia di un turno cambiata a mano: giorni di due versioni, periodi, numeri, serve_a (K-CTR-257, K-047)
     // Turni (K-008): errori.
     ShiftPartInvalid,

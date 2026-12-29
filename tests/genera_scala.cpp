@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -163,8 +164,10 @@ void scrivi(const std::filesystem::path& cartella, const std::string& nome, cons
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) {
-        std::cerr << "Uso: genera_scala <cartella>\n";
+    // senza vuoti: da quanti turni diversi togliere un viaggio a vuoto in mezzo (K-047, P11: ognuno da' un avviso K-CTR-256 in piu').
+    const int senza_vuoti = argc == 3 ? std::atoi(argv[2]) : 0;
+    if (argc < 2 || argc > 3 || senza_vuoti < 0) {
+        std::cerr << "Uso: genera_scala <cartella> [turni senza un viaggio a vuoto]\n";
         return 2;
     }
     try {
@@ -359,7 +362,7 @@ int main(int argc, char** argv) {
         // Corse di ogni mezzo: codice, fascia, ora di fine, luogo dove finisce.
         struct CorsaDelMezzo {
             std::string codice, arrivo;
-            int fascia = 0, fine = 0;
+            int fascia = 0, inizio = 0, fine = 0;
         };
         std::vector<std::vector<std::vector<CorsaDelMezzo>>> del_mezzo(
             kAziende, std::vector<std::vector<CorsaDelMezzo>>(kMezziPerAzienda));
@@ -481,6 +484,7 @@ int main(int argc, char** argv) {
                 if (promiscuo) corse_promiscue += kCorsePerServizio;
                 for (const Posto& q : posti) {
                     int t = inizio_fascia(q.fascia) + caso.tra(0, 4);
+                    const int partenza_corsa = t;
                     Json passaggi = Json::array();
                     passaggi.push_back({{"luogo", "L-RIM-" + cifre(a + 1, 2)}, {"orario", orario(t)}});
                     for (int k = 0; k < kFermatePerCorsa; ++k) {
@@ -505,7 +509,7 @@ int main(int argc, char** argv) {
                     for (const Gruppo& g : gruppi) servizi_corsa.push_back(g.servizio);
                     const std::string codice_corsa = "C-" + cifre(++numero_corsa, 5);
                     elenco_corse.push_back({{"codice", codice_corsa}, {"servizi", servizi_corsa}, {"calendario", "CAL-SCUOLA"}, {"passaggi", passaggi}});
-                    del_mezzo[static_cast<std::size_t>(a)][static_cast<std::size_t>(q.m)].push_back({codice_corsa, arrivo, q.fascia, t});
+                    del_mezzo[static_cast<std::size_t>(a)][static_cast<std::size_t>(q.m)].push_back({codice_corsa, arrivo, q.fascia, partenza_corsa, t});
                 }
             }
             for (auto& v : del_mezzo[static_cast<std::size_t>(a)])
@@ -659,7 +663,9 @@ int main(int argc, char** argv) {
                                           {"abilitazioni", Json::array({{{"tipo", "B"}}, {{"tipo", "D"}}, {{"tipo", "CQC-P"}}})}});
 
         // Turni: per ogni mezzo il mattino (fasce 0-7) e il pomeriggio (fasce 8-16), con presa servizio, corse,
-        // rientro a vuoto e fine servizio.
+        // rientro a vuoto e fine servizio. Dal K-047 anche i viaggi a vuoto tra una corsa e l'altra: ogni corsa parte dalla rimessa, e senza
+        // il viaggio il mezzo non sarebbe li' (K-CTR-256). Al massimo 4 minuti: la pausa a meta' turno resta di almeno 45.
+        int salti_da_fare = senza_vuoti;
         Json turni = documento("turni");
         Json& elenco_turni = turni["turni"] = Json::array();
         for (int a = 0; a < kAziende; ++a)
@@ -676,7 +682,18 @@ int main(int argc, char** argv) {
                 const int presa = inizio_fascia(sue.front()->fascia) - 15;
                 Json elementi = Json::array();
                 elementi.push_back({{"attivita", "PRESA"}, {"luogo", rimessa}, {"dalle", orario(presa)}, {"alle", orario(presa + 13)}});
-                for (const CorsaDelMezzo* c : sue) elementi.push_back({{"corsa", c->codice}});
+                bool gia_tolto = t % 7 != 3;   // un turno ogni sette, uno solo per turno
+                for (std::size_t k = 0; k < sue.size(); ++k) {
+                    elementi.push_back({{"corsa", sue[k]->codice}});
+                    if (k + 1 == sue.size()) break;
+                    if (!gia_tolto && salti_da_fare > 0) {
+                        gia_tolto = true;
+                        --salti_da_fare;
+                        continue;
+                    }
+                    const int da = sue[k]->fine, a_ora = std::min(da + 4, sue[k + 1]->inizio);
+                    elementi.push_back({{"attivita", "VUOTO"}, {"luogo", sue[k]->arrivo}, {"verso", rimessa}, {"dalle", orario(da)}, {"alle", orario(a_ora)}, {"km_vuoti", 1.0}});
+                }
                 const CorsaDelMezzo& ultima = *sue.back();
                 elementi.push_back({{"attivita", "VUOTO"}, {"luogo", ultima.arrivo}, {"verso", rimessa},
                                     {"dalle", orario(ultima.fine + 1)}, {"alle", orario(ultima.fine + 15)}, {"km_vuoti", 5.0}});

@@ -1052,5 +1052,7 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::LineVersionOutsideContract).codice, "K-CTR-253");
     EXPECT_EQ(api::definizione_controllo(Check::LineRegisterInvalid).codice, "K-CTR-254");
     EXPECT_EQ(api::definizione_controllo(Check::LineTemporaryOpen).codice, "K-CTR-255");
-    EXPECT_EQ(api::catalogo_controlli().size(), 255u);
+    EXPECT_EQ(api::definizione_controllo(Check::ShiftVehicleJump).codice, "K-CTR-256");
+    EXPECT_EQ(api::definizione_controllo(Check::ShiftVersionsInvalid).codice, "K-CTR-257");
+    EXPECT_EQ(api::catalogo_controlli().size(), 257u);
 }

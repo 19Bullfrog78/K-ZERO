@@ -285,6 +285,7 @@ add_library(kzero_nucleo STATIC
   src/nucleo/schede_persona.cpp
   src/nucleo/tempo.cpp
   src/nucleo/turni.cpp
+  src/nucleo/salti_mezzo.cpp
   src/nucleo/turni_storia.cpp
 )
 target_include_directories(kzero_nucleo PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/nucleo)

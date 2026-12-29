@@ -109,7 +109,7 @@ target_compile_options(test_linee PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_linee PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_linee PROPERTIES LABELS "linee;sicurezza")
 # K-047: i turni con la loro storia (i dati, i comandi, i controlli).
-add_executable(test_turni_versioni test_turni_versioni.cpp test_turni_comandi.cpp)
+add_executable(test_turni_versioni test_turni_versioni.cpp test_turni_comandi.cpp test_salti_mezzo.cpp)
 target_link_libraries(test_turni_versioni PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_turni_versioni PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_turni_versioni PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}" KZERO_SORGENTI="${PROJECT_SOURCE_DIR}")
@@ -918,7 +918,7 @@ kzero_prova(ore_cartella_inesistente USCITA 1 FORMATO testo ERRORE K-ERR-012
             ARGOMENTI ore ${CMAKE_CURRENT_BINARY_DIR}/cartella-che-non-esiste --data 2026-10-22)
 # Gli errori del piano (le regole sugli orari) non bloccano kzero ore ne' kzero giornata: servono proprio a correggerli.
 kzero_prova(ore_errori_del_piano_non_bloccano USCITA 0 FORMATO testo
-            CONTIENE "Controllo del pacchetto: 11 errori (11 del piano degli orari, che non bloccano), 184 avvisi"
+            CONTIENE "Controllo del pacchetto: 11 errori (11 del piano degli orari, che non bloccano), 186 avvisi"
                      "Errore K-CTR-110: La persona P-L138 supera una regola sugli orari (dati personali: riservati), il 2026-11-05."
             ARGOMENTI ore ${ORE_K011} --dal 2026-11-05 --al 2026-11-06 --persona P-L138 --includi-dati-particolari)
 kzero_prova(giornata_errori_del_piano_non_bloccano USCITA 0 FORMATO testo
@@ -931,7 +931,7 @@ kzero_prova(giornata_errori_del_piano_non_bloccano_json USCITA 0 FORMATO json SC
 # contratto) si contano soltanto; si vedono quelli degli altri regimi (ESEMPIO-01, R-CHIAMATA), delle scelte che non contano il
 # lavoro, dei rientri, della forzatura (sempre visibile). Con --includi-dati-particolari si vedono tutti.
 kzero_prova(controlla_orari USCITA 1 FORMATO testo RESOCONTO
-            CONTIENE "11 errori (11 del piano degli orari), 184 avvisi."
+            CONTIENE "11 errori (11 del piano degli orari), 186 avvisi."
                      "Problemi sui dati particolari (salute), non elencati uno per uno: 8 errori e 27 avvisi."
             PROBLEMI "K-CTR-102|corse.json|/corse/34" "K-CTR-105|aziende.json|/aziende/0/rientro" "K-CTR-109|persone.json|/persone/19"
                      "K-CTR-110|persone.json|/persone/20" "K-CTR-111|persone.json|/persone/19" "K-CTR-122|persone.json|/persone/13"
@@ -942,7 +942,7 @@ kzero_prova(controlla_orari USCITA 1 FORMATO testo RESOCONTO
                          "K-CTR-115" "K-CTR-117" "K-CTR-119" "K-CTR-130" "K-CTR-134"
             ARGOMENTI controlla ${ORE_K011})
 kzero_prova(controlla_orari_dati_particolari USCITA 1 FORMATO testo RESOCONTO
-            CONTIENE "11 errori (11 del piano degli orari), 184 avvisi."
+            CONTIENE "11 errori (11 del piano degli orari), 186 avvisi."
             PROBLEMI "K-CTR-102|corse.json|/corse/34" "K-CTR-104|norme.json|/norme/0/regimi/2/regole/2"
                      "K-CTR-105|aziende.json|/aziende/0/rientro" "K-CTR-108|turni.json|/turni/31"
                      "K-CTR-109|persone.json|/persone/19" "K-CTR-110|persone.json|/persone/13" "K-CTR-110|persone.json|/persone/20"
@@ -1164,11 +1164,11 @@ kzero_prova(controlla_out_dove_vale_la_legge_riservato USCITA 1 FORMATO testo RE
 # due in meno: P-G e il suo minibus ALFA-06 fanno i turni dei committenti privati del demo (prima K-CTR-084 e 085). K-013: un
 # avviso in piu', l'azienda Gamma della persona in prestito non ha mezzi (K-CTR-045). K-018: le copie congelate k011 e k012 hanno
 # persone di prova con nomi che sono parole dei loro testi (es. "Linea Lunga", "Senza Km"): l'avviso sui nomi liberi (K-CTR-136)
-# li trova, quindi k011 passa da 107 a 184 avvisi e k012 da 108 a 210 (le norme della versione 3 non hanno l'elenco delle parole
+# li trova, quindi k011 passa da 107 a 184 avvisi e k012 da 108 a 210 (dal K-047 186 e 212: i due salti del mezzo di T-RIENTRO-BETA, K-CTR-256) (le norme della versione 3 non hanno l'elenco delle parole
 # sulla salute: nessun K-CTR-137); i file non cambiano.
 set(K012 ${CMAKE_CURRENT_SOURCE_DIR}/esempi/k012-servizi)
 kzero_prova(k012_controlla USCITA 1 FORMATO testo RESOCONTO
-            CONTIENE "Controllo del pacchetto K012-SERVIZI" "11 errori (11 del piano degli orari), 210 avvisi."
+            CONTIENE "Controllo del pacchetto K012-SERVIZI" "11 errori (11 del piano degli orari), 212 avvisi."
                      "Avviso K-CTR-045 (pacchetto.json, /aziende/2): L'azienda GAMMA (Autolinee Gamma (inventata)) non ha mezzi nel pacchetto."
                      "Avviso K-CTR-107 (persone.json, /persone/32): La persona P-NCC-AUTO lavora il 2026-11-07 senza nessuna legge sugli orari dei dati"
                      "Avviso K-CTR-114 (persone.json, /persone/34): La persona P-NAVETTA potrebbe superare la regola R-561 561-GUIDA-CONTINUA"
@@ -1177,7 +1177,7 @@ kzero_prova(k012_controlla USCITA 1 FORMATO testo RESOCONTO
 # K-013: di base K-CTR-107 (nessuna legge vale: una legge sugli orari dipende dal tipo di servizio) e K-CTR-114 (R-561) si
 # contano soltanto.
 kzero_prova(k012_controlla_di_base USCITA 1 FORMATO testo RESOCONTO
-            CONTIENE "11 errori (11 del piano degli orari), 210 avvisi."
+            CONTIENE "11 errori (11 del piano degli orari), 212 avvisi."
                      "Problemi sui dati particolari (salute), non elencati uno per uno: 8 errori e 29 avvisi."
             NON_CONTIENE "K-CTR-107" "K-CTR-114"
             ARGOMENTI controlla ${K012})
@@ -1185,7 +1185,7 @@ kzero_prova(k012_controlla_json USCITA 1 FORMATO json SCHEMA controlla RESOCONTO
             CONTIENE "\"errori_del_piano\": 11"
             ARGOMENTI controlla ${K012} --formato json)
 kzero_prova(k011_stesso_esito USCITA 1 FORMATO testo RESOCONTO
-            CONTIENE "11 errori (11 del piano degli orari), 184 avvisi."
+            CONTIENE "11 errori (11 del piano degli orari), 186 avvisi."
             ARGOMENTI controlla ${ORE_K011})
 # NCC con il pullman da 50 posti: il Reg. 561 vale con certezza (servizio occasionale, mai escluso) e l'interruzione di 15 + 15
 # minuti azzera la guida di fila (art. 7: servizi occasionali, l'NCC con certezza). Il trasferimento a vuoto dalla rimessa
@@ -4429,7 +4429,7 @@ function(kzero_k011_chiuso nome utente password)
 endfunction()
 kzero_k011_chiuso(k011_chiuso_tit_controlla TIT "${PW_K011_TIT}" USCITA 1 FORMATO testo RESOCONTO
                   CONTIENE "Cassaforte aperta dall'utente TIT (dati personali e particolari)"
-                           "11 errori (11 del piano degli orari), 184 avvisi."
+                           "11 errori (11 del piano degli orari), 186 avvisi."
                   ARGOMENTI controlla @PACCHETTO@ --utente TIT --password-da-ingresso --includi-dati-personali --includi-dati-particolari)
 kzero_k011_chiuso(k011_chiuso_tit_giornata TIT "${PW_K011_TIT}" USCITA 0 FORMATO testo
                   CONTIENE "dichiarazione dell'azienda (motivo: \"Il centro diurno del giovedi' e' per l'azienda un servizio scolastico speciale"
@@ -4694,6 +4694,9 @@ target_link_libraries(genera_scala PRIVATE kzero_api)
 target_compile_options(genera_scala PRIVATE ${KZERO_WARNINGS})
 add_test(NAME scala.genera COMMAND genera_scala ${CMAKE_CURRENT_BINARY_DIR}/scala)
 set_tests_properties(scala.genera PROPERTIES FIXTURES_SETUP scala LABELS scala)
+# K-047 (P11): lo stesso pacchetto, con un viaggio a vuoto in meno in mezzo a 10 turni diversi.
+add_test(NAME scala.genera_con_dieci_salti COMMAND genera_scala ${CMAKE_CURRENT_BINARY_DIR}/scala_salti 10)
+set_tests_properties(scala.genera_con_dieci_salti PROPERTIES FIXTURES_SETUP scala_salti LABELS scala)
 # Il riepilogo in due pezzi: in CMake il punto e virgola separa gli elementi di un elenco.
 # Dal K-011 con le leggi sugli orari della dimostrazione: i turni le rispettano anche nella lettura prudente. Dal K-012 la
 # prova e' mista (genera_scala.cpp): linee anche oltre i 50 km, scolastico, disabili verso i centri diurni (luoghi sensibili),
@@ -4706,6 +4709,10 @@ kzero_prova(scala_controlla USCITA 0 FORMATO testo
                      "Avviso K-CTR-104 (norme.json, /norme/0/regimi/2/regole/2): La regola R-234 234-MEDIA"
             ARGOMENTI controlla ${CMAKE_CURRENT_BINARY_DIR}/scala --includi-dati-particolari)
 set_tests_properties(programma.scala_controlla PROPERTIES FIXTURES_REQUIRED scala LABELS "programma;scala")
+# K-047: K-CTR-256 alla scala. Con i viaggi a vuoto scritti nessun avviso (sopra); toltone uno in mezzo a 10 turni, esattamente 10 avvisi in piu'.
+kzero_prova(scala_dieci_salti USCITA 0 FORMATO testo CONTIENE " 0 errori, 11 avvisi." "Avviso K-CTR-256 (turni.json, "
+            ARGOMENTI controlla ${CMAKE_CURRENT_BINARY_DIR}/scala_salti --includi-dati-particolari)
+set_tests_properties(programma.scala_dieci_salti PROPERTIES FIXTURES_REQUIRED scala_salti LABELS "programma;scala")
 # K-011: gli orari di tutte le 1.320 persone in un mese, e quelli di una persona in una settimana (un anno intero si misura
 # a mano, DIARIO.md).
 kzero_prova(scala_ore USCITA 0 FORMATO testo CONTIENE "Persona P-10-132" "Totali del periodo"
