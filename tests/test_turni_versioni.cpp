@@ -140,6 +140,16 @@ TEST(TurniVersioni, LaVersioneDiQuelGiorno) {
     };
     EXPECT_EQ(con_mezzo("2027-01-29", "ALFA-01"), con_mezzo("2027-01-22", "ALFA-01"));
     EXPECT_EQ(con_mezzo("2027-01-29", "ALFA-01"), con_mezzo("2027-02-05", "ALFA-01") + 1);
+    // Anche il mezzo scritto nel turno, quando un'assegnazione del giorno ne mette un altro (il 19 ottobre ALFA-07): quello della versione di quel giorno.
+    const PacchettoInMemoria assegnato = due_versioni(pacchetto_demo(), "T-SCUOLA-1", {{{"al", "2026-10-18"}}, {{"dal", "2026-10-21"}}}, {{{"dal", "2026-10-19"}, {"al", "2026-10-20"}}},
+                                                      [](JsonDati& v) { v["mezzo"]["codice"] = "ALFA-X30"; });
+    const auto c_e_con = [&](const char* mezzo) {
+        const JsonDati d = JsonDati::parse(leggi(assegnato, "giornata", [&](auto& p) { p.data = giorno("2026-10-19"); p.mezzo = mezzo; }, true).uscita);
+        return std::any_of(d.at("turni").begin(), d.at("turni").end(), [](const JsonDati& t) { return t.at("codice") == "T-SCUOLA-1"; });
+    };
+    EXPECT_TRUE(c_e_con("ALFA-X30"));
+    EXPECT_FALSE(c_e_con("ALFA-01"));
+    EXPECT_TRUE(c_e_con("ALFA-07"));
     // Le ore: il rientro dura 13 minuti, e c'e' solo fino a gennaio.
     const Lettura l = lettura(m);
     const Planner piano(l.pacchetto);
