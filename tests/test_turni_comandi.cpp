@@ -378,7 +378,8 @@ TEST(TurniComandi, UnCambioNelPeriodoSenzaTurnoPrimaDellaFine) {
     ERRORE(m, "cambia-turno", "--turno T-SCUOLA-3 --dal 2026-12-25", R{"nota: x"}, "K-ERR-079", "ma in quei giorni, prima della fine del turno (2027-01-07), il calendario CAL-SCUOLA-LV non c'e' mai");
 }
 
-// E1: la madre che ha solo giorni dopo la fine del turno non li perde in silenzio quando una figlia si allunga. Sabotaggio: guardati solo i giorni che si vedono.
+// E1: una versione si allunga sui giorni che quella da cui e' nata ha solo dopo la fine del turno: rifiutato, se no sarebbero di tutte e due e la fine non si annullerebbe piu'. Sabotaggio:
+// guardati solo i giorni che si vedono.
 TEST(TurniComandi, LaMadreConSoloGiorniDopoLaFine) {
     PacchettoInMemoria m = passo_turno(demo_2(), "cambia-turno", riga("--turno T-RISERVA --dal 2026-10-01 --al 2027-02-28"), {"nota: Due"}).m;
     m = passo_turno(m, "correggi-turno", riga("--turno T-RISERVA --versione 1"), {"dal: 2027-03-01"}).m;

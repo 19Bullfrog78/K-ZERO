@@ -2129,7 +2129,8 @@
   docs/comandi.md. Nessuna prova tolta o alleggerita.
   **E1.** `cambia-turno` in un periodo senza turno, con una fine subito dopo, andava in errore interno (K-ERR-009): si toglieva dai giorni liberi tutto il periodo delle versioni con dei giorni dopo la
   fine, anche la parte prima. Adesso solo dalla fine in poi. Se prima della fine non resta nessun giorno (es. `--giorni venerdi`) un rifiuto K-ERR-079 che dice perche'. Riguardati tutti i `periods()`,
-  `first()` e `last()`: altri due casi, una versione con solo giorni dopo la fine che li perdeva in silenzio, e un periodo scritto a mano senza nessun giorno. La prova a caso ha adesso due calendari,
+  `first()` e `last()`: altri due casi: una versione con solo giorni dopo la fine, quando una nata da lei si allungava
+  su quei giorni (diventavano di tutte e due, e la fine non si annullava piu'), e un periodo scritto a mano senza nessun giorno (errore interno in `togli-turno --versione`). La prova a caso ha adesso due calendari,
   una fine subito dopo un periodo senza turno e un cambio che comincia li'; dopo ogni comando annulla la fine; un'uscita 3 e' sempre un fallimento.
   **E2.** Il consiglio di K-CTR-064 guarda da dove arriva il mezzo: un'assegnazione del singolo giorno (dell'altro turno o di questo), con le date e il file da cambiare; il mezzo abituale; scritto nel
   turno. Nei giorni in cui i due turni hanno anche la stessa corsa vale solo K-CTR-062. Con `--accetta-errori` "l'altro turno da scrivere" non nomina piu' un turno che non c'entra.
@@ -2165,6 +2166,7 @@
   - Un luogo privato non e' mai "lo stesso posto" di un altro, anche con i metri dell'azienda: spegnere l'avviso direbbe che la casa e' li' vicino.
   - Le rotazioni, i servizi fissi e le assegnazioni del giorno si scrivono ancora a mano. Lo stesso per i turni quando una linea cambia: lo dicono i comandi delle linee (K-048).
   - Un turno scritto e tolto a mano dal file tra due comandi non lascia traccia: il suo codice si potrebbe riusare.
+  - Togliendo una versione, gli stessi giorni possono tornare nel file con un confine diverso ("fino al 23" e "dal 24" invece di "fino al 24" e "dal 25"): cambia solo come sono scritti.
   - Dal terminale i comandi dei turni non mostrano l'esempio delle righe da scrivere (gli altri comandi si'): in src/api/comando_turni.cpp manca la definizione di KZERO_ISATTY.
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
