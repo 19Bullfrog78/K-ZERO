@@ -1404,3 +1404,10 @@ Formato: data - decisione - perche'.
 - 2026-12-30 - K-047 - **Il sanitizer in otto parti invece di sei** (correzioni dell'arbitro, S1): la parte piu' lunga era arrivata a 75 minuti e a 90 il lavoro si ferma, con main bloccato.
   Cambia solo dove gira una prova: stessa divisione (tests/strumenti/parti_delle_prove.py), stesse opzioni, stesso lavoro finale "sanitizer" che controlla che le parti insieme abbiano fatto tutte
   le prove. Il limite di 90 minuti non si alza: e' il segnale che le prove sono cresciute.
+- 2026-12-30 - K-047 - **Annullare la fine di un turno si puo' sempre** (correzioni dell'arbitro, E1): i giorni dopo la fine sono ancora di qualcuno, anche se non si vedono. "Cambia" in un periodo senza
+  turno toglie dai suoi giorni solo quelli dalla fine in poi (prima toglieva il periodo intero dell'altra versione, e poteva non restare niente: un errore interno). E nessun comando scrive un giorno
+  di due versioni, nemmeno nascosto dalla fine: se no il rifiuto arriverebbe a chi la annulla, che non c'entra.
+- 2026-12-30 - K-047 - **Il consiglio per il mezzo in due posti guarda da dove il mezzo arriva, giorno per giorno** (E2): un'assegnazione del singolo giorno vince sul turno, quindi cambiare il turno non
+  serve; il mezzo abituale si dice, senza dire di chi; con la stessa corsa nei due turni vale solo il consiglio di K-CTR-062. Una prova per caso segue il consiglio fino in fondo.
+- 2026-12-30 - K-047 - **Un giorno di due versioni: il comando dice di chi e', e propone solo strade provate** (M1). "Il file e' stato cambiato a mano" resta in `kzero controlla`: nessun comando lo scrive.
+  Le strade (i giorni della settimana, la versione da togliere prima) si provano sul turno prima di scriverle nel messaggio: una che non va in fondo non si propone.

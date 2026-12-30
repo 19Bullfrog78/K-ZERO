@@ -2127,6 +2127,15 @@
 - **2026-12-30 - K-047 - Correzioni dopo il controllo dell'arbitro** (stessa proposta, stesso ramo).
   **S1.** Il sanitizer su GitHub gira in otto parti invece di sei (la piu' lunga era a 75 minuti su un limite di 90): .github/workflows/controllo.yml, CLAUDE.md, docs/sicurezza.md,
   docs/comandi.md. Nessuna prova tolta o alleggerita.
+  **E1.** `cambia-turno` in un periodo senza turno, con una fine subito dopo, andava in errore interno (K-ERR-009): si toglieva dai giorni liberi tutto il periodo delle versioni con dei giorni dopo la
+  fine, anche la parte prima. Adesso solo dalla fine in poi. Se prima della fine non resta nessun giorno (es. `--giorni venerdi`) un rifiuto K-ERR-079 che dice perche'. Riguardati tutti i `periods()`,
+  `first()` e `last()`: altri due casi, una versione con solo giorni dopo la fine che li perdeva in silenzio, e un periodo scritto a mano senza nessun giorno. La prova a caso ha adesso due calendari,
+  una fine subito dopo un periodo senza turno e un cambio che comincia li'; dopo ogni comando annulla la fine; un'uscita 3 e' sempre un fallimento.
+  **E2.** Il consiglio di K-CTR-064 guarda da dove arriva il mezzo: un'assegnazione del singolo giorno (dell'altro turno o di questo), con le date e il file da cambiare; il mezzo abituale; scritto nel
+  turno. Nei giorni in cui i due turni hanno anche la stessa corsa vale solo K-CTR-062. Con `--accetta-errori` "l'altro turno da scrivere" non nomina piu' un turno che non c'entra.
+  **M1.** Un giorno che sarebbe di due versioni: di chi e' e come fare, invece di "cambiato a mano". Tolto il doppio punto nei rifiuti con un problema. **M2.** Il consiglio delle linee dice le attivita'
+  che servono solo alla corsa di prima. **M3.** Un turno che nei suoi giorni non ha niente da fare: una riga. **M4.** Le due righe intere quando si toglie una corsa a cui serve un'attivita'.
+  **T1-T4.** Le quattro prove che mancavano. Tredici prove nuove (da 2483 a 2496).
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.

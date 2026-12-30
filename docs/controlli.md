@@ -723,7 +723,7 @@ pacchetto.
     Senza il numero, o senza le coordinate di un luogo, l'avviso c'e'. Un luogo **privato** non e' mai "lo stesso posto" di un altro, e la distanza non si dice: direbbe dov'e' la casa.
   - Usa la persona e il mezzo **previsti**, mai un fatto che dipende dal tipo di servizio (K-014, K-017). Chiede i dati personali, perche' con il mezzo abituale conta chi fa il turno: senza il permesso
     `kzero controlla` e `kzero turni` dicono che non e' stato controllato.
-- **K-CTR-257** (errore): il file cambiato a mano. Un problema solo per lo stesso fatto: un periodo rovesciato non conta tra quelli che si toccano, una corsa di `serve_a` che non esiste la dice
+- **K-CTR-257** (errore): il file cambiato a mano (un comando che darebbe un giorno a due versioni si rifiuta prima, con un messaggio suo). Un problema solo per lo stesso fatto: un periodo rovesciato non conta tra quelli che si toccano, una corsa di `serve_a` che non esiste la dice
   K-CTR-010, due versioni con lo stesso numero non si confrontano giorno per giorno.
 
 ## Schede persona (K-031)

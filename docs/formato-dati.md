@@ -1434,7 +1434,7 @@ Le righe `corsa` e `attivita` mettono gli elementi da capo. Per cambiarne solo a
 VUOTO 07:35: attivita: ...`, `orario: VUOTO 07:35 / 07:40-07:50`. Tutte le righe parlano del turno **com'era**. Un'attivita' si indica con il tipo e l'ora d'inizio, una corsa con il codice; se
 non basta, con quello che la distingue (`luogo`, `verso`, `calendario` o `senza calendario`, `giorni` o `senza giorni`, `fine`, `numero`): il messaggio da' le scelte gia' pronte, e `kzero turni`
 dice per ogni elemento come si indica. L'**ordine** lo mette il programma: ora d'inizio, poi di fine. Una corsa a cui serve un'attivita' non si toglie se la stessa scrittura non toglie o cambia
-anche l'attivita'.
+anche l'attivita': il messaggio da' le due righe intere, da copiare.
 
 **Di chi sono i giorni.**
 1. `cambia-turno` prende giorni solo dalla versione da cui parte, che diventa la sua `nata_da`. Se nel periodo ne valgono piu' d'una si ferma, con il comando pronto per ognuna. Se `--al` va oltre la
@@ -1443,6 +1443,12 @@ anche l'attivita'.
 3. In un periodo senza turno (l'estate) `cambia-turno` copia l'ultima versione di prima, senza `nata_da`: togliendola, quei giorni tornano senza turno.
 4. Togliendo una versione, i suoi giorni tornano alla sua `nata_da`, e le versioni nate da lei passano a quella. Se non c'e', i giorni restano senza turno: l'uscita li conta.
 5. Correggendo le date, i giorni lasciati tornano allo stesso modo; quelli in piu' si prendono solo dalla `nata_da`, o dai giorni senza turno.
+6. I giorni **dopo la fine del turno** (`chiusura`) non si vedono, ma restano di chi li ha, e nessun comando li da' a due versioni: annullare la fine si puo' sempre. Un cambio in un periodo senza
+   turno appena prima della fine (es. le vacanze di Natale) prende i giorni fino alla fine; se prima della fine non ne resta nessuno si rifiuta.
+7. Un comando che darebbe **un giorno a due versioni** (es. un calendario con i sabati, quando i sabati sono gia' di un'altra) si rifiuta, dice di chi sono quei giorni e come fare: i giorni della
+   settimana da scrivere, o la versione da togliere prima.
+
+Una versione che in nessuno dei suoi giorni ha una corsa o un'attivita' si scrive, ma quei giorni il turno non c'e': l'uscita lo dice, con il calendario da controllare.
 
 **Gli errori.** Un errore **dentro** il turno, e un'assegnazione del singolo giorno in un giorno che resterebbe senza turno, si rifiutano sempre (K-ERR-079). Un errore **tra** i turni (la stessa
 corsa, persona o mezzo in due posti, un pezzo di corsa che manca) o un altro errore nuovo nei dati si rifiuta di base (K-ERR-078), con la strada:
@@ -1451,6 +1457,7 @@ corsa, persona o mezzo in due posti, un pezzo di corsa che manca) o un altro err
 |---|---|---|
 | una corsa da un turno a un altro | prima toglierla dal primo, poi metterla nel secondo | - |
 | scambiare due mezzi | in tre comandi: uno dei due passa a `da assegnare`, poi l'altro, poi il primo | con `--accetta-errori`, in due |
+| il mezzo di uno dei due turni viene da un'assegnazione del singolo giorno | si cambia l'assegnazione (`assegnazioni.json`): cambiare il turno non basta. Il messaggio dice le date | - |
 | spostare il punto di cambio di una corsa divisa | non c'e' un ordine | `--accetta-errori`, poi l'altro turno |
 
 Con `--accetta-errori` l'uscita mette in evidenza gli errori rimasti aperti, come si chiudono e quale altro turno scrivere: fino ad allora `kzero giornata` resta ferma. Un errore che c'era gia' non
@@ -2515,7 +2522,8 @@ ferma e lo dice). Una versione che non fa piu' la linea che l'aveva tagliata non
 e' quella del suo passaggio; in un anello con le fermate cambiate il passaggio puo' non riconoscersi con certezza: allora l'uscita lo dice, senza
 un'ora. Dice anche i blocchi, il modo
 delle corse e le assegnazioni del singolo giorno da guardare, e ricorda le attivita' vicine nel turno (es. il viaggio a vuoto). Anche la corsa di una
-**deviazione** si aggiunge, senza togliere quella della versione, che serve agli altri giorni. Un'**interruzione** non tocca i turni: l'uscita dice in quali
+**deviazione** si aggiunge, senza togliere quella della versione, che serve agli altri giorni. Se nel turno un'attivita' ha in `serve_a` solo la corsa di prima (es. il
+viaggio a vuoto), nei giorni della corsa nuova non c'e': l'uscita dice quale, e di scriverne una per la corsa nuova o di aggiungere la corsa a "serve a". Un'**interruzione** non tocca i turni: l'uscita dice in quali
 turni e in quali assegnazioni del singolo giorno la corsa non c'e'. Per una **data aggiunta** dice se il turno che ha la corsa quel giorno non c'e'.
 
 *Con dei cambi temporanei* gli altri comandi si comportano cosi'. "Cambia" da X si rifiuta se una deviazione della versione vale ancora da X in poi: il

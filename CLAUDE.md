@@ -311,7 +311,8 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
 - Turni (K-047): il turno tiene il codice per tutta la vita, il resto sta in versioni con i loro periodi; un giorno e' di una versione sola, un giorno senza versione il turno non c'e'
   (non e' scoperto). Chi legge un turno usa la versione di quel giorno (`Planner::version_on`), mai la prima; "questa corsa la usa un turno?" le guarda tutte. I giorni si spostano con
   `DaySet` (turni_storia.hpp), mai sulle date scritte: "cambia" ne prende a una versione sola, "togli" li rida' a `nata_da`. La chiusura del turno non taglia le versioni. Codici e numeri tolti
-  non si riusano. Un errore dentro il turno non si scrive mai, nemmeno con `--accetta-errori`. Un viaggio a vuoto senza km scritti non e' 0.
+  non si riusano. Un errore dentro il turno non si scrive mai, nemmeno con `--accetta-errori`. Un viaggio a vuoto senza km scritti non e' 0. I giorni dopo la chiusura restano di chi li ha: nessun
+  comando li da' a due versioni (annullare la fine si puo' sempre), e `periods()`, `first()`, `last()` mai su un insieme di giorni che puo' essere vuoto. Un consiglio in un rifiuto si prova fino in fondo.
 - Il mezzo dentro la giornata (K-047, K-CTR-256): si segue il mezzo, non la persona, e la catena passa da un turno all'altro (se no ogni cambio lungo la corsa da' un avviso falso); si usano la
   persona e il mezzo previsti, mai chi fa davvero il turno (puo' dipendere dal tipo di servizio); la notte non si guarda; un luogo privato non e' mai "lo stesso posto" di un altro e la sua
   distanza non si dice.
