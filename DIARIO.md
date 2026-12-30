@@ -2124,6 +2124,10 @@
   aziende.json versione 7. Il generatore della prova di scala scrive adesso anche i viaggi a vuoto tra una corsa e l'altra: resta "0 errori, 1 avviso", e togliendone uno in mezzo a 10 turni
   diversi escono esattamente 10 avvisi in piu'. Con il mezzo abituale si guarda quello della persona prevista, non di chi alla fine fa il turno: quest'ultimo puo' dipendere dal tipo di servizio.
 
+- **2026-12-30 - K-047 - Correzioni dopo il controllo dell'arbitro** (stessa proposta, stesso ramo).
+  **S1.** Il sanitizer su GitHub gira in otto parti invece di sei (la piu' lunga era a 75 minuti su un limite di 90): .github/workflows/controllo.yml, CLAUDE.md, docs/sicurezza.md,
+  docs/comandi.md. Nessuna prova tolta o alleggerita.
+
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
   - Una fermata nuova si scrive a mano in luoghi.json (`esporta`, la modifica, `richiudi`): nessun comando la crea.

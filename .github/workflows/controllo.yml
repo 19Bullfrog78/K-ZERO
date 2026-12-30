@@ -8,8 +8,8 @@
 #    li controlla nomi.yml.
 # 2. sanitizer (K-009): compila tutto con AddressSanitizer e UndefinedBehaviorSanitizer ed esegue tutte le prove; il
 #    primo errore di memoria o comportamento non definito ferma la prova (GDPR art. 32 c. 1 lett. d: provare
-#    regolarmente l'efficacia delle misure). Dal K-036 le prove sono divise in 6 parti che girano insieme ("sanitizer,
-#    parte k di 6": ognuna costruisce lo stesso commit con le stesse opzioni ed esegue il suo gruppo di prove,
+#    regolarmente l'efficacia delle misure). Dal K-036 le prove sono divise in parti che girano insieme, otto dal K-047 ("sanitizer,
+#    parte k di 8": ognuna costruisce lo stesso commit con le stesse opzioni ed esegue il suo gruppo di prove,
 #    tests/strumenti/parti_delle_prove.py); il lavoro finale "sanitizer" e' verde solo se tutte le parti sono verdi e se
 #    l'unione delle prove eseguite e passate e' esattamente l'elenco completo.
 # 3. fuzzing (K-009): prove con dati casuali e deformati, 20 secondi per bersaglio (docs/sicurezza.md spiega la scelta);
@@ -74,13 +74,13 @@ jobs:
         run: ctest --test-dir build --output-on-failure -j "$(nproc)" --label-regex schemi
 
   sanitizer-parte:
-    name: sanitizer, parte ${{ matrix.parte }} di 6
+    name: sanitizer, parte ${{ matrix.parte }} di 8
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6]
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       OPZIONI: >-
         -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -111,7 +111,7 @@ jobs:
           cmake -S . -B build $OPZIONI -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build build -j "$(nproc)"
           ccache --show-stats
-      # Una sola parte salva la memoria: le sei costruzioni sono uguali.
+      # Una sola parte salva la memoria: le otto costruzioni sono uguali.
       - name: Salva la memoria della compilazione
         if: ${{ !cancelled() && steps.compila.outcome == 'success' && matrix.parte == 1 }}
         uses: actions/cache/save@v5
@@ -127,7 +127,7 @@ jobs:
           esito="$RUNNER_TEMP/parte"
           mkdir -p "$esito"
           ctest --test-dir build --show-only=json-v1 > "$esito/elenco.json"
-          python3 tests/strumenti/parti_delle_prove.py parte "$esito/elenco.json" 6 "$PARTE" > "$esito/prove.txt"
+          python3 tests/strumenti/parti_delle_prove.py parte "$esito/elenco.json" 8 "$PARTE" > "$esito/prove.txt"
           ctest --test-dir build --output-on-failure -j "$(nproc)" -I "$esito/prove.txt" --output-junit "$esito/esito.xml"
       - name: Elenco ed esito della parte
         if: ${{ !cancelled() }}
@@ -152,7 +152,7 @@ jobs:
           pattern: sanitizer-parte-*
           path: parti
       - name: Tutte le prove, ognuna eseguita e passata in una parte
-        run: python3 tests/strumenti/parti_delle_prove.py verifica 6 parti
+        run: python3 tests/strumenti/parti_delle_prove.py verifica 8 parti
       - name: Tutte le parti verdi
         if: ${{ always() }}
         env:

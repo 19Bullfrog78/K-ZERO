@@ -1401,3 +1401,6 @@ Formato: data - decisione - perche'.
   all'altro: se no ogni cambio dell'autista lungo la corsa darebbe due avvisi falsi. Si usano la persona e il mezzo previsti: chi fa davvero il turno puo' dipendere dal tipo di servizio (K-014).
 - 2026-12-29 - K-047 - **"Lo stesso posto" e' un numero dell'azienda, mai del programma** (D4 = A), al massimo 500 metri, e spegne solo l'avviso. Un luogo privato non e' mai lo stesso posto di un
   altro, e la distanza non si dice: tutte e due le cose direbbero dov'e' la casa.
+- 2026-12-30 - K-047 - **Il sanitizer in otto parti invece di sei** (correzioni dell'arbitro, S1): la parte piu' lunga era arrivata a 75 minuti e a 90 il lavoro si ferma, con main bloccato.
+  Cambia solo dove gira una prova: stessa divisione (tests/strumenti/parti_delle_prove.py), stesse opzioni, stesso lavoro finale "sanitizer" che controlla che le parti insieme abbiano fatto tutte
+  le prove. Il limite di 90 minuti non si alza: e' il segnale che le prove sono cresciute.

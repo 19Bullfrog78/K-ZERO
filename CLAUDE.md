@@ -97,8 +97,8 @@ Regole che vengono dai comandi (i comandi stanno in docs/comandi.md):
   toccata, costruite con clang (cosi' il codice compila anche con clang, come nel controllo GitHub). Il sanitizer su TUTTE le
   prove lo fa GitHub ed e' obbligatorio prima di unire.
 - I controlli GitHub obbligatori hanno nomi fissi: compila-e-prova, sanitizer, fuzzing, titolo-descrizione-e-commit (la
-  protezione di main li richiede per nome: se un nome cambia, main resta bloccato). Il sanitizer gira in 6 parti ("sanitizer,
-  parte k di 6") e il lavoro finale "sanitizer" controlla che le parti, insieme, abbiano eseguito e passato tutte le prove
+  protezione di main li richiede per nome: se un nome cambia, main resta bloccato). Il sanitizer gira in 8 parti ("sanitizer,
+  parte k di 8") e il lavoro finale "sanitizer" controlla che le parti, insieme, abbiano eseguito e passato tutte le prove
   (tests/strumenti/parti_delle_prove.py). Nessun controllo si toglie e il numero delle prove non scende mai.
 - Attesa dei controlli GitHub: un'occhiata ogni 10-15 minuti, non di continuo. Su una proposta un invio nuovo annulla i
   controlli ancora in corso: una prova che deve finire (es. un giro rosso apposta) non si fa annullare da un invio nuovo.

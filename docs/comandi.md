@@ -12,7 +12,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
 - Prove in parallelo: `ctest --test-dir build -j "$(nproc)" --output-on-failure`; solo un'area: `-L <etichetta>` (es. `-L
   deposito`, `-L schemi`, `-L sicurezza`) oppure `-R <nome>` (es. `-R 'Legami|legami_'`).
 - Le parti del sanitizer del controllo GitHub (tests/strumenti/parti_delle_prove.py): `ctest --test-dir build-san
-  --show-only=json-v1 > elenco.json`, `python3 tests/strumenti/parti_delle_prove.py parte elenco.json 6 <k> > prove.txt`,
+  --show-only=json-v1 > elenco.json`, `python3 tests/strumenti/parti_delle_prove.py parte elenco.json 8 <k> > prove.txt`,
   `ctest --test-dir build-san -j "$(nproc)" -I prove.txt`.
 
 ## Tutti i comandi

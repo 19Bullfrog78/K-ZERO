@@ -241,7 +241,7 @@ A ogni proposta, oltre alle prove normali:
 nomi obbligatori (compila-e-prova, sanitizer, fuzzing, titolo-descrizione-e-commit), le stesse opzioni (sanitizer
 AddressSanitizer e UndefinedBehaviorSanitizer con clang su tutte le prove, fuzzing 20 secondi su tutti i bersagli,
 avvisi come errori, schemi obbligatori) e nessuna prova in meno; cambia solo come gira:
-- **il sanitizer in 6 parti** che girano insieme: ognuna costruisce lo stesso commit con le stesse opzioni ed esegue un
+- **il sanitizer in parti** (6, dal K-047 8) che girano insieme: ognuna costruisce lo stesso commit con le stesse opzioni ed esegue un
   gruppo di prove (le prove legate da una preparazione stanno nella stessa parte). Il lavoro finale, che si chiama ancora
   "sanitizer", gira sempre ed e' rosso se una parte e' rossa, annullata o non partita, se le parti non hanno lo stesso
   elenco completo delle prove, o se l'unione delle prove eseguite e passate non e' esattamente l'elenco completo (`ctest
