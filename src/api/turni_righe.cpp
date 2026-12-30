@@ -462,12 +462,12 @@ std::string riga_dell_attivita(const kzero::ShiftActivity& a) {
     }
     return t;
 }
-// Una corsa tolta a cui serve l'attivita' a: le righe da scrivere, intere. quale: come si indica l'attivita' com'era nel turno (vuoto: e' una riga di questa scrittura); riga: quella del comando
-// che la cambia gia' (0: nessuna).
-std::string senza_la_corsa(kzero::ShiftActivity a, const Code& corsa, const std::string& quale, int riga) {
-    a.serves.erase(std::remove_if(a.serves.begin(), a.serves.end(), [&](const kzero::Ref& x) { return x.code == corsa; }), a.serves.end());
+// Una corsa tolta a cui serve l'attivita' a: le righe da scrivere, intere, con le sole corse che restano (ci_sono). quale: come si indica l'attivita' com'era nel turno (vuoto: e' una riga di
+// questa scrittura); riga: quella del comando che la cambia gia' (0: nessuna); a_pezzi: il comando cambia il turno a pezzi, e un elemento nuovo si scrive "aggiungi ...".
+std::string senza_la_corsa(kzero::ShiftActivity a, const std::set<Code>& ci_sono, const std::string& quale, int riga, bool a_pezzi) {
+    a.serves.erase(std::remove_if(a.serves.begin(), a.serves.end(), [&](const kzero::Ref& x) { return !ci_sono.count(x.code); }), a.serves.end());
     const std::string senza = riga_dell_attivita(a);
-    if (quale.empty()) return "togliere anche la riga dell'attivita', o scriverla senza quella corsa: \"" + senza + "\"";
+    if (quale.empty()) return "togliere anche la riga dell'attivita', o scriverla cosi': \"" + std::string(a_pezzi ? "aggiungi " : "") + senza + "\"";
     return (riga ? "al posto della riga " + std::to_string(riga) + " serve una di queste: \"" : std::string("nella stessa scrittura serve anche una di queste righe: \"")) + "togli: " + quale +
            "\" oppure \"sostituisci " + quale + ": " + senza + "\"";
 }
@@ -543,12 +543,15 @@ void applica(kzero::ShiftVersion& v, const RigheDelTurno& r, const kzero::Shift&
         }
         for (const ShiftItem& i : dopo_) ci_sono(i, s, idx);
         com_era.resize(dopo_.size());
+        std::set<Code> corse;
+        for (const ShiftItem& i : dopo_)
+            if (i.is_trip) corse.insert(i.trip.trip.code);
         for (std::size_t k = 0; k < dopo_.size(); ++k)
             if (const ShiftItem& i = dopo_[k]; !i.is_trip)
                 for (const kzero::Ref& c : i.activity.serves)
-                    if (std::none_of(dopo_.begin(), dopo_.end(), [&](const ShiftItem& o) { return o.is_trip && o.trip.trip.code == c.code; }))
+                    if (!corse.count(c.code))
                         no(in_parole(i, idx) + " serve alla corsa " + c.code + ", che nel turno " +
-                           (kzero::version_uses_trip(prima, c.code) ? "non ci sarebbe piu': " + senza_la_corsa(i.activity, c.code, com_era[k].first, com_era[k].second)
+                           (kzero::version_uses_trip(prima, c.code) ? "non ci sarebbe piu': " + senza_la_corsa(i.activity, corse, com_era[k].first, com_era[k].second, r.elementi.empty())
                                                                     : "non c'e': prima mettere la corsa, o toglierla da \"serve a\""));
         // L'ordine: l'ora d'inizio, poi quella di fine; a parita' resta quello di prima.
         std::stable_sort(dopo_.begin(), dopo_.end(), [&](const ShiftItem& a, const ShiftItem& b) {

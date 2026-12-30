@@ -426,6 +426,14 @@ TEST(TurniComandi, UnGiornoDiDueVersioni) {
     C_E(e, "1 giornata, il 2027-04-10: e' gia' un giorno della versione 3");
     NON_C_E(e, "\"giorni:");
     C_E(e, "prima toglierla (kzero togli-turno --turno T-SCUOLA-1 --versione 3)");
+    // I sabati di due versioni, una nata dall'altra: toglierne una sola non basta, e non si propone.
+    PacchettoInMemoria divisi = passo_turno(m, "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-03-06 --versione 2"), {"nota: Tre"}).m;
+    e = errore_turno(divisi, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), sempre);
+    C_E(e, "sono gia' giorni della versione 2 (dal 2027-01-02 al 2027-03-05, solo sabato, calendario CAL-SAB-FER)");
+    C_E(e, "sono gia' giorni della versione 3 (dal 2027-03-06, solo sabato, calendario CAL-SAB-FER)");
+    C_E(e, "la riga \"" + giorni + "\"");
+    NON_C_E(e, "togli-turno");
+    EXPECT_EQ(errori(passo_turno(divisi, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), {sempre[0], giorni}).m), 0);
     // Dei giorni che tornano a una versione che adesso ha un altro calendario: togliendo la 2, i sabati della 3 sarebbero anche della 1.
     PacchettoInMemoria tre = passo_turno(demo_2(), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-02-01"), {"nota: Due"}).m;
     tre = passo_turno(tre, "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-03-01 --giorni sabato"), {"calendario: CAL-SAB-FER", "togli: C-AM-1"}).m;
@@ -512,6 +520,7 @@ TEST(TurniComandi, TogliUnaVersione) {
 TEST(TurniComandi, UnErroreDentroIlTurno) {
     const std::string p = "--turno T-MATTINA --dal 2027-02-01 --accetta-errori";
     ERRORE(con_mattina(), "cambia-turno", p, R{"orario: ATTESA 08:15 / 08:10-08:25"}, "K-ERR-079", "K-CTR-055");        // sopra la corsa
+    NON_C_E(errore_turno(con_mattina(), "cambia-turno", riga(p), {"orario: ATTESA 08:15 / 08:10-08:25"}), ".. Niente");   // M1: il messaggio di un problema ha gia' il suo punto
     ERRORE(con_mattina(), "cambia-turno", p, R{"mezzo: nessuno"}, "K-ERR-079", "K-CTR-056");
     ERRORE(demo_2(), "cambia-turno", "--turno T-B-ACCOMP --dal 2027-02-01 --accetta-errori", R{"mezzo: BETA-01"}, "K-ERR-079", "K-CTR-056");
     ERRORE(con_mattina(), "cambia-turno", p, R{"togli: C-X-1"}, "K-ERR-079", "l'attivita' VUOTO delle 07:35 serve alla corsa C-X-1, che nel turno non ci sarebbe piu'");
@@ -811,12 +820,17 @@ TEST(TurniComandi, LeRighePronteDiServeA) {
     e = errore_turno(m, "cambia-turno", riga(p), {"togli: C-X-1"});
     C_E(e, std::string("\"sostituisci VUOTO 07:35: attivita: ") + intera + "C-X-2 / nota Porta A / porta B\"");
     EXPECT_NO_THROW(passo_turno(m, "cambia-turno", riga(p), {"togli: C-X-1", pronte(e).back()}));
+    e = errore_turno(m, "cambia-turno", riga(p), {"togli: C-X-1", "togli: C-X-2"});   // tolte tutte e due: nelle righe pronte non ne resta nessuna
+    for (const std::string& x : pronte(e)) EXPECT_NO_THROW(passo_turno(m, "cambia-turno", riga(p), {"togli: C-X-1", "togli: C-X-2", x})) << x;
+    // Un'attivita' nuova di questa scrittura: la riga "aggiungi", senza la corsa.
+    e = errore_turno(con_mattina(), "cambia-turno", riga(p), {"togli: C-X-1", "togli: VUOTO 07:35", "aggiungi attivita: PULIZIA / L-RIMESSA-ALFA / 09:30-09:40 / serve a C-X-1"});
+    C_E(e, "o scriverla cosi': \"aggiungi attivita: PULIZIA / L-RIMESSA-ALFA / 09:30-09:40\"");
     // L'attivita' che la stessa scrittura cambia gia': al posto di quella riga. Con le righe intere: la riga dell'attivita'.
     e = errore_turno(con_mattina(), "cambia-turno", riga(p), {"togli: C-X-1", "orario: VUOTO 07:35 / 07:36-07:46"});
     C_E(e, "al posto della riga 2 serve una di queste: \"togli: VUOTO 07:35\" oppure \"sostituisci VUOTO 07:35: attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:36-07:46 / km vuoti 1\"");
     for (const std::string& x : pronte(e)) EXPECT_NO_THROW(passo_turno(con_mattina(), "cambia-turno", riga(p), {"togli: C-X-1", x}));
     e = errore_turno(con_mattina(), "cambia-turno", riga(p), {"corsa: C-X-2", "attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / serve a C-X-1"});
-    C_E(e, "togliere anche la riga dell'attivita', o scriverla senza quella corsa: \"attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45\"");
+    C_E(e, "togliere anche la riga dell'attivita', o scriverla cosi': \"attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45\"");
     EXPECT_NO_THROW(passo_turno(con_mattina(), "cambia-turno", riga(p), {"corsa: C-X-2", pronte(e).back()}));
 }
 
@@ -903,7 +917,7 @@ struct Modello {
 
 // Le strade della storia a caso che devono esserci tutte (E1): una fine subito dopo un periodo senza turno, e un cambio che comincia in quel periodo, riuscito e rifiutato.
 struct Strade {
-    int fine_dopo_un_buco = 0, cambio_nel_buco = 0, solo_dopo_la_fine = 0;
+    int fine_dopo_un_buco = 0, cambio_nel_buco = 0, solo_dopo_la_fine = 0;   // cambio_nel_buco: riuscito, e nel suo periodo un'altra versione ha dei giorni dopo la fine
 };
 
 void racconta(unsigned seme, Strade& strade) {
@@ -947,12 +961,12 @@ void racconta(unsigned seme, Strade& strade) {
         std::optional<Day> buco;
         if (x.fine)
             for (Day d = *x.fine - 1; d > pk.from && x.del(d).empty(); --d) buco = d;
-        bool nel_buco = false;
+        bool nel_buco = false, nascosti = false;
         if (cosa <= 4) {   // cambia
             comando = "cambia-turno";
             nel_buco = buco && tra(0, 2) > 0;
             const Day dal = nel_buco ? *buco + tra(0, *x.fine - 1 - *buco) : pk.from + tra(0, 340), al = dal + tra(0, 90);
-            const bool con_al = tra(0, 1), con_giorni = tra(0, 1);
+            const bool con_al = tra(0, nel_buco ? 3 : 1) == 1, con_giorni = tra(0, 1);
             const int g1 = tra(0, 6), g2 = tra(0, 6);
             parametri += " --dal " + text_from_day(dal);
             if (con_al) parametri += " --al " + text_from_day(al);
@@ -1018,9 +1032,11 @@ void racconta(unsigned seme, Strade& strade) {
                 nuova.suoi = dentro;
                 // I giorni dalla fine in poi restano di chi li ha.
                 for (int k : versioni)
-                    if (!comuni(x.giorni(k, true)).empty())
+                    if (!comuni(x.giorni(k, true)).empty()) {
+                        nascosti = true;
                         for (Day d : x.versioni.at(k).suoi)
                             if (x.finito(d)) nuova.suoi.erase(d);
+                    }
                 y.versioni[n] = nuova;
             }
             if (y.versioni.count(n)) {
@@ -1115,7 +1131,7 @@ void racconta(unsigned seme, Strade& strade) {
         if (comando == "cambia-turno") {   // P4: tolta la versione appena nata, ogni giorno ha la stessa versione di prima, compresi i giorni senza turno e quelli nascosti dalla fine
             const PacchettoInMemoria indietro = passo_turno(dopo, "togli-turno", riga(t + " --versione " + std::to_string(y.ultimo))).m;
             EXPECT_EQ(turno_json(indietro, "T-CASO"), turno_json(m, "T-CASO")) << comando << " " << parametri;
-            strade.cambio_nel_buco += nel_buco;
+            strade.cambio_nel_buco += nascosti;
         }
         if (y.fine) {   // la fine si puo' sempre annullare
             EXPECT_NO_THROW(passo_turno(dopo, "fine-turno", riga(t + " --togli"))) << comando << " " << parametri;

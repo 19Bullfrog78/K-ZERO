@@ -2135,7 +2135,7 @@
   turno. Nei giorni in cui i due turni hanno anche la stessa corsa vale solo K-CTR-062. Con `--accetta-errori` "l'altro turno da scrivere" non nomina piu' un turno che non c'entra.
   **M1.** Un giorno che sarebbe di due versioni: di chi e' e come fare, invece di "cambiato a mano". Tolto il doppio punto nei rifiuti con un problema. **M2.** Il consiglio delle linee dice le attivita'
   che servono solo alla corsa di prima. **M3.** Un turno che nei suoi giorni non ha niente da fare: una riga. **M4.** Le due righe intere quando si toglie una corsa a cui serve un'attivita'.
-  **T1-T4.** Le quattro prove che mancavano. Tredici prove nuove (da 2483 a 2496).
+  **T1-T4.** Le quattro prove che mancavano. Tredici prove nuove (da 2483 a 2496). Sabotaggi su copie separate, tutti presi; l'elenco caso -> prova e' nel resoconto per l'arbitro.
 
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
@@ -2165,6 +2165,7 @@
   - Un luogo privato non e' mai "lo stesso posto" di un altro, anche con i metri dell'azienda: spegnere l'avviso direbbe che la casa e' li' vicino.
   - Le rotazioni, i servizi fissi e le assegnazioni del giorno si scrivono ancora a mano. Lo stesso per i turni quando una linea cambia: lo dicono i comandi delle linee (K-048).
   - Un turno scritto e tolto a mano dal file tra due comandi non lascia traccia: il suo codice si potrebbe riusare.
+  - Dal terminale i comandi dei turni non mostrano l'esempio delle righe da scrivere (gli altri comandi si'): in src/api/comando_turni.cpp manca la definizione di KZERO_ISATTY.
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
   - Nessun comando scrive i limiti: si scrivono a mano nel JSON (per i luoghi privati con `esporta`, la modifica e `richiudi`).
