@@ -97,8 +97,8 @@ Regole che vengono dai comandi (i comandi stanno in docs/comandi.md):
   toccata, costruite con clang (cosi' il codice compila anche con clang, come nel controllo GitHub). Il sanitizer su TUTTE le
   prove lo fa GitHub ed e' obbligatorio prima di unire.
 - I controlli GitHub obbligatori hanno nomi fissi: compila-e-prova, sanitizer, fuzzing, titolo-descrizione-e-commit (la
-  protezione di main li richiede per nome: se un nome cambia, main resta bloccato). Il sanitizer gira in 6 parti ("sanitizer,
-  parte k di 6") e il lavoro finale "sanitizer" controlla che le parti, insieme, abbiano eseguito e passato tutte le prove
+  protezione di main li richiede per nome: se un nome cambia, main resta bloccato). Il sanitizer gira in 8 parti ("sanitizer,
+  parte k di 8") e il lavoro finale "sanitizer" controlla che le parti, insieme, abbiano eseguito e passato tutte le prove
   (tests/strumenti/parti_delle_prove.py). Nessun controllo si toglie e il numero delle prove non scende mai.
 - Attesa dei controlli GitHub: un'occhiata ogni 10-15 minuti, non di continuo. Su una proposta un invio nuovo annulla i
   controlli ancora in corso: una prova che deve finire (es. un giro rosso apposta) non si fa annullare da un invio nuovo.
@@ -308,6 +308,14 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   versione, con le sue linee e la sua base, e il suo periodo si ricava e non si riscrive mai; interruzioni e date aggiunte sono della corsa; una data aggiunta sta in un
   calendario solo; due deviazioni non prendono mai lo stesso giorno; nel turno la corsa della deviazione si aggiunge, mai al posto dell'altra; quello che e' aperto lo
   chiude una persona; quello che e' scritto a mano in un calendario del registro non si perde mai in silenzio.
+- Turni (K-047): il turno tiene il codice per tutta la vita, il resto sta in versioni con i loro periodi; un giorno e' di una versione sola, un giorno senza versione il turno non c'e'
+  (non e' scoperto). Chi legge un turno usa la versione di quel giorno (`Planner::version_on`), mai la prima; "questa corsa la usa un turno?" le guarda tutte. I giorni si spostano con
+  `DaySet` (turni_storia.hpp), mai sulle date scritte: "cambia" ne prende a una versione sola, "togli" li rida' a `nata_da`. La chiusura del turno non taglia le versioni. Codici e numeri tolti
+  non si riusano. Un errore dentro il turno non si scrive mai, nemmeno con `--accetta-errori`. Un viaggio a vuoto senza km scritti non e' 0. I giorni dopo la chiusura restano di chi li ha: nessun
+  comando li da' a due versioni (annullare la fine si puo' sempre), e `periods()`, `first()`, `last()` mai su un insieme di giorni che puo' essere vuoto. Un consiglio in un rifiuto si prova fino in fondo.
+- Il mezzo dentro la giornata (K-047, K-CTR-256): si segue il mezzo, non la persona, e la catena passa da un turno all'altro (se no ogni cambio lungo la corsa da' un avviso falso); si usano la
+  persona e il mezzo previsti, mai chi fa davvero il turno (puo' dipendere dal tipo di servizio); la notte non si guarda; un luogo privato non e' mai "lo stesso posto" di un altro e la sua
+  distanza non si dice.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

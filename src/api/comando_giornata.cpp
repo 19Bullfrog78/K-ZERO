@@ -199,7 +199,7 @@ public:
                        rimedio;
             case kzero::VehicleImpediment::None: break;
         }
-        switch (sd.shift->vehicle_mode) {
+        switch (sd.version->vehicle_mode) {
             case kzero::ShiftVehicleMode::ToAssign:
                 return "il mezzo e' da assegnare e nessuna assegnazione del singolo giorno gliene da' uno.";
             case kzero::ShiftVehicleMode::Usual:
@@ -311,18 +311,19 @@ public:
 
     Json turno(const kzero::ShiftDay& sd) const {
         const kzero::Shift& s = *sd.shift;
+        const kzero::ShiftVersion& v = *sd.version;   // K-047: quella del giorno. Il suo numero lo dice kzero turni --data
         Json j = Json::object();
         j["codice"] = s.code;
         j["nome"] = s.name.empty() ? Json(nullptr) : Json(s.name);
         j["azienda"] = s.company.code;
         j["ruolo"] = nome_ruolo(s.role);
-        j["calendario"] = calendario(s.calendar.code);
+        j["calendario"] = calendario(v.calendar.code);
         j["giorni_nel_periodo"] = piano_.shift_days(s);
         j["inizio"] = orario(sd.start);
         j["fine"] = orario(sd.end);
         j["durata_minuti"] = sd.end - sd.start;
-        j["luogo_inizio"] = luogo(s.start_place.code);
-        j["luogo_fine"] = luogo(s.end_place.code);
+        j["luogo_inizio"] = luogo(v.start_place.code);
+        j["luogo_fine"] = luogo(v.end_place.code);
 
         // K-017: un risultato non verificato (dipende dal tipo di servizio, che l'utente non puo' aprire) e' null; si vedono la
         // persona e il mezzo previsti.
@@ -343,14 +344,14 @@ public:
         j["scoperto"] = sd.person_verified ? Json(sd.uncovered()) : Json(nullptr);
         j["motivo_scoperto"] = sd.person_verified && sd.uncovered() ? Json(motivo_persona(sd)) : Json(nullptr);
 
-        const bool impegna_il_mezzo = s.role == kzero::ShiftRole::Driver && s.vehicle_mode != kzero::ShiftVehicleMode::None &&
+        const bool impegna_il_mezzo = s.role == kzero::ShiftRole::Driver && v.vehicle_mode != kzero::ShiftVehicleMode::None &&
                                       sd.vehicle_start.has_value();
         j["mezzo"] = sd.vehicle && sd.vehicle_verified ? mezzo(*sd.vehicle) : Json(nullptr);
         j["mezzo_da"] = modo_mezzo(sd.vehicle_source);
         // Il mezzo scritto nel turno, quando quel giorno un'assegnazione del singolo giorno ne da' un altro.
-        j["mezzo_del_turno"] = sd.vehicle_source == kzero::VehicleSource::Day && s.vehicle_mode == kzero::ShiftVehicleMode::Specific &&
-                                       s.vehicle && (!sd.vehicle || sd.vehicle->code != s.vehicle->code)
-                                   ? Json(s.vehicle->code)
+        j["mezzo_del_turno"] = sd.vehicle_source == kzero::VehicleSource::Day && v.vehicle_mode == kzero::ShiftVehicleMode::Specific &&
+                                       v.vehicle && (!sd.vehicle || sd.vehicle->code != v.vehicle->code)
+                                   ? Json(v.vehicle->code)
                                    : Json(nullptr);
         j["posizione_mezzo"] = sd.vehicle_source == kzero::VehicleSource::Day ? posizione(sd.vehicle_position()) : Json(nullptr);
         j["mezzo_previsto"] = sd.planned_vehicle && (sd.planned_vehicle != sd.vehicle || !sd.vehicle_verified) ? mezzo(*sd.planned_vehicle)
@@ -361,9 +362,9 @@ public:
         j["a_bordo_di"] = sd.aboard && sd.aboard_verified ? mezzo(*sd.aboard) : Json(nullptr);
         j["a_bordo_previsto"] = sd.aboard && !sd.aboard_verified ? mezzo(*sd.aboard) : Json(nullptr);
         Json competenze = Json::array();
-        for (const kzero::Ref& c : s.competences) competenze.push_back(c.code);
-        j["competenze_richieste"] = s.competences.empty() ? competenze : vista_.campo(s.src, "competenze_richieste", competenze, s.code);
-        j["nota"] = s.note.empty() ? Json(nullptr) : Json(s.note);
+        for (const kzero::Ref& c : v.competences) competenze.push_back(c.code);
+        j["competenze_richieste"] = v.competences.empty() ? competenze : vista_.campo(v.src, "competenze_richieste", competenze, s.code);
+        j["nota"] = v.note.empty() ? Json(nullptr) : Json(v.note);
 
         Json elementi = Json::array();
         for (std::size_t i = 0; i < sd.items.size(); ++i) {
@@ -471,8 +472,8 @@ Json in_json(const DefinizioneComando& comando, const Resoconto& r, const Parame
     std::vector<const kzero::ShiftDay*> scelti;
     for (const kzero::ShiftDay& sd : giorno) {
         const auto e = [](const auto* x, const auto* y) { return x && y && x->code == y->code; };
-        const bool scritto = solo_mezzo && sd.shift->vehicle_mode == kzero::ShiftVehicleMode::Specific && sd.shift->vehicle &&
-                             sd.shift->vehicle->code == solo_mezzo->code;   // il mezzo scritto nel turno
+        const bool scritto = solo_mezzo && sd.version->vehicle_mode == kzero::ShiftVehicleMode::Specific && sd.version->vehicle &&
+                             sd.version->vehicle->code == solo_mezzo->code;   // il mezzo scritto nel turno
         if (sola_persona && !e(sd.person, sola_persona) && !e(sd.planned, sola_persona)) continue;
         if (solo_mezzo && !e(sd.vehicle, solo_mezzo) && !e(sd.planned_vehicle, solo_mezzo) && !e(sd.aboard, solo_mezzo) && !scritto)
             continue;

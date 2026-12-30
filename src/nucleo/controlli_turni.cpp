@@ -14,6 +14,8 @@
 #include "controlli.hpp"
 #include "orari.hpp"
 #include "turni.hpp"
+#include "salti_mezzo.hpp"
+#include "turni_storia.hpp"
 
 namespace kzero {
 
@@ -62,6 +64,7 @@ public:
         for (Day d = period.from; d <= period.to; ++d) one_day(d);
         overlaps(persons_, Check::PersonOverlap, Element::Person);
         overlaps(vehicles_, Check::VehicleOverlap, Element::Vehicle);
+        jumps();
         if (!p_.shifts.empty()) never_used();
     }
 
@@ -90,46 +93,49 @@ private:
     // --- Controlli senza date ---------------------------------------------------------------------------------
 
     void statics() {
+        check_shift_versions(p_, idx_, out_);   // K-047
         // Pezzi di corsa, ordine degli elementi, mezzo e ruolo, ricovero vicino a casa.
-        for (const Shift& s : p_.shifts) {
-            std::optional<Minutes> previous;
-            bool trips = false;
-            for (const ShiftItem& it : s.items) {
-                std::optional<Minutes> start;
-                if (it.is_trip) {
-                    trips = true;
-                    const Trip* t = idx_.trip(it.trip.trip.code);
-                    if (!t) continue;   // codice inesistente: K-CTR-010
-                    const PartResolution pr = resolve_part(it.trip, *t);
-                    if (pr.problem != PartProblem::None) {
-                        if (pr.bad && !idx_.place(pr.bad->place.code)) continue;   // luogo inesistente: K-CTR-010
-                        const int variant = pr.problem == PartProblem::PlaceNotOnTrip ? 0 : pr.problem == PartProblem::Ambiguous ? 1 : 2;
-                        add(Check::ShiftPartInvalid, pr.bad ? pr.bad->src : it.src,
-                            {shift_param(s), ref_param("corsa", Element::Trip, t->code), ref_param("luogo", Element::Place, pr.bad ? pr.bad->place.code : "")},
-                            variant);
-                        continue;
+        // Ogni versione da sola (K-047).
+        for (const Shift& s : p_.shifts)
+            for (const ShiftVersion& v : s.versions) {
+                std::optional<Minutes> previous;
+                bool trips = false;
+                for (const ShiftItem& it : v.items) {
+                    std::optional<Minutes> start;
+                    if (it.is_trip) {
+                        trips = true;
+                        const Trip* t = idx_.trip(it.trip.trip.code);
+                        if (!t) continue;   // codice inesistente: K-CTR-010
+                        const PartResolution pr = resolve_part(it.trip, *t);
+                        if (pr.problem != PartProblem::None) {
+                            if (pr.bad && !idx_.place(pr.bad->place.code)) continue;   // luogo inesistente: K-CTR-010
+                            const int variant = pr.problem == PartProblem::PlaceNotOnTrip ? 0 : pr.problem == PartProblem::Ambiguous ? 1 : 2;
+                            add(Check::ShiftPartInvalid, pr.bad ? pr.bad->src : it.src,
+                                {shift_param(s), ref_param("corsa", Element::Trip, t->code), ref_param("luogo", Element::Place, pr.bad ? pr.bad->place.code : "")},
+                                variant);
+                            continue;
+                        }
+                        start = t->passages[pr.from].time;
+                    } else {
+                        start = it.activity.start;
                     }
-                    start = t->passages[pr.from].time;
-                } else {
-                    start = it.activity.start;
+                    if (previous && start && *start < *previous)
+                        add(Check::ShiftItemsOrder, it.src, {shift_param(s), time_param("orario", *start), time_param("precedente", *previous)}, 0);
+                    if (start) previous = start;
                 }
-                if (previous && start && *start < *previous)
-                    add(Check::ShiftItemsOrder, it.src, {shift_param(s), time_param("orario", *start), time_param("precedente", *previous)}, 0);
-                if (start) previous = start;
+                if (s.role == ShiftRole::Driver && trips && v.vehicle_mode == ShiftVehicleMode::None)
+                    add(Check::ShiftVehicleInconsistent, v.vehicle_src, {shift_param(s)}, 0);
+                if (s.role != ShiftRole::Driver && v.vehicle_mode != ShiftVehicleMode::None)
+                    add(Check::ShiftVehicleInconsistent, v.vehicle_src, {shift_param(s)}, 1);
+                const CompanySettings* settings = idx_.settings(s.company.code);
+                if (settings && settings->shelter == ShelterNearHome::Never)
+                    for (const Ref* place : {&v.start_place, &v.end_place}) {
+                        const Place* pl = idx_.place(place->code);
+                        if (pl && pl->type == PlaceType::ExternalShelter)
+                            add(Check::ShiftAtShelterNever, place->src,
+                                {shift_param(s), ref_param("luogo", Element::Place, pl->code), ref_param("azienda", Element::Company, s.company.code)});
+                    }
             }
-            if (s.role == ShiftRole::Driver && trips && s.vehicle_mode == ShiftVehicleMode::None)
-                add(Check::ShiftVehicleInconsistent, s.vehicle_src, {shift_param(s)}, 0);
-            if (s.role != ShiftRole::Driver && s.vehicle_mode != ShiftVehicleMode::None)
-                add(Check::ShiftVehicleInconsistent, s.vehicle_src, {shift_param(s)}, 1);
-            const CompanySettings* settings = idx_.settings(s.company.code);
-            if (settings && settings->shelter == ShelterNearHome::Never)
-                for (const Ref* place : {&s.start_place, &s.end_place}) {
-                    const Place* pl = idx_.place(place->code);
-                    if (pl && pl->type == PlaceType::ExternalShelter)
-                        add(Check::ShiftAtShelterNever, place->src,
-                            {shift_param(s), ref_param("luogo", Element::Place, pl->code), ref_param("azienda", Element::Company, s.company.code)});
-                }
-        }
         // Rotazioni scritte in modo incoerente.
         for (const Rotation& r : p_.rotations) {
             std::map<Code, std::size_t> rows;
@@ -211,6 +217,23 @@ private:
         trips(d);
         escort_checks(plan);
         blocks(d);
+        jumps_.day(plan);
+    }
+
+    // K-CTR-256: il mezzo non e' dove comincia l'elemento dopo. Un avviso per salto, con tutti i giorni.
+    void jumps() {
+        for (const VehicleJump& j : jumps_.found()) {
+            Param giorni = days_param("giorni", j.days.front());
+            giorni.days = j.days;
+            const std::string distanza = j.private_place ? std::string()
+                                         : j.metres      ? " (" + std::to_string(static_cast<int>(*j.metres + 0.5)) + " metri in linea d'aria)"
+                                                         : " (distanza non nota: mancano le coordinate)";
+            std::vector<Param> p = {shift_param(*j.shift), text_param("dopo", j.before ? "dopo " + item_words(*j.before, j.before_start) : "dove comincia il turno"),
+                                    ref_param("da", Element::Place, j.from), ref_param("a", Element::Place, j.to), text_param("distanza", distanza), giorni};
+            if (j.after) p.push_back(text_param("prima", item_words(*j.after, j.after_start)));
+            if (j.other) p.push_back(ref_param("altro", Element::Shift, j.other->code));
+            add(Check::ShiftVehicleJump, j.after ? j.after->src : j.version->end_place.src, std::move(p), static_cast<int>(j.kind));
+        }
     }
 
     // Elementi del turno che si sovrappongono quel giorno.
@@ -272,7 +295,7 @@ private:
                 {shift_param(s), person_param(p), ref_param("azienda", Element::Company, s.company.code), days()}, 0, false, pu);
         // Competenze richieste dal turno e (per l'autista) dai servizi delle sue corse.
         std::set<Code> required;
-        for (const Ref& k : s.competences) required.insert(k.code);
+        for (const Ref& k : sd.version->competences) required.insert(k.code);
         if (s.role == ShiftRole::Driver)
             for (const PlannedItem& it : sd.items)
                 if (it.trip)
@@ -390,9 +413,9 @@ private:
         const Shift& s = *sd.shift;
         if (s.role != ShiftRole::Driver) return;
         const auto days = [&] { return days_param("giorni", sd.day); };   // solo se serve
-        if (s.vehicle_mode == ShiftVehicleMode::ToAssign && sd.vehicle_source == VehicleSource::None)
-            add(Check::ShiftVehicleToAssign, s.vehicle_src, {shift_param(s), days()});
-        if (s.vehicle_mode == ShiftVehicleMode::Usual && sd.vehicle_source == VehicleSource::Usual && sd.person && !sd.person->usual_vehicle)
+        if (sd.version->vehicle_mode == ShiftVehicleMode::ToAssign && sd.vehicle_source == VehicleSource::None)
+            add(Check::ShiftVehicleToAssign, sd.version->vehicle_src, {shift_param(s), days()});
+        if (sd.version->vehicle_mode == ShiftVehicleMode::Usual && sd.vehicle_source == VehicleSource::Usual && sd.person && !sd.person->usual_vehicle)
             add(Check::ShiftVehicleInconsistent, sd.person_position(), {shift_param(s), person_param(*sd.person), days()}, 2, false,
                 !sd.person_verified);
         if (!sd.planned_vehicle) return;
@@ -647,6 +670,7 @@ private:
     PlanCollector* collector_ = nullptr;
     Planner plan_;
     const Index& idx_;
+    VehicleJumps jumps_{idx_};
     Pieces pieces_;
     std::vector<std::vector<const ShiftDay*>> escorts_;
     std::vector<std::size_t> touched_;

@@ -1374,3 +1374,40 @@ Formato: data - decisione - perche'.
   due volte, quella gia' ferma, quella che girava gia'. "Fa lo stesso di prima" solo quando e' vero.
 - 2026-12-29 - K-046 - **La fine vera di una deviazione che si sposta si dice in un punto solo** (`fine_spostata`; correzioni dell'arbitro, E3): si confrontano i giorni veri prima e dopo,
   per tutti i comandi; la deviazione che il comando sta scrivendo ha gia' la sua riga.
+- 2026-12-29 - K-047 - **Un comando chiede conto solo dei giorni a mano che lo riguardano** (mandato, punto 0; D5 = A): `interrompi-corse` e `aggiungi-date-corsa` servono proprio a
+  portare nel registro una scritta alla volta, quindi le altre restano nel file com'erano, e lo si dice: prima, con un giorno tolto e uno aggiunto nello stesso calendario, si
+  rifiutavano a vicenda. "Lo riguarda" lo dice il registro (`LineDays` prima e dopo), non un elenco di casi. Gli altri comandi si fermano come prima. Un giorno che il comando
+  stesso decide (la versione che non arriva piu' li', l'interruzione che lo copre) non e' perso. Una data fuori da ogni versione resta per ogni comando: era un vicolo cieco.
+- 2026-12-29 - K-047 - **Una scritta senza effetto non ne prende uno dopo** (trovato dalla prova a caso): un giorno tolto alla versione mentre lo faceva la deviazione fermava la corsa
+  quando la deviazione si accorciava, in silenzio. Dove il file e il registro dicevano la stessa cosa, la dicono anche dopo il comando.
+- 2026-12-29 - K-047 - **I passi: prima le interruzioni e le date, poi le deviazioni** (nel K-046 era il contrario): adesso le prime due lasciano nel file il resto, quindi vanno sempre bene.
+  La prova a caso (`LineeAMano.IConsigliArrivanoSempreInFondo1`...) scrive a mano dei giorni a caso, esegue i comandi del messaggio e confronta ogni giorno con il file.
+- 2026-12-29 - K-047 - **Un turno e' un codice per tutta la vita, con delle versioni; una versione ha un contenuto e un elenco di periodi** (D1 = A). Con un periodo solo, "il martedi' un altro
+  mezzo fino a marzo" faceva tre copie dello stesso contenuto, e una correzione ne sistemava una sola. Le versioni stanno in turni.json, senza un registro a parte: un turno, a differenza di
+  una linea, non fa elementi in altri file.
+- 2026-12-29 - K-047 - **La chiusura di un turno non taglia le versioni** (P1): si ricava ogni volta, e toglierla rimette tutto com'era senza ricordare niente. Si chiama `chiusura` perche'
+  `fine` e' gia' il luogo dove il turno finisce.
+- 2026-12-29 - K-047 - **Un turno di turni.json versione 1 da' le stesse uscite di prima** (punto 1d): anche nei consigli delle linee, che per un turno con una versione sola senza date
+  non guardano il calendario, come prima. La giornata non dice il numero della versione: lo dice `kzero turni --data` (P8).
+- 2026-12-29 - K-047 - **"Cambia" prende giorni a una versione sola, e se ne valgono piu' d'una si ferma** (D2 = A, P4): con le versioni di un giorno solo della settimana e' facile cambiarne una
+  per sbaglio. Il rifiuto da' il comando pronto per ognuna.
+- 2026-12-29 - K-047 - **Gli errori tra turni si possono scrivere, ma solo chiedendolo** (P5): `--accetta-errori`. Spostare il punto di cambio di una corsa divisa non ha un ordine senza errori, e
+  un'opzione che vale anche per gli errori dentro il turno sarebbe un modo di scrivere un turno sbagliato: per quelli non vale mai, ne' per un'assegnazione che resterebbe senza turno.
+- 2026-12-29 - K-047 - **Il codice del turno lo sceglie chi scrive, e non si riusa mai** (D3 = A): e' quello che si scrive a mano nelle rotazioni. `codici_visti` ricorda anche i turni tolti a mano dal
+  file. Limite: un turno scritto e tolto a mano tra due comandi non si vede.
+- 2026-12-29 - K-047 - **I km che non si sanno si contano, non si sommano**: un viaggio a vuoto senza km scritti non e' 0. La giornata (K-008) lo conta ancora 0, come prima: cambiarlo e' un'altra
+  uscita (P8).
+- 2026-12-29 - K-047 - **K-CTR-256 segue il mezzo, non la persona** (decisione del supervisore: avviso sempre). A piedi il mezzo resta dov'e'. Con il mezzo in piu' turni la catena passa dall'uno
+  all'altro: se no ogni cambio dell'autista lungo la corsa darebbe due avvisi falsi. Si usano la persona e il mezzo previsti: chi fa davvero il turno puo' dipendere dal tipo di servizio (K-014).
+- 2026-12-29 - K-047 - **"Lo stesso posto" e' un numero dell'azienda, mai del programma** (D4 = A), al massimo 500 metri, e spegne solo l'avviso. Un luogo privato non e' mai lo stesso posto di un
+  altro, e la distanza non si dice: tutte e due le cose direbbero dov'e' la casa.
+- 2026-12-30 - K-047 - **Il sanitizer in otto parti invece di sei** (correzioni dell'arbitro, S1): la parte piu' lunga era arrivata a 75 minuti e a 90 il lavoro si ferma, con main bloccato.
+  Cambia solo dove gira una prova: stessa divisione (tests/strumenti/parti_delle_prove.py), stesse opzioni, stesso lavoro finale "sanitizer" che controlla che le parti insieme abbiano fatto tutte
+  le prove. Il limite di 90 minuti non si alza: e' il segnale che le prove sono cresciute.
+- 2026-12-30 - K-047 - **Annullare la fine di un turno si puo' sempre** (correzioni dell'arbitro, E1): i giorni dopo la fine sono ancora di qualcuno, anche se non si vedono. "Cambia" in un periodo senza
+  turno toglie dai suoi giorni solo quelli dalla fine in poi (prima toglieva il periodo intero dell'altra versione, e poteva non restare niente: un errore interno). E nessun comando scrive un giorno
+  di due versioni, nemmeno nascosto dalla fine: se no il rifiuto arriverebbe a chi la annulla, che non c'entra.
+- 2026-12-30 - K-047 - **Il consiglio per il mezzo in due posti guarda da dove il mezzo arriva, giorno per giorno** (E2): un'assegnazione del singolo giorno vince sul turno, quindi cambiare il turno non
+  serve; il mezzo abituale si dice, senza dire di chi; con la stessa corsa nei due turni vale solo il consiglio di K-CTR-062. Una prova per caso segue il consiglio fino in fondo.
+- 2026-12-30 - K-047 - **Un giorno di due versioni: il comando dice di chi e', e propone solo strade provate** (M1). "Il file e' stato cambiato a mano" resta in `kzero controlla`: nessun comando lo scrive.
+  Le strade (i giorni della settimana, la versione da togliere prima) si provano sul turno prima di scriverle nel messaggio: una che non va in fondo non si propone.

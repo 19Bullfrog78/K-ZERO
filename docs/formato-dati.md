@@ -49,7 +49,7 @@ Solo il manifesto e' obbligatorio; un file che manca vuol dire "nessun elemento 
 | `persone.json` | no | Persone delle aziende: autisti e assistenti, ruoli, rapporto, ore, disponibilita', abilitazioni, competenze, preferenze |
 | `assenze.json` | no | Assenze programmate delle persone: periodo e tipo, mai la causa |
 | `fermi.json` | no | Fermi programmati dei mezzi (es. revisione) |
-| `turni.json` | no | Turni del giorno: corse intere o a pezzi e attivita' in ordine, mezzo, luoghi di inizio e fine, calendario |
+| `turni.json` | no | Turni del giorno, con la loro storia (dalla versione 2): corse intere o a pezzi e attivita' in ordine, mezzo, luoghi di inizio e fine, calendario |
 | `rotazioni.json` | no | Rotazioni: cicli di passi (giorni o mesi) con i turni di ogni persona |
 | `servizi_fissi.json` | no | Turni assegnati sempre alla stessa persona nei giorni di un calendario |
 | `assegnazioni.json` | no | Assegnazioni del singolo giorno: sostituzioni, scambi, un mezzo al posto di un altro, lavori occasionali |
@@ -439,8 +439,9 @@ di lavoro), che si legge ancora, [docs/schema/aziende.v2.schema.json](schema/azi
 ancora (senza le categorie di tempo: avviso K-CTR-101), [docs/schema/aziende.v1.schema.json](schema/aziende.v1.schema.json);
 versione 5 (K-032: il bordo della ditta sulle finestre dei centri, `finestre_centri`)
 [docs/schema/aziende.v5.schema.json](schema/aziende.v5.schema.json), che si legge ancora; versione 6 (K-041: l'attesa massima della
-ditta al trasbordo, `attesa_massima_trasbordo_minuti`) [docs/schema/aziende.v6.schema.json](schema/aziende.v6.schema.json). Per
-passare alla 3, alla 4, alla 5 o alla 6 si scrive `"schema_versione"`: nient'altro cambia (la 4, la 5 e la 6 aggiungono un campo
+ditta al trasbordo, `attesa_massima_trasbordo_minuti`) [docs/schema/aziende.v6.schema.json](schema/aziende.v6.schema.json), che si legge ancora; versione 7
+(K-047: i metri sotto cui due luoghi sono lo stesso posto per il mezzo, `stesso_posto_metri`) [docs/schema/aziende.v7.schema.json](schema/aziende.v7.schema.json). Per
+passare alla 3, alla 4, alla 5, alla 6 o alla 7 si scrive `"schema_versione"`: nient'altro cambia (la 4, la 5, la 6 e la 7 aggiungono un campo
 facoltativo; nelle versioni di prima il campo nuovo e' fermato dallo schema).
 
 | Campo | Obbl. | Classe | Significato |
@@ -464,6 +465,7 @@ facoltativo; nelle versioni di prima il campo nuovo e' fermato dallo schema).
 | `aziende[].parole_sulla_salute[]` | no (v4) | comune | K-018: parole ed espressioni in piu' di quelle delle norme del paese che per l'azienda lasciano capire un dato sulla salute (es. il nome di un centro, una sigla usata in azienda): per l'avviso K-CTR-137 sui testi dell'azienda e su quelli che non sono di un'azienda (docs/controlli.md, "Testi comuni") |
 | `aziende[].finestre_centri[]` | no (v5) | comune | K-032: il **bordo della ditta**, per centro (`scuola`, un centro di `scuole.json`): `andata_minuti` e `ritorno_minuti` (con la finestra del regolamento: arrivo dall'apertura a tanti minuti dopo, partenza da tanti minuti prima della chiusura alla chiusura) oppure `anticipo_minuti` (con l'orario fisso: arrivo almeno tanti minuti prima dell'appuntamento), `nota`. Solo piu' stretto della regola: piu' largo, con l'altra forma, su una scuola o due volte e' un errore (K-CTR-223). Sotto, "Finestre dei centri" |
 | `aziende[].attesa_massima_trasbordo_minuti` | no (v6) | comune | K-041: l'**attesa massima della ditta al trasbordo** della catena, in minuti (un numero intero da 0 a 1440): quanto la persona puo' aspettare la scheda B (all'andata dall'arrivo della scheda A alla partenza della B, al ritorno dall'arrivo della B alla partenza della A), un numero solo per l'andata e il ritorno, 0 ammesso. Vale per le schede utente dei contratti dell'azienda; con il limite del regolamento vale il piu' stretto (un limite della ditta piu' largo non allarga niente e non e' un errore). Oltre il limite solo un avviso (K-CTR-248). Il perche' si scrive nella `nota` dell'azienda. Sotto, "Legami persona -> scheda servizio" (la catena) |
+| `aziende[].stesso_posto_metri` | no (v7) | comune | K-047: sotto questi metri, in linea d'aria, per il mezzo due luoghi sono **lo stesso posto** (le due fermate di fronte, la piazza e la scuola accanto): l'avviso K-CTR-256 tace. Un numero intero da 1 a 500. Spegne solo l'avviso: i km non cambiano. In un passaggio del mezzo tra due aziende serve il numero di tutte e due, e vale il piu' piccolo. Senza il numero l'avviso c'e' |
 | `aziende[].nota` | no | comune | Note |
 
 Le impostazioni sono solo dati: il costo delle scelte lo mostrera' il calcolo. Nel codice non c'e' nessun tipo di
@@ -1304,14 +1306,45 @@ Il **turno del giorno** e' l'unita' di base del lavoro di una persona in un gior
 giorni in cui vale. Il turno non dice chi lo fa: lo dicono le rotazioni, i servizi fissi e le assegnazioni del
 singolo giorno (sotto). La **giornata della persona** (i turni che fa in un giorno) e la **giornata del mezzo** (i
 turni che lo usano) sono due viste degli stessi turni: non si scrivono due volte. Schema:
-[docs/schema/turni.v1.schema.json](schema/turni.v1.schema.json).
+[docs/schema/turni.v2.schema.json](schema/turni.v2.schema.json) (dal K-047; la [docs/schema/turni.v1.schema.json](schema/turni.v1.schema.json), senza storia, si legge ancora, e un
+comando scrive sempre la 2).
+
+**Il turno e le sue versioni** (versione 2, K-047). Il codice, il nome, l'azienda e il ruolo sono del **turno**, per tutta la sua vita: rotazioni, servizi fissi, assegnazioni ed
+`evita_turni` puntano al codice e non cambiano. Quello che il turno e' in certi giorni (mezzo, luoghi, corse, attivita', competenze) sta in una **versione**:
 
 | Campo | Obbl. | Classe | Significato |
 |---|---|---|---|
-| `turni[].codice` | si' | comune | Codice del turno |
+| `turni[].codice` | si' | comune | Codice del turno: mai riusato, nemmeno quello di un turno tolto |
 | `turni[].nome` | no | comune | Nome dato dall'azienda (es. "Primo", "Festivo 3"): solo un nome |
-| `turni[].azienda` | si' | comune | Azienda del turno |
-| `turni[].ruolo` | si' | comune | `autista`, `assistente` (a bordo) o `secondo_autista` (viaggi lunghi, affiancamento di un autista nuovo) |
+| `turni[].azienda` | si' | comune | Azienda del turno. Non si cambia: si chiude il turno e se ne fa uno nuovo |
+| `turni[].ruolo` | si' | comune | `autista`, `assistente` (a bordo) o `secondo_autista` (viaggi lunghi, affiancamento di un autista nuovo). Non si cambia |
+| `turni[].chiusura` | no | comune | `dal`: il primo giorno **senza** il turno. Le versioni restano come sono: togliere la chiusura rimette tutto com'era |
+| `turni[].scritta`, `correzioni[]` | no | comune | Quando, con quale riferimento e da chi, come nelle linee. Senza `scritta`: scritto a mano nel file |
+| `turni[].versioni[]` | si' | comune | Almeno una. In piu' dei campi della tabella sotto: |
+| `versioni[].numero` | si' | comune | Mai riusato nel turno. Riconosce la versione anche nella cassaforte: le competenze si legano al numero, mai alla posizione |
+| `versioni[].nata_da` | no | comune | La versione da cui ha preso i giorni: togliendo questa, tornano a lei. Manca se non li ha presi a nessuna |
+| `versioni[].quando[]` | no | comune | I periodi in cui vale, uno dopo l'altro: `dal`, `al`, `giorni` (della settimana), tutti facoltativi. Senza `quando`: sempre |
+| `tolti[]` | no | comune | Quello che i comandi hanno tolto: `elemento` (il turno), `versioni` (senza: tutto il turno), data, riferimento, utente |
+| `codici_visti[]` | no | comune | I codici di tutti i turni che un comando ha trovato, anche di quelli poi tolti a mano dal file: non si danno piu' |
+
+Il turno c'e' in un giorno se il giorno e' in un periodo della versione, il suo calendario vale e il turno non e' chiuso. **Un giorno e' di una versione sola**; un giorno senza versione il
+turno non c'e' (non e' scoperto). Due versioni possono avere le stesse date: "il martedi' un altro mezzo, dal 1 febbraio" sono due versioni, e la 1 tiene gli altri giorni:
+
+```json
+"versioni": [
+  { "numero": 1, "quando": [ { "al": "2027-01-31" },
+                             { "dal": "2027-02-01", "giorni": ["lunedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"] } ], "...": "..." },
+  { "numero": 2, "nata_da": 1, "quando": [ { "dal": "2027-02-01", "giorni": ["martedi"] } ], "...": "..." }
+]
+```
+
+Chi legge un turno usa la versione di quel giorno (piano, ore, giornata, controlli di un giorno, quello che i comandi delle linee dicono dei turni). Guardano **tutte** le versioni i controlli
+senza date (ognuna da sola), i testi liberi, e ogni "questa corsa la usa un turno?": una corsa usata solo in una versione vecchia non si toglie, perche' serve ai giorni gia' fatti.
+
+Nella versione 1 questi campi stanno in `turni[]`, dalla 2 in `turni[].versioni[]`:
+
+| Campo | Obbl. | Classe | Significato |
+|---|---|---|---|
 | `turni[].calendario` | si' | comune | Giorni in cui vale il turno (calendari.json) |
 | `turni[].mezzo` | si' | comune | `modo`: `preciso` (con il `codice` del mezzo), `abituale` (il mezzo abituale di chi fa il turno), `da_assegnare`, `nessuno` (riserva, officina, ufficio; turni da assistente e da secondo autista) |
 | `turni[].inizio`, `fine` | si' | comune | Luogo di inizio e di fine (rimessa, ricovero esterno o punto di sosta) |
@@ -1331,6 +1364,8 @@ Un **elemento** e' una corsa oppure un'attivita':
 | `dalle`, `alle` | si' | Orari dell'attivita' (anche oltre le 24:00) |
 | `km_vuoti` | no | Km a vuoto dell'attivita', come li scrive chi pianifica (un dato, non un calcolo) |
 | `calendario` | no | Giorni in cui c'e' l'attivita' (dentro quelli del turno); assente = tutti i giorni del turno |
+| `giorni` | no | Versione 2: i giorni della settimana in cui c'e' l'attivita', oltre al calendario (senza creare un calendario nuovo) |
+| `serve_a` | no | Versione 2: le corse a cui serve l'attivita', tutte nella stessa versione del turno. L'attivita' c'e' solo nei giorni in cui gira **almeno una** di loro, oltre al suo calendario e ai suoi giorni |
 | `nota` | no | Note |
 
 **Inizio e fine del turno** non si scrivono: si ricavano dalla prima e dall'ultima corsa o attivita' di ogni giorno
@@ -1367,6 +1402,70 @@ rimessa (alcune attivita' tolte per brevita'):
   ]
 }
 ```
+
+**I comandi dei turni** (K-047). Scrivono solo in un pacchetto chiuso, con i permessi dei dati personali e particolari, come quelli delle linee: `--riferimento`, `--data` (oggi: il programma non
+usa l'orologio), `--utente`, i valori sull'ingresso standard dopo la password (una riga per valore, al massimo 200; scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Il **quando** sta nei
+parametri, il **cosa** sull'ingresso. Valgono per tutti i turni, anche quelli scritti a mano: un file della versione 1 passa alla 2 da solo.
+
+| Comando | Cosa fa |
+|---|---|
+| `nuovo-turno` | un turno nuovo, da capo o dalla copia di un altro. Il codice lo sceglie chi scrive |
+| `cambia-turno` | da `--dal`, fino a `--al`, solo in `--giorni`: una versione nuova, dal contenuto di quella che vale quei giorni. I giorni prima non cambiano mai |
+| `correggi-turno` | con `--versione`: era scritta male (contenuto, `dal`, `al`, `giorni`); senza: il nome del turno |
+| `fine-turno` | da quel giorno il turno non c'e' piu'; `--togli` lo rimette com'era |
+| `togli-turno` | un turno scritto per errore, o una sua versione |
+| `turni` | l'elenco: legge soltanto, anche un pacchetto in chiaro |
+
+Le righe:
+
+```
+nome: Primo                      (nuovo-turno, e correggi-turno senza --versione)
+calendario: CAL-LV-FER
+mezzo: ALFA-05                   (oppure: abituale, da assegnare, nessuno)
+inizio: L-RIMESSA-ALFA
+fine: L-RIMESSA-ALFA
+competenze: PEDANA, ELETTRICO    (o: nessuna)
+nota: ...                        (o: nessuna)
+corsa: C-LIN-549 / da F-PRADELLO / a F-VALFONDA-PIAZZA 17:04 / assistente azienda
+attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1 / calendario CAL-SCUOLA-LV / giorni martedi / serve a C-LIN-533 / nota ...
+```
+
+Le righe `corsa` e `attivita` mettono gli elementi da capo. Per cambiarne solo alcuni (mai insieme alle prime): `aggiungi corsa: ...`, `aggiungi attivita: ...`, `togli: VUOTO 07:35`, `sostituisci
+VUOTO 07:35: attivita: ...`, `orario: VUOTO 07:35 / 07:40-07:50`. Tutte le righe parlano del turno **com'era**. Un'attivita' si indica con il tipo e l'ora d'inizio, una corsa con il codice; se
+non basta, con quello che la distingue (`luogo`, `verso`, `calendario` o `senza calendario`, `giorni` o `senza giorni`, `fine`, `numero`): il messaggio da' le scelte gia' pronte, e `kzero turni`
+dice per ogni elemento come si indica. L'**ordine** lo mette il programma: ora d'inizio, poi di fine. Una corsa a cui serve un'attivita' non si toglie se la stessa scrittura non toglie o cambia
+anche l'attivita': il messaggio da' le due righe intere, da copiare.
+
+**Di chi sono i giorni.**
+1. `cambia-turno` prende giorni solo dalla versione da cui parte, che diventa la sua `nata_da`. Se nel periodo ne valgono piu' d'una si ferma, con il comando pronto per ognuna. Se `--al` va oltre la
+   fine di quella versione si rifiuta, e dice come fare.
+2. Un cambio, o una correzione delle date, che lascerebbe un'altra versione senza giorni si rifiuta.
+3. In un periodo senza turno (l'estate) `cambia-turno` copia l'ultima versione di prima, senza `nata_da`: togliendola, quei giorni tornano senza turno.
+4. Togliendo una versione, i suoi giorni tornano alla sua `nata_da`, e le versioni nate da lei passano a quella. Se non c'e', i giorni restano senza turno: l'uscita li conta.
+5. Correggendo le date, i giorni lasciati tornano allo stesso modo; quelli in piu' si prendono solo dalla `nata_da`, o dai giorni senza turno.
+6. I giorni **dopo la fine del turno** (`chiusura`) non si vedono, ma restano di chi li ha, e nessun comando li da' a due versioni: annullare la fine si puo' sempre. Un cambio in un periodo senza
+   turno appena prima della fine (es. le vacanze di Natale) prende i giorni fino alla fine; se prima della fine non ne resta nessuno si rifiuta.
+7. Un comando che darebbe **un giorno a due versioni** (es. un calendario con i sabati, quando i sabati sono gia' di un'altra) si rifiuta, dice di chi sono quei giorni e come fare: i giorni della
+   settimana da scrivere, o la versione da togliere prima.
+
+Una versione che in nessuno dei suoi giorni ha una corsa o un'attivita' si scrive, ma quei giorni il turno non c'e': l'uscita lo dice, con il calendario da controllare.
+
+**Gli errori.** Un errore **dentro** il turno, e un'assegnazione del singolo giorno in un giorno che resterebbe senza turno, si rifiutano sempre (K-ERR-079). Un errore **tra** i turni (la stessa
+corsa, persona o mezzo in due posti, un pezzo di corsa che manca) o un altro errore nuovo nei dati si rifiuta di base (K-ERR-078), con la strada:
+
+| Caso | Senza errori | Se no |
+|---|---|---|
+| una corsa da un turno a un altro | prima toglierla dal primo, poi metterla nel secondo | - |
+| scambiare due mezzi | in tre comandi: uno dei due passa a `da assegnare`, poi l'altro, poi il primo | con `--accetta-errori`, in due |
+| il mezzo di uno dei due turni viene da un'assegnazione del singolo giorno | si cambia l'assegnazione (`assegnazioni.json`): cambiare il turno non basta. Il messaggio dice le date | - |
+| spostare il punto di cambio di una corsa divisa | non c'e' un ordine | `--accetta-errori`, poi l'altro turno |
+
+Con `--accetta-errori` l'uscita mette in evidenza gli errori rimasti aperti, come si chiudono e quale altro turno scrivere: fino ad allora `kzero giornata` resta ferma. Un errore che c'era gia' non
+ferma. Gli errori sugli orari di lavoro si dicono, non fermano.
+
+**L'uscita** ([docs/schema/turno.v1.schema.json](schema/turno.v1.schema.json)) dice le versioni che cambiano, le giornate vere che cambiano e quelle gia' passate, per ogni gruppo di giornate uguali
+inizio, fine, durata, km e mezzo prima e dopo, i giorni che restano senza turno, le corse che restano senza turno e i problemi nuovi. Le giornate si contano nel periodo del pacchetto. I km non
+scritti non sono mai 0: si conta quanti elementi non li hanno. L'elenco ha la sua uscita ([docs/schema/elenco_turni.v1.schema.json](schema/elenco_turni.v1.schema.json)).
 
 ### rotazioni.json
 
@@ -2314,7 +2413,17 @@ senza registro (es. nel demo), restano come sono: il registro non le adotta e no
 **Quello che e' scritto a mano in un calendario del registro** (K-046). Un comando che deve riscrivere quel calendario guarda, giorno per giorno, se si
 perderebbe qualcosa: un giorno in cui il file, com'e', dice una cosa diversa dalla regola del registro, e in cui dopo il comando la corsa farebbe altro da quello
 che dice il file oggi. In quel caso si ferma (K-ERR-076) e dice il calendario, i giorni e i comandi per scriverli nel registro (`kzero
-interrompi-corse`, `kzero aggiungi-date-corsa`). Se in un giorno nel file la corsa fa un **altro percorso** (la versione al posto della deviazione, o al
+interrompi-corse`, `kzero aggiungi-date-corsa`). Dal K-047 (src/api/linee_a_mano.hpp) ci si ferma solo se serve, e i messaggi dicono sempre se quel giorno la corsa gira o no:
+
+| Il giorno scritto a mano | Cosa succede |
+|---|---|
+| `interrompi-corse` o `aggiungi-date-corsa`, e il giorno non riguarda il comando | resta nel file com'era, con il suo motivo; l'uscita lo dice, con il comando per scriverlo. K-CTR-251 resta finche' non sono stati portati tutti nel registro |
+| ogni comando, e quel giorno la corsa non aveva nessuna versione (una data aggiunta dopo la fine) | resta nel file com'era; l'uscita dice di allungare la versione o di scriverne una |
+| il comando ha deciso che quel giorno la corsa non gira: non ha piu' nessuna versione (accorciata), e' dentro l'interruzione che si scrive, non e' piu' uno dei suoi giorni | non e' un giorno perso: si dice, e ci si va avanti |
+| una scritta che non cambiava niente, e che dopo il comando cambierebbe un giorno | non resta: quel giorno fa quello che dice il registro |
+| ogni altro giorno | il comando si ferma, con i passi |
+
+Se in un giorno nel file la corsa fa un **altro percorso** (la versione al posto della deviazione, o al
 contrario), il messaggio dice i passi con le date, nell'ordine in cui riescono, e ogni giorno resta com'era nel file:
 
 | Nel file | Nel registro | I passi |
@@ -2323,9 +2432,10 @@ contrario), il messaggio dice i passi con le date, nell'ordine in cui riescono, 
 | la versione, il primo o l'ultimo giorno | la deviazione | `correggi-deviazione` con `dal:` il giorno dopo, o `al:` il giorno prima; se era l'unico giorno, `togli-deviazione` |
 | la versione, sempre negli stessi giorni della settimana | la deviazione | `correggi-deviazione` con `giorni:` (quelli che restano) |
 | la deviazione, in un giorno attaccato al suo periodo | la versione | `correggi-deviazione` con `al:` (o `dal:`) quel giorno |
+| la versione, in un giorno in cui il registro non la fa girare (una domenica dentro la deviazione) | nessuno | `aggiungi-date-corsa` (per adesso quel giorno risulta due volte: la data la prende la deviazione), poi la deviazione divisa come nella prima riga |
 | la deviazione, in un giorno staccato | la versione | `nuova-deviazione` di quel giorno, con lo stesso motivo e le stesse modifiche. Finche' il calendario scritto a mano non si riscrive, quel giorno la corsa risulta due volte |
 
-Poi si ripete il comando; se e' proprio lui a correggere quella deviazione, i passi hanno gia' il periodo che chiedeva e non serve ripeterlo.
+Le interruzioni e le date vengono sempre prima, le deviazioni dopo. Poi si ripete il comando; se e' proprio lui a correggere quella deviazione, i passi hanno gia' il periodo che chiedeva e non serve ripeterlo.
 
 Quello che non cambia nessun giorno (una sospensione di domenica) si toglie, e l'uscita lo dice. Dice anche i giorni in cui nel file la corsa **girava due
 volte**, e cosa fa adesso, e quelli in cui il file diceva gia' quello che il comando scrive (era gia' ferma, girava gia'): le giornate contate seguono il
@@ -2412,7 +2522,8 @@ ferma e lo dice). Una versione che non fa piu' la linea che l'aveva tagliata non
 e' quella del suo passaggio; in un anello con le fermate cambiate il passaggio puo' non riconoscersi con certezza: allora l'uscita lo dice, senza
 un'ora. Dice anche i blocchi, il modo
 delle corse e le assegnazioni del singolo giorno da guardare, e ricorda le attivita' vicine nel turno (es. il viaggio a vuoto). Anche la corsa di una
-**deviazione** si aggiunge, senza togliere quella della versione, che serve agli altri giorni. Un'**interruzione** non tocca i turni: l'uscita dice in quali
+**deviazione** si aggiunge, senza togliere quella della versione, che serve agli altri giorni. Se nel turno un'attivita' ha in `serve_a` solo la corsa di prima (es. il
+viaggio a vuoto), nei giorni della corsa nuova non c'e': l'uscita dice quale, e di scriverne una per la corsa nuova o di aggiungere la corsa a "serve a". Un'**interruzione** non tocca i turni: l'uscita dice in quali
 turni e in quali assegnazioni del singolo giorno la corsa non c'e'. Per una **data aggiunta** dice se il turno che ha la corsa quel giorno non c'e'.
 
 *Con dei cambi temporanei* gli altri comandi si comportano cosi'. "Cambia" da X si rifiuta se una deviazione della versione vale ancora da X in poi: il

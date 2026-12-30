@@ -39,6 +39,7 @@
 #include "schede.hpp"
 #include "schede_ditta.hpp"
 #include "schede_scrittura.hpp"
+#include "turni.hpp"
 
 namespace kzero::api {
 
@@ -303,9 +304,8 @@ void codici_elementi(kzero::CardVersion& v, const kzero::ServiceCard& s, std::se
 // La corsa di una versione usata da un turno o da un blocco (non si toglie in silenzio quello che e' costruito sopra).
 std::string corsa_usata(const kzero::Package& p, const kzero::Code& corsa) {
     if (corsa.empty()) return std::string();
-    for (const kzero::Shift& s : p.shifts)
-        for (const kzero::ShiftItem& i : s.items)
-            if (i.is_trip && i.trip.trip.code == corsa) return s.code;
+    for (const kzero::Shift& s : p.shifts)   // tutte le versioni (K-047)
+        if (kzero::shift_uses_trip(s, corsa)) return s.code;
     for (const kzero::Block& b : p.blocks)
         for (const kzero::Ref& t : b.trips)
             if (t.code == corsa) return b.code;

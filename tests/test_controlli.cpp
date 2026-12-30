@@ -406,7 +406,7 @@ TEST(Controlli, K_CTR_052_abilitazioni_senza_norme) {
     EXPECT_TRUE(segnala(p, Check::CompanyWithoutNorms, 0, "pacchetto.json", "/aziende/1"));   // restano i turni con i mezzi
     std::vector<Shift> turni;
     for (const Shift& t : p.shifts)
-        if (t.company.code != "BETA" || t.vehicle_mode == ShiftVehicleMode::None) turni.push_back(t);
+        if (t.company.code != "BETA" || t.versions[0].vehicle_mode == ShiftVehicleMode::None) turni.push_back(t);
     p.shifts = turni;
     EXPECT_EQ(quanti(p, Check::CompanyWithoutNorms), 0);
 }
@@ -1052,5 +1052,7 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::LineVersionOutsideContract).codice, "K-CTR-253");
     EXPECT_EQ(api::definizione_controllo(Check::LineRegisterInvalid).codice, "K-CTR-254");
     EXPECT_EQ(api::definizione_controllo(Check::LineTemporaryOpen).codice, "K-CTR-255");
-    EXPECT_EQ(api::catalogo_controlli().size(), 255u);
+    EXPECT_EQ(api::definizione_controllo(Check::ShiftVehicleJump).codice, "K-CTR-256");
+    EXPECT_EQ(api::definizione_controllo(Check::ShiftVersionsInvalid).codice, "K-CTR-257");
+    EXPECT_EQ(api::catalogo_controlli().size(), 257u);
 }

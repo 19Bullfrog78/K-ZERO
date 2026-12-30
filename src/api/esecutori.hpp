@@ -82,6 +82,15 @@ struct LineaSu {
 };
 LineaSu linea_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe);
 Risultato linee_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
+// K-047: i turni (comando_turni.cpp): i comandi che scrivono turni.json, e l'elenco; su un pacchetto gia' letto per le prove interne.
+Risultato esegui_turno(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_turni(const DefinizioneComando& c, const Parametri& p);
+struct TurnoSu {
+    Lettura nuova;
+    Risultato uscita;
+};
+TurnoSu turno_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe);
+Risultato turni_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 // K-031: le schede persona (comando_schede_persona.cpp).
 Risultato esegui_leggi_schede_persona(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_scheda_persona(const DefinizioneComando& c, const Parametri& p);   // i comandi a mano che scrivono schede_persona.json

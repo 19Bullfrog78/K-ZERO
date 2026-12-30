@@ -12,7 +12,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
 - Prove in parallelo: `ctest --test-dir build -j "$(nproc)" --output-on-failure`; solo un'area: `-L <etichetta>` (es. `-L
   deposito`, `-L schemi`, `-L sicurezza`) oppure `-R <nome>` (es. `-R 'Legami|legami_'`).
 - Le parti del sanitizer del controllo GitHub (tests/strumenti/parti_delle_prove.py): `ctest --test-dir build-san
-  --show-only=json-v1 > elenco.json`, `python3 tests/strumenti/parti_delle_prove.py parte elenco.json 6 <k> > prove.txt`,
+  --show-only=json-v1 > elenco.json`, `python3 tests/strumenti/parti_delle_prove.py parte elenco.json 8 <k> > prove.txt`,
   `ctest --test-dir build-san -j "$(nproc)" -I prove.txt`.
 
 ## Tutti i comandi
@@ -103,6 +103,12 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   chiuso>]` e i valori sull'ingresso standard dopo la password; legge soltanto: `./build/kzero linee <cartella> [--contratto CODICE] [--lotto
   CODICE] [--linea LN-000001]`. Prove con dati inventati: tests/test_linee.cpp, tests/test_linee_comandi.cpp, tests/test_linee_riservatezza.cpp e le
   prove `linee_*` sul programma (tests/programma/prepara_k045.cmake e riservatezza_k045.cmake); solo quest'area: `ctest --test-dir build -L linee`.
+- Turni (K-047, docs/formato-dati.md "I comandi dei turni"): `./build/kzero nuovo-turno <pacchetto chiuso> --turno CODICE (--azienda CODICE --ruolo autista|assistente|secondo-autista |
+  --copia CODICE [--versione N]) [--dal AAAA-MM-GG] [--al AAAA-MM-GG] [--giorni "martedi, giovedi"]`, `cambia-turno ... --turno CODICE --dal AAAA-MM-GG [--al AAAA-MM-GG] [--giorni ...]
+  [--versione N]`, `correggi-turno ... --turno CODICE [--versione N]`, `fine-turno ... --turno CODICE (--dal AAAA-MM-GG | --togli)`, `togli-turno ... --turno CODICE [--versione N]`; tutti con
+  `--riferimento "..." --data AAAA-MM-GG --utente CODICE [--accetta-errori] [--scrivi <pacchetto chiuso>]` e i valori sull'ingresso standard dopo la password; legge soltanto: `./build/kzero turni
+  <cartella> [--turno CODICE] [--azienda CODICE] [--data AAAA-MM-GG]`. Prove con dati inventati: tests/test_turni_versioni.cpp (i dati), tests/test_turni_comandi.cpp (i comandi) e le prove `turni_*`
+  sul programma; solo quest'area: `ctest --test-dir build -L turni`.
 - I cambi temporanei delle linee (K-046, stesso posto): `./build/kzero nuova-deviazione <pacchetto chiuso> --corsa CL-000001 --dal AAAA-MM-GG [--al
   AAAA-MM-GG]`, `correggi-deviazione ... --corsa CL-000001 --deviazione N`, `chiudi-deviazione ... --corsa CL-000001 --deviazione N (--al AAAA-MM-GG |
   --riapri)`, `togli-deviazione ... --corsa CL-000001 --deviazione N`, `interrompi-corse ... (--corse "CL-000001;CL-000002" | --linee "LN-000001;LN-000002" |
@@ -229,7 +235,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   cmake --build build-fuzz --target fuzz_pacchetto fuzz_parametri fuzz_date_e_orari fuzz_cassaforte fuzz_elenco rigioca_fuzz`
   (rigioca_fuzz prepara i semi della cassaforte, con chiavi nuove a ogni giro, e quelli dell'elenco e delle schede dai testi delle
   prove), poi
-  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (52 bersagli: `pacchetto-<file>`,
+  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (53 bersagli: `pacchetto-<file>`,
   `parametri`, `date-e-orari` e, dal K-010, `cassaforte`, `cassaforte-voci`, `registro`, `registro-voci`, `password`; dal K-019
   `elenco-archivio`, `elenco-foglio`, `elenco-righe`; dal K-020 `elenco-campi`; dal K-021 `schede-righe` e i file `profili_schede.json` e `schede_servizi.json`;
   dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; dal K-029
@@ -238,7 +244,8 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   righe della casa, dell'indirizzo e del punto in `persone-campi` e i file `luoghi.json` e `schede_persona.json` alla versione 3; dal K-034 le
   righe dei legami in `persone-campi` e il file `schede_persona.json` alla versione 4; dal K-037 la riga del visto sull'ora in `persone-campi`
   e il file `schede_persona.json` alla versione 5; dal K-044 il file `luoghi.json` alla versione 4; dal K-045
-  `linee-campi` e il file `linee.json` (dal K-046 le righe dei cambi temporanei e la versione 2); nel
+  `linee-campi` e il file `linee.json` (dal K-046 le righe dei cambi temporanei e la versione 2); dal K-047 `turni-campi` e i file `turni.json` alla versione 2 e
+  `aziende.json` alla versione 7; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).

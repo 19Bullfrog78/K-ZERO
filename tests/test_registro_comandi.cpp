@@ -15,7 +15,7 @@
 #include "disco.hpp"
 #include "finestre_scheda_prove.hpp"
 #include "legami_prove.hpp"
-#include "linee_prove.hpp"
+#include "turni_prove.hpp"
 #include "xlsx_prove.hpp"
 
 using namespace kzero;
@@ -85,6 +85,26 @@ std::vector<Caso> casi() {
         a.insert(a.end(), in_piu.begin(), in_piu.end());
         v.push_back({comando, [] { return punti::pacchetto_k027(); }, a, std::move(righe), {}});
     };
+    // I turni (K-047): il mezzo che la persona non puo' guidare (K-CTR-068, l'abilitazione e' un dato personale) e quello non adatto al servizio (K-CTR-069, particolare).
+    const auto mattina = [] {
+        PacchettoInMemoria m = linee::pacchetto_demo();
+        linee::cambia(m, "corse.json", [](kzero::api::JsonDati& d) {
+            kzero::api::JsonDati c = linee::per_codice_json(d["corse"], "C-LIN-533");
+            c["codice"] = "C-X-1";
+            d["corse"].push_back(c);
+        });
+        return turni::passo_turno(m, "nuovo-turno", turni::riga("--turno T-MATTINA --azienda ALFA --ruolo autista"),
+                                  {"calendario: CAL-LV-FER", "mezzo: ALFA-X30", "inizio: L-RIMESSA-ALFA", "fine: L-RIMESSA-ALFA", "corsa: C-X-1"}).m;
+    };
+    v.push_back({"nuovo-turno", mattina, con_rif({"@P", "--turno", "T-ALTRO", "--copia", "T-MATTINA", "--accetta-errori"}), {"mezzo: ALFA-07"}, {}});
+    v.push_back({"cambia-turno", mattina, con_rif({"@P", "--turno", "T-MATTINA", "--dal", "2027-02-01", "--accetta-errori"}), {"mezzo: ALFA-07"}, {}});
+    v.push_back({"correggi-turno", mattina, con_rif({"@P", "--turno", "T-MATTINA", "--versione", "1", "--accetta-errori"}), {"mezzo: ALFA-07"}, {}});
+    // Togliendo una versione, o annullando la fine, tornano i giorni con quel mezzo.
+    const auto con_errore = [mattina] { return turni::passo_turno(mattina(), "correggi-turno", turni::riga("--turno T-MATTINA --versione 1 --accetta-errori"), {"mezzo: ALFA-07"}).m; };
+    v.push_back({"togli-turno", [con_errore] { return turni::passo_turno(con_errore(), "cambia-turno", turni::riga("--turno T-MATTINA --dal 2027-02-01"), {"mezzo: ALFA-X30"}).m; },
+                 con_rif({"@P", "--turno", "T-MATTINA", "--versione", "2", "--accetta-errori"}), {}, {}});
+    v.push_back({"fine-turno", [con_errore] { return turni::passo_turno(con_errore(), "fine-turno", turni::riga("--turno T-MATTINA --dal 2027-02-01")).m; },
+                 con_rif({"@P", "--turno", "T-MATTINA", "--togli", "--accetta-errori"}), {}, {}});
     // L'elenco utenti (K-019, K-020) e i punti (K-027).
     v.push_back({"leggi-elenco", [] { return elenco_a_mano::pacchetto_di_prova(); },
                  {"@F", "@P", "--profilo", "PR-CVA", "--anno-scolastico", "2026-2027", "--elenco", "completo"}, {}, file_elenco});
@@ -248,6 +268,11 @@ std::vector<Rifiuto> rifiuti() {
         {"togli-interruzione", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01"}), {}, "K-ERR-077", {}},
         {"aggiungi-date-corsa", linee_due, con({"--corsa", "CL-000001", "--date", "2027-02-01"}), {"motivo: Fiera"}, "K-ERR-076", {}},
         {"togli-date-corsa", linee_due, con({"--corsa", "CL-000001", "--date", "2027-02-07"}), {}, "K-ERR-077", {}},
+        {"nuovo-turno", linee_due, con({"--turno", "T-PRIMO", "--azienda", "ALFA", "--ruolo", "autista"}), {"nome: Primo"}, "K-ERR-079", {}},
+        {"cambia-turno", linee_due, con({"--turno", "T-SCUOLA-1", "--dal", "2027-02-01"}), {"mezzo: ALFA-02"}, "K-ERR-078", {}},
+        {"correggi-turno", linee_due, con({"--turno", "T-NESSUNO"}), {"nome: Primo"}, "K-ERR-080", {}},
+        {"fine-turno", linee_due, con({"--turno", "T-SCUOLA-1", "--dal", "2026-10-20"}), {}, "K-ERR-079", {}},
+        {"togli-turno", linee_due, con({"--turno", "T-PRIMO"}), {}, "K-ERR-079", {}},
     };
     return v;
 }

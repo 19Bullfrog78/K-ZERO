@@ -87,6 +87,9 @@ Il programma e' diviso in tre piani, uno sopra l'altro:
 | `comando_elenco.cpp` | (K-019) kzero leggi-elenco e kzero sblocco: l'elenco utenti del committente nella cassaforte. |
 | `rifiuti.hpp` | (K-046) Una regola sola per i messaggi dei rifiuti: un dato protetto solo con l'opzione della sua classe. La voce di un rifiuto nel registro degli accessi la scrive `accesso::cambia`. |
 | `linee_scrittura.cpp`, `comando_linee.cpp` | (K-045) Le linee: gli elementi (servizi, corse, calendari, lotti) fatti dal registro linee.json, scritti solo dove cambiano, e K-CTR-251; i comandi, dal K-046 anche i cambi temporanei, e l'elenco. Le regole (pezzi, versioni, km, righe dell'ingresso, controlli) stanno nel nucleo, `src/nucleo/linee.cpp`. |
+| `linee_a_mano.cpp` | (K-047) Quello che e' scritto a mano nei calendari del registro delle linee: resta, l'ha deciso il comando, o ci si ferma con i passi. |
+| `turni_righe.cpp`, `turni_scrittura.cpp`, `comando_turni.cpp` | (K-047) I turni: le righe sull'ingresso e come si applicano a una versione, turni.json versione 2, i comandi e l'elenco. |
+| `problemi_nuovi.cpp` | (K-047) I problemi che un comando farebbe nascere, e come si dicono in un rifiuto: in comune tra le linee e i turni. |
 
 - **I file incorporati**: gli schemi di `docs/schema` e il pacchetto dimostrativo `esempi/demo` entrano
   nel programma quando si compila (`cmake/incorpora.cmake`). Cosi' `kzero` controlla i dati sempre con

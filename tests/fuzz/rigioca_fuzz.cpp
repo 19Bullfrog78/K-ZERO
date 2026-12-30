@@ -41,8 +41,9 @@ int main(int argc, char** argv) {
         provati += kzero::fuzz::prova_semi_ditta();
         provati += kzero::fuzz::prova_semi_persone();
         provati += kzero::fuzz::prova_semi_linee();
+        provati += kzero::fuzz::prova_semi_turni();
         std::printf("%d semi provati nei loro bersagli (file del demo, cassaforte del pacchetto di prova dei servizi, elenco utenti, "
-                    "schede dei servizi, punti degli utenti, giri, schede della ditta, schede persona, linee)\n",
+                    "schede dei servizi, punti degli utenti, giri, schede della ditta, schede persona, linee, turni)\n",
                     provati);
         return 0;
     }
@@ -55,6 +56,7 @@ int main(int argc, char** argv) {
         kzero::fuzz::scrivi_semi_ditta(argv[2]);
         kzero::fuzz::scrivi_semi_persone(argv[2]);
         kzero::fuzz::scrivi_semi_linee(argv[2]);
+        kzero::fuzz::scrivi_semi_turni(argv[2]);
         return 0;
     }
     if (argc < 3) {

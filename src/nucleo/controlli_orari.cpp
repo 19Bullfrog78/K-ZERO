@@ -79,9 +79,12 @@ private:
     void trips_without_km() {
         std::map<const Trip*, std::set<Code>> companies;
         for (const Shift& s : p_.shifts)
-            for (const ShiftItem& it : s.items)
-                if (it.is_trip)
-                    if (const Trip* t = idx_.trip(it.trip.trip.code)) companies[t].insert(s.company.code);
+            for (const ShiftVersion& v : s.versions) {
+                if (!version_dates_in(s, v, p_.manifest.period)) continue;   // K-047: una versione di un altro anno non da' avvisi oggi
+                for (const ShiftItem& it : v.items)
+                    if (it.is_trip)
+                        if (const Trip* t = idx_.trip(it.trip.trip.code)) companies[t].insert(s.company.code);
+            }
         for (const Trip& t : p_.trips) {
             const auto it = companies.find(&t);
             if (it == companies.end() || route_km(t).known) continue;

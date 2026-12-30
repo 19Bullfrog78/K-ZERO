@@ -26,7 +26,8 @@
 # con l'attesa massima al trasbordo (semi in tests/fuzz/semi); dal K-044 il file luoghi.json alla versione 4, con i limiti dei luoghi privati, le
 # cause e i periodi (seme in tests/fuzz/semi); dal K-045 il file linee.json (seme in tests/fuzz/semi) e le righe dei comandi delle linee
 # (linee-campi); dal K-046 linee.json alla versione 2, con i cambi temporanei (seme in tests/fuzz/semi), e le righe di deviazioni, interruzioni e
-# date aggiunte (stesso bersaglio).
+# date aggiunte (stesso bersaglio); dal K-047 i file turni.json alla versione 2 e aziende.json alla versione 7 (semi in tests/fuzz/semi) e le righe dei comandi dei
+# turni (turni-campi).
 # Un guasto (memoria, comportamento non definito, risultato incoerente, attesa oltre 10 secondi) ferma il bersaglio:
 # il file che lo provoca resta in <lavoro>/guasti/<bersaglio>/ e lo script esce con 1. Il file va corretto e messo in
 # tests/fuzz/casi/<bersaglio>/ (diventa una prova normale, fuzz.casi.<bersaglio>).
@@ -57,7 +58,7 @@ if [ $# -gt 0 ]; then
 else
   bersagli=()
   for f in "${file_formato[@]}"; do bersagli+=("pacchetto-$f"); done
-  bersagli+=(parametri date-e-orari cassaforte cassaforte-voci registro registro-voci password elenco-archivio elenco-foglio elenco-righe elenco-campi schede-righe punti-campi giri-campi ditta-campi persone-righe persone-campi linee-campi)
+  bersagli+=(parametri date-e-orari cassaforte cassaforte-voci registro registro-voci password elenco-archivio elenco-foglio elenco-righe elenco-campi schede-righe punti-campi giri-campi ditta-campi persone-righe persone-campi linee-campi turni-campi)
 fi
 # Semi dei bersagli della cassaforte (K-010, chiavi casuali) e dell'elenco (K-019, file .xlsx costruiti dai testi): preparati a
 # ogni giro da rigioca_fuzz.
@@ -114,7 +115,7 @@ prova_bersaglio() {
       ;;
     parametri) programma="$build/tests/fuzz_parametri"; cp "$radice/tests/fuzz/semi/parametri/"* "$corpus/" ;;
     date-e-orari) programma="$build/tests/fuzz_date_e_orari"; cp "$radice/tests/fuzz/semi/date-e-orari/"* "$corpus/" ;;
-    elenco-archivio|elenco-foglio|elenco-righe|elenco-campi|schede-righe|punti-campi|giri-campi|ditta-campi|persone-righe|persone-campi|linee-campi)
+    elenco-archivio|elenco-foglio|elenco-righe|elenco-campi|schede-righe|punti-campi|giri-campi|ditta-campi|persone-righe|persone-campi|linee-campi|turni-campi)
       programma="$build/tests/fuzz_elenco"
       ambiente=(KZERO_BERSAGLIO="$b")
       cp "$semi_cassaforte/$b/"* "$corpus/" ;;

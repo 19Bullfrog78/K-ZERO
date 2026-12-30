@@ -125,11 +125,12 @@ public:
         s.code = "T-PROVA-" + n;
         s.company = Ref{"ALFA", dove("turni.json", pnt + "/azienda")};
         s.role = ShiftRole::Driver;
-        s.calendar = Ref{c.code, dove("turni.json", pnt + "/calendario")};
-        s.vehicle_mode = ShiftVehicleMode::None;
-        s.vehicle_src = dove("turni.json", pnt + "/mezzo");
-        s.start_place = Ref{"L-RIMESSA-ALFA", dove("turni.json", pnt + "/inizio")};
-        s.end_place = Ref{"L-RIMESSA-ALFA", dove("turni.json", pnt + "/fine")};
+        ShiftVersion& v = s.versions.emplace_back();
+        v.calendar = Ref{c.code, dove("turni.json", pnt + "/calendario")};
+        v.vehicle_mode = ShiftVehicleMode::None;
+        v.vehicle_src = dove("turni.json", pnt + "/mezzo");
+        v.start_place = Ref{"L-RIMESSA-ALFA", dove("turni.json", pnt + "/inizio")};
+        v.end_place = Ref{"L-RIMESSA-ALFA", dove("turni.json", pnt + "/fine")};
         for (std::size_t k = 0; k < elementi.size(); ++k) {
             ShiftItem it;
             if (!elementi[k].corsa.empty()) {
@@ -144,12 +145,12 @@ public:
                 if (!elementi[k].verso.empty()) it.activity.to_place = Ref{elementi[k].verso, {}};
             }
             it.src = dove("turni.json", pnt + "/elementi/" + std::to_string(k));
-            s.items.push_back(it);
+            v.items.push_back(it);
         }
-        s.src = dove("turni.json", pnt);
+        s.src = v.src = dove("turni.json", pnt);
         if (std::any_of(elementi.begin(), elementi.end(), [](const Elemento& e) { return !e.corsa.empty(); })) {
-            s.vehicle_mode = ShiftVehicleMode::Specific;
-            s.vehicle = Ref{"ALFA-05", dove("turni.json", pnt + "/mezzo/codice")};
+            v.vehicle_mode = ShiftVehicleMode::Specific;
+            v.vehicle = Ref{"ALFA-05", dove("turni.json", pnt + "/mezzo/codice")};
         }
         p.shifts.push_back(s);
         if (ricorrente) {

@@ -115,6 +115,8 @@ const std::vector<DefinizioneErrore>& catalogo_errori() {
             {Errore::LineaNonAmmessa, "K-ERR-076", CodiceUscita::ErroreParametri, "Scrittura delle linee non ammessa"},
             {Errore::LineaNonTrovata, "K-ERR-077", CodiceUscita::ErroreParametri, "Linea, corsa di linea o lotto non presente"},
             {Errore::ErroriNuoviNelPacchetto, "K-ERR-078", CodiceUscita::ErroreParametri, "Errori nuovi nel pacchetto"},
+            {Errore::TurnoNonAmmesso, "K-ERR-079", CodiceUscita::ErroreParametri, "Scrittura dei turni non ammessa"},
+            {Errore::TurnoNonTrovato, "K-ERR-080", CodiceUscita::ErroreParametri, "Turno o versione del turno non presente"},
         };
         std::sort(c.begin(), c.end(), [](const DefinizioneErrore& a, const DefinizioneErrore& b) {
             return a.codice < b.codice;

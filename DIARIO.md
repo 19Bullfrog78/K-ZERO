@@ -2103,6 +2103,41 @@
   Prove: 23 nuove (da 2360 a 2383), in test_linee_temporanei.cpp e test_linee_temporanei_comandi.cpp; nessuna prova di prima cambia risultato. Sabotaggi su copie separate, tutti
   presi; l'elenco caso -> prova e' nel resoconto per l'arbitro.
 
+- **2026-12-29 - K-047 - I turni: crearli, cambiarli, toglierli** (proposta "K-047: i turni, crearli e cambiarli"). Prima del codice le domande e le proposte per l'arbitro
+  (K-047-domande-per-l-arbitro.md: D1-D5, P1-P12). Risposte: tutte A, con delle condizioni.
+  **Punto 0, le scritte a mano delle linee.** Sei casi (quattro del mandato, due trovati provando i comandi): un giorno tolto e uno aggiunto a mano nello stesso calendario; un giorno che
+  il comando lascia senza versione; una domenica della versione dentro una deviazione; la corsa che gira due volte (K-CTR-251 variante 4, con i giorni); una data fuori da ogni
+  versione; una domenica dentro l'interruzione che si scrive. La regola sta in un file suo (src/api/linee_a_mano.cpp): resta, l'ha deciso il comando, o ci si ferma. La prova a caso ne ha
+  trovato un altro: una scritta senza effetto che ne prendeva uno dopo. Prove del K-046 che cambiano: i passi (il rifiuto adesso lo fa scattare `correggi-corsa-linea` con un
+  calendario di base gemello, perche' `interrompi-corse` non si ferma piu'), l'ordine dei passi con un'interruzione, e l'avviso in piu' quando a un calendario si toglie "toglie".
+  **Punto 1, i dati.** turni.json versione 2: il turno tiene il codice, il nome, l'azienda e il ruolo; il resto sta in versioni con un elenco di periodi (D1 = A). La 1 si legge ancora ed e' un
+  turno con una versione sola, senza date: 318 uscite di prima e di dopo confrontate byte per byte (giornata, ore, controlla; testo e JSON; demo e pacchetti di prova), nessuna diversa.
+  La nota di una corsa nel turno, ammessa dallo schema della versione 1 e mai letta, adesso si legge e si conserva: nel passaggio alla 2 si sarebbe persa. Un falso allarme scritto per
+  `turni[].nota` vale anche per la nota della versione (P10).
+  **Punto 2, i comandi.** nuovo-turno, cambia-turno, correggi-turno, fine-turno, togli-turno e turni. I giorni si spostano con un conto su insiemi di giorni (src/nucleo/turni_storia.cpp), non sulle
+  date scritte. Quattro prove a caso (seme fisso) confrontano ogni giorno, dopo ogni comando, con un modello separato: hanno trovato che, con un turno chiuso, un cambio poteva prendere dei
+  giorni nascosti dopo la fine a un'altra versione, e annullare la fine diventava impossibile. Corretto. Provati fino in fondo: spostare una corsa (due comandi, nessun errore in mezzo), scambiare
+  due mezzi (tre comandi senza errori, o due con `--accetta-errori`), spostare il punto di cambio (serve l'opzione). K-CTR-257 (la storia cambiata a mano) e K-ERR-079, K-ERR-080. Il conto dei
+  problemi nuovi e il testo dei rifiuti sono adesso in comune con le linee (src/api/problemi_nuovi.cpp).
+  **Punto 3, il mezzo non e' dove comincia la corsa.** K-CTR-256, con la catena del mezzo dentro la giornata: sul demo, su tutti e 365 i giorni, nessun avviso; guardando ogni turno da solo ce ne
+  sarebbero due falsi (T-PRIMO e T-SECONDO, il cambio a Valfonda). Sui pacchetti k011-orari e k012-servizi due avvisi veri (T-RIENTRO-BETA). I metri dell'azienda per due luoghi vicini in
+  aziende.json versione 7. Il generatore della prova di scala scrive adesso anche i viaggi a vuoto tra una corsa e l'altra: resta "0 errori, 1 avviso", e togliendone uno in mezzo a 10 turni
+  diversi escono esattamente 10 avvisi in piu'. Con il mezzo abituale si guarda quello della persona prevista, non di chi alla fine fa il turno: quest'ultimo puo' dipendere dal tipo di servizio.
+
+- **2026-12-30 - K-047 - Correzioni dopo il controllo dell'arbitro** (stessa proposta, stesso ramo).
+  **S1.** Il sanitizer su GitHub gira in otto parti invece di sei (la piu' lunga era a 75 minuti su un limite di 90): .github/workflows/controllo.yml, CLAUDE.md, docs/sicurezza.md,
+  docs/comandi.md. Nessuna prova tolta o alleggerita.
+  **E1.** `cambia-turno` in un periodo senza turno, con una fine subito dopo, andava in errore interno (K-ERR-009): si toglieva dai giorni liberi tutto il periodo delle versioni con dei giorni dopo la
+  fine, anche la parte prima. Adesso solo dalla fine in poi. Se prima della fine non resta nessun giorno (es. `--giorni venerdi`) un rifiuto K-ERR-079 che dice perche'. Riguardati tutti i `periods()`,
+  `first()` e `last()`: altri due casi: una versione con solo giorni dopo la fine, quando una nata da lei si allungava
+  su quei giorni (diventavano di tutte e due, e la fine non si annullava piu'), e un periodo scritto a mano senza nessun giorno (errore interno in `togli-turno --versione`). La prova a caso ha adesso due calendari,
+  una fine subito dopo un periodo senza turno e un cambio che comincia li'; dopo ogni comando annulla la fine; un'uscita 3 e' sempre un fallimento.
+  **E2.** Il consiglio di K-CTR-064 guarda da dove arriva il mezzo: un'assegnazione del singolo giorno (dell'altro turno o di questo), con le date e il file da cambiare; il mezzo abituale; scritto nel
+  turno. Nei giorni in cui i due turni hanno anche la stessa corsa vale solo K-CTR-062. Con `--accetta-errori` "l'altro turno da scrivere" non nomina piu' un turno che non c'entra.
+  **M1.** Un giorno che sarebbe di due versioni: di chi e' e come fare, invece di "cambiato a mano". Tolto il doppio punto nei rifiuti con un problema. **M2.** Il consiglio delle linee dice le attivita'
+  che servono solo alla corsa di prima. **M3.** Un turno che nei suoi giorni non ha niente da fare: una riga. **M4.** Le due righe intere quando si toglie una corsa a cui serve un'attivita'.
+  **T1-T4.** Le quattro prove che mancavano. Tredici prove nuove (da 2483 a 2496). Sabotaggi su copie separate, tutti presi; l'elenco caso -> prova e' nel resoconto per l'arbitro.
+
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
   - Una fermata nuova si scrive a mano in luoghi.json (`esporta`, la modifica, `richiudi`): nessun comando la crea.
@@ -2110,9 +2145,9 @@
     segue una linea per anni accumula una corsa per versione, e dal K-046 una per deviazione (idea I1, un comando per aggiornare i turni: K-047). In un anello con le
     fermate cambiate il passaggio del pezzo puo' non riconoscersi: il posto lo sceglie chi scrive il turno.
   - Nessun controllo sul mezzo: posti, porte e uso non si guardano per una linea.
-  - `kzero giornata` mostra i km non scritti come 0, o una somma a meta' (K-048); `kzero linee` invece li dice.
+  - `kzero giornata` mostra i km non scritti come 0, o una somma a meta' (un mandato dopo); `kzero linee` invece li dice.
   - Una linea non puo' avere due pezzi staccati nella stessa corsa.
-  - Una corsa che fa due linee risulta "promiscuo" nella categoria della corsa, come ogni corsa con piu' servizi (K-048).
+  - Una corsa che fa due linee risulta "promiscuo" nella categoria della corsa, come ogni corsa con piu' servizi (un mandato dopo).
   - Il nome della corsa di linea vale per tutte le sue versioni: non si puo' avere un nome per quella di prima e uno per quella di adesso.
   - Il contratto di una linea non cambia: un rinnovo con un contratto nuovo e' una linea nuova.
   - Il tipo cambiato a mano sul servizio di una linea (servizi.json): nessun avviso, perche' il tipo e' un dato particolare e K-CTR-251 lo
@@ -2120,15 +2155,19 @@
   - (K-046) Il contenuto di una deviazione non segue le correzioni della sua versione: l'uscita di "correggi" dice quali deviazioni ne hanno uno loro. Una deviazione che
     dopo un cambio del calendario di base non ha piu' nessun giorno non ha un avviso suo, se non e' aperta (idea I1 delle domande del K-046). Un rifiuto dice comunque che
     il comando non si puo' fare: chi ha i due permessi puo' capire qualcosa di un dato protetto anche senza le opzioni, ma lascia la sua voce nel registro.
-  - (K-046; si fa nel K-047, decisione dell'arbitro) Un giorno tolto e un giorno aggiunto a mano nello **stesso** calendario del registro si bloccano a vicenda: `interrompi-corse` si
-    ferma per il giorno aggiunto, `aggiungi-date-corsa` per quello tolto. Via d'uscita di oggi, provata: togliere a mano dal calendario una delle due scritte (`esporta`, la modifica,
-    `richiudi`), poi usare i due comandi, **prima** quello per la scritta rimasta nel file (se no si ferma ancora per lei), poi quello per la scritta tolta. Alla fine ogni giorno e'
-    come diceva il file. Lo stesso, in qualche caso raro, con scritte a mano che cambiano dei giorni in tutti e due i calendari, della versione e della deviazione.
-  - (K-046) Una domenica scritta a mano nel calendario della versione, dentro una deviazione: il messaggio dice di scriverla con `aggiungi-date-corsa`, ma nel registro quel giorno e' della
-    deviazione, e alla fine la corsa fa quella (l'uscita lo dice).
+  - (K-047) Chi toglie a mano dal calendario un'interruzione o una data aggiunta **del registro**: il messaggio consiglia di scrivere una data o un'interruzione, e il comando si rifiuta
+    perche' nel registro c'e' gia' l'altra. Prima si toglie quella con il suo comando (`togli-interruzione`, `togli-date-corsa`).
   - (K-046) Un giorno scritto a mano nel calendario della sola deviazione, e una deviazione nuova con un percorso **diverso** su quel giorno: il comando non si ferma, perche' non riscrive
     quel calendario (com'era gia'). Alla riscrittura vale il registro, e l'uscita dice il giorno e cosa fa adesso.
-  - Non ancora: spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (K-048); il comando per i turni (K-047).
+  - Non ancora: spostare tutti gli orari, copiare una corsa, l'elenco di un giorno (un mandato dopo).
+- (K-047) I turni: i limiti che restano.
+  - K-CTR-256 si ferma alla giornata: non guarda **dove il mezzo ha passato la notte**. Un mezzo lasciato la sera in un posto e preso la mattina dopo in un altro non da' nessun avviso.
+  - Un mezzo che resta fermo tra due turni e che qualcuno sposta senza un turno (es. l'officina) da' l'avviso: lo spostamento va scritto in un turno.
+  - Un luogo privato non e' mai "lo stesso posto" di un altro, anche con i metri dell'azienda: spegnere l'avviso direbbe che la casa e' li' vicino.
+  - Le rotazioni, i servizi fissi e le assegnazioni del giorno si scrivono ancora a mano. Lo stesso per i turni quando una linea cambia: lo dicono i comandi delle linee (K-048).
+  - Un turno scritto e tolto a mano dal file tra due comandi non lascia traccia: il suo codice si potrebbe riusare.
+  - Togliendo una versione, gli stessi giorni possono tornare nel file con un confine diverso ("fino al 23" e "dal 24" invece di "fino al 24" e "dal 25"): cambia solo come sono scritti.
+  - Dal terminale i comandi dei turni non mostrano l'esempio delle righe da scrivere (gli altri comandi si'): in src/api/comando_turni.cpp manca la definizione di KZERO_ISATTY.
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
   - Nessun comando scrive i limiti: si scrivono a mano nel JSON (per i luoghi privati con `esporta`, la modifica e `richiudi`).

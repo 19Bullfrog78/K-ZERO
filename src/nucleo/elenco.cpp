@@ -1262,6 +1262,8 @@ std::set<Code> all_codes(const Package& p, bool with_list_users) {
     tutti(p.depots);
     tutti(p.persons);
     tutti(p.shifts);
+    for (const RemovedShift& x : p.removed_shifts) s.insert(x.code);   // K-047: un codice tolto non si riusa
+    s.insert(p.seen_shifts.begin(), p.seen_shifts.end());
     tutti(p.rotations);
     tutti(p.fixed);
     tutti(p.blocks);

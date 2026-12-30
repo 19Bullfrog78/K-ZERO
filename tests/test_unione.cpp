@@ -40,6 +40,7 @@
 #include "finestre_prove.hpp"
 #include "legami_prove.hpp"
 #include "finestre_scheda_prove.hpp"
+#include "turni_scrittura.hpp"
 
 using namespace kzero::api;
 using kzero::Check;
@@ -1794,6 +1795,12 @@ TEST(Unione, OgniCampoRiservatoDegliSchemiCompareNeiPacchettiDelleProve) {
         InMemoria k037;
         k037.file = le::passo(m, "orario-visto", c, {"motivo: motivo di prova"}).m.file;
         pacchetti.push_back({"k037-visto", k037});
+    }
+    {
+        // K-047: i turni del demo alla versione 2 (le competenze nella versione del turno).
+        InMemoria v2 = demo_in_chiaro();
+        v2.file["turni.json"] = kzero::api::turni::documento(leggi_pacchetto(v2).pacchetto).dump(2);
+        pacchetti.push_back({"demo-turni-v2", v2});
     }
     for (const PacchettoDiProva& p : pacchetti)
         for (const auto& [file, testo] : p.chiaro.file) {

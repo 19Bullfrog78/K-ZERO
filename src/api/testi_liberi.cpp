@@ -340,6 +340,12 @@ std::set<std::size_t> nomi_interi(const std::vector<std::string>& testo, const N
 
 using ChiaveFalso = std::tuple<std::string, std::string, std::string, std::string, std::string>;   // controllo, file, campo, elemento, testo
 
+// Dal K-047 (turni.json versione 2) la nota di un turno sta nella sua versione: un falso allarme scritto per turni[].nota vale ancora, e al contrario.
+std::string campo_del_falso(const std::string& file, const std::string& campo) {
+    static const std::string versioni = "turni[].versioni[].";
+    return file == "turni.json" && campo.compare(0, versioni.size(), versioni) == 0 ? "turni[]." + campo.substr(versioni.size()) : campo;
+}
+
 std::string dove(const std::string& campo, const std::string& elemento) { return elemento.empty() ? campo : campo + " di " + elemento; }
 
 kzero::Param personale(std::string nome, std::string valore, std::string nascosto) {
@@ -386,11 +392,11 @@ std::vector<kzero::Problem> controlla_testi_liberi(const Lettura& lettura) {
     std::map<ChiaveFalso, std::vector<std::size_t>> falsi;
     for (std::size_t i = 0; i < p.manifest.false_alarms.size(); ++i) {
         const kzero::FalseAlarm& f = p.manifest.false_alarms[i];
-        falsi[{f.check, f.file, f.field, f.element, f.text}].push_back(i);
+        falsi[{f.check, f.file, campo_del_falso(f.file, f.field), f.element, f.text}].push_back(i);
     }
     std::vector<bool> usato(p.manifest.false_alarms.size(), false);
     const auto spento = [&](const std::string& controllo, const std::string& file, const TestoComune& t) {
-        const auto it = falsi.find({controllo, file, t.campo, t.elemento, t.testo});
+        const auto it = falsi.find({controllo, file, campo_del_falso(file, t.campo), t.elemento, t.testo});
         if (it == falsi.end()) return false;
         for (const std::size_t i : it->second) usato[i] = true;
         return true;

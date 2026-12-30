@@ -1045,7 +1045,9 @@ void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
                   "{di}: {cosa} {codice} non c'e' nel pacchetto. Il registro (linee.json) e' la fonte: rimettere l'elemento com'era.",
                   "{di}: nel gruppo di servizi {lotto} (gruppi_servizi.json) manca il servizio {codice}, che nel registro e' di quel lotto.",
                   "{di}: il gruppo di servizi {lotto} (gruppi_servizi.json) non e' quello del lotto nel registro: e' diverso il campo "
-                  "\"{campo}\"."}});
+                  "\"{campo}\".",
+                  "{di}: gira due volte {giorni}, per quello che e' scritto a mano {quanti:=|nel calendario|nei calendari} {calendari}. In un giorno la corsa fa un percorso solo: rimettere il "
+                  "calendario com'era, o portare quei giorni nel registro con i comandi delle linee."}});
     c.push_back({Check::LineVersionWithoutDays, "K-CTR-252", A, N, "Versione di una corsa di linea senza nessun giorno",
                  {corsa + "vale dal {dal} al {al}, tutto dentro il periodo del pacchetto, ma non gira in nessun giorno: i giorni della settimana "
                           "e il calendario di base {calendario} non danno nessun giorno in quel periodo."}});
@@ -1095,6 +1097,24 @@ void aggiungi_linee(std::vector<DefinizioneControllo>& c) {
                       "chiudi-interruzione).",
                   "Corsa di linea {corsa}: l'interruzione che comincia il {dal} e' aperta, ma adesso non ferma nessun giorno: da allora la corsa non gira. Fermerebbe anche una "
                   "versione scritta dopo." + chiudere + "chiudi-interruzione)."}});
+}
+
+// K-047: la storia dei turni.
+void aggiungi_storia_dei_turni(std::vector<DefinizioneControllo>& c) {
+    const std::string comandi = " Il file e' stato cambiato a mano: rimetterlo com'era, e usare i comandi (kzero cambia-turno, correggi-turno, togli-turno).";
+    const std::string rimedio = " Se il mezzo ci va, scriverlo: un'attivita' che usa il mezzo (es. un viaggio a vuoto) da {da} a {a}, con i km a vuoto. A piedi, o con un'altra auto, il mezzo resta "
+                                "dov'era.";
+    c.push_back({Check::ShiftVehicleJump, "K-CTR-256", Livello::Avviso, Classe::Comune, "Il mezzo non e' dove comincia la corsa o l'attivita' dopo",
+                 {"Nel turno {turno} il mezzo e' a {da}, {dopo}, ma {prima} comincia a {a}{distanza}, {giorni}." + rimedio,
+                  "Nel turno {turno} alla fine il mezzo e' a {da}, {dopo}, ma il turno finisce a {a}{distanza}, {giorni}." + rimedio,
+                  "Il turno {altro} lascia il mezzo a {da}, {dopo}, ma nel turno {turno}, che lo prende dopo, {prima} comincia a {a}{distanza}, {giorni}." + rimedio}});
+    c.push_back({Check::ShiftVersionsInvalid, "K-CTR-257", Livello::Errore, Classe::Comune, "La storia di un turno non torna",
+                 {"Turno {turno}: le versioni {versione} e {altra} valgono tutte e due {giorni}. Un giorno e' di una versione sola." + comandi,
+                  "Turno {turno}, versione {versione}: un periodo comincia il {dal} e finisce il {al}, prima di cominciare." + comandi,
+                  "Turno {turno}: il numero {versione} e' di due versioni. Un numero e' di una versione sola, anche dopo che e' stata tolta." + comandi,
+                  "Turno {turno}, versione {versione}: un'attivita' serve alla corsa {corsa}, che in quella versione non c'e'. Togliere la corsa da \"serve_a\", o metterla nel turno.",
+                  "Turno {turno}, versione {versione}: due dei suoi periodi hanno dei giorni in comune. Ogni giorno sta in un periodo solo." + comandi,
+                  "Turno {turno}, versione {versione}: e' scritto che e' nata dalla versione {madre}, che non c'e' o e' venuta dopo." + comandi}});
 }
 
 void aggiungi_posti(std::vector<DefinizioneControllo>& c) {
@@ -2204,6 +2224,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
         aggiungi_elenco(c);
         aggiungi_schede(c);
         aggiungi_punti(c);
+        aggiungi_storia_dei_turni(c);
         aggiungi_posti(c);
         aggiungi_schede_ditta(c);
         aggiungi_linee(c);
@@ -2277,6 +2298,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::PairingNotRespected, P},
             {Check::ShiftVehicleToAssign, P},
             {Check::PersonWithoutShifts, P},
+            {Check::ShiftVehicleJump, P},       // K-047: con il mezzo abituale conta chi fa il turno
             {Check::VehicleNeverUsed, P},
             {Check::EscortWithoutPerson, P},
             {Check::EscortProviderDiffers, P},
@@ -2325,7 +2347,8 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
                                   Check::VehicleAgainstConstraint, Check::OtherCompanyWithoutLoan, Check::BlockedTripOtherVehicle,
                                   Check::PersonRoleMismatch, Check::RecurringShiftPersonFact, Check::RecurringShiftVehicleFact,
                                   Check::PreferenceNotRespected, Check::PairingNotRespected, Check::ShiftVehicleToAssign,
-                                  Check::PersonWithoutShifts, Check::VehicleNeverUsed, Check::EscortWithoutPerson, Check::EscortProviderDiffers})
+                                  Check::PersonWithoutShifts, Check::VehicleNeverUsed, Check::EscortWithoutPerson, Check::EscortProviderDiffers,
+                                  Check::ShiftVehicleJump})
                 if (d.controllo == t) {
                     if (!d.richiede_personali || d.richiede_particolari) throw std::logic_error("controllo dei turni con i requisiti sbagliati");
                     d.turni = true;

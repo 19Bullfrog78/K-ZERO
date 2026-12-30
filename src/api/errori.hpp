@@ -109,6 +109,8 @@ enum class Errore {
     VistoOraNonAmmesso,            // K-037: visto sull'ora non ammesso (kzero orario-visto)
     LineaNonAmmessa,               // K-045: una scrittura delle linee non ammessa (il messaggio dice perche')
     LineaNonTrovata,               // K-045: la linea, la corsa, la versione o il lotto del comando non c'e'
+    TurnoNonAmmesso,               // K-047: una scrittura dei turni non ammessa (il messaggio dice perche')
+    TurnoNonTrovato,               // K-047: il turno o la sua versione non c'e'
     ErroriNuoviNelPacchetto,       // K-045: "correggi" o "togli" darebbero al pacchetto un errore nuovo nei dati
 };
 

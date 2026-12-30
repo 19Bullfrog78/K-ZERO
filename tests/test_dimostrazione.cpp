@@ -64,13 +64,14 @@ TEST(Dimostrazione, totali_e_pause) {
     Shift s;
     s.code = "T-PROVA";
     s.company = Ref{"ALFA", {}};
-    s.calendar = Ref{"CAL-SCUOLA-LV", {}};
-    s.vehicle_mode = ShiftVehicleMode::Specific;
-    s.vehicle = Ref{"ALFA-01", {}};
+    ShiftVersion& v = s.versions.emplace_back();
+    v.calendar = Ref{"CAL-SCUOLA-LV", {}};
+    v.vehicle_mode = ShiftVehicleMode::Specific;
+    v.vehicle = Ref{"ALFA-01", {}};
     for (const char* c : {"C-AM-1", "C-RM-1"}) {
         ShiftItem it;
         it.trip.trip = Ref{c, {}};
-        s.items.push_back(it);
+        v.items.push_back(it);
     }
     p.shifts.clear();   // il demo ha i suoi turni (K-008): qui basta questo
     p.shifts.push_back(s);

@@ -186,7 +186,7 @@ mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando); dal K-
 `kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`); dal K-045 le righe dei comandi delle
 linee (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`, `correggi-linea`, `lotto-linee`: bersaglio
 `linee-campi`), fino a 200 righe invece di 64, perche' una fermata e' una riga; dal K-046 anche quelle di deviazioni, interruzioni e date aggiunte (stesso
-bersaglio). Resta
+bersaglio); dal K-047 le righe dei comandi dei turni (`kzero nuovo-turno`, `cambia-turno`, `correggi-turno`: bersaglio `turni-campi`), fino a 200. Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -241,7 +241,7 @@ A ogni proposta, oltre alle prove normali:
 nomi obbligatori (compila-e-prova, sanitizer, fuzzing, titolo-descrizione-e-commit), le stesse opzioni (sanitizer
 AddressSanitizer e UndefinedBehaviorSanitizer con clang su tutte le prove, fuzzing 20 secondi su tutti i bersagli,
 avvisi come errori, schemi obbligatori) e nessuna prova in meno; cambia solo come gira:
-- **il sanitizer in 6 parti** che girano insieme: ognuna costruisce lo stesso commit con le stesse opzioni ed esegue un
+- **il sanitizer in parti** (6, dal K-047 8) che girano insieme: ognuna costruisce lo stesso commit con le stesse opzioni ed esegue un
   gruppo di prove (le prove legate da una preparazione stanno nella stessa parte). Il lavoro finale, che si chiama ancora
   "sanitizer", gira sempre ed e' rosso se una parte e' rossa, annullata o non partita, se le parti non hanno lo stesso
   elenco completo delle prove, o se l'unione delle prove eseguite e passate non e' esattamente l'elenco completo (`ctest
@@ -509,6 +509,11 @@ non ha una password; non protegge da tutto. Detto onestamente:
   entra mai nel registro: una fermata in un luogo privato e' rifiutata dai comandi ed e' un errore in `kzero controlla` (K-CTR-254). Nomi, note e
   riferimenti entrano nell'avviso sui nomi liberi (K-018); dal K-046 anche i motivi di deviazioni, interruzioni e date aggiunte ("senza nomi di persone": "neve"
   va bene, chi l'ha chiesto no). Nei calendari il motivo di un'interruzione e' un testo fisso: un nome scritto per sbaglio sta in un posto solo e da' un avviso solo.
+- **I turni** (K-047). I comandi dei turni vogliono i due permessi e scrivono solo in un pacchetto chiuso. Le competenze richieste (particolari) stanno nella versione del turno e si legano al
+  suo numero. Chi evita un turno e' un dato personale: il rifiuto di `kzero togli-turno` senza l'opzione dice solo quante persone sono. K-CTR-256 usa la persona e il mezzo **previsti**: un mezzo
+  abituale che sparisse perche' la persona non e' autorizzata per quel tipo di servizio direbbe il tipo (K-014). La **distanza** da un luogo privato non si dice, e un luogo privato non e' mai "lo
+  stesso posto" di un altro: un avviso che si spegne direbbe che la casa e' a meno di quei metri. **Rischio che resta**: che un turno cominci o finisca in un luogo privato si vede dal suo codice,
+  com'era prima (K-008). Nomi, note e riferimenti entrano nell'avviso sui nomi liberi (K-018), in ogni versione, anche quelle finite.
 - **Le schede della ditta e il riepilogo** (K-029). La scheda della ditta (`schede_ditta.json`) ha la stessa forma della copia di una
   scheda del committente: il tipo, "individualizzato", "attrezzato" e il numero dei disabili sono particolari (nella cassaforte, legati per
   codice della scheda e numero della versione), "a chi" dello stato mandata e' personale (D8: spesso e' il nome di una persona); il resto e'

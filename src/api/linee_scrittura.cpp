@@ -7,6 +7,8 @@
 #include <optional>
 #include <set>
 
+#include "linee_a_mano.hpp"
+
 namespace kzero::api::linee {
 
 namespace {
@@ -590,6 +592,24 @@ std::vector<kzero::Problem> controlla_elementi(const Lettura& l) {
             confronta(di, x.src, "la corsa", "corse.json", "corse", x.trip, kzero::Element::Trip, *corse.at(x.trip), intero);
             confronta(di, x.src, "il calendario", "calendari.json", "calendari", x.calendar, kzero::Element::Calendar, *calendari.at(x.calendar), calendario_comune);
         });
+    // K-047: una corsa che per una scritta a mano gira due volte lo stesso giorno, con i giorni (una volta per corsa).
+    for (const kzero::LineTrip& t : r.trips) {
+        std::set<kzero::Code> diversi;
+        bool detta = false;
+        ogni_corsa(t, [&](const kzero::LineTripVersion& v, const kzero::LineTripVersion& x, const kzero::LineDeviation*) {
+            detta = detta || detti.versions.count({t.code, v.number}) > 0;
+            const JsonDati* k = trova(l, "calendari.json", "calendari", x.calendar);
+            if (k && calendario_comune(*k) != calendario_comune(*calendari.at(x.calendar))) diversi.insert(x.calendar);
+        });
+        if (detta || diversi.empty()) continue;
+        const DueVolte due = due_volte(t, idx, diversi);
+        if (due.giorni.empty()) continue;
+        std::string quali;
+        for (const kzero::Code& c : due.calendari) quali += (quali.empty() ? "" : ", ") + c;
+        kzero::Param giorni = kzero::days_param("giorni", due.giorni.front());
+        giorni.days = due.giorni;
+        problema(4, t.src, {kzero::text_param("di", "Corsa di linea " + t.code), giorni, kzero::text_param("calendari", quali), kzero::number_param("quanti", static_cast<long long>(due.calendari.size()))});
+    }
     return out;
 }
 

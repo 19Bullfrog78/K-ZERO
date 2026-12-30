@@ -45,6 +45,9 @@
 #include "linee.hpp"
 #include "linee_scrittura.hpp"
 #include "punti.hpp"
+#include "turni.hpp"
+#include "turni_righe.hpp"
+#include "turni_scrittura.hpp"
 #include "../xlsx_prove.hpp"
 
 namespace kzero::fuzz {
@@ -1496,6 +1499,113 @@ void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
     }
 }
 
+void prova_turni_campi(const std::uint8_t* dati, std::size_t n) {
+    namespace tu = kzero::api::turni;
+    const campi::Righe r = campi::leggi_testo(std::string(reinterpret_cast<const char*>(dati), n));
+    if (r.motivo != campi::Motivo::Nessuno) return;
+    static const Lettura base = leggi_pacchetto(PacchettoIncorporato("esempi/demo"));
+    static const kzero::Index idx(base.pacchetto);
+    for (const tu::Righe modo : {tu::Righe::Nuovo, tu::Righe::Cambia, tu::Righe::Versione, tu::Righe::Turno}) {
+        const auto leggi = [&](std::optional<tu::RigheDelTurno>& out) -> std::string {
+            try {
+                out = tu::leggi_righe(r.righe, modo);
+            } catch (const tu::RigaSbagliata& e) {
+                if (e.riga < 1 || e.riga > static_cast<int>(r.righe.size())) guasto("riga del problema fuori dalle righe");
+                return std::to_string(e.riga) + e.what();
+            }
+            return std::string();
+        };
+        std::optional<tu::RigheDelTurno> a, b;
+        if (leggi(a) != leggi(b) || a.has_value() != b.has_value()) guasto("le stesse righe dei turni lette in due modi diversi");
+        if (!a) continue;
+        if (!a->elementi.empty() && !a->pezzi.empty()) guasto("elementi interi e modifiche a pezzi accettati insieme");
+        if (modo == tu::Righe::Turno && (!a->elementi.empty() || !a->pezzi.empty() || a->mezzo || a->calendario)) guasto("contenuto in un comando che non lo cambia");
+        if (modo != tu::Righe::Versione && (a->dal || a->al || a->giorni)) guasto("date sull'ingresso di un comando che le vuole nei parametri");
+        for (const kzero::Shift& s : base.pacchetto.shifts) {
+            kzero::Package p;
+            p.shifts = {s};
+            kzero::ShiftVersion& v = p.shifts[0].versions[0];
+            const JsonDati prima = tu::contenuto_json(v);
+            std::vector<std::string> cosa;
+            try {
+                tu::applica(v, *a, s, idx, cosa);
+            } catch (const tu::RigaNonAmmessa&) {
+                continue;
+            }
+            if (cosa.empty() != (tu::contenuto_json(v) == prima)) guasto("quello che cambia non e' quello che il comando dice");
+            if (v.items.empty()) guasto("un turno senza elementi accettato");
+            for (std::size_t k = 0; k < v.items.size(); ++k) {
+                const tu::Orari o = tu::orari_di(v.items[k], idx);
+                if (!o.inizio || !o.fine) guasto("un elemento senza orario accettato");
+                if (k && *o.inizio < *tu::orari_di(v.items[k - 1], idx).inizio) guasto("elementi non in ordine di orario");
+            }
+            // Come si indica un elemento: togliendolo cosi' ne resta uno in meno (solo sui turni cambiati, e pochi: il giro resta veloce).
+            if (!cosa.empty() && v.items.size() > 1 && v.items.size() < 24)
+                for (std::size_t k = 0; k < v.items.size(); ++k) {
+                    kzero::ShiftVersion w = v;
+                    for (kzero::ShiftItem& i : w.items) i.activity.serves.clear();
+                    const std::string come = tu::come_si_indica(w.items, k, idx);
+                    std::vector<std::string> c;
+                    try {
+                        tu::applica(w, tu::leggi_righe({"togli: " + come}, tu::Righe::Cambia), s, idx, c);
+                    } catch (const std::runtime_error&) {
+                        guasto("un elemento indicato come dice il programma non si trova");
+                    }
+                    if (w.items.size() + 1 != v.items.size()) guasto("un elemento indicato come dice il programma ne toglie un altro numero");
+                }
+            const std::string dopo = tu::documento(p).dump();
+            Lettura riletta;
+            leggi_file("turni.json", dopo, riletta);
+            if (!riletta.usato("turni.json")) guasto("il turno scritto non rispetta lo schema");
+            if (tu::documento(riletta.pacchetto).dump() != dopo) guasto("il turno scritto non si rilegge uguale");
+        }
+    }
+}
+
+void scrivi_semi_turni(const std::string& cartella) {
+    namespace fs = std::filesystem;
+    const auto scrivi = [&](const std::string& nome, const std::string& testo) {
+        fs::create_directories(fs::path(cartella) / "turni-campi");
+        std::ofstream(fs::path(cartella) / "turni-campi" / nome, std::ios::binary) << testo;
+    };
+    scrivi("seme-nuovo", "nome: Mattina\ncalendario: CAL-LV-FER\nmezzo: ALFA-05\ninizio: L-RIMESSA-ALFA\nfine: L-RIMESSA-ALFA\nattivita: PRESA / L-RIMESSA-ALFA / 07:15-07:30\n"
+                         "attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1,2 / calendario CAL-SCUOLA-LV / giorni martedi / serve a C-LIN-533 / nota Con il / rimorchio\n"
+                         "corsa: C-LIN-533\ncorsa: C-LIN-549 / da F-PRADELLO / a F-VALFONDA-PIAZZA 17:04 / assistente azienda\ncompetenze: PEDANA, ELETTRICO\nnota: Turno di prova\n");
+    scrivi("seme-a-pezzi", "mezzo: da assegnare\naggiungi corsa: C-LIN-537\naggiungi attivita: PAUSA / L-RIMESSA-ALFA / 10:00-10:30\ntogli: VUOTO 07:35\n"
+                           "sostituisci VUOTO 08:58: attivita: VUOTO / F-STAZIONE / verso L-RIMESSA-ALFA / 08:58-09:10\norario: PRESA 07:15 / 07:10-07:20\n");
+    scrivi("seme-distinti", "togli: VUOTO 11:40 / calendario CAL-SCUOLA-LV / senza giorni / numero 1\ncompetenze: nessuna\nnota: nessuna\n");
+    scrivi("seme-date", "dal: 2026-10-01\nal: nessuno\ngiorni: lunedi, mercoledi\nmezzo: abituale\n");
+    scrivi("seme-nome", "nome: nessuno\n");
+}
+
+int prova_semi_turni() {
+    namespace fs = std::filesystem;
+    const fs::path cartella = fs::temp_directory_path() / ("kzero-semi-turni-" + std::to_string(::getpid()));
+    scrivi_semi_turni(cartella.string());
+    int n = 0;
+    for (const auto& x : fs::directory_iterator(cartella / "turni-campi")) {
+        const std::string t = testo_di(x.path().string());
+        prova("turni-campi", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+        ++n;
+    }
+    std::error_code ec;
+    fs::remove_all(cartella, ec);
+    // I semi dei due file nel bersaglio del pacchetto: si leggono, con le versioni e i metri.
+    for (const char* f : {"turni.json", "aziende.json"}) {
+        const std::string semi = std::string(KZERO_SORGENTI) + "/tests/fuzz/semi/pacchetto-" + f + (std::string(f) == "turni.json" ? "/seme-turni-v2.json" : "/seme-aziende-v7.json");
+        const std::string t = testo_di(semi);
+        prova(std::string("pacchetto-") + f, reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+        ++n;
+        Lettura b = base_senza(f);
+        leggi_file(f, t, b);
+        const bool ok = std::string(f) == "turni.json"
+                            ? b.pacchetto.shifts.size() == 5 && b.pacchetto.removed_shifts.size() == 2 && b.pacchetto.seen_shifts.size() == 2
+                            : std::any_of(b.pacchetto.company_settings.begin(), b.pacchetto.company_settings.end(), [](const kzero::CompanySettings& x) { return x.same_place_m == 150; });
+        if (!b.usato(f) || !ok) guasto(std::string("il seme di ") + f + " non si legge come atteso");
+    }
+    return n;
+}
+
 void scrivi_semi_linee(const std::string& cartella) {
     namespace fs = std::filesystem;
     const auto scrivi = [&](const std::string& nome, const std::string& testo) {
@@ -1972,6 +2082,7 @@ bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n
     else if (bersaglio == "ditta-campi") prova_ditta_campi(dati, n);
     else if (bersaglio == "persone-righe") prova_persone_righe(dati, n);
     else if (bersaglio == "linee-campi") prova_linee_campi(dati, n);
+    else if (bersaglio == "turni-campi") prova_turni_campi(dati, n);
     else if (bersaglio == "persone-campi") prova_persone_campi(dati, n);
     else if (bersaglio.rfind("pacchetto-", 0) == 0 && file_dati_per_nome(bersaglio.substr(10)))
         prova_file_del_pacchetto(bersaglio.substr(10), dati, n);
