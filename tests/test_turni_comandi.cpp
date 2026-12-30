@@ -138,6 +138,10 @@ TEST(TurniComandi, CopiaDiUnAltro) {
     EXPECT_EQ(a.at("elementi"), b.at("elementi"));
     EXPECT_EQ(b.at("calendario"), "CAL-SAB-FER");
     EXPECT_EQ(turno_json(p.m, "T-SAB").at("azienda"), "ALFA");
+    // Dal lunedi' al sabato, solo la domenica: in sei giorni un giorno della settimana manca, e non resta niente (T4). Sabotaggio: sei giorni presi per una settimana intera.
+    ERRORE(con_mattina(), "nuovo-turno", "--turno T-SAB --copia T-MATTINA --dal 2027-02-01 --al 2027-02-06 --giorni domenica", R{"calendario: CAL-SEMPRE"}, "K-ERR-079",
+           "tra --dal e --al non c'e' nessuno dei giorni di --giorni");
+    EXPECT_NO_THROW(passo_turno(con_mattina(), "nuovo-turno", riga("--turno T-SAB --copia T-MATTINA --dal 2027-02-01 --al 2027-02-07 --giorni domenica --accetta-errori"), {"calendario: CAL-SEMPRE"}));
     // Un'altra azienda: si puo' (P2), se ha le stesse attivita'.
     ERRORE(con_mattina(), "nuovo-turno", "--turno T-B --copia T-MATTINA --azienda BETA", R{"calendario: CAL-SAB-FER"}, "K-ERR", "");
     // Con piu' versioni si dice quale.
@@ -342,6 +346,105 @@ TEST(TurniComandi, IGiorniNascostiDallaFineRestanoDiChiLiAveva) {
     ERRORE(m, "correggi-turno", "--turno T-RISERVA --versione 1", R{"al: 2027-05-31"}, "K-ERR-079", "quei giorni li ha gia' la versione 2");
 }
 
+// E1: una fine subito dopo un periodo senza turno (le vacanze di Natale), e un cambio che comincia in quel periodo. La versione nuova prende i giorni fino alla fine, quelli dopo restano della 1:
+// annullando la fine nessun giorno ne ha due. Quando prima della fine non resta nessun giorno, un rifiuto che dice perche', mai un errore interno. Sabotaggi: tolto a "liberi" il periodo intero;
+// l'insieme vuoto non guardato.
+TEST(TurniComandi, UnCambioNelPeriodoSenzaTurnoPrimaDellaFine) {
+    const PacchettoInMemoria m = passo_turno(demo_2(), "fine-turno", riga("--turno T-SCUOLA-3 --dal 2027-01-07")).m;
+    const R righe = {"nota: x", "calendario: CAL-SEMPRE"};
+    Passo p;
+    ASSERT_NO_THROW(p = passo_turno(m, "cambia-turno", riga("--turno T-SCUOLA-3 --dal 2026-12-25"), righe));
+    C_E(p.uscita, "versione 2 nuova, vale dal 2026-12-25 al 2027-01-06.");
+    C_E(p.uscita, "Il turno finisce il 2027-01-07: i giorni da li' in poi sono ancora della versione 1");
+    EXPECT_EQ(turno_json(p.m, "T-SCUOLA-3").at("versioni")[1].at("quando"), JsonDati::parse(R"([{"dal":"2026-12-25","al":"2027-01-06"}])"));
+    const auto quale = [](const PacchettoInMemoria& x, const char* d) { return da_assegnare(x, "T-SCUOLA-3", d); };
+    EXPECT_EQ(quale(p.m, "2026-12-22"), 1);
+    EXPECT_EQ(quale(p.m, "2026-12-25"), 2);
+    EXPECT_EQ(quale(p.m, "2027-01-06"), 2);
+    EXPECT_EQ(quale(p.m, "2027-01-07"), 0);
+    // Annullata la fine: la 1 ritrova i suoi giorni, e nessun giorno ne ha due (versione_del lo controlla).
+    const Lettura q = lettura(passo_turno(p.m, "fine-turno", riga("--turno T-SCUOLA-3 --togli")).m);
+    for (Day d = giorno("2026-09-01"); d <= giorno("2027-08-31"); ++d) {
+        const bool natale = d >= giorno("2026-12-25") && d <= giorno("2027-01-06");
+        EXPECT_EQ(versione_del(q, "T-SCUOLA-3", d), natale ? 2 : versione_del(lettura(demo_2()), "T-SCUOLA-3", d)) << text_from_day(d);
+    }
+    // Il primo venerdi' e' dopo la fine; lo stesso con un turno di un giorno solo della settimana e --al.
+    ERRORE(m, "cambia-turno", "--turno T-SCUOLA-3 --dal 2027-01-04 --giorni venerdi", righe, "K-ERR-079", "finisce il 2027-01-07, e in quel periodo (dal 2027-01-04, solo venerdi) non c'e' nessun giorno prima della fine");
+    const PacchettoInMemoria r = passo_turno(demo_2(), "fine-turno", riga("--turno T-REPERIBILE --dal 2027-01-20")).m;   // un mercoledi'
+    ERRORE(r, "cambia-turno", "--turno T-REPERIBILE --dal 2027-01-18 --al 2027-02-28 --giorni mercoledi", righe, "K-ERR-079", "non c'e' nessun giorno prima della fine");
+    EXPECT_EQ(turno_json(passo_turno(r, "cambia-turno", riga("--turno T-REPERIBILE --dal 2027-01-18 --al 2027-02-28"), righe).m, "T-REPERIBILE").at("versioni")[1].at("quando"),
+              JsonDati::parse(R"([{"dal":"2027-01-18","al":"2027-01-19"}])"));
+    // Prima della fine dei giorni ci sono, ma il calendario non li ha: lo dice, e non da' la colpa al calendario per quelli dopo.
+    ERRORE(m, "cambia-turno", "--turno T-SCUOLA-3 --dal 2026-12-25", R{"nota: x"}, "K-ERR-079", "ma in quei giorni, prima della fine del turno (2027-01-07), il calendario CAL-SCUOLA-LV non c'e' mai");
+}
+
+// E1: la madre che ha solo giorni dopo la fine del turno non li perde in silenzio quando una figlia si allunga. Sabotaggio: guardati solo i giorni che si vedono.
+TEST(TurniComandi, LaMadreConSoloGiorniDopoLaFine) {
+    PacchettoInMemoria m = passo_turno(demo_2(), "cambia-turno", riga("--turno T-RISERVA --dal 2026-10-01 --al 2027-02-28"), {"nota: Due"}).m;
+    m = passo_turno(m, "correggi-turno", riga("--turno T-RISERVA --versione 1"), {"dal: 2027-03-01"}).m;
+    m = passo_turno(m, "fine-turno", riga("--turno T-RISERVA --dal 2027-02-01")).m;   // della 1 non si vede piu' niente
+    ERRORE(m, "correggi-turno", "--turno T-RISERVA --versione 2", R{"al: nessuno"}, "K-ERR-079", "la versione 1 (dal 2027-03-01) resterebbe senza nessun giorno");
+    const PacchettoInMemoria q = passo_turno(passo_turno(m, "correggi-turno", riga("--turno T-RISERVA --versione 2"), {"al: 2027-03-31"}).m, "fine-turno", riga("--turno T-RISERVA --togli")).m;
+    EXPECT_EQ(da_assegnare(q, "T-RISERVA", "2027-03-23"), 2);
+    EXPECT_EQ(da_assegnare(q, "T-RISERVA", "2027-04-02"), 1);
+}
+
+// Un periodo scritto a mano che non ha nessun giorno (dal lunedi' al martedi', solo il sabato): togliere la versione non e' un errore interno. Sabotaggio: l'unione vuota scritta.
+TEST(TurniComandi, UnPeriodoAManoSenzaGiorni) {
+    const PacchettoInMemoria m = due_versioni(demo_2(), "T-RISERVA", JsonDati::parse(R"([{"dal":"2027-01-04","al":"2027-01-05","giorni":["sabato"]}])"),
+                                              JsonDati::parse(R"([{"dal":"2027-02-01","al":"2027-02-02","giorni":["domenica"]}])"), [](JsonDati&) {});
+    EXPECT_NO_THROW(passo_turno(m, "togli-turno", riga("--turno T-RISERVA --versione 2")));
+}
+
+// M1: un calendario che da' alla versione dei giorni che ha gia' un'altra. Non e' il file cambiato a mano: il rifiuto dice di chi sono quei giorni, e ogni strada che propone va in fondo.
+// Sabotaggi: il messaggio di kzero controlla; una strada che non funziona; i giorni dopo la fine non guardati.
+TEST(TurniComandi, UnGiornoDiDueVersioni) {
+    PacchettoInMemoria m = passo_turno(demo_2(), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-01-02 --giorni sabato"), {"calendario: CAL-SAB-FER", "togli: C-AM-1"}).m;
+    const R sempre = {"calendario: CAL-SEMPRE"};
+    std::string e = errore_turno(m, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), sempre);
+    C_E(e, "K-ERR-079");
+    C_E(e, "34 giornate, dal 2027-01-02 al 2027-08-28, solo sabato: sono gia' giorni della versione 2 (dal 2027-01-02, solo sabato, calendario CAL-SAB-FER), e li avrebbe anche la versione 1 (sempre, calendario "
+           "CAL-SEMPRE)");
+    const std::string giorni = "giorni: lunedi, martedi, mercoledi, giovedi, venerdi, domenica";
+    C_E(e, "scrivere anche la riga \"" + giorni + "\", cosi' quei giorni restano alla versione 2");
+    C_E(e, "prima toglierla (kzero togli-turno --turno T-SCUOLA-1 --versione 2)");
+    NON_C_E(e, "cambiato a mano");
+    NON_C_E(e, "..");
+    // Le strade, fino in fondo: con i giorni; togliendo la 2; con un calendario che quei giorni non ha.
+    EXPECT_EQ(errori(passo_turno(m, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), {sempre[0], giorni}).m), 0);
+    EXPECT_EQ(errori(passo_turno(passo_turno(m, "togli-turno", riga("--turno T-SCUOLA-1 --versione 2")).m, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), sempre).m), 0);
+    EXPECT_EQ(errori(passo_turno(m, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), {"calendario: CAL-LV-FER"}).m), 0);
+    // Lo stesso con cambia-turno: li' i giorni sono un parametro.
+    e = errore_turno(m, "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-03-01 --versione 1"), sempre);
+    C_E(e, "25 giornate, dal 2027-03-06 al 2027-08-28, solo sabato: sono gia' giorni della versione 2");
+    C_E(e, "scrivere anche --giorni \"lunedi, martedi, mercoledi, giovedi, venerdi, domenica\"");
+    EXPECT_EQ(errori(passo_turno(m, "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-03-01 --versione 1 --giorni \"lunedi, martedi, mercoledi, giovedi, venerdi, domenica\""), sempre).m), 0);
+    // Una versione in piu' periodi: la riga "giorni" non si puo' scrivere, e non si propone. Un giorno solo.
+    PacchettoInMemoria periodi = passo_turno(demo_2(), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-02-01 --al 2027-02-28"), {"nota: Due"}).m;
+    periodi = passo_turno(periodi, "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-04-10 --al 2027-04-10"), {"calendario: CAL-SEMPRE", "togli: C-AM-1"}).m;
+    e = errore_turno(periodi, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), sempre);
+    C_E(e, "1 giornata, il 2027-04-10: e' gia' un giorno della versione 3");
+    NON_C_E(e, "\"giorni:");
+    C_E(e, "prima toglierla (kzero togli-turno --turno T-SCUOLA-1 --versione 3)");
+    // Dei giorni che tornano a una versione che adesso ha un altro calendario: togliendo la 2, i sabati della 3 sarebbero anche della 1.
+    PacchettoInMemoria tre = passo_turno(demo_2(), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-02-01"), {"nota: Due"}).m;
+    tre = passo_turno(tre, "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-03-01 --giorni sabato"), {"calendario: CAL-SAB-FER", "togli: C-AM-1"}).m;
+    tre = passo_turno(tre, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), sempre).m;
+    e = errore_turno(tre, "togli-turno", riga("--turno T-SCUOLA-1 --versione 2"));
+    C_E(e, "sono gia' giorni della versione 3");
+    C_E(e, "prima correggere il calendario della versione 1 (kzero correggi-turno --turno T-SCUOLA-1 --versione 1)");
+    tre = passo_turno(tre, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), {"calendario: CAL-SCUOLA-LV"}).m;
+    EXPECT_EQ(errori(passo_turno(tre, "togli-turno", riga("--turno T-SCUOLA-1 --versione 2")).m), 0);
+    // I giorni dopo la fine del turno: rifiutato adesso, se no la fine non si potrebbe piu' annullare. Scritti a mano, lo dice chi la annulla.
+    m = passo_turno(m, "fine-turno", riga("--turno T-SCUOLA-1 --dal 2027-01-02")).m;   // la 2 non si vede piu'
+    e = errore_turno(m, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 1"), sempre);
+    C_E(e, "dopo la fine del turno: sono gia' giorni della versione 2");
+    const PacchettoInMemoria a_mano = nel_turno(m, "T-SCUOLA-1", [](JsonDati& t) { versione(t, 1)["calendario"] = "CAL-SEMPRE"; });
+    e = errore_turno(a_mano, "fine-turno", riga("--turno T-SCUOLA-1 --togli"));
+    C_E(e, "hanno tutte e due 34 giornate");
+    C_E(e, "kzero correggi-turno --turno T-SCUOLA-1 --versione 2, con la riga \"al: 2027-01-01\"");
+}
+
 // Un'assegnazione del singolo giorno in un giorno che resta senza turno: sempre rifiutato, con le date, anche con l'opzione (fine, cambia, correggi, togli). Sabotaggio:
 // con l'opzione passa.
 TEST(TurniComandi, UnAssegnazioneInUnGiornoSenzaTurno) {
@@ -455,7 +558,9 @@ TEST(TurniComandi, ScambiareIMezzi) {
     const std::string e = errore_turno(m, "cambia-turno", riga("--turno T-UNO --dal 2027-02-01"), {"mezzo: ALFA-07"});
     C_E(e, "K-ERR-078");
     C_E(e, "K-CTR-064");
-    C_E(e, "prima il turno T-DUE con \"mezzo: da assegnare\"");
+    C_E(e, "Come fare: se i due mezzi si scambiano: prima il turno T-DUE con \"mezzo: da assegnare\", poi questo con il mezzo nuovo, poi il turno T-DUE con il suo; se no, un altro mezzo o un altro orario.");
+    EXPECT_EQ(errori(mezzo("T-UNO", "da assegnare")(m, "").m), 0);   // "se no": un altro mezzo, o un altro orario
+    EXPECT_EQ(errori(passo_turno(m, "cambia-turno", riga("--turno T-UNO --dal 2027-02-01"), {"mezzo: ALFA-07", "orario: PULIZIA 09:00 / 11:00-12:00"}).m), 0);
     PacchettoInMemoria tre = mezzo("T-DUE", "da assegnare")(m, "").m;
     tre = mezzo("T-UNO", "ALFA-07")(tre, "").m;
     tre = passo_turno(tre, "correggi-turno", riga("--turno T-DUE --versione 2"), {"mezzo: ALFA-X30"}).m;
@@ -473,6 +578,87 @@ TEST(TurniComandi, ScambiareIMezzi) {
     EXPECT_EQ(j.at("errori_aperti")[0].at("altro_turno"), "T-DUE");
 }
 
+// E2: il mezzo in due posti. Da dove l'altro turno lo prende quel giorno decide il consiglio, e ogni consiglio si segue fino in fondo.
+const R kPulizia = {"calendario: CAL-LV-FER", "inizio: L-RIMESSA-ALFA", "fine: L-RIMESSA-ALFA"};
+R pulizia(const std::string& mezzo, const std::string& orario) {
+    R r = kPulizia;
+    r.push_back("mezzo: " + mezzo);
+    r.push_back("attivita: PULIZIA / L-RIMESSA-ALFA / " + orario);
+    return r;
+}
+PacchettoInMemoria senza_assegnazioni(PacchettoInMemoria m, const std::string& turno) {   // T-SCUOLA-1 riprende il suo mezzo, il 19 e il 20 ottobre
+    cambia(m, "assegnazioni.json", [&](JsonDati& d) {
+        JsonDati resta = JsonDati::array();
+        for (const JsonDati& a : d["assegnazioni"])
+            if (a.at("turno") != turno) resta.push_back(a);
+        d["assegnazioni"] = resta;
+    });
+    return m;
+}
+const char* kXNuovo = "--turno T-X --azienda ALFA --ruolo autista";
+
+// a) L'altro turno ha quel mezzo per un'assegnazione del singolo giorno: si dice, con le date, e che si cambia li'. Cambiare il turno non serve. Sabotaggio: il consiglio dello scambio.
+TEST(TurniComandi, IlMezzoDiUnAssegnazione) {
+    const R righe = pulizia("ALFA-07", "07:00-07:30");
+    const std::string e = errore_turno(demo_2(), "nuovo-turno", riga(kXNuovo), righe);
+    C_E(e, "K-CTR-064");
+    C_E(e, "Come fare: il turno T-SCUOLA-1 ha ALFA-07 per delle assegnazioni del singolo giorno (2026-10-19, 2026-10-20): si cambia li' (assegnazioni.json).");
+    NON_C_E(e, "si scambiano");
+    const PacchettoInMemoria inutile = passo_turno(demo_2(), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2026-10-01"), {"mezzo: da assegnare"}).m;
+    ERRORE(inutile, "nuovo-turno", kXNuovo, righe, "K-ERR-078", "K-CTR-064");   // il vicolo cieco di prima
+    EXPECT_EQ(errori(passo_turno(senza_assegnazioni(demo_2(), "T-SCUOLA-1"), "nuovo-turno", riga(kXNuovo), righe).m), 0);
+    // Con l'opzione: come si chiude, e nessun altro turno da scrivere.
+    const Passo a = passo_turno(demo_2(), "nuovo-turno", riga(std::string(kXNuovo) + " --accetta-errori"), righe);
+    C_E(a.uscita, "finche' non si chiudono.\n");
+    C_E(a.uscita, "Come si chiude: il turno T-SCUOLA-1 ha ALFA-07 per delle assegnazioni");
+    EXPECT_EQ(errori(senza_assegnazioni(a.m, "T-SCUOLA-1")), 0);
+    // Alcuni giorni per un'assegnazione, altri perche' e' scritto nel turno: tutte e due le strade.
+    const PacchettoInMemoria misti = passo_turno(demo_2(), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-02-01"), {"mezzo: ALFA-07"}).m;
+    const std::string due = errore_turno(misti, "nuovo-turno", riga(kXNuovo), righe);
+    C_E(due, "(2026-10-19, 2026-10-20): si cambia li' (assegnazioni.json); se i due mezzi si scambiano: prima il turno T-SCUOLA-1");
+    PacchettoInMemoria x = passo_turno(senza_assegnazioni(misti, "T-SCUOLA-1"), "correggi-turno", riga("--turno T-SCUOLA-1 --versione 2"), {"mezzo: da assegnare"}).m;
+    EXPECT_EQ(errori(passo_turno(x, "nuovo-turno", riga(kXNuovo), righe).m), 0);
+}
+
+// b) Il mezzo abituale di chi fa l'altro turno: si dice, senza dire chi e', e lo scambio funziona. Sabotaggio: non detto.
+TEST(TurniComandi, IlMezzoAbitualeDellAltroTurno) {
+    PacchettoInMemoria m = passo_turno(demo_2(), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2027-01-07"), {"mezzo: abituale"}).m;
+    m = passo_turno(m, "nuovo-turno", riga(std::string(kXNuovo) + " --dal 2027-01-07"), pulizia("ALFA-07", "07:00-07:30")).m;
+    const std::string dal = " --dal 2027-02-01";
+    const std::string e = errore_turno(m, "cambia-turno", riga("--turno T-X" + dal), {"mezzo: ALFA-01"});
+    C_E(e, "K-CTR-064");
+    C_E(e, "Come fare: il turno T-SCUOLA-1 ha ALFA-01 perche' e' il mezzo abituale di chi lo fa; se i due mezzi si scambiano: prima il turno T-SCUOLA-1 con \"mezzo: da assegnare\"");
+    NON_C_E(e, "P-E");
+    PacchettoInMemoria x = passo_turno(m, "cambia-turno", riga("--turno T-SCUOLA-1" + dal), {"mezzo: da assegnare"}).m;
+    x = passo_turno(x, "cambia-turno", riga("--turno T-X" + dal), {"mezzo: ALFA-01"}).m;
+    x = passo_turno(x, "correggi-turno", riga("--turno T-SCUOLA-1 --versione 3"), {"mezzo: ALFA-07"}).m;
+    EXPECT_EQ(errori(x), 0);
+    // Un mezzo scritto nel turno: niente mezzo abituale.
+    NON_C_E(errore_turno(demo_2(), "nuovo-turno", riga(std::string(kXNuovo) + dal), pulizia("ALFA-01", "07:00-07:30")), "abituale");
+}
+
+// d) Solo i giorni in cui i due turni hanno anche la stessa corsa: negli altri il consiglio del mezzo resta. Sabotaggio: tolto per tutti i giorni.
+TEST(TurniComandi, LaStessaCorsaSoloAlcuniGiorni) {
+    PacchettoInMemoria m = con_mattina();
+    cambia(m, "corse.json", [](JsonDati& d) { per_codice_json(d["corse"], "C-X-1")["calendario"] = "CAL-GIO"; });
+    R righe = pulizia("ALFA-X30", "07:20-07:40");
+    righe.push_back("corsa: C-X-1");
+    const std::string e = errore_turno(m, "nuovo-turno", riga(kXNuovo), righe);
+    C_E(e, "prima togliere la corsa C-X-1 dal turno T-MATTINA");
+    C_E(e, "se i due mezzi si scambiano: prima il turno T-MATTINA");
+}
+
+// e) E' questo turno ad avere il mezzo da un'assegnazione: vale lo stesso, si cambia li'. Sabotaggio: guardato solo l'altro turno.
+TEST(TurniComandi, IlMezzoDiUnAssegnazioneDiQuestoTurno) {
+    const PacchettoInMemoria m = passo_turno(demo_2(), "nuovo-turno", riga(kXNuovo), pulizia("ALFA-07", "05:00-05:45")).m;
+    const R righe = {"aggiungi attivita: PULIZIA / L-RIMESSA-ALFA / 05:30-05:40"};
+    const std::string e = errore_turno(m, "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2026-10-01"), righe);
+    C_E(e, "K-CTR-064");
+    C_E(e, "Come fare: questo turno ha ALFA-07 per delle assegnazioni del singolo giorno (2026-10-19, 2026-10-20): si cambia li' (assegnazioni.json).");
+    NON_C_E(e, "si scambiano");
+    EXPECT_EQ(errori(passo_turno(senza_assegnazioni(m, "T-SCUOLA-1"), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2026-10-01"), righe).m), 0);
+}
+
 // Spostare il punto di cambio di una corsa divisa tra due turni (C-LIN-549, T-PRIMO e T-SECONDO): non c'e' un ordine senza errori, serve l'opzione, e alla fine e' tutto a posto.
 TEST(TurniComandi, SpostareIlPuntoDiCambio) {
     PacchettoInMemoria m = demo_2();
@@ -486,6 +672,12 @@ TEST(TurniComandi, SpostareIlPuntoDiCambio) {
     e = errore_turno(m, "cambia-turno", riga("--turno T-SECONDO" + dal), secondo);
     C_E(e, "K-CTR-062");
     C_E(e, "non c'e' un ordine senza errori");
+    // E2 d: i due turni hanno lo stesso mezzo, e quel giorno sono sulla stessa corsa: vale solo il consiglio di K-CTR-062. Sabotaggio: anche quello di K-CTR-064.
+    C_E(e, "K-CTR-064");
+    NON_C_E(e, "si scambiano");
+    NON_C_E(e, "un altro mezzo");
+    const JsonDati j = uscita_json(m, "cambia-turno", riga("--turno T-SECONDO" + dal + " --accetta-errori"), secondo);
+    for (const JsonDati& x : j.at("errori_aperti")) EXPECT_EQ(x.at("come_si_chiude").is_null(), x.at("codice") == "K-CTR-064") << x;
     const Passo a = passo_turno(m, "cambia-turno", riga("--turno T-PRIMO" + dal + " --accetta-errori"), primo);
     C_E(a.uscita, "L'altro turno da scrivere: T-SECONDO");
     EXPECT_GT(errori(a.m), 0);
@@ -581,6 +773,53 @@ TEST(TurniComandi, LeRigheParlanoDelTurnoComEra) {
         ERRORE(con_mattina(), "cambia-turno", p, R{r}, "K-ERR-050", pezzo);
 }
 
+// M3: un turno che nei suoi giorni non ha niente da fare (le corse girano gli altri giorni): lo dice, invece di "giornate che cambiano: nessuna" e basta. Sabotaggio: non lo dice.
+TEST(TurniComandi, UnTurnoCheNonHaMaiNienteDaFare) {
+    const R righe = {"calendario: CAL-MAR-VEN", "mezzo: da assegnare", "inizio: L-RIMESSA-ALFA", "fine: L-CENTRO", "corsa: C-VAL-3"};
+    const char* riga_attesa = "vale in 69 giornate, ma in quei giorni non gira nessuna delle sue corse e non c'e' nessuna attivita': il turno non c'e'. Controllare il calendario (CAL-MAR-VEN).";
+    const Passo p = passo_turno(demo_2(), "nuovo-turno", riga("--turno T-V --azienda ALFA --ruolo autista"), righe);
+    C_E(p.uscita, "69 giornate nel periodo");
+    C_E(p.uscita, "Giornate che cambiano: nessuna.");
+    C_E(p.uscita, std::string("Attenzione: la versione 1 ") + riga_attesa);
+    C_E(passo_turno(p.m, "correggi-turno", riga("--turno T-V --versione 1"), {"nota: X"}).uscita, riga_attesa);
+    // Basta un giorno con qualcosa da fare, e non lo dice.
+    const Passo q = passo_turno(p.m, "correggi-turno", riga("--turno T-V --versione 1"), {"aggiungi attivita: PULIZIA / L-CENTRO / 09:00-09:10 / giorni martedi"});
+    NON_C_E(q.uscita, "Controllare il calendario");
+    NON_C_E(passo_turno(con_corse(), "nuovo-turno", riga(kNuovo), kMattina).uscita, "Controllare il calendario");
+}
+
+// M4: una corsa tolta a cui serve un'attivita': il rifiuto da' le due righe intere, e ognuna, copiata, va bene. Sabotaggi: "serve a" lasciato; l'attivita' indicata com'e' dopo la modifica.
+TEST(TurniComandi, LeRighePronteDiServeA) {
+    const std::string p = "--turno T-MATTINA --dal 2027-02-01";
+    const auto pronte = [](const std::string& e) {
+        std::vector<std::string> v;
+        static const std::regex re("\"((togli|sostituisci|attivita)[^\"]*)\"");
+        for (std::sregex_iterator i(e.begin(), e.end(), re), fine; i != fine; ++i) v.push_back((*i)[1]);
+        return v;
+    };
+    std::string e = errore_turno(con_mattina(), "cambia-turno", riga(p), {"togli: C-X-1"});
+    EXPECT_EQ(pronte(e), (R{"togli: VUOTO 07:35", "sostituisci VUOTO 07:35: attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1"})) << e;
+    for (const std::string& x : pronte(e)) {
+        const JsonDati t = turno_json(passo_turno(con_mattina(), "cambia-turno", riga(p), {"togli: C-X-1", x}).m, "T-MATTINA");
+        EXPECT_EQ(t.at("versioni")[1].at("elementi").size(), x[0] == 't' ? 4u : 5u) << x;
+        EXPECT_FALSE(contiene(t.at("versioni")[1].dump(), "serve_a")) << x;
+    }
+    // Tutti i campi, e un'altra corsa a cui serve ancora.
+    const char* intera = "VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1,25 / calendario CAL-SCUOLA-LV / giorni martedi, giovedi / serve a ";
+    const PacchettoInMemoria m = passo_turno(con_mattina(), "correggi-turno", riga("--turno T-MATTINA --versione 1"),
+                                             {std::string("sostituisci VUOTO 07:35: attivita: ") + intera + "C-X-1, C-X-2 / nota Porta A / porta B"}).m;
+    e = errore_turno(m, "cambia-turno", riga(p), {"togli: C-X-1"});
+    C_E(e, std::string("\"sostituisci VUOTO 07:35: attivita: ") + intera + "C-X-2 / nota Porta A / porta B\"");
+    EXPECT_NO_THROW(passo_turno(m, "cambia-turno", riga(p), {"togli: C-X-1", pronte(e).back()}));
+    // L'attivita' che la stessa scrittura cambia gia': al posto di quella riga. Con le righe intere: la riga dell'attivita'.
+    e = errore_turno(con_mattina(), "cambia-turno", riga(p), {"togli: C-X-1", "orario: VUOTO 07:35 / 07:36-07:46"});
+    C_E(e, "al posto della riga 2 serve una di queste: \"togli: VUOTO 07:35\" oppure \"sostituisci VUOTO 07:35: attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:36-07:46 / km vuoti 1\"");
+    for (const std::string& x : pronte(e)) EXPECT_NO_THROW(passo_turno(con_mattina(), "cambia-turno", riga(p), {"togli: C-X-1", x}));
+    e = errore_turno(con_mattina(), "cambia-turno", riga(p), {"corsa: C-X-2", "attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / serve a C-X-1"});
+    C_E(e, "togliere anche la riga dell'attivita', o scriverla senza quella corsa: \"attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45\"");
+    EXPECT_NO_THROW(passo_turno(con_mattina(), "cambia-turno", riga(p), {"corsa: C-X-2", pronte(e).back()}));
+}
+
 // I km non scritti non sono mai 0: contati a parte, "almeno". Sabotaggio: contati come 0.
 TEST(TurniComandi, IKmNonNotiNonSonoZero) {
     const Passo p = passo_turno(con_mattina(), "cambia-turno", riga("--turno T-MATTINA --dal 2027-02-01"), {"sostituisci VUOTO 07:35: attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45"});
@@ -627,26 +866,47 @@ TEST(TurniComandi, LElenco) {
 
 namespace {
 
-// Un modello a parte, giorno per giorno: di quale versione e' ogni giorno del calendario. Dopo ogni comando il programma deve dire la stessa cosa.
+// Un modello a parte, giorno per giorno: ogni versione ha i suoi giorni (tutti, anche quelli che il suo calendario non ha) e il suo calendario. Dopo ogni comando il programma deve dire la
+// stessa cosa.
 struct Modello {
-    std::map<Day, int> di_chi;          // i giorni del calendario: la versione (0: nessuna)
-    std::map<int, int> nata_da;         // 0: nessuna
-    std::map<int, std::string> nota;    // il contenuto: ogni scrittura ne mette una diversa
+    struct Versione {
+        std::set<Day> suoi;
+        const std::set<Day>* calendario = nullptr;
+        int nata_da = 0;    // 0: nessuna
+        std::string nota;   // il contenuto: ogni scrittura ne mette una diversa
+    };
+    std::map<int, Versione> versioni;
     int ultimo = 1;
     std::optional<Day> fine;
-    std::string del(Day d) const {
-        const auto it = di_chi.find(d);
-        return it == di_chi.end() || !it->second || (fine && d >= *fine) ? std::string() : nota.at(it->second);
-    }
-    std::set<Day> giorni(int n) const {
+    bool finito(Day d) const { return fine && d >= *fine; }
+    // I giorni veri; nascosti: anche quelli dopo la fine del turno.
+    std::set<Day> giorni(int n, bool nascosti = false) const {
+        const Versione& v = versioni.at(n);
         std::set<Day> g;
-        for (const auto& [d, v] : di_chi)
-            if (v == n && !(fine && d >= *fine)) g.insert(d);
+        for (Day d : v.suoi)
+            if (v.calendario->count(d) && (nascosti || !finito(d))) g.insert(d);
         return g;
+    }
+    std::string del(Day d) const {
+        for (const auto& [n, v] : versioni)
+            if (!finito(d) && v.suoi.count(d) && v.calendario->count(d)) return v.nota;
+        return std::string();
+    }
+    bool un_giorno_di_due() const {   // anche dopo la fine: annullarla deve restare possibile
+        std::set<Day> visti;
+        for (const auto& [n, v] : versioni)
+            for (Day d : giorni(n, true))
+                if (!visti.insert(d).second) return true;
+        return false;
     }
 };
 
-void storia_a_caso(unsigned seme) {
+// Le strade della storia a caso che devono esserci tutte (E1): una fine subito dopo un periodo senza turno, e un cambio che comincia in quel periodo, riuscito e rifiutato.
+struct Strade {
+    int fine_dopo_un_buco = 0, cambio_nel_buco = 0, solo_dopo_la_fine = 0;
+};
+
+void racconta(unsigned seme, Strade& strade) {
     std::mt19937 caso(seme);
     const auto tra = [&](int a, int b) { return a + static_cast<int>(caso() % static_cast<unsigned>(b - a + 1)); };
     PacchettoInMemoria m = passo_turno(demo_2(), "nuovo-turno", riga("--turno T-CASO --azienda ALFA --ruolo autista"),
@@ -654,12 +914,22 @@ void storia_a_caso(unsigned seme) {
     Modello x;
     const Lettura l0 = lettura(m);
     const Index i0(l0.pacchetto);
-    const Calendar& cal = *i0.calendar("CAL-FERIALI");
     const DateRange pk = l0.pacchetto.manifest.period;
-    for (Day d = cal.range.from; d <= cal.range.to; ++d)
-        if (calendar_active(cal, d, i0)) x.di_chi[d] = 1;
-    x.nata_da[1] = 0;
-    x.nota[1] = "N0";
+    std::map<std::string, std::set<Day>> calendari;
+    for (const char* c : {"CAL-FERIALI", "CAL-SEMPRE"}) {
+        const Calendar& cal = *i0.calendar(c);
+        for (Day d = cal.range.from; d <= cal.range.to; ++d)
+            if (calendar_active(cal, d, i0)) calendari[c].insert(d);
+    }
+    const std::set<Day>& tutti = calendari.at("CAL-SEMPRE");
+    x.versioni[1] = {tutti, &calendari.at("CAL-FERIALI"), 0, "N0"};
+    // Un turno rifiutato lo dice con K-ERR-079: un'uscita 3 (K-ERR-009, o un'eccezione che non e' un errore del programma) e' sempre un guasto.
+    const auto rifiuto = [&](const std::string& comando, const std::string& parametri, const R& righe) {
+        std::string e;
+        EXPECT_NO_THROW(e = errore_turno(m, comando, riga(parametri), righe)) << "errore interno: " << comando << " " << parametri << " " << (righe.empty() ? "" : righe.back());
+        EXPECT_FALSE(contiene(e, "K-ERR-009")) << e;
+        return e;
+    };
     int riusciti = 0, rifiutati = 0;
     const std::string t = "--turno T-CASO";
     for (int giro = 1; giro <= 30; ++giro) {
@@ -671,58 +941,93 @@ void storia_a_caso(unsigned seme) {
         bool si_puo = true;
         const int cosa = tra(0, 9);
         std::vector<int> versioni;
-        for (const auto& [n, k] : x.nata_da) versioni.push_back(n);
+        for (const auto& [n, v] : x.versioni) versioni.push_back(n);
         const int una = versioni[static_cast<std::size_t>(tra(0, static_cast<int>(versioni.size()) - 1))];
+        // Il primo giorno del periodo senza turno che finisce proprio quando il turno finisce, se c'e'.
+        std::optional<Day> buco;
+        if (x.fine)
+            for (Day d = *x.fine - 1; d > pk.from && x.del(d).empty(); --d) buco = d;
+        bool nel_buco = false;
         if (cosa <= 4) {   // cambia
             comando = "cambia-turno";
-            const Day dal = pk.from + tra(0, 340), al = dal + tra(0, 90);
+            nel_buco = buco && tra(0, 2) > 0;
+            const Day dal = nel_buco ? *buco + tra(0, *x.fine - 1 - *buco) : pk.from + tra(0, 340), al = dal + tra(0, 90);
             const bool con_al = tra(0, 1), con_giorni = tra(0, 1);
-            const int g1 = tra(0, 5), g2 = tra(0, 5);
+            const int g1 = tra(0, 6), g2 = tra(0, 6);
             parametri += " --dal " + text_from_day(dal);
             if (con_al) parametri += " --al " + text_from_day(al);
             if (con_giorni) parametri += std::string(" --giorni \"") + kzero::api::turni::nome_giorno(g1) + ", " + kzero::api::turni::nome_giorno(g2) + "\"";
             righe = {"nota: " + nota};
-            const auto dentro = [&](Day d) { return d >= dal && (!con_al || d <= al) && (!con_giorni || static_cast<int>(weekday_of(d)) == g1 || static_cast<int>(weekday_of(d)) == g2); };
+            const std::set<Day>* calendario = nullptr;
+            if (const int c = tra(0, 3); c < 2 || nel_buco) {   // con i giorni feriali un buco resta un buco
+                const char* quale = c == 0 && !nel_buco ? "CAL-FERIALI" : "CAL-SEMPRE";
+                calendario = &calendari.at(quale);
+                righe.push_back(std::string("calendario: ") + quale);
+            }
+            std::set<Day> dentro;
+            for (Day d : tutti)
+                if (d >= dal && (!con_al || d <= al) && (!con_giorni || static_cast<int>(weekday_of(d)) == g1 || static_cast<int>(weekday_of(d)) == g2)) dentro.insert(d);
+            const auto comuni = [&](const std::set<Day>& a) {
+                std::set<Day> g;
+                std::set_intersection(a.begin(), a.end(), dentro.begin(), dentro.end(), std::inserter(g, g.end()));
+                return g;
+            };
             std::map<int, std::set<Day>> presi;
-            for (const auto& [d, n] : x.di_chi)
-                if (dentro(d) && !(x.fine && d >= *x.fine)) presi[n].insert(d);
-            const bool vuoti = presi.count(0) > 0;
-            presi.erase(0);
+            for (int n : versioni)
+                if (std::set<Day> g = comuni(x.giorni(n)); !g.empty()) presi[n] = std::move(g);
             int da = 0;
             if (presi.size() > 1) {
-                EXPECT_TRUE(contiene(errore_turno(m, comando, riga(parametri), righe), "valgono piu' versioni"));
+                EXPECT_TRUE(contiene(rifiuto(comando, parametri, righe), "valgono piu' versioni"));
                 da = std::next(presi.begin(), tra(0, static_cast<int>(presi.size()) - 1))->first;
                 parametri += " --versione " + std::to_string(da);
             } else if (presi.size() == 1) {
                 da = presi.begin()->first;
             }
             const int n = x.ultimo + 1;
-            if (x.fine && dal >= *x.fine) {
+            if (dentro.empty() || x.finito(dal)) {
                 si_puo = false;
+            } else if (x.finito(*dentro.begin())) {   // comincia prima della fine, ma i suoi giorni sono tutti dopo
+                si_puo = false;
+                ++strade.solo_dopo_la_fine;
+                EXPECT_TRUE(contiene(rifiuto(comando, parametri, righe), "non c'e' nessun giorno prima della fine")) << parametri;
             } else if (da) {
-                si_puo = presi[da].size() < x.giorni(da).size();
-                for (Day d : presi[da]) y.di_chi[d] = n;
-                y.nata_da[n] = da;
                 // Oltre la fine della versione: si rifiuta. Il modello non sa le date scritte: guarda solo il messaggio.
-                if (con_al) {
-                    const std::string e = errore_turno(m, comando, riga(parametri), righe);
-                    if (contiene(e, "e --al e' dopo")) {
-                        EXPECT_LT(*x.giorni(da).rbegin(), al);
-                        ++rifiutati;
-                        continue;
-                    }
+                if (con_al && contiene(rifiuto(comando, parametri, righe), "e --al e' dopo")) {
+                    EXPECT_LT(*x.giorni(da).rbegin(), al);
+                    ++rifiutati;
+                    continue;
                 }
-                // I giorni dopo la chiusura seguono la stessa regola, ma si vedono solo annullandola: il modello li da' alla versione nuova come il programma.
-                for (auto& [d, k] : y.di_chi)
-                    if (k == da && dentro(d)) k = n;
+                si_puo = presi[da].size() < x.giorni(da).size();
+                Modello::Versione nuova = x.versioni.at(da);
+                nuova.suoi = comuni(nuova.suoi);
+                nuova.nata_da = da;
+                for (Day d : dentro) y.versioni.at(da).suoi.erase(d);
+                y.versioni[n] = nuova;
             } else {
-                const auto prima = std::any_of(x.di_chi.begin(), x.di_chi.end(), [&](const auto& c) { return c.second && c.first < dal && !(x.fine && c.first >= *x.fine); });
-                si_puo = vuoti && prima;
-                for (const auto& [d, k] : x.di_chi)
-                    if (dentro(d) && !k) y.di_chi[d] = n;
-                y.nata_da[n] = 0;
+                int ultima = 0;
+                Day quando = 0;
+                for (int k : versioni)
+                    for (Day d : x.giorni(k))
+                        if (d < dal && (!ultima || d > quando)) {
+                            ultima = k;
+                            quando = d;
+                        }
+                si_puo = ultima != 0;
+                Modello::Versione nuova = x.versioni.at(ultima ? ultima : una);
+                nuova.nata_da = 0;
+                nuova.suoi = dentro;
+                // I giorni dalla fine in poi restano di chi li ha.
+                for (int k : versioni)
+                    if (!comuni(x.giorni(k, true)).empty())
+                        for (Day d : x.versioni.at(k).suoi)
+                            if (x.finito(d)) nuova.suoi.erase(d);
+                y.versioni[n] = nuova;
             }
-            y.nota[n] = nota;
+            if (y.versioni.count(n)) {
+                y.versioni.at(n).nota = nota;
+                if (calendario) y.versioni.at(n).calendario = calendario;
+                si_puo = si_puo && !y.giorni(n).empty();
+            }
             y.ultimo = n;
         } else if (cosa <= 6) {   // correggi le date: al, o dal, di una versione con un periodo solo
             comando = "correggi-turno";
@@ -730,8 +1035,9 @@ void storia_a_caso(unsigned seme) {
             const Day nuovo = pk.from + tra(0, 340);
             const bool fine = tra(0, 1);
             righe = {std::string(fine ? "al: " : "dal: ") + text_from_day(nuovo), "nota: " + nota};
-            y.nota[una] = nota;
-            const std::string e = errore_turno(m, comando, riga(parametri), righe);
+            Modello::Versione& v = y.versioni.at(una);
+            v.nota = nota;
+            const std::string e = rifiuto(comando, parametri, righe);
             if (!e.empty()) {   // i motivi possibili dipendono dalle date scritte, che il modello non ha
                 EXPECT_TRUE(contiene(e, "K-ERR-079")) << e;
                 ++rifiutati;
@@ -747,36 +1053,48 @@ void storia_a_caso(unsigned seme) {
                 for (const JsonDati& g : p.at("giorni"))
                     for (int k = 0; k < 7; ++k)
                         if (g == kzero::api::turni::nome_giorno(k)) giorni_suoi.insert(k);
-            const int madre = x.nata_da.at(una);
-            for (auto& [d, k] : y.di_chi) {
-                if (k == una && (fine ? d > nuovo : d < nuovo)) k = madre;
-                else if (in_piu && (k == madre || !k) && (giorni_suoi.empty() || giorni_suoi.count(static_cast<int>(weekday_of(d)))) &&
-                         (fine ? d > giorno(p.at("al").get<std::string>()) && d <= nuovo : d < giorno(p.at("dal").get<std::string>()) && d >= nuovo)) k = una;
+            Modello::Versione* madre = v.nata_da ? &y.versioni.at(v.nata_da) : nullptr;
+            for (Day d : tutti) {
+                if (v.suoi.count(d) && (fine ? d > nuovo : d < nuovo)) {
+                    v.suoi.erase(d);
+                    if (madre) madre->suoi.insert(d);
+                } else if (in_piu && (giorni_suoi.empty() || giorni_suoi.count(static_cast<int>(weekday_of(d)))) &&
+                           (fine ? d > giorno(p.at("al").get<std::string>()) && d <= nuovo : d < giorno(p.at("dal").get<std::string>()) && d >= nuovo)) {
+                    v.suoi.insert(d);
+                    if (madre) madre->suoi.erase(d);
+                }
             }
-        } else if (cosa <= 8 && versioni.size() > 1) {   // togli una versione
+        } else if (cosa <= 7 && versioni.size() > 1) {   // togli una versione
             comando = "togli-turno";
             parametri += " --versione " + std::to_string(una);
-            const int madre = x.nata_da.at(una);
-            for (auto& [d, k] : y.di_chi)
-                if (k == una) k = madre;
-            y.nata_da.erase(una);
-            for (auto& [n, k] : y.nata_da)
-                if (k == una) k = madre;
+            const Modello::Versione via = x.versioni.at(una);
+            if (via.nata_da) y.versioni.at(via.nata_da).suoi.insert(via.suoi.begin(), via.suoi.end());
+            y.versioni.erase(una);
+            for (auto& [n, v] : y.versioni)
+                if (v.nata_da == una) v.nata_da = via.nata_da;
         } else {   // la fine, o annullarla
             comando = "fine-turno";
-            const Day dal = pk.from + tra(30, 340);
+            Day dal = pk.from + tra(30, 340);
+            if (!x.fine && tra(0, 2) > 0) {   // subito dopo un periodo senza turno: il primo giorno con il turno dopo uno senza
+                Day d = dal;
+                while (d < pk.to && !(x.del(d - 1).empty() && !x.del(d).empty())) ++d;
+                if (d < pk.to) {
+                    dal = d;
+                    ++strade.fine_dopo_un_buco;
+                }
+            }
             if (x.fine) y.fine.reset();
             else y.fine = dal;
             parametri += x.fine ? " --togli" : " --dal " + text_from_day(dal);
-            si_puo = x.fine || std::any_of(x.di_chi.begin(), x.di_chi.end(), [&](const auto& c) { return c.second && c.first < dal; });
+            si_puo = x.fine || std::any_of(versioni.begin(), versioni.end(), [&](int n) { return !x.giorni(n).empty() && *x.giorni(n).begin() < dal; });
         }
-        if (!si_puo) {
-            EXPECT_TRUE(contiene(errore_turno(m, comando, riga(parametri), righe), "K-ERR-079")) << comando << " " << parametri;
+        if (!si_puo || y.un_giorno_di_due()) {
+            EXPECT_TRUE(contiene(rifiuto(comando, parametri, righe), "K-ERR-079")) << comando << " " << parametri << " " << (righe.empty() ? "" : righe.back());
             ++rifiutati;
             continue;
         }
         JsonDati u;
-        ASSERT_NO_THROW(u = uscita_json(m, comando, riga(parametri), righe)) << comando << " " << parametri;
+        ASSERT_NO_THROW(u = uscita_json(m, comando, riga(parametri), righe)) << comando << " " << parametri << " " << (righe.empty() ? "" : righe.back());
         const PacchettoInMemoria dopo = passo_turno(m, comando, riga(parametri), righe).m;
         const Lettura l = lettura(dopo);
         const Planner piano(l.pacchetto);
@@ -797,6 +1115,10 @@ void storia_a_caso(unsigned seme) {
         if (comando == "cambia-turno") {   // P4: tolta la versione appena nata, ogni giorno ha la stessa versione di prima, compresi i giorni senza turno e quelli nascosti dalla fine
             const PacchettoInMemoria indietro = passo_turno(dopo, "togli-turno", riga(t + " --versione " + std::to_string(y.ultimo))).m;
             EXPECT_EQ(turno_json(indietro, "T-CASO"), turno_json(m, "T-CASO")) << comando << " " << parametri;
+            strade.cambio_nel_buco += nel_buco;
+        }
+        if (y.fine) {   // la fine si puo' sempre annullare
+            EXPECT_NO_THROW(passo_turno(dopo, "fine-turno", riga(t + " --togli"))) << comando << " " << parametri;
         }
         m = dopo;
         x = y;
@@ -804,11 +1126,31 @@ void storia_a_caso(unsigned seme) {
     }
     EXPECT_GE(riusciti, 8);
     EXPECT_GE(rifiutati, 1);
+    EXPECT_GE(strade.fine_dopo_un_buco, 1);
+}
+Strade storia_a_caso(unsigned seme) {
+    Strade s;
+    racconta(seme, s);
+    return s;
 }
 
 }  // namespace
 
-TEST(TurniComandi, StoriaACaso1) { storia_a_caso(471); }
-TEST(TurniComandi, StoriaACaso2) { storia_a_caso(472); }
-TEST(TurniComandi, StoriaACaso3) { storia_a_caso(473); }
-TEST(TurniComandi, StoriaACaso4) { storia_a_caso(474); }
+// I semi sono fissi: tre passano dal cambio che comincia nel periodo senza turno prima della fine, due dal periodo con dei giorni solo dopo la fine (E1).
+TEST(TurniComandi, StoriaACaso1) {
+    const Strade s = storia_a_caso(471);
+    EXPECT_GE(s.cambio_nel_buco, 1);
+}
+TEST(TurniComandi, StoriaACaso2) {
+    const Strade s = storia_a_caso(472);
+    EXPECT_GE(s.solo_dopo_la_fine, 1);
+}
+TEST(TurniComandi, StoriaACaso3) {
+    const Strade s = storia_a_caso(473);
+    EXPECT_GE(s.cambio_nel_buco, 1);
+}
+TEST(TurniComandi, StoriaACaso4) {
+    const Strade s = storia_a_caso(474);
+    EXPECT_GE(s.cambio_nel_buco, 1);
+    EXPECT_GE(s.solo_dopo_la_fine, 1);
+}

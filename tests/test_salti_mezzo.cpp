@@ -122,6 +122,29 @@ TEST(SaltiDelMezzo, IlPassaggioDiMano) {
     EXPECT_EQ(giorni_di(s[0]), 305u - 255u);
 }
 
+// T1: il primo turno finisce alla stessa ora in cui il secondo comincia. Non si accavallano (K-CTR-064 tace), e se il mezzo e' in un altro posto l'avviso c'e'. Sabotaggio: la stessa ora presa per
+// un accavallamento.
+TEST(SaltiDelMezzo, IlPassaggioAllaStessaOra) {
+    const PacchettoInMemoria m = con(con(base(), "T-UNO", {kPresa, kVuoto, kPrima}), "T-DUE", {"attivita: PULIZIA / L-RIMESSA-ALFA / 08:15-08:25"});   // C-X-1 arriva a Pradello alle 08:15
+    EXPECT_EQ(controlla(m).quanti("K-CTR-064"), 0);
+    const std::vector<Problem> v = salti(m);
+    ASSERT_EQ(v.size(), 1u);
+    EXPECT_EQ(v[0].variant, 2);
+    C_E(testo(m, v), "Il turno T-UNO lascia il mezzo a F-PRADELLO (Pradello, Piazza), dopo la corsa C-X-1 (07:52), ma nel turno T-DUE, che lo prende dopo, l'attivita' PULIZIA delle 08:15 comincia a L-RIMESSA-ALFA");
+}
+
+// T2: conta quando un turno prende il mezzo, non quando comincia: T-UNO comincia prima (una pausa alle 05:00) ma il mezzo lo prende alle 12:00, dopo T-DUE. Sabotaggio: l'ordine del piano, per
+// inizio del turno.
+TEST(SaltiDelMezzo, LOrdineEQuandoPrendonoIlMezzo) {
+    const PacchettoInMemoria m = con(con(base(), "T-UNO", {"attivita: PAUSA / L-RIMESSA-ALFA / 05:00-05:10", "attivita: PULIZIA / L-RIMESSA-ALFA / 12:00-12:10"}), "T-DUE",
+                                     {"attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 06:00-06:10 / km vuoti 1"});
+    const std::vector<Problem> v = salti(m);
+    ASSERT_EQ(v.size(), 1u) << testo(m, v);
+    EXPECT_EQ(v[0].variant, 2);
+    C_E(testo(m, v), "Il turno T-DUE lascia il mezzo a F-STAZIONE (Valfonda, Stazione FVV), dopo l'attivita' VUOTO delle 06:00, ma nel turno T-UNO, che lo prende dopo, l'attivita' PULIZIA delle 12:00 comincia a "
+                     "L-RIMESSA-ALFA");
+}
+
 // Due turni che si accavallano sullo stesso mezzo: lo dice K-CTR-064, qui niente. Da assegnare: ogni turno da solo.
 TEST(SaltiDelMezzo, AccavallatiODaAssegnare) {
     const PacchettoInMemoria insieme = con(con(base(), "T-UNO", {kPresa, kPrima, kRientro}), "T-DUE", {"attivita: PULIZIA / F-PRADELLO / 07:20-07:40"});

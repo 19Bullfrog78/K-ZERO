@@ -442,6 +442,36 @@ std::size_t trova(const std::vector<ShiftItem>& elementi, const Pezzo& p, const 
     no("\"" + p.quale.codice + (p.quale.ora ? " " + kzero::text_from_minutes(*p.quale.ora) : "") + "\" indica piu' di un elemento" + riga + ": scrivere uno di questi: " + t);
 }
 
+// L'attivita' com'e', scritta come la si scrive sull'ingresso.
+std::string riga_dell_attivita(const kzero::ShiftActivity& a) {
+    std::string t = "attivita: " + a.type.code + " / " + a.place.code;
+    if (a.to_place) t += " / verso " + a.to_place->code;
+    t += " / " + kzero::text_from_minutes(a.start) + "-" + kzero::text_from_minutes(a.end);
+    if (a.empty_km) {
+        std::string km = JsonDati(*a.empty_km).dump();
+        if (km.size() > 2 && km.compare(km.size() - 2, 2, ".0") == 0) km.erase(km.size() - 2);
+        std::replace(km.begin(), km.end(), '.', ',');
+        t += " / km vuoti " + km;
+    }
+    if (a.calendar) t += " / calendario " + a.calendar->code;
+    if (a.days) t += " / giorni " + giorni_scritti(*a.days);
+    for (std::size_t k = 0; k < a.serves.size(); ++k) t += (k ? ", " : " / serve a ") + a.serves[k].code;
+    if (!a.note.empty()) {   // in fondo: puo' avere delle barre
+        t += " / nota " + a.note;
+        std::replace(t.begin(), t.end(), '\n', ' ');   // una nota scritta a mano nel file puo' andare a capo, una riga dell'ingresso no
+    }
+    return t;
+}
+// Una corsa tolta a cui serve l'attivita' a: le righe da scrivere, intere. quale: come si indica l'attivita' com'era nel turno (vuoto: e' una riga di questa scrittura); riga: quella del comando
+// che la cambia gia' (0: nessuna).
+std::string senza_la_corsa(kzero::ShiftActivity a, const Code& corsa, const std::string& quale, int riga) {
+    a.serves.erase(std::remove_if(a.serves.begin(), a.serves.end(), [&](const kzero::Ref& x) { return x.code == corsa; }), a.serves.end());
+    const std::string senza = riga_dell_attivita(a);
+    if (quale.empty()) return "togliere anche la riga dell'attivita', o scriverla senza quella corsa: \"" + senza + "\"";
+    return (riga ? "al posto della riga " + std::to_string(riga) + " serve una di queste: \"" : std::string("nella stessa scrittura serve anche una di queste righe: \"")) + "togli: " + quale +
+           "\" oppure \"sostituisci " + quale + ": " + senza + "\"";
+}
+
 }  // namespace
 
 void applica(kzero::ShiftVersion& v, const RigheDelTurno& r, const kzero::Shift& s, const kzero::Index& idx, std::vector<std::string>& cosa) {
@@ -475,6 +505,7 @@ void applica(kzero::ShiftVersion& v, const RigheDelTurno& r, const kzero::Shift&
     if (r.nota) v.note = *r.nota;
     if (!r.elementi.empty() || !r.pezzi.empty()) {
         std::vector<ShiftItem> dopo_;
+        std::vector<std::pair<std::string, int>> com_era;   // degli elementi di dopo_ che c'erano gia': come si indicano, e la riga che li cambia (0: nessuna)
         if (!r.elementi.empty()) {
             dopo_ = r.elementi;
         } else {
@@ -503,18 +534,21 @@ void applica(kzero::ShiftVersion& v, const RigheDelTurno& r, const kzero::Shift&
                 }
             }
             for (std::size_t k = 0; k < cambiati.size(); ++k)
-                if (fine[k] == Fine::Resta) dopo_.push_back(std::move(cambiati[k]));
+                if (fine[k] == Fine::Resta) {
+                    dopo_.push_back(std::move(cambiati[k]));
+                    com_era.push_back({come_si_indica(v.items, k, idx), toccato[k]});
+                }
             dopo_.insert(dopo_.end(), nuovi.begin(), nuovi.end());
             if (dopo_.empty()) no("il turno resterebbe senza corse e attivita': per toglierlo c'e' kzero togli-turno, per farlo finire kzero fine-turno");
         }
         for (const ShiftItem& i : dopo_) ci_sono(i, s, idx);
-        for (const ShiftItem& i : dopo_)
-            if (!i.is_trip)
+        com_era.resize(dopo_.size());
+        for (std::size_t k = 0; k < dopo_.size(); ++k)
+            if (const ShiftItem& i = dopo_[k]; !i.is_trip)
                 for (const kzero::Ref& c : i.activity.serves)
                     if (std::none_of(dopo_.begin(), dopo_.end(), [&](const ShiftItem& o) { return o.is_trip && o.trip.trip.code == c.code; }))
                         no(in_parole(i, idx) + " serve alla corsa " + c.code + ", che nel turno " +
-                           (kzero::version_uses_trip(prima, c.code) ? "non ci sarebbe piu': nella stessa scrittura togliere o cambiare anche l'attivita' (\"togli: \" o \"sostituisci \" " +
-                                                                          come_si_indica(dopo_, static_cast<std::size_t>(&i - dopo_.data()), idx) + ")"
+                           (kzero::version_uses_trip(prima, c.code) ? "non ci sarebbe piu': " + senza_la_corsa(i.activity, c.code, com_era[k].first, com_era[k].second)
                                                                     : "non c'e': prima mettere la corsa, o toglierla da \"serve a\""));
         // L'ordine: l'ora d'inizio, poi quella di fine; a parita' resta quello di prima.
         std::stable_sort(dopo_.begin(), dopo_.end(), [&](const ShiftItem& a, const ShiftItem& b) {

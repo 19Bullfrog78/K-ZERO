@@ -106,7 +106,10 @@ std::string mezzo_testo(const ShiftVersion& v) {
     return "nessuno";
 }
 
-[[noreturn]] void non_ammesso(const std::string& m) { throw ErroreKZero(Errore::TurnoNonAmmesso, "Turno non scritto: " + m + ". Niente e' cambiato."); }
+[[noreturn]] void non_ammesso(std::string m) {
+    if (!m.empty() && m.back() == '.') m.pop_back();   // il messaggio di un problema ha gia' il suo punto
+    throw ErroreKZero(Errore::TurnoNonAmmesso, "Turno non scritto: " + m + ". Niente e' cambiato.");
+}
 [[noreturn]] void non_trovato(const std::string& m) { throw ErroreKZero(Errore::TurnoNonTrovato, m + " (kzero turni li elenca). Niente e' cambiato."); }
 
 enum class Azione { Nuovo, Cambia, CorreggiVersione, CorreggiTurno, Fine, FineAnnullata, TogliTurno, TogliVersione };
@@ -453,15 +456,15 @@ struct Comando {
     // Le versioni con almeno un giorno vero in quel periodo. nascosti: anche i giorni dopo la fine del turno, che tornerebbero se la si annulla.
     std::vector<int> con_giorni(const Shift& s, const DaySet& n, bool nascosti = false) const {
         std::vector<int> v;
-        Shift aperto;
-        if (nascosti) aperto.versions = s.versions;
         for (const ShiftVersion& x : s.versions) {
-            const std::set<Day> g = kzero::shift_version_days(nascosti ? aperto : s, x, idx);
+            const std::set<Day> g = nascosti ? anche_nascosti(x) : kzero::shift_version_days(s, x, idx);
             if (std::any_of(g.begin(), g.end(), [&](Day d) { return n.has(d); })) v.push_back(x.number);
         }
         return v;
     }
     bool senza_giorni(const Shift& s, const ShiftVersion& v) const { return kzero::shift_version_days(s, v, idx).empty(); }
+    // I giorni di una versione come se il turno non finisse: quelli dopo la fine tornano annullandola.
+    std::set<Day> anche_nascosti(const ShiftVersion& v) const { return kzero::shift_version_days(Shift(), v, idx); }
 
     // --- cambia-turno
     void cambia() {
@@ -471,6 +474,9 @@ struct Comando {
         if (s.closed_on(*par.dal))
             non_ammesso("il turno " + s.code + " finisce il " + data(s.closing->from) + ", e dal " + data(*par.dal) + " non c'e' piu' (kzero fine-turno --togli annulla la fine)");
         const DaySet n = del_comando();
+        if (s.closing && (n & DaySet::of(std::nullopt, s.closing->from - 1)).empty())   // comincia prima della fine, ma i giorni di --giorni sono tutti dopo
+            non_ammesso("il turno " + s.code + " finisce il " + data(s.closing->from) + ", e in quel periodo (" + periodo_del_comando() +
+                        ") non c'e' nessun giorno prima della fine: cominciare prima, o scegliere altri giorni (kzero fine-turno --togli annulla la fine)");
         const std::vector<int> quali = con_giorni(s, n);
         ShiftVersion nuova;
         int da = par.versione;
@@ -538,12 +544,19 @@ struct Comando {
             nuova = *ultima;
             nuova.number = numero;
             nuova.born_from.reset();
-            // I giorni dopo la fine del turno, se una versione li ha, restano suoi: annullando la fine non devono averne due.
+            // I giorni dalla fine del turno in poi, se una versione li ha, restano suoi: annullando la fine non devono averne due. Quelli prima sono liberi, e uno c'e' (vedi sopra).
             DaySet liberi = n;
-            for (int k : con_giorni(s, n, true)) liberi = liberi - DaySet::of(versione(s, k).when);
+            std::vector<std::string> di_altre;
+            if (s.closing)
+                for (int k : con_giorni(s, n, true)) {
+                    liberi = liberi - (DaySet::of(versione(s, k).when) & DaySet::of(s.closing->from, std::nullopt));
+                    di_altre.push_back(std::to_string(k));
+                }
             nuova.when = liberi.periods();
             u.informazioni.push_back("In quel periodo il turno non c'era: la versione " + std::to_string(numero) + " parte dal contenuto della versione " + std::to_string(ultima->number) +
                                      ", l'ultima di prima (" + data(quando) + "). Togliendola, quei giorni tornano senza turno.");
+            if (!di_altre.empty())
+                u.informazioni.push_back("Il turno finisce il " + data(s.closing->from) + ": i giorni da li' in poi sono ancora della versione " + elenco_di(di_altre) + ", per quando si annulla la fine.");
         }
         nuova.mark = segno;
         nuova.edits.clear();
@@ -555,7 +568,8 @@ struct Comando {
         const Code calendario = nuova.calendar.code;
         s.versions.push_back(nuova);
         if (senza_giorni(s, s.versions.back()))
-            non_ammesso("la versione nuova non avrebbe nessun giorno: vale " + quando_testo(nuova.when) + ", ma in quei giorni il calendario " + calendario +
+            non_ammesso("la versione nuova non avrebbe nessun giorno: vale " + quando_testo(nuova.when) + ", ma in quei giorni" +
+                        (s.closing ? ", prima della fine del turno (" + data(s.closing->from) + ")," : std::string()) + " il calendario " + calendario +
                         " non c'e' mai. Scrivere anche \"calendario: ...\", o altri giorni");
         std::sort(s.versions.begin(), s.versions.end(), [](const ShiftVersion& a, const ShiftVersion& b) { return a.number < b.number; });
     }
@@ -620,7 +634,8 @@ struct Comando {
                         ". Prima si correggono le date di quella (kzero correggi-turno --turno " + s.code + " --versione " + std::to_string(k) + ")");
         }
         if (madre) {
-            const std::set<Day> suoi = kzero::shift_version_days(s, *madre, idx);
+            std::set<Day> suoi = kzero::shift_version_days(s, *madre, idx);
+            if (suoi.empty()) suoi = anche_nascosti(*madre);   // solo giorni dopo la fine del turno: anche quelli sono suoi
             const DaySet resta = (DaySet::of(madre->when) - in_piu) | in_meno;
             if (!suoi.empty() && std::none_of(suoi.begin(), suoi.end(), [&](Day d) { return resta.has(d); }))
                 non_ammesso("cosi' " + chi(*madre) + " resterebbe senza nessun giorno: se non serve piu' si toglie (kzero togli-turno --turno " + s.code + " --versione " +
@@ -651,6 +666,100 @@ struct Comando {
             u.informazioni.push_back("La versione " + std::to_string(w.number) + " (" + quando_testo(w.when) + ") ha ancora com'era: " + elenco_di(quali) +
                                      ". Se e' sbagliata anche li': kzero correggi-turno --turno " + s.code + " --versione " + std::to_string(w.number) + ", con \"" + r + "\".");
         }
+    }
+
+    // Un giorno di due versioni (K-CTR-257): qui lo farebbe il comando, non una mano nel file, con un calendario che ha dei giorni in piu' o con dei giorni che tornano a una versione che
+    // adesso ne ha di piu'. Si dice di chi sono quei giorni e come fare. Anche quelli dopo la fine del turno: se no annullarla non si potrebbe piu'.
+    using Doppi = std::map<std::pair<int, int>, std::set<Day>>;   // per ogni coppia di versioni, i giorni che hanno tutte e due
+    Doppi doppi(const Shift& s) const {
+        Doppi out;
+        std::vector<std::set<Day>> g;
+        for (const ShiftVersion& v : s.versions) g.push_back(anche_nascosti(v));
+        for (std::size_t a = 0; a < g.size(); ++a)
+            for (std::size_t b = a + 1; b < g.size(); ++b) {
+                std::set<Day> x;
+                std::set_intersection(g[a].begin(), g[a].end(), g[b].begin(), g[b].end(), std::inserter(x, x.end()));
+                if (!x.empty()) out[{s.versions[a].number, s.versions[b].number}] = std::move(x);
+            }
+        return out;
+    }
+    void un_giorno_di_due_versioni(bool fine_annullata) {
+        const Shift* prima = idx.shift(par.turno);
+        const auto quello = std::find_if(p.shifts.begin(), p.shifts.end(), [&](const Shift& s) { return s.code == par.turno; });
+        if (!prima || quello == p.shifts.end()) return;
+        const Shift& dopo = *quello;
+        const Doppi gia_c_erano = fine_annullata ? Doppi() : doppi(*prima);   // nascosti dalla fine: li dice il comando che la annulla
+        const auto nuovi = [&](const Shift& s) {
+            Doppi out = doppi(s);
+            for (auto i = out.begin(); i != out.end();) {
+                if (const auto era = gia_c_erano.find(i->first); era != gia_c_erano.end())
+                    for (Day d : era->second) i->second.erase(d);
+                i = i->second.empty() ? out.erase(i) : std::next(i);
+            }
+            return out;
+        };
+        // Prima chi quei giorni li ha gia', poi chi li avrebbe anche.
+        std::map<int, std::set<Day>> prima_di;
+        for (const ShiftVersion& v : prima->versions) prima_di[v.number] = anche_nascosti(v);
+        const auto era_sua = [&](int n, Day d) { return prima_di[n].count(d) > 0; };
+        Doppi di_chi;
+        for (const auto& [due, g] : nuovi(dopo))
+            for (Day d : g) di_chi[era_sua(due.second, d) && !era_sua(due.first, d) ? std::make_pair(due.second, due.first) : due].insert(d);
+        if (di_chi.empty()) return;
+        const auto nome = [&](int n) { return "la versione " + std::to_string(n) + " (" + quando_testo(dopo.version(n)->when) + ", calendario " + dopo.version(n)->calendar.code + ")"; };
+        const auto quali = [&](const std::set<Day>& g, int di) {
+            kzero::Weekdays w;
+            for (Day d : g) w.add(kzero::weekday_of(d));
+            const bool pochi = g.size() > 1 && turni::giorni_json(w).size() < 4;
+            return giornate_testo({g}, anche_nascosti(*dopo.version(di))) + (pochi ? ", solo " + turni::giorni_scritti(w) : "") + (dopo.closed_on(*g.begin()) ? ", dopo la fine del turno" : "");
+        };
+        std::vector<std::string> fatti, strade;
+        if (fine_annullata) {
+            for (const auto& [due, g] : di_chi) fatti.push_back(nome(due.first) + " e " + nome(due.second) + " hanno tutte e due " + quali(g, due.first));
+            strade.push_back("prima si accorcia una delle due (es. kzero correggi-turno --turno " + par.turno + " --versione " + std::to_string(di_chi.begin()->first.second) + ", con la riga \"al: " +
+                             data(prima->closing->from - 1) + "\")");
+        }
+        // Si propone solo una strada che va in fondo: provata qui, non lascia giorni di due versioni.
+        const auto va_bene = [&](const Shift& s) {
+            return nuovi(s).empty() && std::none_of(s.versions.begin(), s.versions.end(), [&](const ShiftVersion& v) { return v.number == u.versione && senza_giorni(s, v); });
+        };
+        for (auto i = di_chi.begin(); i != di_chi.end() && !fine_annullata; ++i) {
+            const auto [gia, anche] = i->first;
+            const std::set<Day>& g = i->second;
+            const bool uno = g.size() == 1;
+            fatti.push_back(quali(g, gia) + (uno ? ": e' gia' un giorno del" : ": sono gia' giorni del") + nome(gia) + ", e " + (uno ? "l'" : "li ") + "avrebbe anche " + nome(anche));
+            if (anche == u.versione)
+                if (const std::optional<kzero::Weekdays> w = altri_giorni(dopo, di_chi, va_bene))
+                    strade.push_back(std::string("scrivere anche ") + (prima->version(anche) ? "la riga \"giorni: " : "--giorni \"") + turni::giorni_scritti(*w) + "\", cosi' " +
+                                     (uno ? "quel giorno resta" : "quei giorni restano") + " alla versione " + std::to_string(gia));
+            Shift senza = dopo;
+            kzero::remove_shift_version(senza, gia);
+            if (gia != u.versione && va_bene(senza))
+                strade.push_back("se la versione " + std::to_string(gia) + " non serve piu', prima toglierla (kzero togli-turno --turno " + par.turno + " --versione " + std::to_string(gia) + ")");
+            strade.push_back(anche == u.versione ? "un calendario che quei giorni non ha"
+                                                 : "prima correggere il calendario della versione " + std::to_string(anche) + " (kzero correggi-turno --turno " + par.turno + " --versione " +
+                                                       std::to_string(anche) + ")");
+        }
+        std::vector<std::string> una_volta;
+        for (const std::string& x : strade)
+            if (std::find(una_volta.begin(), una_volta.end(), x) == una_volta.end()) una_volta.push_back(x);
+        non_ammesso("un giorno e' di una versione sola (K-CTR-257). " + elenco_di(fatti, "; ") + ". Come fare: " + elenco_di(una_volta, "; oppure "));
+    }
+    // I giorni della settimana che la versione che si scrive puo' tenere senza prenderne a un'altra. Niente: vale in piu' periodi (la riga "giorni" non si puo' scrivere), o non basta.
+    std::optional<kzero::Weekdays> altri_giorni(Shift s, const Doppi& di_chi, const std::function<bool(const Shift&)>& va_bene) const {
+        ShiftVersion& v = versione(s, u.versione);
+        if (v.when.size() > 1) return std::nullopt;
+        kzero::Weekdays presi, restano;
+        for (const auto& [due, g] : di_chi)
+            if (due.second == v.number)
+                for (Day d : g) presi.add(kzero::weekday_of(d));
+        for (int k = 0; k < 7; ++k)
+            if (const auto w = static_cast<kzero::Weekday>(k); !presi.has(w) && (v.when.empty() || !v.when.front().days || v.when.front().days->has(w))) restano.add(w);
+        const DaySet suoi = DaySet::of(v.when), nuovi = restano.empty() ? DaySet::none() : suoi & DaySet::of(std::nullopt, std::nullopt, restano);
+        if (nuovi.empty()) return std::nullopt;
+        if (ShiftVersion* madre = kzero::shift_version_parent(s, v)) madre->when = (DaySet::of(madre->when) | (suoi - nuovi)).periods();
+        v.when = nuovi.periods();
+        return va_bene(s) ? std::optional<kzero::Weekdays>(restano) : std::nullopt;
     }
 
     // --- correggi-turno
@@ -811,8 +920,63 @@ void versioni_toccate(const Lettura& prima, const Lettura& dopo, const Code& tur
 struct Strada {
     Code altro;
     std::string cosa;
+    bool si_scrive = true;   // falso: l'altro turno non si tocca (il mezzo glielo da' un'assegnazione del singolo giorno, o lo dice gia' un altro errore)
+    std::map<std::pair<Code, Code>, std::set<Day>> assegnazioni;   // turno e mezzo: i giorni in cui glielo da' un'assegnazione, e si cambia quella
 };
-Strada strada_di(const kzero::Problem& p, const kzero::Planner& piano, const Code& turno) {
+// Le strade di uno o piu' errori, ognuna una volta sola; le assegnazioni di uno stesso turno insieme, con tutte le date.
+std::string come_si_chiude(const std::vector<Strada>& strade, const Code& turno) {
+    std::map<std::pair<Code, Code>, std::set<Day>> tutte;
+    std::vector<std::string> v;
+    for (const Strada& s : strade)
+        for (const auto& [chi, g] : s.assegnazioni) tutte[chi].insert(g.begin(), g.end());
+    for (const auto& [chi, g] : tutte) {
+        std::vector<std::string> date;
+        for (Day d : g) date.push_back(data(d));
+        v.push_back((chi.first == turno ? std::string("questo turno") : "il turno " + chi.first) + " ha " + chi.second + " per " + (date.size() == 1 ? "un'assegnazione" : "delle assegnazioni") +
+                    " del singolo giorno (" + elenco_di(date) + "): si cambia li' (assegnazioni.json)");
+    }
+    for (const Strada& s : strade)
+        if (!s.cosa.empty() && std::find(v.begin(), v.end(), s.cosa) == v.end()) v.push_back(s.cosa);
+    return elenco_di(v, "; ");
+}
+const std::vector<Day>* giorni_del(const kzero::Problem& p) {
+    for (const kzero::Param& x : p.params)
+        if (x.kind == kzero::Param::Kind::Days) return &x.days;
+    return nullptr;
+}
+// Il mezzo in due turni insieme (K-CTR-064): come si chiude dipende da dove ognuno dei due lo prende quel giorno. insieme: gli altri errori della stessa uscita.
+void strada_del_mezzo(const kzero::Problem& p, const kzero::Planner& piano, const Code& turno, const std::vector<kzero::Problem>& insieme, Strada& s) {
+    const Code uno = valore(p, "turno"), due = valore(p, "altro"), mezzo = valore(p, "mezzo");
+    std::set<Day> giorni;
+    if (const std::vector<Day>* g = giorni_del(p)) giorni.insert(g->begin(), g->end());
+    // Nei giorni in cui i due turni hanno anche la stessa corsa il mezzo e' in due posti per quello: vale la strada di K-CTR-062, e questa non c'entra.
+    for (const kzero::Problem& x : insieme)
+        if (x.check == kzero::Check::TripInTwoShifts && p.variant == 0 && std::set<Code>{valore(x, "turno"), valore(x, "altro")} == std::set<Code>{uno, due})
+            for (Day d : *giorni_del(x)) giorni.erase(d);
+    bool nel_turno = false, abituale = false;
+    for (Day d : giorni) {
+        bool una = false;
+        const Day prima = d - (p.variant ? 1 : 0);   // variante 1: "altro" e' del giorno prima
+        for (const kzero::DayAssignment& a : piano.package().day_assignments)
+            for (const auto& [t, g] : {std::make_pair(uno, d), std::make_pair(due, prima)})
+                if (a.date == g && a.shift.code == t && a.vehicle && a.vehicle->code == mezzo) {
+                    s.assegnazioni[{t, mezzo}].insert(g);
+                    una = true;
+                }
+        if (una) continue;
+        nel_turno = true;
+        const kzero::Shift* x = piano.index().shift(s.altro);
+        const ShiftVersion* v = x ? piano.version_on(*x, s.altro == uno ? d : prima) : nullptr;
+        abituale = abituale || (v && v->vehicle_mode == kzero::ShiftVehicleMode::Usual);
+    }
+    const Code primo = s.altro == uno ? due : uno;
+    const std::string questo = primo == turno ? "questo" : "il turno " + primo;   // un errore tra altri due turni, che prima era coperto da questo
+    if (nel_turno)
+        s.cosa = (abituale ? "il turno " + s.altro + " ha " + mezzo + " perche' e' il mezzo abituale di chi lo fa; " : std::string()) + "se i due mezzi si scambiano: prima il turno " + s.altro +
+                 " con \"mezzo: da assegnare\", poi " + questo + " con il mezzo nuovo, poi il turno " + s.altro + " con il suo; se no, un altro mezzo o un altro orario";
+    s.si_scrive = nel_turno;
+}
+Strada strada_di(const kzero::Problem& p, const kzero::Planner& piano, const Code& turno, const std::vector<kzero::Problem>& insieme) {
     const kzero::Package& pk = piano.package();
     Strada s;
     const Code a = valore(p, "turno"), b = valore(p, "altro");
@@ -832,8 +996,7 @@ Strada strada_di(const kzero::Problem& p, const kzero::Planner& piano, const Cod
         case kzero::Check::TripPartsGap: {
             const Code corsa = valore(p, "corsa");
             Day quando = 0;   // chi ha gli altri pezzi, il primo giorno del problema
-            for (const kzero::Param& x : p.params)
-                if (x.kind == kzero::Param::Kind::Days && !x.days.empty()) quando = x.days.front();
+            if (const std::vector<Day>* g = giorni_del(p); g && !g->empty()) quando = g->front();
             for (const Shift& x : pk.shifts)
                 if (const ShiftVersion* v = x.code == turno ? nullptr : piano.version_on(x, quando); v && kzero::version_uses_trip(*v, corsa)) s.altro = x.code;
             s.cosa = "il pezzo che manca della corsa " + corsa + " va messo nel turno " + (s.altro.empty() ? "di chi la fa" : s.altro) + ": non c'e' un ordine senza errori, quindi con --accetta-errori si scrive "
@@ -841,8 +1004,7 @@ Strada strada_di(const kzero::Problem& p, const kzero::Planner& piano, const Cod
             break;
         }
         case kzero::Check::VehicleOverlap:
-            s.cosa = s.altro.empty() ? std::string()
-                                     : "per scambiare due mezzi senza errori: prima il turno " + s.altro + " con \"mezzo: da assegnare\", poi questo con il mezzo nuovo, poi il turno " + s.altro + " con il suo";
+            if (!s.altro.empty()) strada_del_mezzo(p, piano, turno, insieme, s);
             break;
         case kzero::Check::PersonOverlap:
             s.cosa = s.altro.empty() ? std::string() : "prima cambiare il turno " + s.altro + ", o chi lo fa";
@@ -876,6 +1038,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         case Azione::TogliTurno: c.togli_turno(); break;
         case Azione::TogliVersione: c.togli_versione(); break;
     }
+    c.un_giorno_di_due_versioni(azione == Azione::FineAnnullata);
     // I codici di tutti i turni che ci sono, prima e dopo: anche quelli che un giorno qualcuno togliera' a mano dal file.
     std::set<Code> visti(c.p.seen_shifts.begin(), c.p.seen_shifts.end());
     for (const kzero::Package* q : std::initializer_list<const kzero::Package*>{&vecchia.pacchetto, &c.p})
@@ -906,16 +1069,29 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         non_ammesso("il turno " + par.turno + " non ci sarebbe piu' in " + (assegnazioni.size() == 1 ? "un giorno che ha" : "dei giorni che hanno") +
                     " un'assegnazione del singolo giorno (K-CTR-058): " + elenco_di(assegnazioni) + ". Prima si toglie l'assegnazione (assegnazioni.json)");
     if (!altri.empty() && !par.accetta_errori) {
-        std::vector<std::string> strade;
+        std::vector<Strada> strade;
         const kzero::Planner piano(pk);
-        for (const kzero::Problem& x : altri)
-            if (const std::string t = strada_di(x, piano, par.turno).cosa; !t.empty() && std::find(strade.begin(), strade.end(), t) == strade.end()) strade.push_back(t);
+        for (const kzero::Problem& x : altri) strade.push_back(strada_di(x, piano, par.turno, altri));
+        const std::string come = come_si_chiude(strade, par.turno);
         throw ErroreKZero(Errore::ErroriNuoviNelPacchetto,
                           "Turno non scritto: il pacchetto avrebbe " + std::string(altri.size() == 1 ? "un errore nuovo" : "degli errori nuovi") + ", e kzero giornata si fermerebbe. " +
-                              problemi_di_un_rifiuto(altri, out.nuova, vista) + (strade.empty() ? "" : " Come fare: " + elenco_di(strade, "; ") + ".") +
+                              problemi_di_un_rifiuto(altri, out.nuova, vista) + (come.empty() ? "" : " Come fare: " + come + ".") +
                               " Con --accetta-errori si scrive lo stesso, e kzero giornata resta ferma finche' l'errore non e' chiuso. Niente e' cambiato.");
     }
     if (par.accetta_errori && altri.empty()) u.informazioni.push_back("--accetta-errori non serviva: nessun errore nuovo nei dati.");
+
+    // Una versione che ha i suoi giorni, ma in nessuno una corsa o un'attivita': il turno non c'e', e le giornate che cambiano sono "nessuna".
+    if (u.versione && azione != Azione::TogliVersione) {
+        const kzero::Planner piano(pk);
+        const Shift& s = *piano.index().shift(par.turno);
+        const ShiftVersion& v = *s.version(u.versione);
+        std::set<Day> suoi;
+        for (Day d : kzero::shift_version_days(s, v, piano.index()))
+            if (piano.days().in_period(d)) suoi.insert(d);
+        if (!suoi.empty() && std::none_of(suoi.begin(), suoi.end(), [&](Day d) { return piano.shift_on(s, d); }))
+            u.informazioni.push_back("Attenzione: la versione " + std::to_string(v.number) + " vale in " + giornate(suoi.size()) + ", ma in quei giorni non gira nessuna delle sue corse e non c'e' nessuna "
+                                     "attivita': il turno non c'e'. Controllare il calendario (" + v.calendar.code + ").");
+    }
 
     if (azione == Azione::TogliTurno && !u.passate.giorni.empty())
         u.informazioni.push_back("Il turno aveva giornate gia' passate: se e' stato fatto davvero non si toglie, si chiude (kzero fine-turno --turno " + par.turno +
@@ -939,6 +1115,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         const DefinizioneControllo* d;
         std::string messaggio;
         Strada strada;
+        std::string come;   // come si chiude
     };
     std::vector<Mostrato> aperti, orari, altri;
     int piano_riservati = f.errori_del_piano;
@@ -949,8 +1126,9 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         const DefinizioneControllo& d = definizione_controllo(x.check);
         if (d.livello == Livello::Errore && d.piano) --piano_riservati;
         if (errore_nei_dati(x) && !piano) piano.emplace(c.nuova.pacchetto);
-        Mostrato m{&d, pr.messaggio(x), errore_nei_dati(x) ? strada_di(x, *piano, u.turno) : Strada()};
-        if (!m.strada.altro.empty()) altri_turni.insert(m.strada.altro);
+        Mostrato m{&d, pr.messaggio(x), errore_nei_dati(x) ? strada_di(x, *piano, u.turno, u.problemi) : Strada(), ""};
+        m.come = come_si_chiude({m.strada}, u.turno);
+        if (!m.strada.altro.empty() && m.strada.si_scrive) altri_turni.insert(m.strada.altro);
         (errore_nei_dati(x) ? aperti : d.livello == Livello::Errore ? orari : altri).push_back(std::move(m));
     }
     const bool ferma = std::any_of(u.problemi.begin(), u.problemi.end(), errore_nei_dati);
@@ -987,7 +1165,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
                 Json x = {{"codice", m.d->codice}, {"messaggio", m.messaggio}};
                 if (con_strada) {
                     x["altro_turno"] = m.strada.altro.empty() ? Json(nullptr) : Json(m.strada.altro);
-                    x["come_si_chiude"] = m.strada.cosa.empty() ? Json(nullptr) : Json(m.strada.cosa);
+                    x["come_si_chiude"] = m.come.empty() ? Json(nullptr) : Json(m.come);
                 }
                 a.push_back(x);
             }
@@ -1010,7 +1188,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
     if (ferma) {
         t += "ERRORI RIMASTI APERTI: kzero giornata e' ferma finche' non si chiudono" +
              (altri_turni.empty() ? std::string() : ". L'altro turno da scrivere: " + elenco_di({altri_turni.begin(), altri_turni.end()})) + ".\n";
-        for (const Mostrato& m : aperti) t += "  Errore " + m.d->codice + ": " + m.messaggio + (m.strada.cosa.empty() ? "" : " Come si chiude: " + m.strada.cosa + ".") + "\n";
+        for (const Mostrato& m : aperti) t += "  Errore " + m.d->codice + ": " + m.messaggio + (m.come.empty() ? "" : " Come si chiude: " + m.come + ".") + "\n";
         if (const int n = f.errori_riservati - piano_riservati) t += "  " + riga_problemi_riservati(n, 0);
     }
     if (!u.cosa.empty()) {

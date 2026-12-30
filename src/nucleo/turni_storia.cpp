@@ -179,7 +179,8 @@ void remove_shift_version(Shift& s, int number) {
     const auto it = std::find_if(s.versions.begin(), s.versions.end(), [&](const ShiftVersion& v) { return v.number == number; });
     if (it == s.versions.end()) throw std::logic_error("la versione da togliere non c'e'");
     const std::optional<int> madre = shift_version_parent(s, *it) ? it->born_from : std::nullopt;
-    if (ShiftVersion* m = shift_version_parent(s, *it)) m->when = (DaySet::of(m->when) | DaySet::of(it->when)).periods();
+    if (ShiftVersion* m = shift_version_parent(s, *it))   // un periodo scritto a mano puo' non avere nessun giorno (es. "dal lunedi' al martedi', solo sabato"): allora resta com'e'
+        if (const DaySet insieme = DaySet::of(m->when) | DaySet::of(it->when); !insieme.empty()) m->when = insieme.periods();
     s.versions.erase(it);
     for (ShiftVersion& v : s.versions)
         if (v.born_from == number) v.born_from = madre;
