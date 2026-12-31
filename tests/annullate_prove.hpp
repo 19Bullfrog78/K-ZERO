@@ -6,6 +6,9 @@
 //   T-ASSISTE: assistente sulla corsa delle 06:03 (P-V).
 #include <gtest/gtest.h>
 
+#include <map>
+#include <regex>
+
 #include "annullate.hpp"
 #include "controlli_catalogo.hpp"
 #include "linee_consigli.hpp"
@@ -48,6 +51,30 @@ inline PacchettoInMemoria azienda(PacchettoInMemoria m, const JsonDati& scelte, 
         for (JsonDati& a : d["aziende"])
             if (a.at("azienda") == quale) a["corse_annullate"] = scelte;
     });
+    return m;
+}
+// Esegue i comandi dei turni scritti in un passo, come li copierebbe chi legge: "kzero cambia-turno --turno T --dal A --al B, con \"x\" e \"y\"; poi lo stesso con --dal C --al D". riempi: cosa
+// scrivere al posto dei puntini. Un comando rifiutato e' un errore della prova.
+inline PacchettoInMemoria esegui_passo(PacchettoInMemoria m, const std::string& passo_, const std::map<std::string, std::string>& riempi = {}) {
+    static const std::regex comando("kzero ((?:cambia|correggi|togli)-turno) (--turno [A-Z][A-Za-z0-9-]*)( --dal [0-9-]+ --al [0-9-]+| --versione [0-9]+)((?:, con| e) \"[^\"]*\"(?: e \"[^\"]*\")*)?"
+                                    "((?:(?:; poi lo stesso con|, poi) --dal [0-9-]+ --al [0-9-]+)*)");
+    static const std::regex virgolette("\"([^\"]*)\""), date("--dal [0-9-]+ --al [0-9-]+");
+    int quanti = 0;
+    for (std::sregex_iterator i(passo_.begin(), passo_.end(), comando), fine; i != fine; ++i) {
+        const std::string nome = (*i)[1], turno = (*i)[2], con = (*i)[4], poi = (*i)[5];
+        Righe righe;
+        for (std::sregex_iterator r(con.begin(), con.end(), virgolette); r != fine; ++r) {
+            const std::string x = (*r)[1];
+            righe.push_back(riempi.count(x) ? riempi.at(x) : x);
+        }
+        std::vector<std::string> quando = {(*i)[3]};
+        for (std::sregex_iterator d(poi.begin(), poi.end(), date); d != fine; ++d) quando.push_back(" " + d->str());
+        for (const std::string& q : quando) {
+            m = passo_turno(m, nome, riga(turno + q), righe, "2027-02-01").m;
+            ++quanti;
+        }
+    }
+    EXPECT_GT(quanti, 0) << "nessun comando nel passo: " << passo_;
     return m;
 }
 inline PacchettoInMemoria turno_nuovo(const PacchettoInMemoria& m, const std::string& opzioni, const Righe& righe) { return passo_turno(m, "nuovo-turno", riga(opzioni), righe, "2027-02-01").m; }

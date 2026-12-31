@@ -2149,6 +2149,7 @@
   CONFERMA ... Presentarsi comunque". `kzero interrompi-corse` dice turno per turno che cosa succede, i viaggi a vuoto che si farebbero per niente e i comandi pronti.
   **Quando la corsa torna** (src/api/ritorni.hpp): togli, chiudi e correggi-interruzione rimettono subito tutto quello che e' libero; un giorno con il posto occupato resta fermo, scritto nel registro
   `da_riorganizzare` (K-CTR-260), e il comando dice per prima cosa "SI DEVE FARE e nessuno la fa", chi la tiene ferma e i passi. Lo stesso se torna ma nessuno la fa. Un comando dei turni che libera il posto lo dice.
+  I passi e i comandi pronti valgono per tutti i giorni, detti per periodo (src/api/turno_giorni.hpp): all'inizio erano uno per giorno, o solo per il primo; trovato rileggendo un'uscita con piu' giorni occupati.
   **Punto 2, la conferma** (linee.json versione 3; la 1 e la 2 si leggono ancora): per annullare serve sempre, e una nuova per ogni giorno annullato in piu' (quella di prima resta tra le correzioni); per ridare
   giorni alla corsa non serve niente. `togli-interruzione` e `chiudi-interruzione --al` accettano anche interruzioni diverse, e non allungano mai.
   **Punto 3, il preavviso "potrebbe non farsi"** (preavvisi.json; `kzero nuovo-preavviso`, `correggi-preavviso`, `togli-preavviso`, `preavvisi`): per tutte le corse, per corse, linee, lotto o azienda ("domani

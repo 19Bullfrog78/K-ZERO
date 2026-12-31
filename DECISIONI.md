@@ -1420,6 +1420,8 @@ Formato: data - decisione - perche'.
 - 2026-12-31 - K-048 - **L'orario "dopo" e' un calcolo del giorno, e vale solo se e' certo**: il luogo torna, la persona e il mezzo ci sono (guardando gli altri turni sia all'ora solita sia a quella spostata, cosi'
   due turni con "dopo" non dipendono dall'ordine). Se no vale l'ora solita, e si dice perche'. Il controllo del luogo vale anche quando prima delle corse annullate non resta niente di vero: se no il turno
   comincerebbe alla stazione con il mezzo in rimessa.
+- 2026-12-31 - K-048 - **Un comando pronto vale per tutti i giorni di cui parla** (`turno_giorni::cambia`): un comando per periodo, una versione alla volta; se sono tutti i giorni della versione e' una
+  correzione. Un giorno in cui il turno non fa niente non spezza il periodo, tranne quando il comando aggiunge un'attivita'.
 - 2026-12-31 - K-048 - **Senza i dati personali l'orario non si sposta** (trovato rileggendo le uscite): chi non puo' aprire le assenze leggerebbe "comincia alle 07:00" anche quando un'assenza lo impedisce. Nel
   dubbio vale l'ora solita (`Package::personal_known`).
 - 2026-12-31 - K-048 - **"Senza corse" e' una terza scelta** (supervisore), separata dalle altre due: con una corsa sola "dopo" farebbe venire l'autista per dieci minuti. Una riserva o una reperibilita' che resta, o

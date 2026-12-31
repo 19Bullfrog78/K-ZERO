@@ -51,6 +51,7 @@
 #include "schede_scrittura.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
+#include "turno_giorni.hpp"
 
 namespace kzero::api {
 
@@ -782,13 +783,14 @@ public:
         }
     }
     void scrivi(Uscita& u) const {
-        for (const auto& [k, v] : dette_) u.da_vedere.push_back({"turno", std::get<0>(k), std::get<2>(k), "", "", giornate_di(v.second) + ": " + v.first});
+        for (const auto& [k, v] : dette_) u.da_vedere.push_back({"turno", std::get<0>(k), std::get<2>(k), "", "", giornate_di(v.second) + ": " + std::get<3>(k) + (v.first ? v.first(v.second) : "")});
     }
 
 private:
-    void dice(const kzero::ShiftDay& sd, const Code& corsa, int ordine, const std::string& cosa, Day d) {
-        auto& x = dette_[{sd.shift->code, ordine, corsa, cosa}];
-        x.first = cosa;
+    // comandi: quelli pronti, che dipendono da tutti i giorni della riga.
+    void dice(const kzero::ShiftDay& sd, const Code& corsa, int ordine, const std::string& cosa, Day d, std::function<std::string(const std::set<Day>&)> comandi = {}) {
+        auto& x = dette_[{sd.shift->code, ordine, corsa, cosa, comandi ? sd.version->number : 0}];
+        x.first = std::move(comandi);
         x.second.insert(d);
     }
     void annullata(const kzero::ShiftDay& sd, const kzero::PlannedItem& i, Day d) {
@@ -823,13 +825,13 @@ private:
                 dice(sd, c, 3, "chi fa il turno " + t + " " + dove + " alle " + ora_testo(inizio ? sd.start : sd.end) + " invece delle " + ora_testo(inizio ? sd.usual_start : sd.usual_end) +
                                    ": se la corsa torna, l'autista non c'e'", d);
             else
-                dice(sd, c, 3, "chi fa il turno " + t + " " + dove + " all'ora solita: " + j.at(inizio ? "inizio" : "fine").at("perche_solito").get<std::string>() +
-                                   (e.why == kzero::WhyUsual::Place ? ". " + per_quel_giorno(sd, e, inizio, d) : ""), d);
+                dice(sd, c, 3, "chi fa il turno " + t + " " + dove + " all'ora solita: " + j.at(inizio ? "inizio" : "fine").at("perche_solito").get<std::string>(), d,
+                     e.why == kzero::WhyUsual::Place ? per_quei_giorni(sd, e, inizio) : nullptr);
         }
         attaccate(sd, i, d);
     }
     // Il luogo non torna: il comando pronto per quei giorni, con le ore e i km da riempire (non si sanno i tempi di strada).
-    std::string per_quel_giorno(const kzero::ShiftDay& sd, const kzero::LaterEnd& e, bool inizio, Day d) const {
+    std::function<std::string(const std::set<Day>&)> per_quei_giorni(const kzero::ShiftDay& sd, const kzero::LaterEnd& e, bool inizio) const {
         std::vector<std::string> righe;
         const kzero::ShiftVersion& v = *sd.version;
         for (std::size_t k = 0; k < sd.items.size(); ++k) {   // le attivita' vere prima (o dopo) delle cose annullate
@@ -843,10 +845,10 @@ private:
             for (const kzero::ActivityType& a : s->activities)
                 if (tipo == "TIPO" && a.uses_vehicle && a.time && *a.time == kzero::TimeCategory::Driving) tipo = a.code;
         righe.push_back("aggiungi attivita: " + tipo + " / " + e.from + " / verso " + e.to + " / HH:MM-HH:MM / km vuoti N");
-        std::string r;
-        for (const std::string& x : righe) r += (r.empty() ? "\"" : "\" e \"") + x;
-        return std::string("Per farlo ") + (inizio ? "cominciare dopo" : "finire prima") + " si scrive il viaggio che manca, con le ore e i km: kzero cambia-turno --turno " + sd.shift->code + " --dal " + data(d) +
-               " --al " + data(d) + ", con " + r + "\"";
+        return [this, righe, inizio, turno = sd.shift->code](const std::set<Day>& giorni) {
+            return std::string(". Per farlo ") + (inizio ? "cominciare dopo" : "finire prima") + " si scrive il viaggio che manca, con le ore e i km: " +
+                   turno_giorni::cambia(piano_, turno, giorni, [&](const kzero::ShiftVersion&) { return righe; }, true);
+        };
     }
     // Un viaggio a vuoto o un'attesa che c'erano per la corsa annullata, senza "serve a": si farebbero lo stesso. Il comando con la riga intera.
     void attaccate(const kzero::ShiftDay& sd, const kzero::PlannedItem& c, Day d) {
@@ -883,7 +885,7 @@ private:
 
     kzero::Planner piano_;
     Visibilita vista_;
-    std::map<std::tuple<Code, int, Code, std::string>, std::pair<std::string, std::set<Day>>> dette_;   // turno, ordine, corsa
+    std::map<std::tuple<Code, int, Code, std::string, int>, std::pair<std::function<std::string(const std::set<Day>&)>, std::set<Day>>> dette_;   // turno, ordine, corsa, testo; la versione, se ci sono dei comandi
 };
 void chi_ha_le_annullate(const Lettura& vecchia, const Lettura& nuova, const Visibilita& vista, Uscita& u) {
     const kzero::DateRange periodo = nuova.pacchetto.manifest.period;

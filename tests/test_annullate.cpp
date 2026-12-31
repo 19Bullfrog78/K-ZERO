@@ -158,6 +158,26 @@ TEST(Annullate, DopoIlLuogoNonTorna) {
                                                  {"orario: PRESA 05:40 / 07:00-07:10", "aggiungi attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:10-07:18 / km vuoti 1"}, "2027-02-01").m;
     EXPECT_EQ(controlla(fatto).errori_nei_dati, 0) << problemi(controlla(fatto));
     EXPECT_EQ(nella_giornata(fatto, kG, "T-PROVA").at("inizio"), "07:00") << giornata_testo(fatto, kG, "T-PROVA");
+    // Per tre settimane: una riga sola, con un comando solo, che vale per tutti i giorni.
+    const Passo a_lungo = ferma_corse(base, "CL-000001", kG, "2027-02-24", {"orario autista: dopo"});
+    const std::string comando = "kzero cambia-turno --turno T-PROVA --dal 2027-02-03 --al 2027-02-24, con \"orario: PRESA 05:40 / HH:MM-HH:MM\"";
+    const std::size_t dove = a_lungo.uscita.find(comando);
+    ASSERT_NE(dove, std::string::npos) << a_lungo.uscita;
+    EXPECT_EQ(a_lungo.uscita.find("kzero cambia-turno --turno T-PROVA", dove + 1), std::string::npos) << a_lungo.uscita;
+    const PacchettoInMemoria sempre = esegui_passo(a_lungo.m, a_lungo.uscita.substr(dove, a_lungo.uscita.find('\n', dove) - dove),
+                                                   {{"orario: PRESA 05:40 / HH:MM-HH:MM", "orario: PRESA 05:40 / 07:00-07:10"},
+                                                    {"aggiungi attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / HH:MM-HH:MM / km vuoti N", "aggiungi attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:10-07:18 / km vuoti 1"}});
+    for (const char* d : {"2027-02-03", "2027-02-15", "2027-02-24"}) EXPECT_EQ(nella_giornata(sempre, d, "T-PROVA").at("inizio"), "07:00") << d;
+    EXPECT_EQ(nella_giornata(sempre, "2027-02-25", "T-PROVA").at("inizio"), "05:40");
+    // Il sabato il turno ha la sua versione ma non fa niente: il comando aggiunge un viaggio, e li' farebbe nascere un turno. Quindi un periodo per settimana, in un comando solo.
+    const PacchettoInMemoria sabato = nel_turno(base, "T-PROVA", [](JsonDati& t) {
+        versione(t, 1)["calendario"] = "CAL-FERIALI";
+        for (JsonDati& e : versione(t, 1)["elementi"])
+            if (!e.contains("corsa")) e["calendario"] = "CAL-LV-FER";
+    });
+    const std::string due = ferma_corse(sabato, "CL-000001", kG, "2027-02-10", {"orario autista: dopo"}).uscita;
+    C_E(due, "kzero cambia-turno --turno T-PROVA --dal 2027-02-03 --al 2027-02-05, con \"orario: PRESA 05:40 / HH:MM-HH:MM\"");
+    C_E(due, "/ km vuoti N\"; poi lo stesso con --dal 2027-02-08 --al 2027-02-10.");
 }
 
 // "Dopo" vale solo se alla nuova ora la persona e il mezzo ci sono: un altro turno (all'ora solita, o spostato anche lui), un'assenza, un fermo. E non nasce mai un errore.

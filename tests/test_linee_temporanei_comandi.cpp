@@ -231,7 +231,7 @@ TEST(LineeTemporaneiComandi, UnaInterruzioneAperta) {
     };
     const Passo c = passo(a.m, "chiudi-interruzione", gruppo("2027-02-01", "2027-02-05"));
     C_E(c.uscita, "Interruzione chiusa, l'ultimo giorno e' il 2027-02-05: CL-000001.");
-    C_E(c.uscita, "dal 2027-02-08 al 2027-02-26, 15 giornate: nel turno T-LN la corsa C-CL-000001-D1 delle 06:03 c'e' di nuovo");
+    C_E(c.uscita, "LA CORSA TORNA: la corsa C-CL-000001-D1 delle 06:03 si fa di nuovo, dal 2027-02-08 al 2027-02-26 (15 giornate).\n  turno T-LN: l'autista ha un foglio che dice NON SI FA.\n");
     EXPECT_EQ(gira(c.m, "2027-02-05"), "");
     EXPECT_EQ(gira(c.m, "2027-02-08"), "C-CL-000001-D1");
     a_posto(c.m, "chiusa");

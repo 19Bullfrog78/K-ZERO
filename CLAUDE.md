@@ -321,7 +321,7 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
 - Corse annullate (K-048): "annullata" lo dice solo `CancelledTrips` (src/nucleo/annullate.hpp); chi legge un turno guarda le cose vere (`PlannedItem::real()`, `real_spans`), mai tutti gli elementi: una cosa
   annullata non fa nascere un errore, non blocca una vera (K-CTR-259), non sposta il mezzo, e i suoi km sono zero, non "non noti". Ogni uscita che elenca le corse di un turno la mostra. Mai "NON SI FA" senza la
   conferma. Un giorno che torna passa da `ritorni::rimetti`: niente di libero resta fermo, niente di occupato torna con un errore, e l'allarme non si toglie da solo. Un preavviso non cambia nessun numero, e segue
-  la corsa di linea o la scheda, mai il codice di una versione. Ogni comando nuovo che cambia i turni di un giorno chiama `ristampa::cosa_cambia`.
+  la corsa di linea o la scheda, mai il codice di una versione. Ogni comando nuovo che cambia i turni di un giorno chiama `ristampa::cosa_cambia`. Un comando pronto per piu' giorni passa da `turno_giorni::cambia`, e la prova lo esegue com'e' scritto (`esegui_passo`).
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.
