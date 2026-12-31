@@ -1,0 +1,251 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - file di dati preavvisi.json, versione 1",
+  "description": "Preavvisi (K-048): corse che potrebbero non farsi. Non cambiano niente: chi le fa si presenta comunque. File facoltativo; lo scrivono solo i comandi (kzero nuovo-preavviso, correggi-preavviso, togli-preavviso). Tutto comune: la stessa forma per ogni corsa, senza il tipo di servizio.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "ultimo_numero",
+    "preavvisi"
+  ],
+  "properties": {
+    "schema": {
+      "const": "preavvisi",
+      "x-kzero-classe": "comune"
+    },
+    "schema_versione": {
+      "const": 1,
+      "x-kzero-classe": "comune"
+    },
+    "ultimo_numero": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "description": "L'ultimo numero dato: un numero non si riusa mai.",
+      "x-kzero-classe": "comune"
+    },
+    "preavvisi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "numero",
+          "dal",
+          "al",
+          "motivo",
+          "scritta"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "corse"
+            ]
+          },
+          {
+            "required": [
+              "linee"
+            ]
+          },
+          {
+            "required": [
+              "lotto"
+            ]
+          },
+          {
+            "required": [
+              "azienda"
+            ]
+          }
+        ],
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Il numero, mai riusato.",
+            "x-kzero-classe": "comune"
+          },
+          "corse": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5000,
+            "uniqueItems": true,
+            "description": "Le corse, una per una: di linea con il codice CL (vale per tutte le versioni e le deviazioni), fatte da una scheda con il codice della scheda (vale per tutte le versioni), le altre con il codice della corsa.",
+            "items": {
+              "$ref": "#/definitions/codice"
+            },
+            "x-kzero-classe": "comune"
+          },
+          "linee": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5000,
+            "uniqueItems": true,
+            "description": "Tutte le corse che fanno una di queste linee (linee.json), anche quelle scritte dopo.",
+            "items": {
+              "$ref": "#/definitions/codice"
+            },
+            "x-kzero-classe": "comune"
+          },
+          "lotto": {
+            "$ref": "#/definitions/codice",
+            "description": "Tutte le corse delle linee del lotto, anche quelle scritte dopo.",
+            "x-kzero-classe": "comune"
+          },
+          "azienda": {
+            "$ref": "#/definitions/codice",
+            "description": "Tutte le corse con almeno un servizio di un contratto dell'azienda, anche quelle scritte dopo.",
+            "x-kzero-classe": "comune"
+          },
+          "dal": {
+            "$ref": "#/definitions/data",
+            "description": "Il primo giorno.",
+            "x-kzero-classe": "comune"
+          },
+          "al": {
+            "$ref": "#/definitions/data",
+            "description": "L'ultimo giorno.",
+            "x-kzero-classe": "comune"
+          },
+          "motivo": {
+            "$ref": "#/definitions/testo",
+            "description": "Perche' la corsa potrebbe non farsi (es. neve), senza nomi di persone e senza motivi di salute.",
+            "x-kzero-classe": "comune"
+          },
+          "scritta": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Quando, con quale riferimento e da chi e' stato scritto.",
+            "required": [
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/definitions/data",
+                "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                "x-kzero-classe": "comune"
+              },
+              "riferimento": {
+                "$ref": "#/definitions/testo",
+                "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                "x-kzero-classe": "comune"
+              },
+              "utente": {
+                "$ref": "#/definitions/codice",
+                "description": "L'utente di K-Zero che l'ha scritto.",
+                "x-kzero-classe": "comune"
+              }
+            }
+          },
+          "correzioni": {
+            "type": "array",
+            "description": "Le correzioni, in ordine: ognuna resta scritta.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "data",
+                "riferimento",
+                "utente",
+                "cosa"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                  "x-kzero-classe": "comune"
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                  "x-kzero-classe": "comune"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto.",
+                  "x-kzero-classe": "comune"
+                },
+                "cosa": {
+                  "type": "array",
+                  "description": "Quali cose sono cambiate (mai i valori).",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "dal",
+                      "al",
+                      "motivo"
+                    ]
+                  },
+                  "x-kzero-classe": "comune"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tolti": {
+      "type": "array",
+      "description": "I preavvisi tolti: i loro numeri non si danno piu'.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "numero",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Il numero del preavviso tolto.",
+            "x-kzero-classe": "comune"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+            "x-kzero-classe": "comune"
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo",
+            "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+            "x-kzero-classe": "comune"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto.",
+            "x-kzero-classe": "comune"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "codice": {
+      "description": "Codice K-Zero: scelto da chi scrive i dati, unico per tipo di elemento. Lettere senza accenti, cifre, '-', '_' e '.'; inizia con una lettera o una cifra; al massimo 64 caratteri.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "testo": {
+      "description": "Testo di una riga, non vuoto (al massimo 300 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S"
+    },
+    "data": {
+      "description": "Data AAAA-MM-GG che esiste nel calendario (es. 2026-09-14; il 29 febbraio solo negli anni bisestili).",
+      "type": "string",
+      "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$"
+    }
+  }
+}

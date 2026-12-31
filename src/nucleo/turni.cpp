@@ -62,8 +62,76 @@ int unknown_km_parts(const ShiftDay& sd) {
     return n;
 }
 
+bool same_place(const Code& a, const Code& b, const CompanySettings* one, const CompanySettings* two, const Index& idx) {
+    if (a == b) return true;
+    const Place *x = idx.place(a), *y = idx.place(b);
+    if (!x || !y || x->is_private || y->is_private || !x->coord || !y->coord || !one || !one->same_place_m || !two || !two->same_place_m) return false;
+    return air_km(*x->coord, *y->coord) * 1000.0 <= std::min(*one->same_place_m, *two->same_place_m);
+}
+
+const Vehicle* expected_vehicle(const ShiftDay& sd, const Index& idx) {
+    if (sd.vehicle_source == VehicleSource::Day || sd.version->vehicle_mode != ShiftVehicleMode::Usual) return sd.planned_vehicle;
+    return sd.planned && sd.planned->usual_vehicle ? idx.vehicle(sd.planned->usual_vehicle->code) : nullptr;
+}
+
+// --- Le corse annullate (K-048) ------------------------------------------------------------------------------------
+
+std::vector<Span> real_spans(const ShiftDay& sd, bool vehicle) {
+    if (vehicle && std::none_of(sd.items.begin(), sd.items.end(), [](const PlannedItem& i) { return i.uses_vehicle; })) vehicle = false;
+    std::vector<Span> v;
+    bool open = false;
+    for (const PlannedItem& i : sd.items) {
+        if (i.cancelled) open = false;
+        if (!i.real() || (vehicle && !i.uses_vehicle)) continue;
+        if (open) {
+            v.back().start = std::min(v.back().start, i.start);
+            v.back().end = std::max(v.back().end, i.end);
+        } else {
+            v.push_back({i.start, i.end});
+        }
+        open = true;
+    }
+    return v;
+}
+
+std::vector<Hole> cancelled_holes(const ShiftDay& sd, bool vehicle) {
+    std::vector<Hole> v;
+    if (!sd.has_cancelled) return v;
+    if (vehicle && std::none_of(sd.items.begin(), sd.items.end(), [](const PlannedItem& i) { return i.uses_vehicle; })) vehicle = false;
+    Minutes from = sd.usual_start;
+    const PlannedItem* item = nullptr;   // la prima cosa annullata del buco: una corsa, se c'e'
+    bool uses = false;
+    const auto close = [&](Minutes to) {
+        if (item && (uses || !vehicle) && from < to) v.push_back({{from, to}, item});
+        item = nullptr;
+        uses = false;
+    };
+    for (const PlannedItem& i : sd.items) {
+        if (i.cancelled) {
+            if (i.cancelled->state == CancelState::ToReorganize) continue;   // un fatto, un avviso (K-CTR-260)
+            if (!item || (!item->trip && i.trip)) item = &i;
+            uses = uses || i.uses_vehicle;
+        } else if (i.real() && (!vehicle || i.uses_vehicle)) {
+            close(i.start);
+            from = std::max(from, i.end);
+        }
+    }
+    close(sd.usual_end);
+    return v;
+}
+
 Minutes idle_minutes(const ShiftDay& sd) {
     Minutes t = 0;
+    if (sd.has_cancelled) {   // una cosa annullata non e' "fermo", e una vera puo' starci dentro; le pause saltate e le cose fuori dalla giornata non contano
+        std::optional<Minutes> end;
+        if (sd.stays_home) return 0;
+        for (const PlannedItem& i : sd.items) {
+            if (i.skipped || i.outside) continue;
+            if (end) t += std::max(0, i.start - *end);
+            end = std::max(end.value_or(i.end), i.end);
+        }
+        return t;
+    }
     for (std::size_t i = 1; i < sd.items.size(); ++i) t += std::max(0, sd.items[i].start - sd.items[i - 1].end);
     return t;
 }
@@ -253,7 +321,7 @@ std::vector<RequiredAuthorization> required_authorizations(const ShiftDay& sd, c
     std::vector<RequiredAuthorization> out;
     std::map<Code, std::size_t> clients;
     for (const PlannedItem& it : sd.items) {
-        if (!it.trip) continue;
+        if (!it.trip || !it.real()) continue;
         for (const Ref& sr : it.trip->services) {
             const Service* s = idx.service(sr.code);
             const Contract* c = s ? idx.contract(s->contract.code) : nullptr;
@@ -275,7 +343,7 @@ std::vector<RequiredAuthorization> required_authorizations(const ShiftDay& sd, c
 
 // --- Il piano di un giorno ---------------------------------------------------------------------------------------
 
-Planner::Planner(const Package& p) : p_(p), idx_(p), days_(idx_, p.manifest.period) {
+Planner::Planner(const Package& p) : p_(p), idx_(p), days_(idx_, p.manifest.period), cancelled_(p, idx_, days_) {
     for (const Service& s : p.services) service_uses_.emplace(&s, allowed_uses_by_kind(s, idx_));
     // Rotazioni: turni di ogni passo e persona di ogni riga cercati una volta sola (un turno doppio vale il primo, come
     // nell'indice; un turno che non esiste si salta: K-CTR-010).
@@ -388,17 +456,28 @@ void Planner::resolve_person(ShiftDay& sd) const {
 void Planner::person_facts(ShiftDay& sd) const {
     const Person* p = sd.planned;
     if (!p) return;
-    const long long a = absolute(sd.day, sd.start), b = absolute(sd.day, sd.end);
-    const auto ab = absences_.find(p->code);
-    if (ab != absences_.end())
-        for (const Absence* x : ab->second)
-            if (overlaps(x->days, x->start, x->end, sd.day, a, b)) {
-                sd.person_impediment = PersonImpediment::Absent;
-                sd.absence = x;
-                break;
-            }
-    if (sd.person_impediment == PersonImpediment::None && !available(*p, sd.day, sd.start, sd.end))
-        sd.person_impediment = PersonImpediment::OutsideAvailability;
+    // K-048: solo quando c'e' una cosa vera da fare. Un fatto che tocca solo le cose annullate si dice (K-CTR-259), ma non toglie la persona.
+    const std::vector<Span> vere = real_spans(sd, false);
+    const auto assente = [&](const std::vector<Span>& quando) -> const Absence* {
+        const auto ab = absences_.find(p->code);
+        if (ab != absences_.end())
+            for (const Absence* x : ab->second)
+                for (const Span& s : quando)
+                    if (overlaps(x->days, x->start, x->end, sd.day, absolute(sd.day, s.start), absolute(sd.day, s.end))) return x;
+        return nullptr;
+    };
+    const auto disponibile = [&](const std::vector<Span>& quando) {
+        return std::all_of(quando.begin(), quando.end(), [&](const Span& s) { return available(*p, sd.day, s.start, s.end); });
+    };
+    if (sd.absence = assente(vere); sd.absence) sd.person_impediment = PersonImpediment::Absent;
+    if (sd.person_impediment == PersonImpediment::None && !disponibile(vere)) sd.person_impediment = PersonImpediment::OutsideAvailability;
+    if (sd.has_cancelled && sd.person_impediment == PersonImpediment::None) {
+        std::vector<Span> buchi;
+        for (const Hole& h : cancelled_holes(sd, false)) buchi.push_back(h.span);
+        sd.absence_if_back = assente(buchi);
+        sd.unavailable_if_back = !sd.absence_if_back && !disponibile(buchi);
+    }
+    if (vere.empty()) return;
     if (sd.person_impediment == PersonImpediment::None && p->company.code != sd.shift->company.code) {
         const Loan* any = nullptr;
         bool covered = false;
@@ -422,7 +501,7 @@ void Planner::person_facts(ShiftDay& sd) const {
 // il fatto non e' verificato; l'autorizzazione chiesta solo per alcuni tipi possibili non e' verificata.
 void Planner::person_vehicle_facts(ShiftDay& sd) const {
     const Person* p = sd.planned;
-    if (!p || sd.person_impediment != PersonImpediment::None || sd.shift->role != ShiftRole::Driver || !sd.vehicle) return;
+    if (!p || sd.person_impediment != PersonImpediment::None || sd.shift->role != ShiftRole::Driver || !sd.vehicle || !sd.any_real()) return;
     bool certain = true;
     if (const Norms* n = idx_.norms_of(sd.shift->company.code)) {
         const LicenceResult r = check_licences(*p, *sd.vehicle, *n, sd.day);
@@ -492,16 +571,23 @@ void Planner::resolve_vehicle(ShiftDay& sd) const {
 void Planner::vehicle_facts(ShiftDay& sd) const {
     const Vehicle* v = sd.planned_vehicle;
     if (!v) return;
-    const long long a = absolute(sd.day, sd.vehicle_start.value_or(sd.start));
-    const long long b = absolute(sd.day, sd.vehicle_end.value_or(sd.end));
-    const auto st = stops_.find(v->code);
-    if (st != stops_.end())
-        for (const VehicleStop* s : st->second)
-            if (overlaps(s->days, s->start, s->end, sd.day, a, b)) {
-                sd.vehicle_impediment = VehicleImpediment::Stopped;
-                sd.stop = s;
-                break;
-            }
+    // K-048: come per la persona, solo quando il mezzo serve a una cosa vera.
+    const std::vector<Span> vere = real_spans(sd, true);
+    const auto fermo = [&](const std::vector<Span>& quando) -> const VehicleStop* {
+        const auto st = stops_.find(v->code);
+        if (st != stops_.end())
+            for (const VehicleStop* s : st->second)
+                for (const Span& q : quando)
+                    if (overlaps(s->days, s->start, s->end, sd.day, absolute(sd.day, q.start), absolute(sd.day, q.end))) return s;
+        return nullptr;
+    };
+    if (sd.stop = fermo(vere); sd.stop) sd.vehicle_impediment = VehicleImpediment::Stopped;
+    if (sd.has_cancelled && sd.vehicle_impediment == VehicleImpediment::None) {
+        std::vector<Span> buchi;
+        for (const Hole& h : cancelled_holes(sd, true)) buchi.push_back(h.span);
+        sd.stop_if_back = fermo(buchi);
+    }
+    if (vere.empty()) return;
     if (sd.vehicle_impediment == VehicleImpediment::None && v->company.code != sd.shift->company.code) {
         const Loan* any = nullptr;
         bool covered = false;
@@ -521,7 +607,7 @@ void Planner::vehicle_facts(ShiftDay& sd) const {
     const UseAuthorization* possible = nullptr;
     if (sd.vehicle_impediment == VehicleImpediment::None && v->use) {
         for (const PlannedItem& it : sd.items) {
-            if (!it.trip || sd.vehicle_impediment != VehicleImpediment::None) continue;
+            if (!it.trip || !it.real() || sd.vehicle_impediment != VehicleImpediment::None) continue;
             for (const Ref& sr : it.trip->services) {
                 const Service* s = idx_.service(sr.code);
                 if (!s) continue;
@@ -573,11 +659,11 @@ void Planner::aboard(ShiftDay& sd, const std::vector<ShiftDay>& day) const {
     std::vector<const Vehicle*> possible;
     bool certain = false;
     for (const PlannedItem& it : sd.items) {
-        if (!it.trip || certain) continue;
+        if (!it.trip || !it.real() || certain) continue;
         for (const ShiftDay& other : day) {
             if (other.shift->role != ShiftRole::Driver || !other.vehicle) continue;
             const bool shares = std::any_of(other.items.begin(), other.items.end(),
-                                            [&it](const PlannedItem& o) { return o.trip == it.trip && o.from < it.to && it.from < o.to; });
+                                            [&it](const PlannedItem& o) { return o.real() && o.trip == it.trip && o.from < it.to && it.from < o.to; });
             if (!shares) continue;
             possible.push_back(other.vehicle);
             if (other.vehicle_verified) {
@@ -622,6 +708,7 @@ bool Planner::item_on(const ShiftItem& item, Day d) const {
         const auto it = serves_.find(&item);
         return it != serves_.end() && std::any_of(it->second.begin(), it->second.end(), [&](const ShiftItem* t) { return item_on(*t, d); });
     }
+    if (cancelled_.on(item.trip.trip.code, d)) return false;
     const auto it = trip_items_.find(&item);
     if (it == trip_items_.end()) {   // elemento che non viene dai turni del pacchetto
         const Trip* t = idx_.trip(item.trip.trip.code);
@@ -629,6 +716,27 @@ bool Planner::item_on(const ShiftItem& item, Day d) const {
     }
     const TripItem& ti = it->second;
     return ti.trip && days_.active(ti.days, d) && ti.part.problem == PartProblem::None;
+}
+
+const Cancellation* Planner::item_cancelled(const ShiftItem& item, Day d) const {
+    if (cancelled_.none()) return nullptr;
+    if (item.is_trip) {
+        const Cancellation* c = cancelled_.on(item.trip.trip.code, d);
+        const auto it = trip_items_.find(&item);
+        return c && it != trip_items_.end() && it->second.trip && it->second.part.problem == PartProblem::None ? c : nullptr;
+    }
+    const ShiftActivity& a = item.activity;
+    if (a.serves.empty() || (a.calendar && !days_.active(a.calendar->code, d)) || (a.days && !a.days->has(weekday_of(d)))) return nullptr;
+    const auto it = serves_.find(&item);
+    if (it == serves_.end()) return nullptr;
+    // Se una delle sue corse gira l'attivita' si fa. Se no, tra le annullate conta la piu' prudente: senza conferma l'autista si presenta anche per lei.
+    const Cancellation* c = nullptr;
+    const auto prudenza = [](const Cancellation& x) { return x.state == CancelState::ToReorganize ? 2 : x.state == CancelState::Confirmed ? 0 : 1; };
+    for (const ShiftItem* t : it->second) {
+        if (item_on(*t, d)) return nullptr;
+        if (const Cancellation* x = item_cancelled(*t, d); x && (!c || prudenza(*x) > prudenza(*c))) c = x;
+    }
+    return c;
 }
 
 const UsesByKind& Planner::uses_of(const Service& s) const {
@@ -648,7 +756,7 @@ const ShiftVersion* Planner::version_on(const Shift& s, Day d) const {
 
 bool Planner::shift_on(const Shift& s, Day d) const {
     const ShiftVersion* v = version_on(s, d);
-    return v && std::any_of(v->items.begin(), v->items.end(), [&](const ShiftItem& it) { return item_on(it, d); });
+    return v && std::any_of(v->items.begin(), v->items.end(), [&](const ShiftItem& it) { return item_on(it, d) || item_cancelled(it, d); });
 }
 
 int Planner::shift_days(const Shift& s) const {
@@ -666,9 +774,11 @@ bool Planner::what_it_does(const Shift& s, Day d, ShiftDay& sd) const {
     sd.day = d;
     const CompanySettings* settings = idx_.settings(s.company.code);
     for (const ShiftItem& item : v->items) {
-        if (!item_on(item, d)) continue;   // corsa o attivita' che quel giorno non c'e' (o pezzo sbagliato: K-CTR-054)
+        const Cancellation* annullata = item_cancelled(item, d);
+        if (!annullata && !item_on(item, d)) continue;   // corsa o attivita' che quel giorno non c'e' (o pezzo sbagliato: K-CTR-054)
         PlannedItem pi;
         pi.item = &item;
+        pi.cancelled = annullata;
         if (item.is_trip) {
             const TripItem& ti = trip_items_.at(&item);
             const Trip* t = ti.trip;
@@ -698,22 +808,239 @@ bool Planner::what_it_does(const Shift& s, Day d, ShiftDay& sd) const {
             const ActivityType* type = settings ? CompanySettings::find_in(settings->activities, a.type.code) : nullptr;
             pi.uses_vehicle = !type || type->uses_vehicle;
         }
+        if (annullata) {   // i suoi km sono zero: non "non noti"
+            sd.has_cancelled = true;
+            pi.loaded_km = pi.empty_km = 0.0;
+            pi.km_known = true;
+            pi.choices = resolved_choices(*annullata, settings);
+            // Un'attivita' che serve a piu' corse annullate: la scelta piu' prudente tra le loro.
+            if (!item.is_trip)
+                for (const ShiftItem* t : serves_.at(&item))
+                    if (const Cancellation* x = item_cancelled(*t, d)) {
+                        const ResolvedChoices r = resolved_choices(*x, settings);
+                        if (r.view == CancelledView::Stays) pi.choices.view = r.view;
+                        if (r.hours == CancelledHours::Usual) pi.choices.hours = r.hours;
+                    }
+        }
+        pi.usual_start = pi.start;
+        pi.usual_end = pi.end;
         sd.items.push_back(pi);
     }
     if (sd.items.empty()) return false;   // quel giorno il turno non ha niente da fare: non c'e'
-    sd.start = sd.items.front().start;
-    sd.end = sd.items.front().end;
-    for (const PlannedItem& pi : sd.items) {
-        sd.start = std::min(sd.start, pi.start);
-        sd.end = std::max(sd.end, pi.end);
-        if (!pi.uses_vehicle) continue;
-        sd.vehicle_start = sd.vehicle_start ? std::min(*sd.vehicle_start, pi.start) : pi.start;
-        sd.vehicle_end = sd.vehicle_end ? std::max(*sd.vehicle_end, pi.end) : pi.end;
-    }
+    if (sd.has_cancelled) cancelled_day(sd);
+    hours_of(sd);
+    sd.usual_start = sd.start;
+    sd.usual_end = sd.end;
     return true;
 }
 
+void Planner::cancelled_day(ShiftDay& sd) const {
+    bool corsa_vera = false, conferma = true;
+    std::set<NoTripsDay> scelte;
+    for (const PlannedItem& i : sd.items) {
+        if (!i.trip) continue;
+        corsa_vera = corsa_vera || !i.cancelled;
+        if (!i.cancelled) continue;
+        conferma = conferma && i.cancelled->state == CancelState::Confirmed;
+        scelte.insert(i.choices.no_trips);
+    }
+    sd.no_trips = !corsa_vera && !scelte.empty();
+    if (!sd.no_trips || !conferma || !scelte.count(NoTripsDay::StaysHome)) return;
+    const CompanySettings* s = idx_.settings(sd.shift->company.code);
+    const bool riserva = std::any_of(sd.items.begin(), sd.items.end(), [&](const PlannedItem& i) {
+        if (i.trip || i.cancelled || i.uses_vehicle) return false;
+        const ActivityType* t = s ? CompanySettings::find_in(s->activities, i.item->activity.type.code) : nullptr;
+        return !t || !t->time || *t->time == TimeCategory::Availability || *t->time == TimeCategory::OnCall;
+    });
+    sd.why_comes = scelte.size() > 1 ? WhyComes::Different : riserva ? WhyComes::Reserve : WhyComes::None;
+    sd.stays_home = sd.why_comes == WhyComes::None;
+    if (!sd.stays_home) return;
+    for (PlannedItem& i : sd.items) {
+        i.skipped = !i.cancelled;
+        i.loaded_km = i.empty_km = 0.0;
+        i.km_known = true;
+    }
+}
+
+// "Dopo" a un capo del turno. All'inizio: il blocco sono le attivita' vere prima della prima cosa annullata, il punto d'arrivo e' la prima cosa vera dopo quel gruppo di cose
+// annullate (saltando le pause); il blocco si sposta tutto insieme e finisce dove comincia il punto d'arrivo. Alla fine lo stesso, al contrario. Una cosa annullata con l'orario
+// solito conta come una che resta. Vuoto: niente da spostare, o non si puo' (out dice perche').
+std::vector<PlannedItem> Planner::later_items(const ShiftDay& sd, bool start, LaterEnd& out) const {
+    out = LaterEnd();
+    if (!sd.has_cancelled || sd.no_trips) return {};
+    const CompanySettings* s = idx_.settings(sd.shift->company.code);
+    std::vector<PlannedItem> v = sd.items;
+    if (!start) std::reverse(v.begin(), v.end());
+    const auto dopo = [](const PlannedItem& i) { return i.cancelled && i.choices.hours == CancelledHours::Later; };
+    const auto pausa = [&](const PlannedItem& i) {
+        if (i.trip || i.cancelled) return false;
+        const ActivityType* t = s ? CompanySettings::find_in(s->activities, i.item->activity.type.code) : nullptr;
+        return t && t->time && *t->time == TimeCategory::Break;
+    };
+    std::size_t blocco = 0;
+    while (blocco < v.size() && !v[blocco].trip && !v[blocco].cancelled) ++blocco;
+    if (blocco == v.size() || !dopo(v[blocco])) return {};
+    std::size_t arrivo = blocco;
+    while (arrivo < v.size() && (dopo(v[arrivo]) || pausa(v[arrivo]))) ++arrivo;
+    if (arrivo == v.size()) return {};
+    out.asked = true;
+    const PlannedItem& qui = v[arrivo];
+    // Il luogo: dove finisce il blocco (o dove comincia il turno) deve cominciare quello che resta.
+    const Code& prima = blocco ? (start ? end_place(v[blocco - 1]) : start_place(v[blocco - 1])) : (start ? sd.version->start_place.code : sd.version->end_place.code);
+    const Code& poi = start ? start_place(qui) : end_place(qui);
+    if (!same_place(prima, poi, s, s, idx_)) {
+        out.why = WhyUsual::Place;
+        out.from = start ? prima : poi;
+        out.to = start ? poi : prima;
+        return {};
+    }
+    const Minutes di_quanto = !blocco ? 0 : start ? qui.start - v[blocco - 1].end : qui.end - v[blocco - 1].start;
+    if (blocco && (start ? di_quanto <= 0 : di_quanto >= 0)) {   // le ore non lasciano spazio: niente da guadagnare
+        out = LaterEnd();
+        return {};
+    }
+    for (std::size_t k = 0; k < blocco; ++k) {
+        v[k].start += di_quanto;
+        v[k].end += di_quanto;
+    }
+    for (std::size_t k = blocco; k < arrivo; ++k) (v[k].cancelled ? v[k].outside : v[k].skipped) = true;
+    if (!start) std::reverse(v.begin(), v.end());
+    std::stable_sort(v.begin(), v.end(), [](const PlannedItem& a, const PlannedItem& b) { return a.start < b.start; });
+    return v;
+}
+
+void Planner::hours_of(ShiftDay& sd) {
+    std::optional<Minutes> a, b;
+    sd.vehicle_start.reset();
+    sd.vehicle_end.reset();
+    for (const PlannedItem& i : sd.items) {
+        if (i.outside || (i.skipped && !sd.stays_home)) continue;
+        a = std::min(a.value_or(i.start), i.start);
+        b = std::max(b.value_or(i.end), i.end);
+        if (!i.uses_vehicle || !i.real()) continue;
+        sd.vehicle_start = std::min(sd.vehicle_start.value_or(i.start), i.start);
+        sd.vehicle_end = std::max(sd.vehicle_end.value_or(i.end), i.end);
+    }
+    sd.start = a.value_or(sd.start);
+    sd.end = b.value_or(sd.end);
+}
+
+// Lo spostamento vale solo se alla nuova ora la persona e il mezzo ci sono: nessun altro loro turno vero (ne' all'ora solita ne' a quella che avrebbe spostato: cosi' due turni con
+// "dopo" non dipendono dall'ordine), nessuna assenza, nessuna indisponibilita', nessun fermo. Cosi' "dopo" non fa mai nascere un errore che con "solito" non c'e'.
+void Planner::later(std::vector<ShiftDay>& out, Day d) const {
+    struct Spostato {
+        ShiftDay intero;   // con tutti e due i capi spostati, se si puo'
+        bool uno = false;
+    };
+    const auto spostato = [&](const ShiftDay& sd) {
+        Spostato x{sd, false};
+        for (const bool inizio : {true, false}) {
+            LaterEnd e;
+            if (std::vector<PlannedItem> v = later_items(x.intero, inizio, e); !v.empty()) {
+                x.intero.items = std::move(v);
+                x.uno = true;
+            }
+            (inizio ? x.intero.later_start : x.intero.later_end) = e;
+        }
+        if (x.uno) hours_of(x.intero);
+        return x;
+    };
+    std::vector<Spostato> oggi;
+    for (const ShiftDay& sd : out) oggi.push_back(spostato(sd));
+    if (std::none_of(oggi.begin(), oggi.end(), [](const Spostato& x) { return x.uno; })) {
+        for (std::size_t k = 0; k < out.size(); ++k) {
+            out[k].later_start = oggi[k].intero.later_start;
+            out[k].later_end = oggi[k].intero.later_end;
+        }
+        return;
+    }
+    // Gli altri turni della persona e del mezzo, anche il giorno prima e quello dopo, all'ora solita e a quella spostata.
+    std::vector<ShiftDay> altri = out;
+    for (const Spostato& x : oggi) altri.push_back(x.intero);
+    for (const Day k : {d - 1, d + 1})
+        for (const ShiftDay& sd : usual_day(k)) {
+            altri.push_back(sd);
+            if (Spostato x = spostato(sd); x.uno) altri.push_back(std::move(x.intero));
+        }
+    const auto si_toccano = [&](const ShiftDay& a, const ShiftDay& b, bool mezzo) {
+        for (const Span& x : real_spans(a, mezzo))
+            for (const Span& y : real_spans(b, mezzo))
+                if (absolute(a.day, x.start) < absolute(b.day, y.end) && absolute(b.day, y.start) < absolute(a.day, x.end)) return true;
+        return false;
+    };
+    for (std::size_t k = 0; k < out.size(); ++k) {
+        out[k].later_start = oggi[k].intero.later_start;
+        out[k].later_end = oggi[k].intero.later_end;
+        if (!oggi[k].uno) continue;
+        for (const bool inizio : {true, false}) {
+            LaterEnd e;
+            ShiftDay x = out[k];
+            std::vector<PlannedItem> v = later_items(x, inizio, e);
+            if (v.empty()) continue;
+            x.items = std::move(v);
+            hours_of(x);
+            // La persona e il mezzo da capo, con le ore nuove.
+            ShiftDay da_capo;
+            what_it_does(*x.shift, d, da_capo);
+            da_capo.items = x.items;
+            da_capo.later_start = x.later_start;
+            da_capo.later_end = x.later_end;
+            hours_of(da_capo);
+            da_capo.rotation_candidates = x.rotation_candidates;
+            person_and_vehicle(da_capo);
+            if (da_capo.person_impediment == PersonImpediment::Absent) e.why = WhyUsual::Absent;
+            else if (da_capo.person_impediment == PersonImpediment::OutsideAvailability) e.why = WhyUsual::Unavailable;
+            else if (da_capo.vehicle_impediment == VehicleImpediment::Stopped) e.why = WhyUsual::Stopped;
+            const Vehicle* mezzo = expected_vehicle(da_capo, idx_);
+            const auto guarda = [&](const ShiftDay& altro) {
+                if (e.why != WhyUsual::None || (altro.shift == x.shift && altro.day == x.day)) return;
+                if (da_capo.planned && altro.planned == da_capo.planned && si_toccano(da_capo, altro, false)) e.why = WhyUsual::OtherShift;
+                else if (mezzo && altro.shift->role == ShiftRole::Driver && x.shift->role == ShiftRole::Driver && expected_vehicle(altro, idx_) == mezzo && si_toccano(da_capo, altro, true))
+                    e.why = WhyUsual::VehicleBusy;
+                if (e.why != WhyUsual::None) e.other = altro.shift->code;
+            };
+            for (const ShiftDay& a : altri) guarda(a);
+            (inizio ? da_capo.later_start : da_capo.later_end) = e;
+            if (e.why == WhyUsual::None) out[k] = std::move(da_capo);
+            else (inizio ? out[k].later_start : out[k].later_end) = e;
+        }
+    }
+}
+
+void Planner::person_and_vehicle(ShiftDay& sd) const {
+    resolve_person(sd);
+    person_facts(sd);
+    resolve_vehicle(sd);
+    vehicle_facts(sd);
+    person_vehicle_facts(sd);
+    // Il mezzo abituale e' di chi fa il turno: se il turno e' scoperto non c'e'; se chi lo fa non e' verificato, nemmeno il
+    // mezzo (K-017).
+    if (sd.vehicle_source == VehicleSource::Usual && sd.vehicle) {
+        if (!sd.person) {
+            sd.vehicle = nullptr;
+            sd.vehicle_verified = sd.person_verified;
+        } else if (!sd.person_verified) {
+            sd.vehicle_verified = false;
+        }
+    }
+}
+
 std::vector<ShiftDay> Planner::day(Day d) const {
+    std::vector<ShiftDay> out = usual_day(d);
+    if (!cancelled_.none()) later(out, d);
+
+    // Assistenti e secondi autisti: il mezzo e' quello del turno dell'autista che fa le stesse corse. Il secondo
+    // autista deve avere le abilitazioni per quel mezzo.
+    for (ShiftDay& sd : out)
+        if (sd.shift->role != ShiftRole::Driver) aboard(sd, out);
+
+    std::stable_sort(out.begin(), out.end(), [](const ShiftDay& a, const ShiftDay& b) {
+        return std::tie(a.start, a.shift->code) < std::tie(b.start, b.shift->code);
+    });
+    return out;
+}
+
+std::vector<ShiftDay> Planner::usual_day(Day d) const {
     std::vector<ShiftDay> out;
     if (!days_.in_period(d)) return out;
 
@@ -734,32 +1061,9 @@ std::vector<ShiftDay> Planner::day(Day d) const {
         ShiftDay sd;
         if (!what_it_does(p_.shifts[si], d, sd)) continue;
         sd.rotation_candidates = std::move(rotation_candidates[si]);
-        resolve_person(sd);
-        person_facts(sd);
-        resolve_vehicle(sd);
-        vehicle_facts(sd);
-        person_vehicle_facts(sd);
-        // Il mezzo abituale e' di chi fa il turno: se il turno e' scoperto non c'e'; se chi lo fa non e' verificato, nemmeno il
-        // mezzo (K-017).
-        if (sd.vehicle_source == VehicleSource::Usual && sd.vehicle) {
-            if (!sd.person) {
-                sd.vehicle = nullptr;
-                sd.vehicle_verified = sd.person_verified;
-            } else if (!sd.person_verified) {
-                sd.vehicle_verified = false;
-            }
-        }
+        person_and_vehicle(sd);
         out.push_back(std::move(sd));
     }
-
-    // Assistenti e secondi autisti: il mezzo e' quello del turno dell'autista che fa le stesse corse. Il secondo
-    // autista deve avere le abilitazioni per quel mezzo.
-    for (ShiftDay& sd : out)
-        if (sd.shift->role != ShiftRole::Driver) aboard(sd, out);
-
-    std::stable_sort(out.begin(), out.end(), [](const ShiftDay& a, const ShiftDay& b) {
-        return std::tie(a.start, a.shift->code) < std::tie(b.start, b.shift->code);
-    });
     return out;
 }
 

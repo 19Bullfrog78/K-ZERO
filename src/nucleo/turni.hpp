@@ -5,6 +5,7 @@
 // Il programma non inventa assegnazioni: se nessun modo da' una persona, il turno e' scoperto.
 // "Giornata della persona" e "giornata del mezzo" sono due viste degli stessi turni.
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <optional>
@@ -12,6 +13,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "annullate.hpp"
+#include "controlli.hpp"
 #include "pacchetto.hpp"
 
 namespace kzero {
@@ -36,6 +39,14 @@ struct PlannedItem {
     double loaded_km = 0.0, empty_km = 0.0;   // km scritti nei dati (corsa o pezzo; attivita': km a vuoto)
     bool km_known = true;           // K-022: false per un pezzo di una corsa da scheda i cui capi non hanno km (km a 0, non noti)
     bool uses_vehicle = true;       // impegna il mezzo del turno
+    // K-048. Annullata: la corsa di linea che quel giorno non si fa, o un'attivita' che serve solo a corse annullate. Km zero, e non blocca mai una cosa vera.
+    const Cancellation* cancelled = nullptr;
+    ResolvedChoices choices;        // con cancelled: come si tratta
+    bool skipped = false;           // vera, ma quel giorno non si fa: il turno "non viene", o una pausa saltata da "dopo"
+    Minutes usual_start = 0, usual_end = 0;   // le ore del turno: diverse da start ed end solo se "dopo" l'ha spostata
+    bool outside = false;           // annullata, e fuori dalla giornata: "dopo" comincia piu' tardi, o finisce prima
+    bool real() const { return !cancelled && !skipped; }
+    bool moved() const { return start != usual_start; }
 };
 
 // Un candidato di una rotazione per un turno in un giorno.
@@ -46,6 +57,19 @@ struct RotationCandidate {
     const Person* person = nullptr;
 };
 
+// Perche' vale l'orario solito al posto di "dopo" (K-048).
+enum class WhyUsual { None, NoTrips, Place, OtherShift, VehicleBusy, Absent, Unavailable, Stopped };
+// Perche' chi fa il turno viene lo stesso, dove la scelta era "non viene": resta una riserva, o due interruzioni dicono cose diverse.
+enum class WhyComes { None, Reserve, Different };
+// Un capo del turno con delle corse annullate e la scelta "dopo": spostato, o perche' no.
+struct LaterEnd {
+    bool asked = false;             // c'era da spostare qualcosa
+    WhyUsual why = WhyUsual::None;  // con asked: None = spostato
+    std::string other;              // con OtherShift e VehicleBusy: l'altro turno
+    Code from, to;                  // con Place: dove finisce quello che c'e' prima, dove comincia quello che resta
+    bool moved() const { return asked && why == WhyUsual::None; }
+};
+
 // Il turno in un giorno.
 struct ShiftDay {
     const Shift* shift = nullptr;
@@ -54,6 +78,19 @@ struct ShiftDay {
     std::vector<PlannedItem> items;   // solo corse e attivita' che valgono quel giorno, nell'ordine del turno
     Minutes start = 0, end = 0;       // ricavati dalla prima e dall'ultima corsa o attivita' (anche oltre le 24:00)
     std::optional<Minutes> vehicle_start, vehicle_end;   // quando il turno impegna il mezzo
+
+    // K-048: le corse annullate. Senza, tutto quello che segue resta com'e' qui.
+    bool has_cancelled = false;
+    bool no_trips = false;            // almeno una corsa annullata, e nessuna corsa vera
+    bool stays_home = false;          // nessuna corsa, e l'azienda ha scelto "non viene": il turno c'e', ma non si fa niente. Ore e km zero, persona e mezzo liberi
+    WhyComes why_comes = WhyComes::None;
+    LaterEnd later_start, later_end;
+    Minutes usual_start = 0, usual_end = 0;   // l'inizio e la fine soliti
+    // Se la corsa torna: un fatto che oggi tocca solo le cose annullate (K-CTR-259).
+    const Absence* absence_if_back = nullptr;
+    bool unavailable_if_back = false;
+    const VehicleStop* stop_if_back = nullptr;
+    bool any_real() const { return std::any_of(items.begin(), items.end(), [](const PlannedItem& i) { return i.real(); }); }
 
     // Persona: il modo piu' preciso che la da'.
     PersonSource person_source = PersonSource::None;
@@ -180,6 +217,24 @@ struct RequiredAuthorization {
 };
 std::vector<RequiredAuthorization> required_authorizations(const ShiftDay& sd, const Index& idx);
 
+// Quando il turno e' davvero occupato (K-048): dal primo all'ultimo elemento, ma si divide dove c'e' una cosa annullata. Senza cose annullate un pezzo solo, com'era prima.
+// vehicle: solo gli elementi che usano il mezzo (se non ce n'e' nessuno, tutto il turno).
+struct Span {
+    Minutes start = 0, end = 0;
+};
+std::vector<Span> real_spans(const ShiftDay& sd, bool vehicle);
+// I buchi: dalla fine della cosa vera prima all'inizio di quella dopo (all'inizio e alla fine del turno, dall'orario solito), con la prima corsa annullata che c'e' dentro.
+struct Hole {
+    Span span;
+    const PlannedItem* item = nullptr;
+};
+std::vector<Hole> cancelled_holes(const ShiftDay& sd, bool vehicle);
+
+// Lo stesso posto per il mezzo: lo stesso luogo, o entro i metri scritti dall'azienda (di tutte e due, il numero piu' piccolo). Un luogo privato non e' mai lo stesso di un altro.
+bool same_place(const Code& a, const Code& b, const CompanySettings* one, const CompanySettings* two, const Index& idx);
+// Il mezzo previsto: l'assegnazione del giorno, quello del turno, o l'abituale della persona prevista. Mai un fatto che dipende dal tipo di servizio (K-014, K-017).
+const Vehicle* expected_vehicle(const ShiftDay& sd, const Index& idx);
+
 // Totali di un turno in un giorno: km a pieno e a vuoto scritti nei dati, minuti fermi tra un elemento e l'altro.
 double loaded_km(const ShiftDay& sd);
 double empty_km(const ShiftDay& sd);
@@ -214,13 +269,19 @@ public:
     // L'elemento del turno c'e' nel giorno d? Una corsa se vale il suo calendario (e il pezzo si trova nella corsa),
     // un'attivita' se vale il suo calendario (o non ne ha), se e' uno dei suoi giorni e, se serve a delle corse, se ne gira almeno
     // una (K-047). I giorni della versione del turno si guardano a parte.
+    // Una corsa annullata non c'e' (K-048: item_cancelled).
     bool item_on(const ShiftItem& item, Day d) const;
+    // Quel giorno e' annullata: una corsa di linea, o un'attivita' che serve solo a corse che non girano, almeno una annullata.
+    const Cancellation* item_cancelled(const ShiftItem& item, Day d) const;
+    const CancelledTrips& cancelled() const { return cancelled_; }
+    // Tratta quella corsa, quel giorno, come da riorganizzare anche se il suo calendario gira: per vedere se puo' tornare (src/api/ritorni.hpp).
+    void hold(const Code& trip, Day d, const LineTrip* line, bool on) { cancelled_.hold(trip, d, line, on); }
     // La versione del turno che vale il giorno d (K-047): nei suoi periodi, nel suo calendario, prima della chiusura del turno;
     // nullptr = quel giorno il turno non c'e'. Due versioni lo stesso giorno sono un errore (K-CTR-257): vale il numero piu' basso.
     const ShiftVersion* version_on(const Shift& s, Day d) const;
     // Quello che il turno fa il giorno d (versione, elementi, inizio e fine, quando usa il mezzo), senza dire chi lo fa ne' con quale mezzo. Falso: non c'e'.
     bool what_it_does(const Shift& s, Day d, ShiftDay& sd) const;
-    // Il turno c'e' il giorno d: ha una versione, con almeno una corsa o un'attivita'.
+    // Il turno c'e' il giorno d: ha una versione, con almeno una corsa o un'attivita', anche annullata.
     bool shift_on(const Shift& s, Day d) const;
     // In quanti giorni del periodo del pacchetto c'e' il turno, con tutte le sue versioni.
     int shift_days(const Shift& s) const;
@@ -239,6 +300,13 @@ private:
     void person_vehicle_facts(ShiftDay& sd) const;
     void vehicle_facts(ShiftDay& sd) const;
     void aboard(ShiftDay& sd, const std::vector<ShiftDay>& day) const;
+    void cancelled_day(ShiftDay& sd) const;   // K-048: nessuna corsa vera: viene o non viene
+    void person_and_vehicle(ShiftDay& sd) const;
+    // K-048, "dopo": i capi del turno che si possono spostare (il luogo torna), e se alla nuova ora la persona e il mezzo ci sono.
+    std::vector<PlannedItem> later_items(const ShiftDay& sd, bool start, LaterEnd& out) const;
+    void later(std::vector<ShiftDay>& out, Day d) const;
+    static void hours_of(ShiftDay& sd);              // inizio, fine e quando usa il mezzo, dagli elementi
+    std::vector<ShiftDay> usual_day(Day d) const;   // il piano con l'orario solito, senza "a bordo"
 
     // Corsa e pezzo di ogni elemento-corsa dei turni: non cambiano da un giorno all'altro, si calcolano una volta sola.
     struct TripItem {
@@ -250,6 +318,7 @@ private:
     const Package& p_;
     Index idx_;
     CalendarDays days_;
+    CancelledTrips cancelled_;
     std::unordered_map<const ShiftItem*, TripItem> trip_items_;
     std::unordered_map<const ShiftItem*, std::vector<const ShiftItem*>> serves_;   // K-047: le corse della stessa versione a cui serve un'attivita'
     std::set<Code> card_trips_;   // K-021: le corse fatte da una scheda (i km dei passaggi coprono tratti piu' lunghi)
@@ -265,5 +334,8 @@ private:
     std::map<Code, std::vector<const Absence*>> absences_;
     std::map<Code, std::vector<const VehicleStop*>> stops_;
 };
+
+// I controlli sui turni che si fanno giorno per giorno, solo da un giorno a un altro e con quel piano (controlli_turni.cpp): i problemi non sono raggruppati, ognuno ha un giorno solo.
+void check_shift_days(const Planner& plan, Day from, Day to, std::vector<Problem>& out);
 
 }  // namespace kzero

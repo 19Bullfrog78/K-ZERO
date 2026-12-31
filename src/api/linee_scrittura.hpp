@@ -14,7 +14,7 @@
 namespace kzero::api::linee {
 
 inline constexpr const char* kFile = "linee.json";
-inline constexpr int kVersione = 2;   // un comando scrive sempre questa; la 1 (prima dei cambi temporanei) si legge ancora
+inline constexpr int kVersione = 3;   // un comando scrive sempre questa; la 1 (prima dei cambi temporanei) e la 2 (prima della conferma, K-048) si leggono ancora
 
 // Gli elementi che il registro da', nell'ordine del registro (codice, elemento). Una linea senza versioni di corsa non ha elementi.
 struct Elementi {
@@ -29,6 +29,12 @@ JsonDati calendario_comune(const JsonDati& c);
 
 // Quello che la corsa fa in una versione o in una deviazione, senza i codici degli elementi: per vedere se sono uguali.
 JsonDati contenuto(const kzero::LineTripBody& v);
+
+// Quando, con quale riferimento e da chi, come lo scrivono le linee e i preavvisi (K-048); con i nomi dei campi: anche per "tolte" e "tolti".
+JsonDati segno(const kzero::LineMark& m);
+JsonDati conferma(const kzero::LineConfirmation& c);
+void con_scelte(JsonDati& j, const kzero::CancelledChoices& c);   // solo quelle fatte
+void con_correzioni(JsonDati& j, const std::vector<kzero::LineEdit>& v);
 
 // linee.json.
 JsonDati registro(const kzero::LineRegister& r);

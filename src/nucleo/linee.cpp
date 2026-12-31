@@ -601,7 +601,9 @@ const std::set<std::string>& campi_del_modo(LineInputMode m) {
     static const std::set<std::string> deviazione = con(senza(versione_e_pezzi, {"calendario", "dal", "al"}), {"motivo"});
     static const std::set<std::string> deviazione_corretta = con(deviazione, {"dal", "al"});
     static const std::set<std::string> motivo = {"motivo"};
-    static const std::set<std::string> interruzione_corretta = {"motivo", "dal", "al", "decisa da"};
+    static const std::set<std::string> conferma = {"confermata da", "confermata il"};   // K-048
+    static const std::set<std::string> interruzione_nuova = con(conferma, {"motivo", "come si vede", "orario autista", "senza corse"});
+    static const std::set<std::string> interruzione_corretta = con(interruzione_nuova, {"dal", "al", "decisa da"});
     switch (m) {
         case LineInputMode::NewLine: return nuova_linea;
         case LineInputMode::NewTrip: return nuova_corsa;
@@ -611,7 +613,8 @@ const std::set<std::string>& campi_del_modo(LineInputMode m) {
         case LineInputMode::CorrectLine: return linea;
         case LineInputMode::NewDeviation: return deviazione;
         case LineInputMode::CorrectDeviation: return deviazione_corretta;
-        case LineInputMode::NewInterruption:
+        case LineInputMode::NewInterruption: return interruzione_nuova;
+        case LineInputMode::Confirmation: return conferma;
         case LineInputMode::ExtraDays: return motivo;
         case LineInputMode::CorrectInterruption: return interruzione_corretta;
         case LineInputMode::Lot: break;
@@ -793,6 +796,31 @@ LineInput parse_line_input(const std::vector<std::string>& rows, LineInputMode m
         } else if (campo == "motivo") {
             if (!testo_ok(valore)) return male();
             in.reason = valore;
+        } else if (campo == "confermata da") {   // K-048
+            if (!testo_ok(valore)) return male();
+            in.confirmed_from = valore;
+        } else if (campo == "confermata il") {
+            const std::size_t spazio = valore.find(' ');
+            const auto d = day_from_text(valore.substr(0, spazio));
+            const auto o = spazio == std::string::npos ? std::nullopt : ora_di(pulito(valore.substr(spazio)));
+            if (!d || !o || *o >= 1440) return male();
+            in.confirmed_when = {*d, *o};
+        } else if (campo == "come si vede" || campo == "orario autista" || campo == "senza corse") {
+            const std::string v = minuscolo(valore);
+            const bool azienda = v == "dell'azienda";
+            if (campo == "come si vede") {
+                in.view_set = true;
+                if (v == "resta" || v == "tolta") in.choices.view = v == "tolta" ? CancelledView::Removed : CancelledView::Stays;
+                else if (!azienda) return male();
+            } else if (campo == "orario autista") {
+                in.hours_set = true;
+                if (v == "solito" || v == "dopo") in.choices.hours = v == "dopo" ? CancelledHours::Later : CancelledHours::Usual;
+                else if (!azienda) return male();
+            } else {
+                in.no_trips_set = true;
+                if (v == "viene" || v == "non viene" || v == "non_viene") in.choices.no_trips = v == "viene" ? NoTripsDay::Comes : NoTripsDay::StaysHome;
+                else if (!azienda) return male();
+            }
         } else if (campo == "decisa da") {
             in.by = line_stop_by(minuscolo(valore));
             if (!in.by) return male();
@@ -1349,6 +1377,22 @@ void check_lines(const Package& p, const Index& idx, std::vector<Problem>& out) 
         }
         const bool detta = std::any_of(t.versions.begin(), t.versions.end(), [&](const LineTripVersion& v) { return detti.versions.count({t.code, v.number}) > 0; });
         const std::optional<DateRange> tutto = line_trip_range(t);
+        for (const LineInterruption& i : t.interruptions) {   // K-048: solo se ferma almeno un giorno del pacchetto
+            if (detta || (i.confirmation && !i.to_reorganize)) continue;
+            Param giorni;
+            giorni.name = "giorni";
+            giorni.kind = Param::Kind::Days;
+            const LineDays regola(t, idx);
+            std::optional<Minutes> ora;
+            for (Day d = std::max(i.from, periodo.from); tutto && d <= std::min({i.to.value_or(periodo.to), periodo.to, tutto->to}); ++d)
+                if (const LineDay x = regola.on(d); x.would_run()) {
+                    giorni.days.push_back(d);
+                    if (!ora) ora = (x.deviation ? x.deviation->stops : x.version->stops).front().leaves();
+                }
+            if (giorni.days.empty()) continue;
+            out.push_back(Problem{i.to_reorganize ? Check::LineToReorganize : Check::LineUnconfirmed, 0, i.src,
+                                  {corsa, date_param("dal", i.from), time_param("ora", *ora), text_param("motivo", i.reason), std::move(giorni)}});
+        }
         for (const LineInterruption& i : t.interruptions) {
             if (i.to || detta) continue;
             const bool ferma = tutto && conta(std::max(i.from, tutto->from), tutto->to, [](const LineDay&) { return true; });

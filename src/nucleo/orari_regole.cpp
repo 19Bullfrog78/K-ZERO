@@ -292,6 +292,7 @@ int occasional(const Ctx& x, int seg) {
     const auto ii = static_cast<std::size_t>(s.item);
     const WorkItem& it = pd.items[ii];
     const Index& idx = *x.c.index;
+    if (it.cancelled) return 0;   // K-048
     if (it.trip) return occasional_trip(r, idx, *it.trip);
     if (!it.item) return 0;
     const ServedTrip st = served_trip(pd, ii);
@@ -308,7 +309,7 @@ bool terminus_exception(const Ctx& x, const PersonDay& pd, int over) {
     int trips = 0;
     bool all = true;
     for (const WorkItem& it : pd.items) {
-        if (!it.trip || it.role != ShiftRole::Driver) continue;
+        if (!it.real_trip() || it.role != ShiftRole::Driver) continue;
         if (prev) all = all && it.start - prev->end > over;
         prev = &it;
         ++trips;

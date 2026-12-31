@@ -234,16 +234,17 @@ PlanCollector::PlanCollector(const Package& p) {
 void PlanCollector::add(Day d, const std::vector<ShiftDay>& plan) {
     if (clock_days_.count(d))
         for (const ShiftDay& sd : plan) {
-            if (sd.items.empty()) continue;
-            ShiftSpan s{sd.shift, d, sd.items.front().start, sd.items.front().end};
+            if (sd.items.empty() || sd.stays_home) continue;
+            ShiftSpan s{sd.shift, d, sd.start, sd.end};
             for (const PlannedItem& it : sd.items) {
+                if (it.skipped || it.outside) continue;
                 s.start = std::min(s.start, it.start);
                 s.end = std::max(s.end, it.end);
             }
             near_clock_.push_back(s);
         }
     for (const ShiftDay& sd : plan) {
-        if (!sd.person) continue;
+        if (!sd.person || sd.stays_home) continue;   // K-048: "non viene": un giorno senza quel turno
         std::vector<PersonDay>& v = days_[sd.person];
         if (v.empty() || v.back().day != d) {
             v.emplace_back();
@@ -254,6 +255,7 @@ void PlanCollector::add(Day d, const std::vector<ShiftDay>& plan) {
         pd.shift_sources.push_back(sd.person_source);
         pd.day_assignment = pd.day_assignment || sd.person_source == PersonSource::Day;
         for (const PlannedItem& it : sd.items) {
+            if (it.skipped || it.outside) continue;
             WorkItem w;
             w.shift = sd.shift;
             w.item = it.item;
@@ -266,6 +268,7 @@ void PlanCollector::add(Day d, const std::vector<ShiftDay>& plan) {
             w.vehicle = sd.shift->role == ShiftRole::Driver ? sd.vehicle : sd.aboard;
             w.source = sd.person_source;
             w.uses_vehicle = it.uses_vehicle;
+            w.cancelled = it.cancelled != nullptr;
             pd.items.push_back(w);
         }
     }
@@ -348,9 +351,9 @@ ServedTrip served_trip(const PersonDay& pd, std::size_t item) {
     ServedTrip s;
     const WorkItem& it = pd.items[item];
     for (std::size_t j = item + 1; j < pd.items.size() && !s.next; ++j)
-        if (pd.items[j].shift == it.shift && pd.items[j].trip) s.next = j;
+        if (pd.items[j].shift == it.shift && pd.items[j].real_trip()) s.next = j;
     for (std::size_t j = item; j-- > 0 && !s.previous;)
-        if (pd.items[j].shift == it.shift && pd.items[j].trip) s.previous = j;
+        if (pd.items[j].shift == it.shift && pd.items[j].real_trip()) s.previous = j;
     const ShiftActivity& a = it.item->activity;
     if (s.next && a.to_place && a.to_place->code == pd.items[*s.next].trip->passages[pd.items[*s.next].from].place.code)
         s.which = ServedTrip::Which::Next;
@@ -462,17 +465,54 @@ private:
         return TimeCategory::OtherWork;
     }
 
+    // K-048: guida e altre mansioni annullate diventano disponibilita'; pausa, disponibilita' e reperibilita' restano quello che sono (cosi' annullare non aumenta mai il lavoro).
+    static TimeCategory when_cancelled(TimeCategory k) { return k == TimeCategory::Driving || k == TimeCategory::OtherWork ? TimeCategory::Availability : k; }
+
+    // I pezzi di tempo di ogni elemento della giornata, in ordine. Una cosa annullata cede i minuti a quelle vere, di qualunque turno e giorno: ognuno conta una volta sola.
+    struct Piece {
+        long long a = 0, b = 0;
+        std::size_t item = 0;
+    };
+    static std::vector<Piece> pieces_of(const PersonDay& pd, const std::vector<std::pair<long long, long long>>& real) {
+        std::vector<Piece> v;
+        bool cancelled = false;
+        for (std::size_t i = 0; i < pd.items.size(); ++i) {
+            Piece x{abs_min(pd.day, pd.items[i].start), abs_min(pd.day, pd.items[i].end), i};
+            if (!pd.items[i].cancelled) {
+                v.push_back(x);
+                continue;
+            }
+            cancelled = true;
+            for (const auto& [ra, rb] : real) {   // in ordine di inizio
+                if (rb <= x.a || ra >= x.b) continue;
+                if (ra > x.a) v.push_back({x.a, ra, i});
+                x.a = std::max(x.a, rb);
+            }
+            if (x.a < x.b) v.push_back(x);
+        }
+        if (cancelled) std::stable_sort(v.begin(), v.end(), [](const Piece& x, const Piece& y) { return std::tie(x.a, x.b) < std::tie(y.a, y.b); });
+        return v;
+    }
+
     void build_segments(PersonCtx& c) const {
         long long cursor = c.h0;
+        std::vector<std::pair<long long, long long>> real;   // serve solo con delle cose annullate
+        if (std::any_of(c.plan->days.begin(), c.plan->days.end(), [](const PersonDay& pd) { return std::any_of(pd.items.begin(), pd.items.end(), [](const WorkItem& i) { return i.cancelled; }); })) {
+            for (const PersonDay& pd : c.plan->days)
+                for (const WorkItem& i : pd.items)
+                    if (!i.cancelled) real.push_back({abs_min(pd.day, i.start), abs_min(pd.day, i.end)});
+            std::sort(real.begin(), real.end());
+        }
         c.item_seg.assign(c.plan->days.size(), {});
         for (std::size_t di = 0; di < c.plan->days.size(); ++di) {
             const PersonDay& pd = c.plan->days[di];
             c.item_seg[di].assign(pd.items.size(), -1);
             long long prev_end = -1;
             const WorkItem* prev = nullptr;
-            for (std::size_t ii = 0; ii < pd.items.size(); ++ii) {
+            for (const Piece& piece : pieces_of(pd, real)) {
+                const std::size_t ii = piece.item;
                 const WorkItem& it = pd.items[ii];
-                long long a = abs_min(pd.day, it.start), b = abs_min(pd.day, it.end);
+                long long a = piece.a, b = piece.b;
                 a = std::max(a, cursor);
                 if (b <= a) continue;
                 if (prev && a > prev_end) {   // sosta non scritta tra due elementi della giornata
@@ -519,7 +559,8 @@ private:
                         s.assumed = true;
                     }
                 }
-                c.item_seg[di][ii] = static_cast<int>(c.segs.size());
+                if (it.cancelled) s.cat = {when_cancelled(s.cat[0]), when_cancelled(s.cat[1]), when_cancelled(s.cat[2])};
+                else c.item_seg[di][ii] = static_cast<int>(c.segs.size());
                 c.segs.push_back(s);
                 cursor = b;
                 prev_end = b;
@@ -709,7 +750,7 @@ private:
             Certainty best = Certainty::No;
             std::vector<ApplyReason> reasons;
             reasons.reserve(pd.items.size() + 1);
-            const bool day_with_trips = std::any_of(pd.items.begin(), pd.items.end(), [](const WorkItem& it) { return it.trip != nullptr; });
+            const bool day_with_trips = std::any_of(pd.items.begin(), pd.items.end(), [](const WorkItem& it) { return it.real_trip() != nullptr; });
             if (trips && !day_with_trips) {
                 // Una giornata senza corse (es. riserva o reperibilita'): le condizioni sulla corsa non si possono
                 // valutare. Se la persona e il ruolo vanno bene, il regime vale da confermare: mai "nessuna legge", mai certo.
@@ -730,7 +771,7 @@ private:
                 const auto pdi = static_cast<std::size_t>(&pd - c.plan->days.data());
                 for (std::size_t ii = 0; ii < pd.items.size(); ++ii) {
                     const WorkItem& it = pd.items[ii];
-                    if (!it.trip) continue;
+                    if (!it.real_trip()) continue;
                     ApplyReason why;
                     why.employment_level = employment;
                     why.agreement_level = agreement;
@@ -1647,7 +1688,7 @@ private:
             if (!any) no_law.push_back(pd.day);
             // Casi non trattati: piu' autisti sulla stessa corsa (multipresenza) dove vale un regime che lo dice.
             for (const WorkItem& it : pd.items) {
-                if (!it.trip || it.role != ShiftRole::SecondDriver) continue;
+                if (!it.real_trip() || it.role != ShiftRole::SecondDriver) continue;
                 for (const RegimeData& rd : c.regimes) {
                     if (rd.chosen || rd.day_level[di] == Certainty::No) continue;
                     for (const UntreatedCaseEntry& u : rd.regime->untreated)
@@ -1685,7 +1726,7 @@ private:
         const Person& x = *c.person;
         std::vector<std::size_t> trips;
         for (std::size_t i = 0; i < pd.items.size(); ++i)
-            if (pd.items[i].trip) trips.push_back(i);
+            if (pd.items[i].real_trip()) trips.push_back(i);
         for (std::size_t t = 1; t < trips.size(); ++t) {
             const WorkItem& before = pd.items[trips[t - 1]];
             const WorkItem& after = pd.items[trips[t]];
@@ -1700,7 +1741,7 @@ private:
             for (std::size_t i = trips[t - 1] + 1; i < trips[t]; ++i) {
                 const WorkItem& it = pd.items[i];
                 const ShiftActivity& a = it.item->activity;
-                if (!a.to_place) continue;   // un'attivita' sul posto
+                if (it.cancelled || !a.to_place) continue;   // un'attivita' sul posto, o annullata
                 // Un trasferimento: con il mezzo conta come guida a vuoto in piu'.
                 if (it.uses_vehicle) {
                     driving += it.end - it.start;

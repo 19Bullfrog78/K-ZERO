@@ -38,6 +38,8 @@ struct WorkItem {
     const Vehicle* vehicle = nullptr;  // autista: il mezzo del turno; assistente e secondo autista: il mezzo a bordo
     PersonSource source = PersonSource::None;
     bool uses_vehicle = true;
+    bool cancelled = false;            // K-048: annullata: la persona e' a disposizione, mai alla guida. Non e' una corsa di quel giorno: nessuna legge la guarda
+    const Trip* real_trip() const { return cancelled ? nullptr : trip; }
 };
 
 // La giornata della persona: tutti i turni che comincia in quel giorno di calendario (anche di aziende diverse, prestiti),

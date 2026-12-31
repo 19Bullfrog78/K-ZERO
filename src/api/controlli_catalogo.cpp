@@ -1108,6 +1108,22 @@ void aggiungi_storia_dei_turni(std::vector<DefinizioneControllo>& c) {
                  {"Nel turno {turno} il mezzo e' a {da}, {dopo}, ma {prima} comincia a {a}{distanza}, {giorni}." + rimedio,
                   "Nel turno {turno} alla fine il mezzo e' a {da}, {dopo}, ma il turno finisce a {a}{distanza}, {giorni}." + rimedio,
                   "Il turno {altro} lascia il mezzo a {da}, {dopo}, ma nel turno {turno}, che lo prende dopo, {prima} comincia a {a}{distanza}, {giorni}." + rimedio}});
+    // K-048: le corse annullate.
+    const std::string annullata = "Nel turno {turno} {cosa} e' annullata, ";
+    c.push_back({Check::LineUnconfirmed, "K-CTR-258", Livello::Avviso, Classe::Comune, "Corsa di linea annullata senza la conferma scritta",
+                 {"Corsa di linea {corsa}: l'interruzione che comincia il {dal} ({motivo}) non dice chi l'ha confermata. La corsa delle {ora} risulta annullata {giorni}, ma chi la fa si presenta comunque. "
+                  "Se e' confermata: kzero correggi-interruzione --corse {corsa} --dal {dal}, con le righe \"confermata da: ...\" e \"confermata il: AAAA-MM-GG HH:MM\"."}});
+    c.push_back({Check::CancelledOverlap, "K-CTR-259", Livello::Avviso, Classe::Comune, "Se la corsa annullata torna, il suo posto e' occupato",
+                 {annullata + "e alla stessa ora c'e' {altra}, {giorni}: se la corsa torna, chi fa il turno e' occupato.",
+                  annullata + "e intanto {persona} e' nel turno {altro}, {giorni}: se la corsa torna, chi la fa e' occupato.",
+                  annullata + "e intanto il mezzo {mezzo} e' nel turno {altro}, {giorni}: se la corsa torna, il mezzo e' occupato.",
+                  annullata + "e a quell'ora {persona} {perche}, {giorni}: se la corsa torna, chi la fa non c'e'.",
+                  annullata + "e a quell'ora il mezzo {mezzo} e' in fermo ({tipo}), {giorni}: se la corsa torna, il mezzo non c'e'."},
+                 {},
+                 {{3, annullata + "e a quell'ora chi fa il turno non c'e' (il motivo e' un dato personale: --includi-dati-personali), {giorni}: se la corsa torna, nessuno la fa."}}});
+    c.push_back({Check::LineToReorganize, "K-CTR-260", Livello::Avviso, Classe::Comune, "Corsa di linea da riorganizzare: si deve fare e nessuno la fa",
+                 {"DA RIORGANIZZARE: la corsa di linea {corsa} delle {ora} si deve fare e nessuno la fa, {giorni}. Era annullata ({motivo}); rimetterla in quei giorni darebbe un errore, perche' chi la faceva o "
+                  "il suo mezzo e' occupato. Liberare il posto, o darla a un altro turno, e poi rimetterla: kzero togli-interruzione --corse {corsa} --dal {dal} (il comando dice i passi)."}});
     c.push_back({Check::ShiftVersionsInvalid, "K-CTR-257", Livello::Errore, Classe::Comune, "La storia di un turno non torna",
                  {"Turno {turno}: le versioni {versione} e {altra} valgono tutte e due {giorni}. Un giorno e' di una versione sola." + comandi,
                   "Turno {turno}, versione {versione}: un periodo comincia il {dal} e finisce il {al}, prima di cominciare." + comandi,
@@ -2298,6 +2314,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
             {Check::PairingNotRespected, P},
             {Check::ShiftVehicleToAssign, P},
             {Check::PersonWithoutShifts, P},
+            {Check::CancelledOverlap, P},       // K-048: chi fa il turno, e dove altro e'
             {Check::ShiftVehicleJump, P},       // K-047: con il mezzo abituale conta chi fa il turno
             {Check::VehicleNeverUsed, P},
             {Check::EscortWithoutPerson, P},
@@ -2348,7 +2365,7 @@ const std::vector<DefinizioneControllo>& catalogo_controlli() {
                                   Check::PersonRoleMismatch, Check::RecurringShiftPersonFact, Check::RecurringShiftVehicleFact,
                                   Check::PreferenceNotRespected, Check::PairingNotRespected, Check::ShiftVehicleToAssign,
                                   Check::PersonWithoutShifts, Check::VehicleNeverUsed, Check::EscortWithoutPerson, Check::EscortProviderDiffers,
-                                  Check::ShiftVehicleJump})
+                                  Check::ShiftVehicleJump, Check::CancelledOverlap})
                 if (d.controllo == t) {
                     if (!d.richiede_personali || d.richiede_particolari) throw std::logic_error("controllo dei turni con i requisiti sbagliati");
                     d.turni = true;

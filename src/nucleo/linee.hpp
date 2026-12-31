@@ -190,6 +190,7 @@ enum class LineInputMode {
     CorrectDeviation,    // kzero correggi-deviazione
     NewInterruption,     // kzero interrompi-corse
     CorrectInterruption, // kzero correggi-interruzione
+    Confirmation,        // kzero chiudi-interruzione --riapri (K-048): solo la conferma
     ExtraDays,           // kzero aggiungi-date-corsa
 };
 struct LineStopEdit {
@@ -228,6 +229,11 @@ struct LineInput {
     bool to_open = false;                             // "al: aperta"
     bool days_of_version = false;                     // "giorni: della versione"
     std::optional<LineStopBy> by;
+    // La conferma e le scelte di un'interruzione (K-048). Una scelta scritta "dell'azienda" si toglie: *_set, e il valore vuoto.
+    std::optional<std::string> confirmed_from;
+    std::optional<std::pair<Day, Minutes>> confirmed_when;
+    bool view_set = false, hours_set = false, no_trips_set = false;
+    CancelledChoices choices;
     LineInputFault fault = LineInputFault::None;
     std::string field;   // il campo della riga sbagliata
     int line = 0;
@@ -263,10 +269,11 @@ LineApply apply_line_input(LineTripVersion& v, const LineInput& in, bool from_ze
 
 // K-CTR-010 (un riferimento del registro che non c'e', se nessun elemento lo dice gia'), K-CTR-009 (codici doppi), K-CTR-252 (versione tutta
 // dentro il periodo del pacchetto senza giorni), K-CTR-253 (versione fuori dalle date del contratto), K-CTR-254 (registro incoerente), K-CTR-255 (una
-// deviazione o un'interruzione aperta).
+// deviazione o un'interruzione aperta), K-CTR-258 (un'interruzione senza conferma), K-CTR-260 (una corsa da riorganizzare).
 // K-CTR-251 (elementi diversi dal registro) lo fa l'API, con gli elementi come documenti (linee_scrittura.hpp).
 inline constexpr Check kLineChecks[] = {Check::LineElementChanged, Check::LineVersionWithoutDays, Check::LineVersionOutsideContract,
-                                        Check::LineRegisterInvalid, Check::LineTemporaryOpen};
+                                        Check::LineRegisterInvalid, Check::LineTemporaryOpen,
+                                        Check::LineUnconfirmed, Check::LineToReorganize};
 // Le versioni (codice della corsa e numero) e le linee di cui K-CTR-254 dice gia' qualcosa: per loro gli avvisi tacciono. Un errore su un cambio
 // temporaneo vale per tutte le versioni della corsa: i loro calendari dipendono da lui.
 struct LineReported {

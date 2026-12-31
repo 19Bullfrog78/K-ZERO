@@ -961,6 +961,8 @@ void limiti_del_luogo(const JsonDati& l, const std::string& p, const Conversione
     }
 }
 
+CancelledChoices scelte_annullate(const JsonDati& o);   // K-048, con le linee
+
 void aziende(const JsonDati& d, Package& pk) {
     const Conversione c("aziende.json");
     const auto& v = d.at("aziende");
@@ -1010,6 +1012,7 @@ void aziende(const JsonDati& d, Package& pk) {
         }
         x.max_transfer_wait_min = c.intero(a, "attesa_massima_trasbordo_minuti");   // versione 6 (K-041)
         x.same_place_m = c.intero(a, "stesso_posto_metri");                          // versione 7 (K-047)
+        if (const auto it = a.find("corse_annullate"); it != a.end()) x.cancelled = scelte_annullate(*it);   // versione 8 (K-048)
         const auto& spec = c.elenco(a, "speciali_esigenze");
         for (std::size_t k = 0; k < spec.size(); ++k) {
             const std::string ps = indice(p + "/speciali_esigenze", k);
@@ -2767,9 +2770,22 @@ void schede_ditta(const JsonDati& d, Package& pk) {
 // --- Registro delle linee (K-045) ------------------------------------------------------------------------------------------
 
 LineMark segno_linea(const Conversione& c, const JsonDati& o) { return LineMark{segno_di(c, o), o.at("utente").get<std::string>()}; }
+// K-048: la conferma scritta di un'interruzione, e che cosa si fa di una corsa annullata.
+std::optional<LineConfirmation> conferma_di(const Conversione& c, const JsonDati& o, const char* campo) {
+    const auto it = o.find(campo);
+    if (it == o.end()) return std::nullopt;
+    return LineConfirmation{it->at("da").get<std::string>(), c.data(it->at("data")), c.orario(it->at("ora"))};
+}
+CancelledChoices scelte_annullate(const JsonDati& o) {
+    CancelledChoices x;
+    if (const auto i = o.find("come_si_vede"); i != o.end()) x.view = *i == "tolta" ? CancelledView::Removed : CancelledView::Stays;
+    if (const auto i = o.find("orario_autista"); i != o.end()) x.hours = *i == "dopo" ? CancelledHours::Later : CancelledHours::Usual;
+    if (const auto i = o.find("senza_corse"); i != o.end()) x.no_trips = *i == "non_viene" ? NoTripsDay::StaysHome : NoTripsDay::Comes;
+    return x;
+}
 std::vector<LineEdit> correzioni_linea(const Conversione& c, const JsonDati& o) {
     std::vector<LineEdit> v;
-    for (const auto& x : Conversione::elenco(o, "correzioni")) v.push_back({segno_linea(c, x), Conversione::testi(x, "cosa")});
+    for (const auto& x : Conversione::elenco(o, "correzioni")) v.push_back({segno_linea(c, x), Conversione::testi(x, "cosa"), conferma_di(c, x, "conferma_di_prima")});
     return v;
 }
 
@@ -2919,6 +2935,9 @@ void linee(const JsonDati& d, Package& pk) {
             y.reason = c.testo(w, "motivo");
             y.mark = segno_linea(c, w.at("scritta"));
             y.edits = correzioni_linea(c, w);
+            y.confirmation = conferma_di(c, w, "conferma");   // versione 3 (K-048)
+            y.choices = scelte_annullate(w);
+            if (const auto r = w.find("da_riorganizzare"); r != w.end()) y.to_reorganize = ManualMark{r->at("riferimento").get<std::string>(), c.data(r->at("data"))};
             y.src = c.src(indice(p + "/interruzioni", j));
             x.interruptions.push_back(std::move(y));
         }
@@ -2986,6 +3005,31 @@ GiroRef giro_di(const JsonDati& g, const std::string& p, const Conversione& c) {
     x.giri = g.at("giri").get<int>();
     x.src = c.src(p);
     return x;
+}
+
+void preavvisi(const JsonDati& d, Package& pk) {   // K-048
+    const Conversione c("preavvisi.json");
+    NoticeRegister& r = pk.notices;
+    r.present = true;
+    r.last = d.at("ultimo_numero").get<int>();
+    const auto& v = d.at("preavvisi");
+    for (std::size_t i = 0; i < v.size(); ++i) {
+        const auto& o = v[i];
+        const std::string p = indice("/preavvisi", i);
+        TripNotice x;
+        x.number = o.at("numero").get<int>();
+        x.trips = riferimenti(o, "corse", p, c);
+        x.lines = riferimenti(o, "linee", p, c);
+        x.lot = c.ref_opz(o, "lotto", p);
+        x.company = c.ref_opz(o, "azienda", p);
+        x.valid = {c.data(o.at("dal")), c.data(o.at("al"))};
+        x.reason = c.testo(o, "motivo");
+        x.mark = segno_linea(c, o.at("scritta"));
+        x.edits = correzioni_linea(c, o);
+        x.src = c.src(p);
+        r.notices.push_back(std::move(x));
+    }
+    for (const auto& o : c.elenco(d, "tolti")) r.removed.push_back({o.at("numero").get<int>(), segno_linea(c, o)});
 }
 
 void giri(const JsonDati& d, Package& pk) {
@@ -3489,7 +3533,7 @@ void converti(const std::string& file, const JsonDati& d, Package& pk) {
         {"turni.json", turni}, {"rotazioni.json", rotazioni}, {"servizi_fissi.json", servizi_fissi},
         {"assegnazioni.json", assegnazioni}, {"blocchi.json", blocchi}, {"profili_elenchi.json", profili_elenchi},
         {"elenco_utenti.json", elenco_utenti}, {"profili_schede.json", profili_schede}, {"schede_servizi.json", schede_servizi},
-        {"stradari.json", stradari}, {"giri.json", giri}, {"schede_ditta.json", schede_ditta}, {"linee.json", linee},
+        {"stradari.json", stradari}, {"giri.json", giri}, {"schede_ditta.json", schede_ditta}, {"linee.json", linee}, {"preavvisi.json", preavvisi},
         {"profili_schede_persona.json", profili_schede_persona}, {"schede_persona.json", schede_persona}};
     for (const auto& [nome, f] : conversioni)
         if (file == nome) return f(d, pk);

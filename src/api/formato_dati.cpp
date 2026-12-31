@@ -8,12 +8,12 @@ const std::vector<FileDati>& file_dati() {
         {"pacchetto.json", "pacchetto", {1, 2, 3}, true,
          "Manifesto: aziende, periodo, origine, livello dei dati, fuso orario, valuta, impostazioni, cassaforte; dalla versione 3 i "
          "falsi allarmi sui testi comuni."},
-        {"aziende.json", "aziende", {1, 2, 3, 4, 5, 6, 7}, false,
+        {"aziende.json", "aziende", {1, 2, 3, 4, 5, 6, 7, 8}, false,
          "Elenchi e impostazioni di ogni azienda: attivita', assenze, fermi, competenze, norme, ricovero, abbinamento; dalla "
          "versione 2 le categorie di tempo, le soste non scritte, le scelte sugli orari e la chiave del rientro; dalla versione 3 il "
          "tipo di servizio ncc nel modo delle corse; dalla versione 4 le parole sulla salute dell'azienda; dalla versione 5 il bordo "
          "della ditta sulle finestre dei centri; dalla versione 6 l'attesa massima della ditta al trasbordo; dalla versione 7 i metri "
-         "sotto cui due luoghi sono lo stesso posto per il mezzo."},
+         "sotto cui due luoghi sono lo stesso posto per il mezzo; dalla versione 8 come si trattano le corse di linea annullate."},
         {"norme.json", "norme", {1, 2, 3, 4}, false,
          "Norme di un paese: abilitazioni, usi dei mezzi, requisiti per guidare, usi per tipo di servizio, con la fonte; dalla "
          "versione 2 le leggi e i contratti collettivi sugli orari di lavoro (regimi) e i cambi dell'ora; dalla versione 3 il tipo "
@@ -87,10 +87,13 @@ const std::vector<FileDati>& file_dati() {
          "case, i punti fuori casa, le correzioni degli indirizzi e gli indirizzi del file visti; dalla versione 4 i legami delle schede persona "
          "con le schede servizio; dalla versione 5 i visti sull'ora; dalla versione 6 la catena A -> B dei legami (scheda B o altra ditta). "
          "Solo nel livello completo."},
-        {"linee.json", "linee", {1, 2}, false,
+        {"linee.json", "linee", {1, 2, 3}, false,
          "Registro delle linee (K-045): i lotti, le linee affidate dal committente (con la loro fine) e le corse di linea con le loro versioni "
          "nel tempo: linee fatte e pezzi, giorni, fermate, orari, km, coincidenze; dalla versione 2 i cambi temporanei di una corsa (deviazioni, "
-         "interruzioni e date aggiunte). Da qui i comandi fanno servizi, corse e calendari."},
+         "interruzioni e date aggiunte); dalla versione 3 la conferma scritta di un'interruzione, le sue scelte e i giorni da riorganizzare. Da qui "
+         "i comandi fanno servizi, corse e calendari."},
+        {"preavvisi.json", "preavvisi", {1}, false,
+         "Preavvisi (K-048): corse che potrebbero non farsi, con i giorni e il motivo. Non cambiano ne' orari ne' conti: chi le fa si presenta comunque."},
         {"giri.json", "giri", {1}, false,
          "Decisioni dell'azienda sui giri delle schede (K-028): i limiti dei posti (per mezzo, per servizio del committente, per giro) "
          "e le scelte per i giri oltre il limite (secondo giro, mezzo piu' grande, per ora salgono tutti)."},
