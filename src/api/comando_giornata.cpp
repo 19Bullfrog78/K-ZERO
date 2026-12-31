@@ -18,6 +18,7 @@
 #include "controllo.hpp"
 #include "errori.hpp"
 #include "esecutori.hpp"
+#include "motivi_turni.hpp"
 #include "turni.hpp"
 #include "orari.hpp"
 #include "vista.hpp"
@@ -74,8 +75,7 @@ const char* modo_mezzo(kzero::VehicleSource s) {
 
 // --- Il documento JSON ------------------------------------------------------------------------------------------
 
-// K-014: il perche' di un turno scoperto o senza mezzo per un fatto con le date (riservatezza.hpp).
-enum class Motivo { Visibile, Riservato, NonVerificato };
+using motivi::Motivo;   // K-014: il perche' di un turno scoperto o senza mezzo per un fatto con le date (motivi_turni.hpp)
 
 // K-017: perche' un risultato del turno non e' verificato.
 constexpr const char* kDipendeDalTipo = "dipende dal tipo di servizio (dato particolare)";
@@ -138,80 +138,14 @@ public:
         return j;
     }
 
-    // "P-A", oppure "P-A (Rossi Mario)" con i dati personali.
-    std::string rif_persona(const kzero::Person& x) const {
-        if (x.name.empty() || !vista_.visibilita().personali) return x.code;
-        return x.code + " (" + x.name + ")";
-    }
-    static std::string rif_mezzo(const kzero::Vehicle& v) { return v.code + " (" + v.plate + ")"; }
-
-    // Perche' la persona prevista non fa il turno quel giorno. I fatti sulle persone (assenze, disponibilita',
-    // abilitazioni, autorizzazioni) sono dati personali: di base il motivo non si dice.
-    // Senza i dati particolari, il motivo di un fatto con le date non si dice (K-014): lo stesso testo per tutti.
-    std::string senza_motivo() const {
-        return motivo_ == Motivo::NonVerificato
-                   ? " non puo' farlo; il motivo non e' verificato (servono i dati particolari, che l'utente non puo' aprire)."
-                   : " non puo' farlo; il motivo e' riservato, perche' puo' dipendere dal tipo di servizio (dato particolare; "
-                     "--includi-dati-particolari).";
-    }
-
+    // Perche' la persona prevista non fa il turno quel giorno, e perche' un turno da autista che impegna un mezzo non ne ha uno (motivi_turni.hpp), con il rimedio.
     std::string motivo_persona(const kzero::ShiftDay& sd) const {
-        if (!sd.planned) return "nessuna rotazione, servizio fisso o assegnazione del singolo giorno lo assegna a una persona.";
-        const std::string chi = "la persona prevista " + rif_persona(*sd.planned);
-        if (motivo_ != Motivo::Visibile && sd.person_impediment != kzero::PersonImpediment::None)
-            return chi + senza_motivo() + " Rimedio: un'assegnazione del singolo giorno.";
-        const bool personali = vista_.visibilita().personali;
-        switch (sd.person_impediment) {
-            case kzero::PersonImpediment::LoanNotValid:
-                return "il prestito della persona prevista " + rif_persona(*sd.planned) + " all'azienda " + sd.shift->company.code +
-                       " non vale quel giorno. Rimedio: un'assegnazione del singolo giorno.";
-            case kzero::PersonImpediment::Absent:
-                if (personali) return chi + " e' assente (" + sd.absence->type.code + "). Rimedio: un'assegnazione del singolo giorno.";
-                break;
-            case kzero::PersonImpediment::OutsideAvailability:
-                if (personali) return chi + " non e' disponibile in quegli orari. Rimedio: un'assegnazione del singolo giorno.";
-                break;
-            case kzero::PersonImpediment::LicenceExpired:
-                if (personali)
-                    return "l'abilitazione " + sd.licence->type.code + " della persona prevista " + rif_persona(*sd.planned) +
-                           " e' scaduta. Rimedio: un'assegnazione del singolo giorno.";
-                break;
-            case kzero::PersonImpediment::AuthorizationExpired:
-                if (personali)
-                    return "l'autorizzazione del committente " + sd.authorization->client.code + " della persona prevista " +
-                           rif_persona(*sd.planned) + " e' scaduta. Rimedio: un'assegnazione del singolo giorno.";
-                break;
-            case kzero::PersonImpediment::None: return chi + " non fa il turno.";
-        }
-        return chi + " non puo' farlo (dati personali: riservati). Rimedio: un'assegnazione del singolo giorno.";
+        return motivi::perche_scoperto(sd, motivo_, vista_.visibilita().personali) + "." +
+               (sd.planned && sd.person_impediment != kzero::PersonImpediment::None ? " Rimedio: un'assegnazione del singolo giorno." : "");
     }
-
-    // Perche' un turno da autista che impegna un mezzo quel giorno non ne ha uno.
     std::string motivo_mezzo(const kzero::ShiftDay& sd) const {
-        const kzero::Vehicle* v = sd.planned_vehicle;
-        const std::string rimedio = " Rimedio: un'assegnazione del singolo giorno con un altro mezzo.";
-        if (motivo_ != Motivo::Visibile && sd.vehicle_impediment != kzero::VehicleImpediment::None)
-            return "il mezzo previsto " + rif_mezzo(*v) + senza_motivo() + rimedio;
-        switch (sd.vehicle_impediment) {
-            case kzero::VehicleImpediment::Stopped:
-                return "il mezzo " + rif_mezzo(*v) + " e' in fermo (" + sd.stop->type.code + ")." + rimedio;
-            case kzero::VehicleImpediment::UseNotAuthorized:
-                return "l'autorizzazione del mezzo " + rif_mezzo(*v) + " all'uso " + sd.use_authorization->use.code +
-                       " (distrazione) non vale quel giorno." + rimedio;
-            case kzero::VehicleImpediment::LoanNotValid:
-                return "il prestito del mezzo " + rif_mezzo(*v) + " all'azienda " + sd.shift->company.code + " non vale quel giorno." +
-                       rimedio;
-            case kzero::VehicleImpediment::None: break;
-        }
-        switch (sd.version->vehicle_mode) {
-            case kzero::ShiftVehicleMode::ToAssign:
-                return "il mezzo e' da assegnare e nessuna assegnazione del singolo giorno gliene da' uno.";
-            case kzero::ShiftVehicleMode::Usual:
-                if (!sd.person) return "il turno usa il mezzo abituale di chi lo fa, ma e' scoperto.";
-                return "il turno usa il mezzo abituale di chi lo fa, ma " + rif_persona(*sd.person) + " non ne ha uno.";
-            default: break;
-        }
-        return "nessun mezzo.";
+        return motivi::perche_senza_mezzo(sd, motivo_, vista_.visibilita().personali) + "." +
+               (sd.vehicle_impediment != kzero::VehicleImpediment::None ? " Rimedio: un'assegnazione del singolo giorno con un altro mezzo." : "");
     }
 
     Json elemento(const kzero::PlannedItem& it, kzero::Minutes fermo_prima, const kzero::Shift& s) const {
@@ -447,9 +381,7 @@ Json in_json(const DefinizioneComando& comando, const Resoconto& r, const Parame
     const kzero::Planner piano(p);
     const kzero::Index& idx = piano.index();
     const kzero::Day d = *par.data;
-    const Motivo motivo = !motivo_dei_turni_riservato(p, vista.visibilita()) ? Motivo::Visibile
-                          : r.lettura.leggibili.particolari                    ? Motivo::Riservato
-                                                                               : Motivo::NonVerificato;
+    const Motivo motivo = motivi::motivo_dei_turni(r.lettura, vista.visibilita());
     const Giornata g(piano, vista, d, motivo);
 
     Json j = documento(comando.schema);
@@ -721,7 +653,8 @@ void turno_testo(std::string& t, const Json& x) {
          testo(x.at("ruolo")) + "\n";
     std::map<std::string, std::string> non_si_fa;
     if (x.contains("annullate")) {   // K-048: in testa al turno
-        for (const std::string& r : annullate::turno_testo(x.at("annullate"))) t += "   " + r + "\n";
+        for (const std::string& r : annullate::turno_testo(x.at("annullate"), annullate::chi_lo_fa(x.at("ruolo") == "assistente" ? kzero::ShiftRole::Escort : kzero::ShiftRole::Driver)))
+            t += "   " + r + "\n";
         for (const Json& c : x.at("annullate").at("corse"))
             if (c.at("stato") == "non_si_fa")
                 non_si_fa[c.at("corsa").get<std::string>()] = "Motivo: " + c.at("motivo").get<std::string>() + ". Confermata da: " + c.at("conferma").at("da").get<std::string>() + ", il " +

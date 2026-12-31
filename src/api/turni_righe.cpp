@@ -266,6 +266,16 @@ std::string riga_dell_attivita(const kzero::ShiftActivity& a) {
     }
     return t;
 }
+std::string riga_della_corsa(const kzero::ShiftTrip& c) {
+    std::string t = "corsa: " + c.trip.code;
+    const auto punto = [&](const char* quale, const std::optional<kzero::TripPoint>& p) {
+        if (p) t += std::string(" / ") + quale + " " + p->place.code + (p->time ? " " + kzero::text_from_minutes(*p->time) : "");
+    };
+    punto("da", c.from);
+    punto("a", c.to);
+    if (c.escort) t += std::string(" / assistente ") + (*c.escort == kzero::EscortProvider::Company ? "azienda" : "committente");
+    return t;
+}
 std::string come_si_indica(const std::vector<ShiftItem>& elementi, std::size_t k, const kzero::Index& idx) {
     const ShiftItem& i = elementi[k];
     const Orari o = orari_di(i, idx);

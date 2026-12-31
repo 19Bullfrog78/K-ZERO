@@ -37,6 +37,9 @@
     "avvisi",
     "cassaforte",
     "si_deve_fare_e_nessuno_la_fa",
+    "passi",
+    "restano_annullate",
+    "per_lasciare_annullati_i_giorni_passati",
     "torna",
     "da_ristampare",
     "da_avvisare"
@@ -337,7 +340,8 @@
               "chiusa",
               "riaperta",
               "tolta",
-              "da_riorganizzare"
+              "da_riorganizzare",
+              "resta_annullata"
             ]
           },
           "prima": {
@@ -809,25 +813,20 @@
     },
     "si_deve_fare_e_nessuno_la_fa": {
       "type": "array",
-      "description": "Prima di tutto il resto: le corse annullate che si devono fare e che nessuno fa, con chi le tiene ferme e i passi, in ordine.",
+      "description": "Prima di tutto il resto: le corse annullate che si devono fare e che nessuno fa, una per corsa, con tutti i suoi giorni. Che cosa fare lo dicono i \"passi\".",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
           "corsa",
-          "elemento",
           "nome",
-          "ora",
-          "stato",
           "giorni",
-          "perche",
-          "passi"
+          "elementi",
+          "da_riorganizzare",
+          "tornata_senza_nessuno"
         ],
         "properties": {
           "corsa": {
-            "type": "string"
-          },
-          "elemento": {
             "type": "string"
           },
           "nome": {
@@ -836,37 +835,192 @@
               "null"
             ]
           },
-          "ora": {
-            "type": "string",
-            "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+          "giorni": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/data"
+            },
+            "minItems": 1
           },
-          "stato": {
-            "enum": [
-              "da_riorganizzare",
-              "tornata_senza_nessuno"
+          "elementi": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Il codice (corse.json) e l'ora che la corsa ha in quei giorni: piu' d'uno se cambiano con la versione o con una deviazione.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "elemento",
+                "ora",
+                "giorni"
+              ],
+              "properties": {
+                "elemento": {
+                  "type": "string"
+                },
+                "ora": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                },
+                "giorni": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/data"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          "da_riorganizzare": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "giorni",
+                  "perche"
+                ],
+                "properties": {
+                  "giorni": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/definitions/data"
+                    },
+                    "minItems": 1
+                  },
+                  "perche": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "I giorni in cui resta ferma, perche' il suo posto e' occupato, e chi lo tiene."
+          },
+          "tornata_senza_nessuno": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "giorni",
+                  "perche"
+                ],
+                "properties": {
+                  "giorni": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/definitions/data"
+                    },
+                    "minItems": 1
+                  },
+                  "perche": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "I giorni in cui e' tornata, ma nessuno la fa, e perche'."
+          }
+        }
+      }
+    },
+    "passi": {
+      "type": "array",
+      "description": "Che cosa fare, in ordine, per tutte le corse di \"si_deve_fare_e_nessuno_la_fa\" insieme: ogni azione una volta sola, con i comandi pronti; gli ultimi rimettono le corse.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "restano_annullate": {
+      "type": "array",
+      "description": "I giorni gia' passati (prima di --data) in cui la corsa non puo' tornare, perche' il suo posto era occupato: restano annullati com'erano, senza allarme.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "corsa",
+          "nome",
+          "giorni",
+          "elementi",
+          "perche"
+        ],
+        "properties": {
+          "corsa": {
+            "type": "string"
+          },
+          "nome": {
+            "type": [
+              "string",
+              "null"
             ]
           },
           "giorni": {
             "type": "array",
             "items": {
-              "type": "string",
-              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              "$ref": "#/definitions/data"
             },
             "minItems": 1
+          },
+          "elementi": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Il codice (corse.json) e l'ora che la corsa ha in quei giorni: piu' d'uno se cambiano con la versione o con una deviazione.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "elemento",
+                "ora",
+                "giorni"
+              ],
+              "properties": {
+                "elemento": {
+                  "type": "string"
+                },
+                "ora": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                },
+                "giorni": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/data"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
           },
           "perche": {
             "type": "array",
             "items": {
               "type": "string"
-            }
-          },
-          "passi": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+            },
+            "minItems": 1
           }
         }
+      }
+    },
+    "per_lasciare_annullati_i_giorni_passati": {
+      "type": "array",
+      "description": "Solo nell'anteprima di togli-interruzione, se cambiano anche giorni gia' passati: tornano come se la corsa si fosse fatta. I comandi per lasciarli annullati, al posto di questo.",
+      "items": {
+        "type": "string"
       }
     },
     "torna": {

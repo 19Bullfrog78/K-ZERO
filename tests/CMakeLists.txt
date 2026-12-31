@@ -115,7 +115,7 @@ target_compile_options(test_turni_versioni PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_turni_versioni PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}" KZERO_SORGENTI="${PROJECT_SOURCE_DIR}")
 gtest_discover_tests(test_turni_versioni PROPERTIES LABELS "turni;sicurezza")
 # K-048: le corse annullate nei turni, il loro ritorno, i preavvisi, che cosa ristampare.
-add_executable(test_annullate test_annullate.cpp test_ritorni.cpp test_conferma.cpp test_preavvisi.cpp test_ristampa.cpp test_annullate_caso.cpp)
+add_executable(test_annullate test_annullate.cpp test_ritorni.cpp test_passi.cpp test_conferma.cpp test_preavvisi.cpp test_ristampa.cpp test_annullate_caso.cpp)
 target_link_libraries(test_annullate PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_annullate PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_annullate PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")

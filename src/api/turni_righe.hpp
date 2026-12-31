@@ -83,6 +83,8 @@ std::string in_parole(const kzero::ShiftItem& i, const kzero::Index& idx);
 
 // L'attivita' com'e', scritta come la si scrive sull'ingresso: "attivita: VUOTO / L-RIMESSA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1".
 std::string riga_dell_attivita(const kzero::ShiftActivity& a);
+// La corsa, o il suo pezzo, senza la nota: "corsa: C-LIN-549 / da F-PRADELLO / a F-VALFONDA-PIAZZA 17:04 / assistente azienda".
+std::string riga_della_corsa(const kzero::ShiftTrip& c);
 
 // Applica le righe alla versione v del turno s: i codici che non ci sono, un elemento ambiguo, una corsa tolta a cui serve ancora un'attivita' si rifiutano. cosa: quali campi
 // cambiano davvero (i nomi dello schema, "correzioni[].cosa").

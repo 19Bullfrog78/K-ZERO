@@ -1,45 +1,11 @@
 // K-Zero - prove della corsa annullata che torna (K-048, sezione 3 delle risposte): torna tutto quello che e' libero; un giorno occupato resta fermo, "da riorganizzare", finche' una
 // persona non libera il posto. Dati inventati (annullate_prove.hpp).
-#include "annullate_prove.hpp"
-#include "ritorni.hpp"
+#include "ritorni_prove.hpp"
 
 using namespace kzero;
 using namespace kzero::prove;
 using namespace kzero::prove::annullate;
-
-namespace {
-
-// Le corse in cui il registro ha un allarme, con i periodi: "CL-000003 2027-02-04/2027-02-04".
-std::string allarmi(const PacchettoInMemoria& m) {
-    std::string t;
-    for (const LineTrip& c : lettura(m).pacchetto.line_register.trips)
-        for (const LineInterruption& i : c.interruptions)
-            if (i.to_reorganize) t += (t.empty() ? "" : "; ") + c.code + " " + text_from_day(i.from) + "/" + (i.to ? text_from_day(*i.to) : "");
-    return t;
-}
-std::set<std::string> giorni_fermi(const PacchettoInMemoria& m, const char* corsa) {
-    std::set<std::string> out;
-    const Lettura l = lettura(m);
-    const Index idx(l.pacchetto);
-    const LineDays g(*l.pacchetto.line_register.trip(corsa), idx);
-    for (Day d = giorno("2026-09-01"); d <= giorno("2027-08-31"); ++d)
-        if (const LineDay x = g.on(d); x.would_run() && x.interruption) out.insert(text_from_day(d));
-    return out;
-}
-// Un turno di un giorno solo che occupa il mezzo della corsa delle 09:00 (T-SOLO, ALFA-09), scritto mentre la corsa e' ferma.
-PacchettoInMemoria occupa(const PacchettoInMemoria& m, const char* data, const char* turno = "T-ALTRO", const char* mezzo = "ALFA-09") {
-    return turno_nuovo(m, std::string("--turno ") + turno + " --azienda ALFA --ruolo autista --dal " + data + " --al " + data,
-                       {"calendario: CAL-FERIALI", std::string("mezzo: ") + mezzo, "inizio: F-STAZIONE", "fine: F-STAZIONE", "attivita: PULIZIA / F-STAZIONE / 09:10-09:40"});
-}
-const std::string kAttenzione3 = "ATTENZIONE: la corsa CL-000003 \"Delle 9\" delle 09:00 SI DEVE FARE e nessuno la fa, ";
-
-// Nessun errore nuovo nei dati dopo un ritorno; niente di libero resta fermo.
-void torna_bene(const PacchettoInMemoria& prima, const Passo& p, const std::string& quale) {
-    EXPECT_LE(controlla(p.m).errori_nei_dati, controlla(prima).errori_nei_dati) << quale << "\n" << problemi(controlla(p.m));
-    EXPECT_EQ(controlla(p.m).errori_nei_dati, 0) << quale << "\n" << problemi(controlla(p.m));
-}
-
-}  // namespace
+using namespace kzero::prove::ritorni;
 
 // Tre corse che tornano insieme, una occupata un giorno: tutto il resto torna, l'allarme per prima cosa, i passi con i comandi pronti; fatti i passi, la corsa si rimette.
 TEST(Ritorni, TornaTuttoTranneIlGiornoOccupato) {
@@ -47,10 +13,10 @@ TEST(Ritorni, TornaTuttoTranneIlGiornoOccupato) {
     const Passo p = rimetti(occupato, "CL-000001;CL-000002;CL-000003", kG);
     EXPECT_EQ(p.uscita.rfind(kAttenzione3 + "il 2027-02-04.\n", 0), 0u) << p.uscita;
     C_E(p.uscita, "  Resta ferma, DA RIORGANIZZARE: il mezzo ALFA-09 del turno T-SOLO e' nel turno T-ALTRO (09:10-09:40), il 2027-02-04.\n"
+                  "COME FARE, in ordine:\n"
                   "  1. liberare il mezzo ALFA-09 dal turno T-ALTRO: kzero correggi-turno --turno T-ALTRO --versione 1, con \"mezzo: da assegnare\".\n"
-                  "  2. oppure dare la corsa a un altro turno: prima toglierla dal suo (kzero cambia-turno --turno T-SOLO --dal 2027-02-04 --al 2027-02-04, con \"togli: C-CL-000003\"), poi metterla "
-                  "nell'altro (kzero cambia-turno --turno ... --dal 2027-02-04 --al 2027-02-04, con \"aggiungi corsa: C-CL-000003\").\n"
-                  "  3. poi rimetterla: kzero togli-interruzione --corse CL-000003 --dal 2027-02-04.\n");
+                  "  2. oppure dare un altro mezzo al turno T-SOLO, che quel giorno ha solo la corsa CL-000003: kzero cambia-turno --turno T-SOLO --dal 2027-02-04 --al 2027-02-04, con \"mezzo: ...\".\n"
+                  "  3. poi rimettere la corsa CL-000003: kzero togli-interruzione --corse CL-000003 --dal 2027-02-04.\n");
     C_E(p.uscita, "Tornano i giorni liberi; quelli occupati restano da riorganizzare (vedi sopra).");
     EXPECT_EQ(allarmi(p.m), "CL-000003 2027-02-04/2027-02-04");
     EXPECT_TRUE(giorni_fermi(p.m, "CL-000001").empty() && giorni_fermi(p.m, "CL-000002").empty());
@@ -100,13 +66,10 @@ TEST(Ritorni, TornaTuttoTranneIlGiornoOccupato) {
 TEST(Ritorni, IlJson) {
     const PacchettoInMemoria m = occupa(ferma_corse(mattina(), "CL-000003", kG).m, kG1);
     const JsonDati j = JsonDati::parse(passo(m, "togli-interruzione", json(corse("CL-000003", kG)), {}, "2027-02-01").uscita);
-    const JsonDati a = j.at("si_deve_fare_e_nessuno_la_fa");
-    ASSERT_EQ(a.size(), 1u);
-    EXPECT_EQ(a.at(0).at("corsa"), "CL-000003");
-    EXPECT_EQ(a.at(0).at("ora"), "09:00");
-    EXPECT_EQ(a.at(0).at("stato"), "da_riorganizzare");
-    EXPECT_EQ(a.at(0).at("giorni"), JsonDati::parse(R"(["2027-02-04"])"));
-    EXPECT_EQ(a.at(0).at("passi").size(), 3u);
+    EXPECT_EQ(j.at("si_deve_fare_e_nessuno_la_fa"), JsonDati::parse(R"([{"corsa":"CL-000003","nome":"Delle 9","giorni":["2027-02-04"],"elementi":[{"elemento":"C-CL-000003","ora":"09:00","giorni":["2027-02-04"]}],
+        "da_riorganizzare":{"giorni":["2027-02-04"],"perche":["il mezzo ALFA-09 del turno T-SOLO e' nel turno T-ALTRO (09:10-09:40), il 2027-02-04"]},"tornata_senza_nessuno":null}])")) << j.dump(1);
+    EXPECT_EQ(j.at("passi").size(), 3u);
+    EXPECT_EQ(j.at("restano_annullate"), JsonDati::array());
     EXPECT_EQ(j.at("interruzioni").back().at("stato"), "da_riorganizzare");
 }
 
@@ -131,15 +94,15 @@ TEST(Ritorni, ChiudereECorreggere) {
     C_E(d.uscita, "Finivano gia' prima, e restano com'erano: CL-000001 (fino al 2027-02-03).");
 }
 
-// Giorni occupati staccati: in mezzo la corsa torna, e gli allarmi sono due; di fila: uno solo.
+// Giorni occupati staccati: in mezzo la corsa torna. Nel registro le interruzioni sono due, l'allarme uno solo, con tutti i giorni.
 TEST(Ritorni, PiuGiorniOccupati) {
     PacchettoInMemoria m = ferma_corse(mattina(), "CL-000003", kG).m;
     m = occupa(occupa(occupa(m, "2027-02-04", "T-A1"), "2027-02-05", "T-A2"), "2027-02-09", "T-A3");
     const Passo p = rimetti(m, "CL-000003", kG);
     EXPECT_EQ(allarmi(p.m), "CL-000003 2027-02-04/2027-02-05; CL-000003 2027-02-09/2027-02-09");
     EXPECT_EQ(giorni_fermi(p.m, "CL-000003"), (std::set<std::string>{"2027-02-04", "2027-02-05", "2027-02-09"}));
-    C_E(p.uscita, kAttenzione3 + "dal 2027-02-04 al 2027-02-05 (2 giornate).");
-    C_E(p.uscita, kAttenzione3 + "il 2027-02-09.");
+    C_E(p.uscita, kAttenzione3 + "dal 2027-02-04 al 2027-02-05 (2 giornate), il 2027-02-09.");
+    EXPECT_EQ(p.uscita.find("ATTENZIONE", 5), std::string::npos) << p.uscita;
     C_E(p.uscita, "T-A1");
     C_E(p.uscita, "T-A2");
     torna_bene(m, p, "staccati");
@@ -149,11 +112,6 @@ TEST(Ritorni, PiuGiorniOccupati) {
 }
 
 // Il posto occupato, o il turno che nessuno fa, per piu' giorni: i passi si dicono una volta sola, con tutti i giorni; fatti come sono scritti, la corsa gira in tutti.
-JsonDati allarmi_json(const PacchettoInMemoria& m, const char* corsa) { return JsonDati::parse(passo(m, "togli-interruzione", json(corse(corsa, kG)), {}, "2027-02-01").uscita).at("si_deve_fare_e_nessuno_la_fa"); }
-PacchettoInMemoria occupa_a_lungo(const PacchettoInMemoria& m, const char* dal, const char* al, const char* mezzo = "ALFA-09") {
-    return turno_nuovo(m, std::string("--turno T-ALTRO --azienda ALFA --ruolo autista --dal ") + dal + " --al " + al,
-                       {"calendario: CAL-LV-FER", std::string("mezzo: ") + mezzo, "inizio: F-STAZIONE", "fine: F-STAZIONE", "attivita: PULIZIA / F-STAZIONE / 09:10-09:40"});
-}
 TEST(Ritorni, PiuGiorniUnPassoSolo) {
     const PacchettoInMemoria ferma = ferma_corse(mattina(), "CL-000003", kG).m;
     const PacchettoInMemoria tre_settimane = occupa_a_lungo(ferma, "2027-02-04", "2027-02-24");
@@ -170,29 +128,28 @@ TEST(Ritorni, PiuGiorniUnPassoSolo) {
         {"due versioni", due_versioni_, "e' nel turno T-ALTRO (09:12-09:42), dal 2027-02-15 al 2027-02-24 (8 giornate)", {"--versione 1, con", "; e kzero correggi-turno --turno T-ALTRO --versione 2, con"}},
     };
     for (const Caso& c : casi) {
-        const JsonDati a = allarmi_json(c.m, "CL-000003");
-        ASSERT_EQ(a.size(), 1u) << c.quale;
-        EXPECT_EQ(a.at(0).at("giorni").size(), 15u) << c.quale;
-        ASSERT_EQ(a.at(0).at("passi").size(), 3u) << c.quale << "\n" << a.dump(1);
+        const JsonDati a = uscita_del_ritorno(c.m, "CL-000003");
+        ASSERT_EQ(a.at("si_deve_fare_e_nessuno_la_fa").size(), 1u) << c.quale;
+        EXPECT_EQ(a.at("si_deve_fare_e_nessuno_la_fa").at(0).at("giorni").size(), 15u) << c.quale;
+        const Righe passi = a.at("passi").get<Righe>();
+        ASSERT_EQ(passi.size(), 3u) << c.quale << "\n" << a.dump(1);
         const Passo p = rimetti(c.m, "CL-000003", kG);
         C_E(p.uscita, c.perche);
-        for (const char* x : c.comandi) C_E(a.at(0).at("passi").at(0).get<std::string>(), x);
+        for (const char* x : c.comandi) C_E(passi[0], x);
         EXPECT_EQ(giorni_fermi(p.m, "CL-000003").size(), 15u) << c.quale;
         // Il primo passo, e poi la corsa si rimette in tutti i giorni.
-        const PacchettoInMemoria libero = esegui_passo(p.m, a.at(0).at("passi").at(0).get<std::string>());
+        const PacchettoInMemoria libero = esegui_passo(p.m, passi[0]);
         const Passo fine = rimetti(libero, "CL-000003", kG1);
         EXPECT_EQ(allarmi(fine.m), "") << c.quale << "\n" << fine.uscita;
         EXPECT_TRUE(giorni_fermi(fine.m, "CL-000003").empty()) << c.quale;
         torna_bene(libero, fine, c.quale);
-        // Oppure il secondo: tolta dal suo turno (che resta con un'altra cosa) e data a un altro, negli stessi giorni.
-        const std::string secondo = a.at(0).at("passi").at(1).get<std::string>();
-        C_E(secondo, "oppure dare la corsa a un altro turno: prima toglierla dal suo (kzero cambia-turno --turno T-SOLO --dal 2027-02-04 --al 2027-02-24, con \"togli: C-CL-000003\")");
-        C_E(secondo, "(kzero cambia-turno --turno ... --dal 2027-02-04 --al 2027-02-24, con \"aggiungi corsa: C-CL-000003\")");
+        // Oppure il secondo: un altro mezzo al suo turno, che ha solo quella corsa, negli stessi giorni.
+        C_E(passi[1], "oppure dare un altro mezzo al turno T-SOLO, che in quei giorni ha solo la corsa CL-000003: kzero cambia-turno --turno T-SOLO --dal 2027-02-04 --al 2027-02-24, con \"mezzo: ...\"");
     }
     // Solo una parte dei giorni del turno che occupa (la corsa resta annullata fino al 15): il comando tocca quelli, gli altri no.
-    const JsonDati j = JsonDati::parse(passo(tre_settimane, "correggi-interruzione", json(corse("CL-000003", kG)), {"al: 2027-02-15"}, "2027-02-01").uscita).at("si_deve_fare_e_nessuno_la_fa");
-    ASSERT_EQ(j.size(), 1u);
-    const std::string primo = j.at(0).at("passi").at(0).get<std::string>();
+    const JsonDati j = JsonDati::parse(passo(tre_settimane, "correggi-interruzione", json(corse("CL-000003", kG)), {"al: 2027-02-15"}, "2027-02-01").uscita);
+    ASSERT_EQ(j.at("si_deve_fare_e_nessuno_la_fa").size(), 1u);
+    const std::string primo = j.at("passi").at(0).get<std::string>();
     C_E(primo, "kzero cambia-turno --turno T-ALTRO --dal 2027-02-16 --al 2027-02-24, con \"mezzo: da assegnare\"");
     const PacchettoInMemoria una_parte = esegui_passo(passo(tre_settimane, "correggi-interruzione", corse("CL-000003", kG), {"al: 2027-02-15"}, "2027-02-01").m, primo);
     const Passo fine = rimetti(una_parte, "CL-000003", "2027-02-16");
@@ -221,10 +178,10 @@ TEST(Ritorni, ScopertaPerPiuGiorni) {
     const Passo p = rimetti(officina, "CL-000003", kG);
     EXPECT_EQ(allarmi(p.m), "");
     EXPECT_EQ(senza_mezzo(p.m).size(), 10u);
-    const JsonDati a = allarmi_json(officina, "CL-000003");
-    ASSERT_EQ(a.size(), 1u) << a.dump(1);
-    const std::string mezzo = a.at(0).at("passi").at(0).get<std::string>();
-    C_E(mezzo, "dargli un mezzo: kzero cambia-turno --turno T-SOLO --dal 2027-02-08 --al 2027-02-12, con \"mezzo: ...\"; poi lo stesso con --dal 2027-02-22 --al 2027-02-26; oppure scrivere un'assegnazione "
+    const Righe passi = passi_del_ritorno(officina, "CL-000003");
+    ASSERT_EQ(passi.size(), 1u) << JsonDati(passi).dump(1);
+    const std::string mezzo = passi[0];
+    C_E(mezzo, "dare un mezzo al turno T-SOLO: kzero cambia-turno --turno T-SOLO --dal 2027-02-08 --al 2027-02-12, con \"mezzo: ...\"; poi lo stesso con --dal 2027-02-22 --al 2027-02-26; oppure scrivere un'assegnazione "
                "per ogni giorno, dal 2027-02-08 al 2027-02-12 (5 giornate), dal 2027-02-22 al 2027-02-26 (5 giornate), per il turno T-SOLO (assegnazioni.json");
     EXPECT_TRUE(senza_mezzo(esegui_passo(p.m, mezzo, {{"mezzo: ...", "mezzo: ALFA-11"}})).empty());
     // Chi lo fa e' assente, e un giorno c'e' gia' un'assegnazione (il mezzo).
@@ -235,7 +192,7 @@ TEST(Ritorni, ScopertaPerPiuGiorni) {
     // Tolta dal turno mentre era ferma.
     const PacchettoInMemoria tolta = passo_turno(ferma, "cambia-turno", riga("--turno T-SOLO --dal 2027-02-04 --al 2027-02-24"),
                                                  {"togli: C-CL-000003", "aggiungi attivita: RISERVA / F-STAZIONE / 09:00-09:05"}, "2027-02-01").m;
-    C_E(rimetti(tolta, "CL-000003", kG).uscita, "  1. metterla in un turno: kzero cambia-turno --turno ... --dal 2027-02-04 --al 2027-02-24, con \"aggiungi corsa: C-CL-000003\".\n");
+    C_E(rimetti(tolta, "CL-000003", kG).uscita, "  1. mettere in un turno la corsa CL-000003: kzero cambia-turno --turno ... --dal 2027-02-04 --al 2027-02-24, con \"aggiungi corsa: C-CL-000003\".\n");
 }
 
 // L'autista occupato per piu' giorni, e il turno cambiato per piu' giorni mentre la corsa era ferma.
@@ -243,11 +200,10 @@ TEST(Ritorni, PiuGiorniLAutistaEIlTurnoCambiato) {
     const PacchettoInMemoria ferma = ferma_corse(mattina(), "CL-000003", kG).m;
     PacchettoInMemoria autista = occupa_a_lungo(ferma, "2027-02-04", "2027-02-12", "ALFA-11");
     cambia(autista, "servizi_fissi.json", [](JsonDati& d) { d["servizi_fissi"].push_back({{"codice", "SF-ALTRO"}, {"turno", "T-ALTRO"}, {"persona", "P-Y"}, {"calendario", "CAL-LV-FER"}}); });
-    const JsonDati a = allarmi_json(autista, "CL-000003");
-    ASSERT_EQ(a.size(), 1u) << a.dump(1);
-    EXPECT_EQ(a.at(0).at("perche"), JsonDati({"chi fa il turno T-SOLO e' nel turno T-ALTRO (09:10-09:40), dal 2027-02-04 al 2027-02-12 (7 giornate)"}));
-    ASSERT_EQ(a.at(0).at("passi").size(), 3u) << a.dump(1);
-    EXPECT_EQ(a.at(0).at("passi").at(0), "liberare la persona dal turno T-ALTRO: scrivere un'assegnazione per ogni giorno, dal 2027-02-04 al 2027-02-12 (7 giornate), per il turno T-ALTRO (assegnazioni.json: "
+    const JsonDati a = uscita_del_ritorno(autista, "CL-000003");
+    EXPECT_EQ(a.at("si_deve_fare_e_nessuno_la_fa").at(0).at("da_riorganizzare").at("perche"), JsonDati({"chi fa il turno T-SOLO e' nel turno T-ALTRO (09:10-09:40), dal 2027-02-04 al 2027-02-12 (7 giornate)"}));
+    ASSERT_EQ(a.at("passi").size(), 3u) << a.dump(1);
+    EXPECT_EQ(a.at("passi").at(0), "liberare la persona dal turno T-ALTRO: scrivere un'assegnazione per ogni giorno, dal 2027-02-04 al 2027-02-12 (7 giornate), per il turno T-ALTRO (assegnazioni.json: "
                                          "kzero esporta, la modifica, kzero richiudi), con un'altra persona");
     PacchettoInMemoria fatto = rimetti(autista, "CL-000003", kG).m;
     for (const char* d : {"2027-02-04", "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12"}) fatto = assegna(fatto, d, "T-ALTRO", "P-Z");
@@ -257,11 +213,10 @@ TEST(Ritorni, PiuGiorniLAutistaEIlTurnoCambiato) {
                                           std::tuple{"2027-02-04", "2027-02-12", "togliere l'altra cosa dal turno: kzero cambia-turno --turno T-SOLO --dal 2027-02-04 --al 2027-02-05, con \"togli: PULIZIA 09:05\"; poi "
                                                                                  "lo stesso con --dal 2027-02-08 --al 2027-02-12"}}) {
         const PacchettoInMemoria cambiato = passo_turno(ferma, "cambia-turno", riga(std::string("--turno T-SOLO --dal ") + dal + " --al " + al), {"aggiungi attivita: PULIZIA / F-STAZIONE / 09:05-09:20"}, "2027-02-01").m;
-        const JsonDati b = allarmi_json(cambiato, "CL-000003");
-        ASSERT_EQ(b.size(), 1u) << b.dump(1);
-        ASSERT_EQ(b.at(0).at("passi").size(), 2u) << b.dump(1);
-        EXPECT_EQ(b.at(0).at("passi").at(0), passo_);
-        const PacchettoInMemoria libero = esegui_passo(rimetti(cambiato, "CL-000003", kG).m, b.at(0).at("passi").at(0).get<std::string>());
+        const Righe b = passi_del_ritorno(cambiato, "CL-000003");
+        ASSERT_EQ(b.size(), 3u) << JsonDati(b).dump(1);   // toglierla, oppure dare la corsa a un altro turno; poi rimetterla
+        EXPECT_EQ(b[0], passo_);
+        const PacchettoInMemoria libero = esegui_passo(rimetti(cambiato, "CL-000003", kG).m, b[0]);
         EXPECT_EQ(allarmi(rimetti(libero, "CL-000003", dal).m), "") << dal;
         if (std::string(dal) == "2027-02-04") {
             C_E(giornata_testo(libero, "2027-02-06", "T-SOLO"), "PULIZIA");
@@ -276,7 +231,7 @@ TEST(Ritorni, LAutistaOccupato) {
     const Passo p = rimetti(m, "CL-000003", kG);
     EXPECT_EQ(allarmi(p.m), "CL-000003 2027-02-04/2027-02-04");
     C_E(p.uscita, "chi fa il turno T-SOLO e' nel turno T-ALTRO (09:10-09:40), il 2027-02-04");
-    C_E(p.uscita, "1. liberare la persona dal turno T-ALTRO: cambiare l'assegnazione del 2027-02-04 per il turno T-ALTRO (assegnazioni.json: kzero esporta, la modifica, kzero richiudi).");
+    C_E(p.uscita, "1. liberare la persona dal turno T-ALTRO: cambiare l'assegnazione del 2027-02-04 per il turno T-ALTRO (assegnazioni.json: kzero esporta, la modifica, kzero richiudi), con un'altra persona.");
     PacchettoInMemoria fatto = p.m;
     cambia(fatto, "assegnazioni.json", [](JsonDati& d) { d["assegnazioni"].back()["persona"] = "P-Z"; });
     EXPECT_EQ(allarmi(rimetti(fatto, "CL-000003", kG1).m), "");
@@ -321,7 +276,7 @@ TEST(Ritorni, AssegnazioneControUnFatto) {
     ASSERT_EQ(controlla(m).errori_nei_dati, 0) << problemi(controlla(m));
     const Passo p = rimetti(m, "CL-000003", kG);
     EXPECT_EQ(giorni_fermi(p.m, "CL-000003"), std::set<std::string>{"2027-02-04"});
-    C_E(p.uscita, "l'assegnazione del 2027-02-04 da' il turno T-SOLO a chi quel giorno non puo' farlo");
+    C_E(p.uscita, "nel turno T-SOLO chi lo fa o il suo mezzo non puo' farlo, il 2027-02-04");
     torna_bene(m, p, "assegnazione");
 }
 
@@ -346,9 +301,7 @@ TEST(Ritorni, LiberaNonVuolDireCoperta) {
     const std::string t = rimetti(assente, "CL-000003", kG).uscita;
     EXPECT_EQ(t.rfind(kAttenzione3 + "il 2027-02-04.\n  E' tornata, ma il turno T-SOLO e' scoperto", 0), 0u) << t;
     NON_C_E(t, "assente");
-    C_E(t, "(il motivo con --includi-dati-personali)");
-    const std::string con = passo(assente, "togli-interruzione", [](auto& p) { corse("CL-000003", kG)(p); p.includi_dati_personali = true; }, {}, "2027-02-01").uscita;
-    C_E(con, "e' scoperto: chi dovrebbe farlo (P-Y) e' assente");
+    C_E(t, "il motivo e' riservato");   // chi lo vede: test_passi.cpp
     // La corsa tolta dal turno mentre era ferma.
     const PacchettoInMemoria tolta = passo_turno(ferma, "cambia-turno", riga("--turno T-SOLO --dal 2027-02-04 --al 2027-02-04"),
                                                  {"togli: C-CL-000003", "aggiungi attivita: RISERVA / F-STAZIONE / 09:00-09:05"}, "2027-02-01").m;
@@ -366,6 +319,19 @@ TEST(Ritorni, LiberaNonVuolDireCoperta) {
     NON_C_E(rimetti(senza_turni, "CL-000003", kG).uscita, "ATTENZIONE");
 }
 
+// K-CTR-260 parla di quando si e' provato a rimetterla: se il posto e' stato liberato a mano (assegnazioni.json) non dice il falso, e il comando la rimette (M2).
+TEST(Ritorni, IlPostoLiberatoAMano) {
+    PacchettoInMemoria m = assegna(occupa(ferma_corse(mattina(), "CL-000003", kG, kG2).m, kG1, "T-ALTRO", "ALFA-11"), kG1, "T-ALTRO", "P-Y");
+    m = rimetti(m, "CL-000003", kG).m;
+    ASSERT_EQ(allarmi(m), "CL-000003 2027-02-04/2027-02-04");
+    cambia(m, "assegnazioni.json", [](JsonDati& d) { d["assegnazioni"].back()["persona"] = "P-Z"; });
+    const Controllo c = controlla(m);
+    ASSERT_EQ(c.quanti("K-CTR-260"), 1) << problemi(c);
+    C_E(problemi(c), "Era annullata (Neve); quando si e' provato a rimetterla, in quei giorni il suo posto era occupato. Per rimetterla: kzero togli-interruzione --corse CL-000003 --dal 2027-02-04. Se adesso il posto "
+                     "e' libero il comando la rimette; se no dice i passi.");
+    EXPECT_EQ(allarmi(rimetti(m, "CL-000003", kG1).m), "");
+}
+
 // h) Ne manca un pezzo: rimetterla darebbe K-CTR-061, quindi quel giorno resta ferma, e il passo dice di mettere il pezzo in un turno. Fatto, si rimette.
 TEST(Ritorni, NeMancaUnPezzo) {
     const PacchettoInMemoria ferma = ferma_corse(mattina(), "CL-000004", kG, kG1).m;
@@ -374,7 +340,7 @@ TEST(Ritorni, NeMancaUnPezzo) {
     const Passo p = rimetti(senza, "CL-000004", kG);
     EXPECT_EQ(allarmi(p.m), "CL-000004 2027-02-04/2027-02-04") << p.uscita;
     C_E(p.uscita, "un pezzo della corsa non e' in nessun turno, il 2027-02-04");
-    C_E(p.uscita, "mettere il pezzo che manca in un turno (kzero cambia-turno, con \"aggiungi corsa: C-CL-000004 / da ... / a ...\")");
+    C_E(p.uscita, "mettere in un turno la corsa CL-000004: kzero cambia-turno --turno ... --dal 2027-02-04 --al 2027-02-04, con \"aggiungi corsa: C-CL-000004 / da F-CASTELROVO-ALTO / a F-PRADELLO\"");
     torna_bene(senza, p, "un pezzo");
     const PacchettoInMemoria fatto = passo_turno(p.m, "togli-turno", riga("--turno T-DUE --versione 2"), {}, "2027-02-01").m;
     EXPECT_EQ(allarmi(rimetti(fatto, "CL-000004", kG1).m), "");

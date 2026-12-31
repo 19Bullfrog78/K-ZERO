@@ -3,12 +3,16 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <tuple>
 
 #include "controlli_catalogo.hpp"
+#include "giorni.hpp"
 #include "linee_scrittura.hpp"
+#include "motivi_turni.hpp"
+#include "problemi_mostrati.hpp"
 #include "problemi_nuovi.hpp"
 #include "salti_mezzo.hpp"
 #include "schede_scrittura.hpp"
@@ -26,6 +30,11 @@ using kzero::LineTrip;
 using kzero::Problem;
 
 std::string data(Day d) { return kzero::text_from_day(d); }
+Json giorni_json(const std::set<Day>& g) {
+    Json v = Json::array();
+    for (Day d : g) v.push_back(data(d));
+    return v;
+}
 bool nei_dati(const Problem& p) {
     const DefinizioneControllo& d = definizione_controllo(p.check);
     return d.livello == Livello::Errore && !d.piano;
@@ -125,20 +134,28 @@ Esito rimetti(const Lettura& vecchia, const kzero::LineRegister& dopo, const kze
     for (const Trattenuta& t : e.trattenute) ferme.insert({t.giro.corsa, t.giro.giorno});
     for (const Giro& g : tornano)
         if (!ferme.count({g.corsa, g.giorno})) e.tornate.push_back(g);
-    // I giorni trattenuti restano interruzioni della corsa, piu' d'una se in mezzo la corsa torna: come quella di prima, piu' l'allarme.
+    // Un giorno prima di --data e' passato: la corsa era davvero annullata, e non si deve piu' fare. Resta com'era, senza allarme. Un allarme gia' scritto invece resta: quella si doveva fare.
+    const auto passato = [&](const Code& corsa, Day d) { return d < comando.mark.date && !interruzione_di(*vecchia.pacchetto.line_register.trip(corsa), d)->to_reorganize; };
+    const auto prima = std::stable_partition(e.trattenute.begin(), e.trattenute.end(), [&](const Trattenuta& t) { return !passato(t.giro.corsa, t.giro.giorno); });
+    e.passate.assign(std::make_move_iterator(prima), std::make_move_iterator(e.trattenute.end()));
+    e.trattenute.erase(prima, e.trattenute.end());
+    // I giorni che non tornano restano interruzioni della corsa, piu' d'una se in mezzo la corsa torna: come quella di prima, piu' l'allarme (non per i giorni passati).
     for (LineTrip& t : e.registro.trips) {
         std::vector<Day> sue;
-        for (const Trattenuta& x : e.trattenute)
-            if (x.giro.corsa == t.code) sue.push_back(x.giro.giorno);
+        for (const std::vector<Trattenuta>* v : {&e.trattenute, &e.passate})
+            for (const Trattenuta& x : *v)
+                if (x.giro.corsa == t.code) sue.push_back(x.giro.giorno);
         if (sue.empty()) continue;
+        std::sort(sue.begin(), sue.end());
         const LineTrip& era = *vecchia.pacchetto.line_register.trip(t.code);
         const LineTrip voluta = t;
         const kzero::LineDays regola(voluta, idx);
         for (std::size_t k = 0; k < sue.size();) {
             const kzero::LineInterruption& madre = *interruzione_di(era, sue[k]);
             Day fine = sue[k];
+            const bool allarme = !passato(t.code, sue[k]);
             std::size_t n = k + 1;
-            for (; n < sue.size() && interruzione_di(era, sue[n]) == &madre; ++n) {
+            for (; n < sue.size() && interruzione_di(era, sue[n]) == &madre && passato(t.code, sue[n]) != allarme; ++n) {
                 bool di_fila = true;
                 for (Day d = fine + 1; d < sue[n] && di_fila; ++d) {
                     const LineDay y = regola.on(d);
@@ -150,14 +167,12 @@ Esito rimetti(const Lettura& vecchia, const kzero::LineRegister& dopo, const kze
             kzero::LineInterruption resta = madre;
             resta.from = sue[k];
             resta.to = fine;
-            if (!madre.to_reorganize || madre.from != resta.from || madre.to != resta.to) {
-                std::vector<std::string> cosa;
-                if (madre.from != resta.from) cosa.push_back("dal");
-                if (madre.to != resta.to) cosa.push_back("al");
-                if (!madre.to_reorganize) cosa.push_back("da_riorganizzare");
-                resta.edits.push_back({comando, cosa, {}});
-            }
-            if (!madre.to_reorganize) resta.to_reorganize = comando.mark;
+            std::vector<std::string> cosa;
+            if (madre.from != resta.from) cosa.push_back("dal");
+            if (madre.to != resta.to) cosa.push_back("al");
+            if (allarme && !madre.to_reorganize) cosa.push_back("da_riorganizzare");
+            if (!cosa.empty()) resta.edits.push_back({comando, cosa, {}});
+            if (allarme && !madre.to_reorganize) resta.to_reorganize = comando.mark;
             t.interruptions.push_back(std::move(resta));
             k = n;
         }
@@ -203,45 +218,47 @@ std::string giorni_testo(const std::set<Day>& g) {
 
 namespace {
 
-// Le righe per togliere una corsa da una versione del turno, con le attivita' che servono solo a lei.
-std::vector<std::string> righe_per_togliere(const kzero::ShiftVersion& v, const Code& corsa, const kzero::Index& idx) {
+// Le righe per togliere delle corse da una versione del turno: le corse, le attivita' che servono solo a loro; una che serve anche a un'altra corsa resta, senza di loro.
+std::vector<std::string> righe_per_togliere(const kzero::ShiftVersion& v, const std::set<Code>& corse, const kzero::Index& idx) {
     std::vector<std::string> r;
     for (std::size_t k = 0; k < v.items.size(); ++k) {
         const kzero::ShiftItem& i = v.items[k];
-        const bool sua = i.is_trip ? i.trip.trip.code == corsa : i.activity.serves.size() == 1 && i.activity.serves.front().code == corsa;
-        if (sua) r.push_back("togli: " + turni::come_si_indica(v.items, k, idx));
+        if (i.is_trip) {
+            if (corse.count(i.trip.trip.code)) r.push_back("togli: " + turni::come_si_indica(v.items, k, idx));
+            continue;
+        }
+        kzero::ShiftActivity a = i.activity;
+        a.serves.erase(std::remove_if(a.serves.begin(), a.serves.end(), [&](const kzero::Ref& x) { return corse.count(x.code) > 0; }), a.serves.end());
+        if (a.serves.size() == i.activity.serves.size()) continue;
+        r.push_back(a.serves.empty() ? "togli: " + turni::come_si_indica(v.items, k, idx) : "sostituisci " + turni::come_si_indica(v.items, k, idx) + ": " + turni::riga_dell_attivita(a));
     }
     return r;
 }
 
-// I giorni dell'allarme per periodi: due giorni stanno nello stesso periodo se in mezzo la corsa non girerebbe mai (un fine settimana, una festa).
-std::string quando_testo(const Allarme& a, const LineTrip& corsa, const kzero::Index& idx) {
+// Dei giorni di una corsa, per periodi: due giorni stanno nello stesso periodo se in mezzo la corsa non girerebbe mai (un fine settimana, una festa). Mai tagliato.
+std::string quando_testo(const std::set<Day>& giorni, const LineTrip& corsa, const kzero::Index& idx) {
     const kzero::LineDays regola(corsa, idx);
-    std::string t;
-    for (auto i = a.giorni.begin(); i != a.giorni.end();) {
-        const Day dal = *i;
-        Day al = dal;
-        int quanti = 1;
-        for (++i; i != a.giorni.end(); ++i, ++quanti) {
-            bool di_fila = true;
-            for (Day d = al + 1; d < *i && di_fila; ++d) di_fila = !regola.on(d).would_run();
-            if (!di_fila) break;
-            al = *i;
-        }
-        t += (t.empty() ? "" : ", ") + (dal == al ? "il " + data(dal) : "dal " + data(dal) + " al " + data(al) + " (" + std::to_string(quanti) + " giornate)");
-    }
-    return t;
+    std::set<Day> tutti = giorni;
+    for (Day d = *giorni.begin(); d <= *giorni.rbegin(); ++d)
+        if (regola.on(d).would_run()) tutti.insert(d);
+    return giorni::testo(giorni, tutti, 0);
 }
 
-// Un fatto o un passo che vale per piu' giorni: si dice una volta sola, con tutti i suoi giorni.
+std::string elenco(const std::vector<std::string>& v, const char* sep = ", ") {
+    std::string t;
+    for (std::size_t k = 0; k < v.size(); ++k) t += (k == 0 ? "" : k + 1 == v.size() ? " e " : sep) + v[k];
+    return t;
+}
+void uno(std::vector<std::string>& v, const std::string& x) {
+    if (std::find(v.begin(), v.end(), x) == v.end()) v.push_back(x);
+}
+
+// Un fatto o un'azione che vale per piu' giorni: si dice una volta sola, con tutti i suoi giorni.
 struct Voce {
     std::string chiave;
-    int ordine = 0;   // prima si libera il posto (0), poi "oppure dare la corsa a un altro turno" (1)
+    int ordine = 0;
     std::set<Day> giorni;
     std::function<std::string(const std::set<Day>&)> testo;
-};
-struct Raccolta {
-    std::vector<Voce> perche, passi;
 };
 void metti(std::vector<Voce>& v, const std::string& chiave, Day d, std::function<std::string(const std::set<Day>&)> testo, int ordine = 0) {
     auto i = std::find_if(v.begin(), v.end(), [&](const Voce& x) { return x.chiave == chiave; });
@@ -255,13 +272,18 @@ std::vector<std::string> dette(std::vector<Voce> v) {
     return r;
 }
 
+// Chi tiene ferma una corsa, e che cosa si fa, per tutte le corse del comando insieme.
 class Passi {
 public:
-    Passi(const Lettura& l, const Visibilita& vista) : p_(l.pacchetto), piano_(l.pacchetto), vista_(vista) {}
+    Passi(const Lettura& l, const Visibilita& vista)
+        : l_(l), p_(l.pacchetto), piano_(l.pacchetto), vista_(vista), motivo_(motivi::motivo_dei_turni(l, vista)),
+          pr_(vista.personali || vista.particolari ? &l.pacchetto : nullptr, vista.personali || vista.particolari ? &l.versioni : nullptr, vista) {}
     const kzero::Planner& piano() const { return piano_; }
 
-    void aggiungi(Raccolta& a, const Trattenuta& t) const {
+    // Perche' una corsa resta ferma quel giorno; con i passi (da_fare), anche che cosa si fa.
+    void ferma(std::vector<Voce>& perche, const Trattenuta& t, bool da_fare) {
         const Giro& g = t.giro;
+        const std::set<Code> tolta_da = da_fare ? in_un_turno_solo(t) : std::set<Code>();
         for (const Problem& p : t.errori) {
             const Code turno = valore(p, "turno"), altro = valore(p, "altro"), mezzo = valore(p, "mezzo");
             const std::set<Day> giorni = giorni_di(p);
@@ -270,104 +292,101 @@ public:
             const Code chi = suo == turno ? altro : turno;
             const Day quando = chi == altro ? d - (p.variant ? 1 : 0) : d;
             const auto fatto = [&](const std::string& cosa, const Code& di_chi, Day giorno) {
-                metti(a.perche, cosa, giorno, [this, cosa, di_chi](const std::set<Day>& v) { return cosa + ", " + quando_c_e(di_chi, v); });
+                metti(perche, cosa, giorno, [this, cosa, di_chi, corsa = g.corsa](const std::set<Day>& v) { return cosa + ", " + quando_c_e(di_chi, v, corsa); });
             };
             switch (p.check) {
                 case kzero::Check::PersonOverlap:
                 case kzero::Check::VehicleOverlap: {
                     const bool persona = p.check == kzero::Check::PersonOverlap;
-                    fatto((persona ? std::string("chi fa il turno " + suo) : "il mezzo " + mezzo + " del turno " + suo) + " e' nel turno " + chi + ore(chi, quando), chi, quando);
-                    metti(a.passi, "libera|" + chi + (persona ? "|persona" : "|" + mezzo + (assegnazione(chi, quando, true) ? "|assegnazione" : "")), quando,
-                          [this, persona, chi, mezzo](const std::set<Day>& v) { return persona ? libera_la_persona(chi, v) : libera_il_mezzo(chi, mezzo, v); });
-                    metti(a.passi, "altro|" + suo, g.giorno, [this, suo, g](const std::set<Day>& v) { return altro_turno(suo, g, v); }, 1);
+                    fatto((persona ? "chi fa il turno " + suo : "il mezzo " + mezzo + " del turno " + suo) + " e' nel turno " + chi + ore(chi, quando), chi, quando);
+                    if (!da_fare || tolta_da.count(suo)) break;   // la corsa resta all'altro turno
+                    if (persona) libera_la_persona(chi, quando);
+                    else libera_il_mezzo(chi, mezzo, quando);
+                    cedi(suo, g, Occupato{chi, quando, persona});
                     break;
                 }
-                case kzero::Check::ShiftItemsOrder: {
+                case kzero::Check::ShiftItemsOrder:
                     fatto("nel turno " + turno + " alla stessa ora c'e' un'altra cosa", turno, d);
-                    metti(a.passi, "svuota|" + turno, g.giorno, [this, turno, g](const std::set<Day>& v) { return svuota(turno, g, v); });
+                    if (!da_fare || tolta_da.count(turno)) break;
+                    svuota(turno, g);
+                    cedi(turno, g);
                     break;
-                }
-                case kzero::Check::TripInTwoShifts: {
+                case kzero::Check::TripInTwoShifts:
                     fatto("la corsa e' in due turni, " + turno + " e " + altro, turno, d);
-                    metti(a.passi, "due|" + turno, d, [this, turno, g](const std::set<Day>& v) { return "lasciarla in uno solo, togliendola dall'altro (es. " + togli(turno, g, v) + ")"; });
                     break;
-                }
                 case kzero::Check::TripPartsGap:
                     fatto("un pezzo della corsa non e' in nessun turno", "", d);
-                    metti(a.passi, "pezzo", d, [g](const std::set<Day>&) {
-                        return "mettere il pezzo che manca in un turno (kzero cambia-turno, con \"aggiungi corsa: " + g.elemento + " / da ... / a ...\")";
-                    });
+                    if (da_fare) in_un_turno(g, buchi(g));
                     break;
-                case kzero::Check::DayAssignmentAgainstFact: {
-                    const bool persona = p.variant < 5;
-                    metti(a.perche, "assegnazione|" + turno + (persona ? "|persona" : "|mezzo"), d, [this, turno, persona](const std::set<Day>& v) {
-                        return (v.size() == 1 ? "l'assegnazione del " + data(*v.begin()) + " da' " : "le assegnazioni, " + quando_c_e(turno, v) + ", danno ") +
-                               (persona ? "il turno " + turno + " a chi quel giorno non puo' farlo" : "al turno " + turno + " un mezzo che quel giorno non puo' farlo");
-                    });
-                    metti(a.passi, "assegna|" + turno, d, [this, turno](const std::set<Day>& v) { return cambia_l_assegnazione(turno, v); });
+                default:
+                    if (riservato(p)) {   // K-014: lo stesso testo per ogni causa, anche per quelle che non dipendono dal tipo di servizio
+                        const std::string cosa = "nel turno " + turno + " chi lo fa o il suo mezzo non puo' farlo";
+                        metti(perche, "riservato|" + turno, d, [this, cosa, turno](const std::set<Day>& v) {
+                            return cosa + ", " + quando_c_e(turno, v) + "; " + motivi::senza_motivo(motivo_ == motivi::Motivo::Visibile ? motivi::Motivo::Riservato : motivo_);
+                        });
+                    } else {
+                        catalogo(perche, p, turno, d);
+                    }
+                    if (da_fare && !turno.empty()) cambia_chi(turno, d);
                     break;
-                }
-                default: {
-                    const DefinizioneControllo& def = definizione_controllo(p.check);
-                    fatto("darebbe l'errore " + def.codice + " (" + def.descrizione + ")" + (turno.empty() ? "" : " nel turno " + turno), turno, d);
-                    metti(a.passi, "errore|" + def.codice + "|" + turno, d, [this, turno](const std::set<Day>& v) {
-                        return turno.empty() ? "sistemare i dati che danno quell'errore"
-                                             : "cambiare chi fa il turno " + turno + ", o il suo mezzo, " + (v.size() == 1 ? "quel giorno: " : "in quei giorni: ") + cambia_l_assegnazione(turno, v);
-                    });
-                    break;
-                }
             }
         }
     }
 
-    // Una corsa tornata che nessuno fa. Vuoto: la fa qualcuno, tutta.
-    std::string scoperta(const Giro& g, const std::vector<kzero::ShiftDay>& giorno) const {
+    // Una corsa tornata che nessuno fa, o non tutta: perche', e che cosa si fa.
+    bool scoperta(std::vector<Voce>& perche, const Giro& g, const std::vector<kzero::ShiftDay>& giorno) {
         const kzero::Trip* corsa = piano_.index().trip(g.elemento);
-        if (!corsa || corsa->passages.empty()) return "";
-        std::vector<std::pair<std::size_t, std::size_t>> pezzi;
-        std::string perche;
+        if (!corsa || corsa->passages.empty()) return false;
+        bool qualcuno = false, manca = false;
+        const auto detto = [&](const std::string& x) {
+            manca = true;
+            metti(perche, x, g.giorno, [x](const std::set<Day>&) { return x; });
+        };
         for (const kzero::ShiftDay& sd : giorno) {
-            if (sd.shift->role != kzero::ShiftRole::Driver) continue;
-            for (const kzero::PlannedItem& i : sd.items) {
-                if (i.trip != corsa || !i.real()) continue;
-                pezzi.push_back({i.from, i.to});
-                if (!perche.empty()) continue;
-                if (sd.person_verified && !sd.person) {
-                    perche = "il turno " + sd.shift->code + " e' scoperto";
-                    if (sd.planned) {
-                        const bool vedi = vista_.personali;
-                        perche += ": chi dovrebbe farlo";
-                        if (vedi) perche += " (" + sd.planned->code + ")";
-                        perche += vedi && sd.person_impediment == kzero::PersonImpediment::Absent                ? " e' assente"
-                                  : vedi && sd.person_impediment == kzero::PersonImpediment::OutsideAvailability ? " non e' disponibile in quegli orari"
-                                                                                                                 : " non puo'";
-                        if (!vedi) perche += " (il motivo con --includi-dati-personali)";
-                    }
-                } else if (sd.vehicle_verified && !sd.vehicle) {
-                    perche = "il turno " + sd.shift->code + " e' senza mezzo";
-                }
+            if (sd.shift->role != kzero::ShiftRole::Driver || std::none_of(sd.items.begin(), sd.items.end(), [&](const kzero::PlannedItem& i) { return i.trip == corsa && i.real(); })) continue;
+            const Code& turno = sd.shift->code;
+            qualcuno = true;
+            if (sd.person_verified && !sd.person) {
+                detto("il turno " + turno + " e' scoperto: " + motivi::perche_scoperto(sd, motivo_, vista_.personali));
+                assegna("assegna|" + turno, "", turno, g.giorno);
+            } else if (sd.vehicle_verified && !sd.vehicle) {
+                detto("il turno " + turno + " e' senza mezzo: " + motivi::perche_senza_mezzo(sd, motivo_, vista_.personali));
+                sul_turno(turno, "dare un mezzo al turno " + turno, g.giorno, {"mezzo: ..."});
+                turni_[turno].senza_mezzo.insert(g.giorno);
             }
         }
-        if (!perche.empty()) return perche;
-        if (pezzi.empty()) return "nessun turno la fa";
-        std::sort(pezzi.begin(), pezzi.end());
-        std::size_t fin_qui = 0;
-        for (const auto& [da, a] : pezzi) {
-            if (da > fin_qui) break;
-            fin_qui = std::max(fin_qui, a);
+        if (!qualcuno) {   // un pezzo che manca e' un errore nei dati (K-CTR-061): il giorno resta fermo, e non arriva qui
+            detto("nessun turno la fa");
+            kzero::ShiftTrip intera;
+            intera.trip.code = g.elemento;
+            in_un_turno(g, {intera});
         }
-        return pezzi.front().first == 0 && fin_qui + 1 == corsa->passages.size() ? "" : "nessun turno ne fa un pezzo, da " + corsa->passages[pezzi.front().first == 0 ? fin_qui : 0].place.code;
+        return manca;
     }
-    std::string passo_della_scoperta(const std::string& perche, const Code& corsa, const Code& elemento, const std::set<Day>& giorni) const {
-        if (perche.rfind("il turno ", 0) == 0) {
-            const Code turno = perche.substr(9, perche.find(' ', 9) - 9);
-            const std::string assegna = cambia_l_assegnazione(turno, giorni);
-            return perche.find("senza mezzo") == std::string::npos ? assegna : "dargli un mezzo: " + cambia(turno, giorni, {"mezzo: ..."}) + "; oppure " + assegna;
-        }
-        return "metterla in un turno: " + in_un_altro(corsa, elemento, giorni);
+    void rimetti(const Code& corsa, Day dal) {
+        metti(passi_, "rimetti|" + corsa + "|" + data(dal), dal,
+              [corsa, dal](const std::set<Day>&) { return "poi rimettere la corsa " + corsa + ": kzero togli-interruzione --corse " + corsa + " --dal " + data(dal); }, 2);
     }
+    // Nell'ordine in cui si fanno: prima si libera il posto, o si da' la corsa a un altro turno; poi le corse si rimettono.
+    std::vector<std::string> passi() const { return dette(passi_); }
 
 private:
+    struct SulTurno {                          // i comandi su un turno, tutti insieme: due di fila sugli stessi giorni sarebbero rifiutati
+        std::vector<std::string> cosa;
+        turno_giorni::RighePerGiorno righe;
+        std::set<Day> senza_mezzo;             // qui va bene anche un'assegnazione del giorno
+    };
+    struct Occupato {                          // chi tiene la persona o il mezzo, e il suo giorno
+        Code turno;
+        Day giorno = 0;
+        bool persona = false;
+    };
+    struct Ceduta {                            // le corse che un turno puo' dare a un altro
+        std::vector<Code> corse;               // CL-000001
+        std::map<Day, std::set<Code>> giorni;  // il codice che la corsa ha quel giorno
+        std::map<Day, std::vector<Occupato>> da;
+    };
+
     bool ha_la_corsa(const Code& turno, const Giro& g) const {
         const kzero::Shift* s = turno.empty() ? nullptr : piano_.index().shift(turno);
         const kzero::ShiftVersion* v = s ? piano_.version_on(*s, g.giorno) : nullptr;
@@ -383,18 +402,61 @@ private:
             if (a.date == d && a.shift.code == turno && (mezzo ? a.vehicle.has_value() : a.person.has_value())) return &a;
         return nullptr;
     }
-    std::string cambia(const Code& turno, const std::set<Day>& giorni, const std::vector<std::string>& righe) const {
-        return turno_giorni::cambia(piano_, turno, giorni, [&](const kzero::ShiftVersion&) { return righe; });
-    }
-    std::string togli(const Code& turno, const Giro& g, const std::set<Day>& giorni) const {
-        return turno_giorni::cambia(piano_, turno, giorni, [&](const kzero::ShiftVersion& v) { return righe_per_togliere(v, g.elemento, piano_.index()); });
-    }
-    // I giorni a parole. Quelli di un turno: due stanno nello stesso periodo se in mezzo il turno non c'e'.
-    std::string quando_c_e(const Code& turno, const std::set<Day>& giorni) const {
+    // I giorni a parole. Quelli di un turno: due stanno nello stesso periodo se in mezzo il turno non c'e' (e, se si parla di una corsa, nemmeno lei girerebbe).
+    std::string quando_c_e(const Code& turno, const std::set<Day>& giorni, const Code& corsa = Code()) const {
         const kzero::Shift* s = turno.empty() ? nullptr : piano_.index().shift(turno);
-        return s ? giorni::testo(giorni, turno_giorni::tutti(piano_, *s), 0) : giorni_testo(giorni);
+        const LineTrip* t = corsa.empty() ? nullptr : p_.line_register.trip(corsa);
+        std::set<Day> tutti = s ? turno_giorni::tutti(piano_, *s) : giorni;
+        if (t) {
+            const kzero::LineDays regola(*t, piano_.index());
+            for (Day d = *giorni.begin(); d <= *giorni.rbegin(); ++d)
+                if (regola.on(d).would_run()) tutti.insert(d);
+        }
+        return s || t ? giorni::testo(giorni, tutti, 0) : giorni_testo(giorni);
     }
-    std::string cambia_l_assegnazione(const Code& turno, const std::set<Day>& giorni) const {
+
+    // --- Perche'
+
+    // Chi lo puo' leggere lo dicono le regole che ci sono: il motivo dei turni (K-014) per i controlli che possono dipendere dal tipo di servizio, e quella di tutti i problemi (K-043).
+    bool riservato(const Problem& p) const {
+        return (definizione_controllo(p.check).dal_tipo && motivo_ != motivi::Motivo::Visibile) || problemi_mostrati({p}, {}, l_, vista_).mostrati.empty();
+    }
+    // Il messaggio del catalogo, con il motivo vero. Lo stesso problema in piu' giorni: una volta sola.
+    void catalogo(std::vector<Voce>& perche, const Problem& p, const Code& turno, Day d) const {
+        Problem senza_data = p;   // la chiave: lo stesso problema, in un altro giorno
+        senza_data.params.erase(std::remove_if(senza_data.params.begin(), senza_data.params.end(), [](const kzero::Param& x) { return x.kind == kzero::Param::Kind::Date; }), senza_data.params.end());
+        metti(perche, "catalogo|" + chiave_di(senza_data), d, [this, p, turno](const std::set<Day>& v) {
+            Problem q = p;
+            bool elenco_giorni = false;
+            for (kzero::Param& x : q.params) {
+                if (x.kind == kzero::Param::Kind::Days) {
+                    x.days.assign(v.begin(), v.end());
+                    elenco_giorni = true;
+                }
+                if (x.kind == kzero::Param::Kind::Date) x.number = *v.begin();
+            }
+            std::string t = pr_.messaggio(q);
+            if (!t.empty() && t.back() == '.') t.pop_back();
+            if (t.size() > 1 && t[0] >= 'A' && t[0] <= 'Z' && (t[1] >= 'a' || t[1] == '\'')) t[0] = static_cast<char>(t[0] - 'A' + 'a');
+            if (!elenco_giorni && v.size() > 1) t += "; lo stesso " + quando_c_e(turno, {std::next(v.begin()), v.end()});
+            return t + " (" + definizione_controllo(q.check).codice + ")";
+        });
+    }
+
+    // --- Che cosa si fa: liberare il posto (0)
+
+    void sul_turno(const Code& turno, const std::string& cosa, Day d, const std::vector<std::string>& righe) {
+        SulTurno& t = turni_[turno];
+        uno(t.cosa, cosa);
+        for (const std::string& r : righe) uno(t.righe[d], r);
+        metti(passi_, "turno|" + turno, d, [this, turno](const std::set<Day>&) {
+            const SulTurno& x = turni_.at(turno);
+            const std::string comandi = turno_giorni::cambia(piano_, turno, x.righe);
+            return elenco(x.cosa) + (comandi.empty() ? "" : ": " + comandi) + (x.senza_mezzo.empty() ? "" : "; oppure " + assegnazioni(turno, x.senza_mezzo));
+        });
+    }
+    // Le assegnazioni del giorno si scrivono ancora a mano.
+    std::string assegnazioni(const Code& turno, const std::set<Day>& giorni) const {
         std::set<Day> c_e, nuove;
         for (Day d : giorni) (assegnazione(turno, d, false) || assegnazione(turno, d, true) ? c_e : nuove).insert(d);
         std::string t;
@@ -402,132 +464,393 @@ private:
         if (!nuove.empty()) t += (t.empty() ? "" : " e ") + (nuove.size() == 1 ? "scrivere un'assegnazione del " + data(*nuove.begin()) : "scrivere un'assegnazione per ogni giorno, " + quando_c_e(turno, nuove) + ",");
         return t + " per il turno " + turno + " (assegnazioni.json: kzero esporta, la modifica, kzero richiudi)";
     }
-    std::string libera_la_persona(const Code& turno, const std::set<Day>& giorni) const {
-        const bool tutte = std::all_of(giorni.begin(), giorni.end(), [&](Day d) { return assegnazione(turno, d, false); });
-        return "liberare la persona dal turno " + turno + ": " + cambia_l_assegnazione(turno, giorni) + (tutte ? "" : ", con un'altra persona");
+    void assegna(const std::string& chiave, const std::string& cosa, const Code& turno, Day d, const std::string& coda = std::string()) {
+        metti(passi_, chiave, d, [this, cosa, turno, coda](const std::set<Day>& v) { return (cosa.empty() ? "" : cosa + ": ") + assegnazioni(turno, v) + coda; });
     }
-    std::string libera_il_mezzo(const Code& turno, const Code& mezzo, const std::set<Day>& giorni) const {   // i giorni sono tutti con l'assegnazione del mezzo, o tutti senza
-        return "liberare il mezzo " + mezzo + " dal turno " + turno + ": " + (assegnazione(turno, *giorni.begin(), true) ? cambia_l_assegnazione(turno, giorni) : cambia(turno, giorni, {"mezzo: da assegnare"}));
+    void libera_la_persona(const Code& turno, Day d) { assegna("persona|" + turno, "liberare la persona dal turno " + turno, turno, d, ", con un'altra persona"); }
+    void libera_il_mezzo(const Code& turno, const Code& mezzo, Day d) {
+        const std::string cosa = "liberare il mezzo " + mezzo + " dal turno " + turno;
+        if (assegnazione(turno, d, true)) assegna("mezzo|" + turno + "|" + mezzo, cosa, turno, d);
+        else sul_turno(turno, cosa, d, {"mezzo: da assegnare"});
     }
-    // Un turno che si sceglie: i periodi sono quelli della corsa.
-    std::string in_un_altro(const Code& corsa, const Code& elemento, const std::set<Day>& giorni) const {
-        std::set<Day> suoi = giorni;
-        if (const LineTrip* t = p_.line_register.trip(corsa)) {
-            const kzero::LineDays regola(*t, piano_.index());
-            for (Day d = *giorni.begin(); d <= *giorni.rbegin(); ++d)
-                if (regola.on(d).would_run()) suoi.insert(d);
-        }
-        return turno_giorni::periodi("kzero cambia-turno --turno ...", giorni::periodi(giorni, suoi), ", con \"aggiungi corsa: " + elemento + "\"");
+    void cambia_chi(const Code& turno, Day d) {
+        metti(passi_, "chi|" + turno, d, [this, turno](const std::set<Day>& v) {
+            return "cambiare chi fa il turno " + turno + ", o il suo mezzo, " + (v.size() == 1 ? "quel giorno: " : "in quei giorni: ") + assegnazioni(turno, v);
+        });
     }
-    std::string altro_turno(const Code& suo, const Giro& g, const std::set<Day>& giorni) const {
-        const kzero::Shift* s = piano_.index().shift(suo);
-        const kzero::ShiftVersion* v = s ? piano_.version_on(*s, g.giorno) : nullptr;
-        if (!v || !kzero::version_uses_trip(*v, g.elemento)) return "oppure dare la corsa a un altro turno";
-        return "oppure dare la corsa a un altro turno: prima toglierla dal suo (" + togli(suo, g, giorni) + "), poi metterla nell'altro (" + in_un_altro(g.corsa, g.elemento, giorni) + ")";
+    // Il turno cambiato mentre la corsa era ferma: si toglie la versione scritta solo per quei giorni; se vale anche altri giorni, si toglie l'altra cosa.
+    void svuota(const Code& turno, const Giro& g) {
+        da_svuotare_[turno][g.giorno].insert(g.elemento);
+        metti(passi_, "svuota|" + turno, g.giorno, [this, turno](const std::set<Day>&) { return svuotare(turno); });
     }
-    // Il turno cambiato per quei giorni mentre la corsa era ferma: si toglie la versione che ha l'altra cosa; se la versione vale anche altri giorni, si toglie l'altra cosa.
-    std::string svuota(const Code& turno, const Giro& g, const std::set<Day>& giorni) const {
+    // Le righe che tolgono dal turno, quel giorno, quello che sta alla stessa ora delle corse che devono tornare.
+    std::vector<std::string> l_altra_cosa(const Code& turno, Day d) const {
+        std::vector<std::string> righe;
+        const auto t = da_svuotare_.find(turno);
         const kzero::Shift* s = piano_.index().shift(turno);
-        std::string t;
-        std::set<Day> resto = giorni;
+        const kzero::ShiftVersion* v = t == da_svuotare_.end() || !t->second.count(d) || !s ? nullptr : piano_.version_on(*s, d);
+        for (std::size_t k = 0; v && k < v->items.size(); ++k) {
+            const std::set<Code>& corse = t->second.at(d);
+            const kzero::ShiftItem& i = v->items[k];
+            const turni::Orari o = turni::orari_di(i, piano_.index());
+            if ((i.is_trip && corse.count(i.trip.trip.code)) || !o.inizio || !o.fine || !piano_.item_on(i, d)) continue;
+            if (std::any_of(corse.begin(), corse.end(), [&](const Code& c) {
+                    const kzero::Trip* x = piano_.index().trip(c);
+                    return x && *o.inizio < x->passages.back().time && x->passages.front().time < *o.fine;
+                }))
+                righe.push_back("togli: " + turni::come_si_indica(v->items, k, piano_.index()));
+        }
+        return righe;
+    }
+    std::string svuotare(const Code& turno) const {
+        const std::map<Day, std::set<Code>>& giorni = da_svuotare_.at(turno);
+        const kzero::Shift* s = piano_.index().shift(turno);
+        std::vector<std::string> t;
+        std::set<Day> tolti;
         for (const auto& [numero, suoi] : s ? turno_giorni::per_versione(piano_, *s) : std::map<int, std::set<Day>>()) {
             const auto v = std::find_if(s->versions.begin(), s->versions.end(), [n = numero](const kzero::ShiftVersion& x) { return x.number == n; });
-            if (!v->born_from || s->versions.size() < 2 || suoi.empty() || !std::includes(giorni.begin(), giorni.end(), suoi.begin(), suoi.end())) continue;
-            t += (t.empty() ? "" : "; ") + std::string("togliere la versione ") + std::to_string(numero) + " del turno " + turno + ", scritta per " + (suoi.size() == 1 ? "quel giorno" : "quei giorni") +
-                 ": kzero togli-turno --turno " + turno + " --versione " + std::to_string(numero);
-            for (Day d : suoi) resto.erase(d);
+            if (!v->born_from || s->versions.size() < 2 || !std::all_of(suoi.begin(), suoi.end(), [&](Day d) { return giorni.count(d) > 0; })) continue;
+            t.push_back("togliere la versione " + std::to_string(numero) + " del turno " + turno + ", scritta per " + (suoi.size() == 1 ? "quel giorno" : "quei giorni") + ": kzero togli-turno --turno " + turno +
+                        " --versione " + std::to_string(numero));
+            tolti.insert(suoi.begin(), suoi.end());
         }
-        if (resto.empty()) return t;
-        bool qualcosa = false;
-        const std::string comandi = turno_giorni::cambia(piano_, turno, resto, [&](const kzero::ShiftVersion& v) {
-            std::vector<std::string> righe;
-            const kzero::Trip* corsa = piano_.index().trip(g.elemento);
-            for (std::size_t k = 0; k < v.items.size() && corsa; ++k) {
-                const kzero::ShiftItem& i = v.items[k];
-                const turni::Orari o = turni::orari_di(i, piano_.index());
-                if ((i.is_trip && i.trip.trip.code == g.elemento) || !o.inizio || !o.fine || std::none_of(resto.begin(), resto.end(), [&](Day d) { return piano_.item_on(i, d); })) continue;
-                if (*o.inizio < corsa->passages.back().time && corsa->passages.front().time < *o.fine) righe.push_back("togli: " + turni::come_si_indica(v.items, k, piano_.index()));
+        turno_giorni::RighePerGiorno righe;
+        for (const auto& x : giorni)
+            if (!tolti.count(x.first)) righe[x.first] = l_altra_cosa(turno, x.first);
+        if (const std::string comandi = turno_giorni::cambia(piano_, turno, righe); !comandi.empty()) t.push_back("togliere l'altra cosa dal turno: " + comandi);
+        return t.empty() ? "togliere l'altra cosa dal turno " + turno : elenco(t, "; ");
+    }
+    // La corsa in due turni: resta a uno solo. Si toglie da quello che ha il posto occupato, se si puo' (forse l'hanno gia' data a un altro, e non l'hanno tolta dal suo); se no dall'altro. Quelli da
+    // cui si toglie non hanno altro da fare.
+    std::set<Code> in_un_turno_solo(const Trattenuta& t) {
+        const Giro& g = t.giro;
+        std::map<Code, std::vector<Occupato>> da;
+        for (const Problem& p : t.errori)
+            if (p.check == kzero::Check::PersonOverlap || p.check == kzero::Check::VehicleOverlap)
+                for (const auto& [suo, chi, prima] : {std::make_tuple(valore(p, "turno"), valore(p, "altro"), p.variant ? 1 : 0), std::make_tuple(valore(p, "altro"), valore(p, "turno"), 0)})
+                    if (ha_la_corsa(suo, g)) da[suo].push_back({chi, g.giorno - prima, p.check == kzero::Check::PersonOverlap});
+        std::set<Code> via;
+        for (const Problem& p : t.errori) {
+            if (p.check != kzero::Check::TripInTwoShifts) continue;
+            const Code turno = valore(p, "turno"), altro = valore(p, "altro");
+            if (via.count(turno) || via.count(altro)) continue;
+            const auto si_puo = [&](const Code& x) { return !per_toglierla(x, g.giorno, {g.elemento}).empty() && basta_toglierle(x, g.giorno, {g.elemento}, da[x]); };
+            Code da_chi;
+            for (const bool occupato : {true, false})
+                for (const Code& x : {turno, altro})
+                    if (da_chi.empty() && da[x].empty() != occupato && si_puo(x)) da_chi = x;
+            const Code resta = da_chi == turno ? altro : turno;
+            if (da_chi.empty()) {
+                const std::string cosa = "lasciare la corsa " + g.corsa + " in un turno solo, " + turno + " o " + altro + ": l'altro ha solo lei, e si toglie (kzero togli-turno)";
+                metti(passi_, "due|" + turno + "|" + altro, g.giorno, [cosa](const std::set<Day>&) { return cosa; });
+                continue;
             }
-            qualcosa = qualcosa || !righe.empty();
-            return righe;
+            sul_turno(da_chi, "lasciare la corsa " + g.corsa + " solo nel turno " + resta, g.giorno, per_toglierla(da_chi, g.giorno, {g.elemento}));
+            via.insert(da_chi);
+        }
+        return via;
+    }
+    // Le righe che tolgono quelle corse dal turno, quel giorno; nessuna se il turno resterebbe vuoto (kzero si rifiuta) o se non le ha.
+    std::vector<std::string> per_toglierla(const Code& turno, Day d, const std::set<Code>& corse) const {
+        const kzero::Shift* s = piano_.index().shift(turno);
+        const kzero::ShiftVersion* v = s ? piano_.version_on(*s, d) : nullptr;
+        if (!v) return {};
+        const std::vector<std::string> r = righe_per_togliere(*v, corse, piano_.index());
+        const auto tolte = std::count_if(r.begin(), r.end(), [](const std::string& x) { return x.rfind("togli: ", 0) == 0; });
+        return static_cast<std::size_t>(tolte) == v->items.size() ? std::vector<std::string>() : r;
+    }
+    // Un turno che sceglie chi legge: la corsa che nessuno fa, o il pezzo che manca.
+    void in_un_turno(const Giro& g, const std::vector<kzero::ShiftTrip>& pezzi) {
+        uno(mancano_, g.corsa);
+        for (const kzero::ShiftTrip& x : pezzi) uno(altrove_[g.giorno], "aggiungi " + turni::riga_della_corsa(x));
+        metti(passi_, "in un turno", g.giorno, [this](const std::set<Day>&) {
+            return std::string("mettere in un turno ") + (mancano_.size() == 1 ? "la corsa " : "le corse ") + elenco(mancano_) + ": " + un_altro(altrove_, mancano_);
         });
-        return (t.empty() ? "" : t + "; ") + (qualcosa ? "togliere l'altra cosa dal turno: " + comandi : "togliere l'altra cosa dal turno " + turno);
+    }
+    std::string un_altro(const turno_giorni::RighePerGiorno& righe, const std::vector<Code>& corse) const {
+        std::set<Day> tutti;
+        for (const Code& c : corse)
+            if (const LineTrip* t = p_.line_register.trip(c); t && !righe.empty()) {
+                const kzero::LineDays regola(*t, piano_.index());
+                for (Day d = righe.begin()->first; d <= righe.rbegin()->first; ++d)
+                    if (regola.on(d).would_run()) tutti.insert(d);
+            }
+        for (const auto& x : righe) tutti.insert(x.first);
+        return turno_giorni::cambia_un_altro(righe, tutti) + (corse.size() > 1 ? "; se vanno in turni diversi, un comando per turno" : "");
+    }
+    // I pezzi della corsa che nessun turno ha, quel giorno, dal piano: con l'ora, se il luogo si passa due volte.
+    std::vector<kzero::ShiftTrip> buchi(const Giro& g) const {
+        const kzero::Trip* corsa = piano_.index().trip(g.elemento);
+        std::vector<std::pair<std::size_t, std::size_t>> pezzi;
+        for (const kzero::ShiftDay& sd : piano_.day(g.giorno))
+            if (sd.shift->role == kzero::ShiftRole::Driver)
+                for (const kzero::PlannedItem& i : sd.items)
+                    if (corsa && i.trip == corsa) pezzi.push_back({i.from, i.to});
+        std::sort(pezzi.begin(), pezzi.end());
+        std::vector<kzero::ShiftTrip> out;
+        const auto punto = [&](std::size_t k) {
+            kzero::TripPoint x;
+            x.place.code = corsa->passages[k].place.code;
+            if (std::count_if(corsa->passages.begin(), corsa->passages.end(), [&](const auto& y) { return y.place.code == x.place.code; }) > 1) x.time = corsa->passages[k].time;
+            return x;
+        };
+        const auto manca = [&](std::size_t da, std::size_t a) {
+            kzero::ShiftTrip x;
+            x.trip.code = g.elemento;
+            x.from = punto(da);
+            x.to = punto(a);
+            out.push_back(x);
+        };
+        std::size_t fin_qui = 0;
+        for (const auto& [da, a] : pezzi) {
+            if (da > fin_qui) manca(fin_qui, da);
+            fin_qui = std::max(fin_qui, a);
+        }
+        if (corsa && fin_qui + 1 < corsa->passages.size()) manca(fin_qui, corsa->passages.size() - 1);
+        return out;
     }
 
+    // --- Oppure: la corsa a un altro turno (1)
+
+    void cedi(const Code& turno, const Giro& g, const std::optional<Occupato>& da = std::nullopt) {   // senza "da": alla stessa ora il turno ha un'altra cosa
+        Ceduta& c = cedute_[turno];
+        uno(c.corse, g.corsa);
+        c.giorni[g.giorno].insert(g.elemento);
+        std::vector<Occupato>& suoi = c.da[g.giorno];
+        if (da) suoi.push_back(*da);
+        metti(passi_, "cedi|" + turno, g.giorno, [this, turno](const std::set<Day>&) { return cedere(turno); }, 1);
+    }
+    // Senza quelle corse il turno lascia libero il posto a chi lo occupa? Un turno senza corse annullate tiene la persona e il mezzo dalla prima all'ultima cosa: se ha qualcosa prima e qualcosa
+    // dopo, togliergli la corsa in mezzo non basta (K-CTR-063, 064).
+    bool basta_toglierle(const Code& turno, Day d, const std::set<Code>& corse, const std::vector<Occupato>& da) const {
+        kzero::ShiftDay senza;
+        if (!piano_.what_it_does(*piano_.index().shift(turno), d, senza)) return false;
+        senza.items.erase(std::remove_if(senza.items.begin(), senza.items.end(),
+                                         [&](const kzero::PlannedItem& i) {
+                                             const auto& serve = i.item->activity.serves;
+                                             return i.trip ? corse.count(i.trip->code) > 0 : !serve.empty() && std::all_of(serve.begin(), serve.end(), [&](const kzero::Ref& x) { return corse.count(x.code) > 0; });
+                                         }),
+                          senza.items.end());
+        return std::none_of(da.begin(), da.end(), [&](const Occupato& o) {
+            kzero::ShiftDay altro;
+            const kzero::Shift* s = piano_.index().shift(o.turno);
+            if (!s || !piano_.what_it_does(*s, o.giorno, altro)) return false;
+            for (const kzero::Span& a : kzero::real_spans(senza, !o.persona))
+                for (const kzero::Span& b : kzero::real_spans(altro, !o.persona))
+                    if (kzero::absolute(d, a.start) < kzero::absolute(o.giorno, b.end) && kzero::absolute(o.giorno, b.start) < kzero::absolute(d, a.end)) return true;
+            return false;
+        });
+    }
+    // Le corse dello stesso turno insieme, giorno per giorno con il codice che hanno quel giorno. Dove dare via la corsa non si puo' (il turno resterebbe vuoto, e kzero si rifiuta) o non basta, si
+    // cambia il mezzo del turno, o chi lo fa: la strada arriva sempre in fondo.
+    std::string cedere(const Code& turno) const {
+        const Ceduta& c = cedute_.at(turno);
+        const bool una = c.corse.size() == 1;
+        const std::string quali = std::string(una ? "la corsa " : "le corse ") + elenco(c.corse);
+        turno_giorni::RighePerGiorno via, altrove;
+        std::set<Day> vuoto, non_basta;
+        for (const auto& [d, corse] : c.giorni) {
+            const std::vector<std::string> r = per_toglierla(turno, d, corse);
+            if (r.empty()) {
+                vuoto.insert(d);
+            } else if (!basta_toglierle(turno, d, corse, c.da.at(d))) {
+                non_basta.insert(d);
+            } else {
+                via[d] = r;
+                for (const kzero::ShiftItem& i : piano_.version_on(*piano_.index().shift(turno), d)->items)
+                    if (i.is_trip && corse.count(i.trip.trip.code)) altrove[d].push_back("aggiungi " + turni::riga_della_corsa(i.trip));
+            }
+        }
+        // Il turno si cambia con un comando dopo l'altro, tutti insieme: due liste separate non saprebbero quando un giorno e' l'ultimo di una versione.
+        turno_giorni::RighePerGiorno righe = via;
+        std::set<Day> altro_mezzo, mezzo_a_mano, altra_persona;
+        for (const std::set<Day>* g : {&vuoto, &non_basta})
+            for (Day d : *g)
+                for (const Occupato& o : c.da.at(d)) {
+                    (o.persona ? altra_persona : assegnazione(turno, d, true) ? mezzo_a_mano : altro_mezzo).insert(d);
+                }
+        for (Day d : altro_mezzo) righe[d] = {"mezzo: ..."};
+        std::set<Day> anche_l_altra;   // la corsa resta al turno: quello che ha alla stessa ora va tolto lo stesso
+        for (const std::set<Day>* g : {&vuoto, &non_basta})
+            for (Day d : *g)
+                for (const std::string& r : l_altra_cosa(turno, d)) {
+                    righe[d].push_back(r);
+                    anche_l_altra.insert(d);
+                }
+        const auto perche = [&](const std::set<Day>& g, const char* cosa) {   // perche' dare via la corsa non si puo', o non basta
+            std::string x;
+            for (const bool resta_vuoto : {true, false}) {
+                std::set<Day> suoi;
+                std::set_intersection(g.begin(), g.end(), (resta_vuoto ? vuoto : non_basta).begin(), (resta_vuoto ? vuoto : non_basta).end(), std::inserter(suoi, suoi.end()));
+                if (suoi.empty()) continue;
+                const std::string quando = suoi.size() == 1 ? "quel giorno" : "in quei giorni";
+                x += resta_vuoto ? ", che " + quando + " ha solo " + quali : " (" + quando + " non basta togliergli " + quali + ": " + cosa + " gli serve anche prima e dopo)";
+            }
+            return x;
+        };
+        const std::string comandi = turno_giorni::cambia(piano_, turno, righe), un_mezzo = "un altro mezzo al turno " + turno + perche(altro_mezzo, "il mezzo");
+        std::vector<std::string> t, resta;   // dove la corsa resta al suo turno
+        if (!altro_mezzo.empty()) resta.push_back("dare " + un_mezzo);
+        if (!anche_l_altra.empty()) resta.push_back("togliere l'altra cosa dal turno " + turno);
+        if (!via.empty())
+            t.push_back("dare " + quali + " a un altro turno" + (resta.empty() ? "" : ", e " + elenco(resta)) + ": prima " +
+                        (resta.empty() ? (una ? "toglierla dal turno " : "toglierle dal turno ") : "cambiare il turno ") + turno + " (" + comandi + "), poi " + (una ? "metterla" : "metterle") +
+                        " nell'altro (" + un_altro(altrove, c.corse) + ")");
+        else if (!resta.empty())
+            t.push_back(elenco(resta) + ": " + comandi);
+        if (!mezzo_a_mano.empty()) t.push_back("dare un altro mezzo al turno " + turno + perche(mezzo_a_mano, "il mezzo") + ": " + assegnazioni(turno, mezzo_a_mano));
+        if (!altra_persona.empty()) t.push_back("dare un'altra persona al turno " + turno + perche(altra_persona, "la persona") + ": " + assegnazioni(turno, altra_persona));
+        std::string testo;
+        for (const std::string& x : t) testo += (testo.empty() ? "oppure " : "; e ") + x;
+        return testo;
+    }
+
+    const Lettura& l_;
     const kzero::Package& p_;
     kzero::Planner piano_;
     Visibilita vista_;
+    motivi::Motivo motivo_;
+    Presentatore pr_;
+    std::vector<Voce> passi_;
+    std::map<Code, SulTurno> turni_;
+    std::map<Code, std::map<Day, std::set<Code>>> da_svuotare_;
+    turno_giorni::RighePerGiorno altrove_;
+    std::vector<Code> mancano_;
+    std::map<Code, Ceduta> cedute_;
 };
+
+Json elementi_json(const Allarme& a) {
+    Json v = Json::array();
+    for (const Pezzo& x : a.elementi) v.push_back({{"elemento", x.elemento}, {"ora", kzero::text_from_minutes(x.ora)}, {"giorni", giorni_json(x.giorni)}});
+    return v;
+}
+Json parte_json(const std::optional<Parte>& p) { return p ? Json{{"giorni", giorni_json(p->giorni)}, {"perche", p->perche}} : Json(nullptr); }
+// "la corsa CL-000003 \"Delle 9\" delle 09:00"; se in quei giorni l'ora o il codice cambiano, ognuna con i suoi.
+std::string corsa_testo(const Allarme& a) {
+    std::string t = "la corsa " + a.corsa + (a.nome.empty() ? "" : " \"" + a.nome + "\"");
+    if (a.elementi.size() == 1) return t + " delle " + kzero::text_from_minutes(a.elementi.front().ora);
+    for (std::size_t k = 0; k < a.elementi.size(); ++k)
+        t += std::string(k == 0 ? " " : k + 1 == a.elementi.size() ? " e " : ", ") + "delle " + kzero::text_from_minutes(a.elementi[k].ora) + " (" + a.elementi[k].elemento + ", " + a.elementi[k].quando + ")";
+    return t;
+}
 
 }  // namespace
 
-std::vector<Allarme> allarmi(const Esito& e, const Lettura& nuova, Day oggi, const Visibilita& vista) {
-    std::vector<Allarme> out;
-    if (e.trattenute.empty() && (e.tornate.empty() || nuova.pacchetto.shifts.empty())) return out;
-    const Passi passi(nuova, vista);
-    const auto nuovo = [&](const Giro& g, bool tornata) {
-        Allarme a;
-        a.corsa = g.corsa;
-        a.elemento = g.elemento;
-        a.ora = g.ora;
-        a.tornata = tornata;
-        if (const LineTrip* t = nuova.pacchetto.line_register.trip(g.corsa)) a.nome = t->name;
-        a.giorni.insert(g.giorno);
-        return a;
+DaFare da_fare(const Esito& e, const Lettura& nuova, Day oggi, const Visibilita& vista) {
+    DaFare out;
+    if (e.trattenute.empty() && e.passate.empty() && (e.tornate.empty() || nuova.pacchetto.shifts.empty())) return out;
+    Passi passi(nuova, vista);
+    const kzero::Index idx(nuova.pacchetto);
+    std::vector<std::vector<Voce>> ferme, tornate, passate;   // perche', allarme per allarme
+    const auto nella = [&](std::vector<Allarme>& v, std::vector<std::vector<Voce>>& a, std::vector<std::vector<Voce>>& b, const Giro& g) {
+        std::size_t k = static_cast<std::size_t>(std::find_if(v.begin(), v.end(), [&](const Allarme& x) { return x.corsa == g.corsa; }) - v.begin());
+        if (k == v.size()) {
+            v.push_back({});
+            v.back().corsa = g.corsa;
+            if (const LineTrip* t = nuova.pacchetto.line_register.trip(g.corsa)) v.back().nome = t->name;
+        }
+        a.resize(v.size());
+        b.resize(v.size());
+        Allarme& x = v[k];
+        x.giorni.insert(g.giorno);
+        auto p = std::find_if(x.elementi.begin(), x.elementi.end(), [&](const Pezzo& y) { return y.elemento == g.elemento && y.ora == g.ora; });
+        if (p == x.elementi.end()) p = x.elementi.insert(x.elementi.end(), {g.elemento, g.ora, {}, ""});
+        p->giorni.insert(g.giorno);
+        return k;
     };
-    // I giorni trattenuti uno dopo l'altro (nel registro sono un'interruzione sola): un allarme per interruzione.
-    std::map<std::pair<Code, Day>, std::size_t> di_chi;
-    std::map<std::size_t, Raccolta> raccolte;
+    const auto parte = [](std::optional<Parte>& p, Day d) {
+        if (!p) p.emplace();
+        p->giorni.insert(d);
+    };
+    std::set<std::pair<Code, Day>> da_rimettere;
     for (const Trattenuta& t : e.trattenute) {
+        const std::size_t k = nella(out.allarmi, ferme, tornate, t.giro);
+        parte(out.allarmi[k].ferma, t.giro.giorno);
+        passi.ferma(ferme[k], t, true);
         const LineTrip* corsa = nuova.pacchetto.line_register.trip(t.giro.corsa);
-        const kzero::LineInterruption* i = corsa ? interruzione_di(*corsa, t.giro.giorno) : nullptr;
-        const auto [it, primo] = di_chi.emplace(std::make_pair(t.giro.corsa, i ? i->from : t.giro.giorno), out.size());
-        if (primo) out.push_back(nuovo(t.giro, false));
-        out[it->second].giorni.insert(t.giro.giorno);
-        passi.aggiungi(raccolte[it->second], t);
+        if (const kzero::LineInterruption* i = corsa ? interruzione_di(*corsa, t.giro.giorno) : nullptr) da_rimettere.insert({t.giro.corsa, i->from});
     }
-    for (auto& [k, r] : raccolte) {
-        out[k].perche = dette(std::move(r.perche));
-        out[k].passi = dette(std::move(r.passi));
-    }
-    for (const auto& [quale, k] : di_chi) out[k].passi.push_back("poi rimetterla: kzero togli-interruzione --corse " + quale.first + " --dal " + data(quale.second));
+    for (const auto& [corsa, dal] : da_rimettere) passi.rimetti(corsa, dal);
     // Tornata, ma nessuno la fa: solo i giorni da --data in poi, e solo se il pacchetto ha dei turni (come K-CTR-080).
     if (!nuova.pacchetto.shifts.empty()) {
-        std::map<std::tuple<Code, std::string>, std::size_t> scoperte;
         std::vector<kzero::ShiftDay> piano;
         Day del = 0;
         for (const Giro& g : e.tornate) {
             if (g.giorno < oggi) continue;
             if (piano.empty() || del != g.giorno) piano = passi.piano().day(del = g.giorno);
-            const std::string perche = passi.scoperta(g, piano);
-            if (perche.empty()) continue;
-            const auto [it, primo] = scoperte.emplace(std::make_tuple(g.elemento, perche), out.size());
-            if (primo) {
-                out.push_back(nuovo(g, true));
-                out.back().perche.push_back(perche);
-            }
-            out[it->second].giorni.insert(g.giorno);
+            std::vector<Voce> v;
+            if (!passi.scoperta(v, g, piano)) continue;
+            const std::size_t k = nella(out.allarmi, ferme, tornate, g);
+            parte(out.allarmi[k].tornata, g.giorno);
+            for (Voce& x : v) metti(tornate[k], x.chiave, g.giorno, std::move(x.testo));
         }
-        for (const auto& [quale, k] : scoperte) out[k].passi.push_back(passi.passo_della_scoperta(out[k].perche.front(), out[k].corsa, out[k].elemento, out[k].giorni));
     }
-    const kzero::Index idx(nuova.pacchetto);
-    for (Allarme& a : out) a.quando = quando_testo(a, *nuova.pacchetto.line_register.trip(a.corsa), idx);
+    std::vector<std::vector<Voce>> niente;
+    for (const Trattenuta& t : e.passate) {
+        const std::size_t k = nella(out.passate, passate, niente, t.giro);
+        parte(out.passate[k].ferma, t.giro.giorno);
+        passi.ferma(passate[k], t, false);
+    }
+    const auto a_parole = [&](std::vector<Allarme>& v, std::vector<std::vector<Voce>>& a, std::vector<std::vector<Voce>>& b) {
+        for (std::size_t k = 0; k < v.size(); ++k) {
+            Allarme& x = v[k];
+            const LineTrip& corsa = *nuova.pacchetto.line_register.trip(x.corsa);
+            const auto quando = [&](const std::set<Day>& g) { return quando_testo(g, corsa, idx); };
+            x.quando = quando(x.giorni);
+            for (Pezzo& p : x.elementi) p.quando = quando(p.giorni);
+            if (x.ferma) {
+                x.ferma->quando = quando(x.ferma->giorni);
+                x.ferma->perche = dette(a[k]);
+            }
+            if (x.tornata) {
+                x.tornata->quando = quando(x.tornata->giorni);
+                for (const Voce& y : b[k]) x.tornata->perche.push_back(y.testo(y.giorni) + (y.giorni == x.giorni ? "" : ", " + quando(y.giorni)));   // se non valgono per tutti, i giorni si dicono
+            }
+        }
+    };
+    a_parole(out.allarmi, ferme, tornate);
+    a_parole(out.passate, passate, niente);
+    out.passi = passi.passi();
     return out;
 }
 
-Json allarme_json(const Allarme& a) {
-    Json g = Json::array();
-    for (Day d : a.giorni) g.push_back(data(d));
-    return {{"corsa", a.corsa}, {"elemento", a.elemento}, {"nome", a.nome.empty() ? Json(nullptr) : Json(a.nome)}, {"ora", kzero::text_from_minutes(a.ora)}, {"stato", a.tornata ? "tornata_senza_nessuno" : "da_riorganizzare"},
-            {"giorni", g}, {"perche", a.perche}, {"passi", a.passi}};
+Json allarmi_json(const DaFare& d) {
+    Json v = Json::array();
+    for (const Allarme& a : d.allarmi)
+        v.push_back({{"corsa", a.corsa}, {"nome", a.nome.empty() ? Json(nullptr) : Json(a.nome)}, {"giorni", giorni_json(a.giorni)}, {"elementi", elementi_json(a)}, {"da_riorganizzare", parte_json(a.ferma)},
+                     {"tornata_senza_nessuno", parte_json(a.tornata)}});
+    return v;
+}
+Json passate_json(const DaFare& d) {
+    Json v = Json::array();
+    for (const Allarme& a : d.passate)
+        v.push_back({{"corsa", a.corsa}, {"nome", a.nome.empty() ? Json(nullptr) : Json(a.nome)}, {"giorni", giorni_json(a.giorni)}, {"elementi", elementi_json(a)}, {"perche", a.ferma->perche}});
+    return v;
 }
 
-std::string allarme_testo(const Allarme& a) {
-    std::string t = "ATTENZIONE: la corsa " + a.corsa + (a.nome.empty() ? "" : " \"" + a.nome + "\"") + " delle " + kzero::text_from_minutes(a.ora) + " SI DEVE FARE e nessuno la fa, " + a.quando + ".\n";
-    t += a.tornata ? "  E' tornata, ma" : "  Resta ferma, DA RIORGANIZZARE:";
-    for (std::size_t k = 0; k < a.perche.size(); ++k) t += (k ? "; " : " ") + a.perche[k];
-    t += ".\n";
-    for (std::size_t k = 0; k < a.passi.size(); ++k) t += "  " + std::to_string(k + 1) + ". " + a.passi[k] + ".\n";
+std::string allarmi_testo(const DaFare& d) {
+    std::string t;
+    const auto perche = [](const Parte& p) {
+        std::string x;
+        for (const std::string& y : p.perche) x += (x.empty() ? "" : "; ") + y;
+        return x;
+    };
+    for (const Allarme& a : d.allarmi) {
+        t += "ATTENZIONE: " + corsa_testo(a) + " SI DEVE FARE e nessuno la fa, " + a.quando + ".\n";
+        if (a.ferma) t += "  Resta ferma, DA RIORGANIZZARE" + (a.tornata ? ", " + a.ferma->quando : "") + ": " + perche(*a.ferma) + ".\n";
+        if (a.tornata) t += "  E' tornata, ma " + perche(*a.tornata) + ".\n";
+    }
+    if (!d.passi.empty()) t += "COME FARE, in ordine:\n";
+    for (std::size_t k = 0; k < d.passi.size(); ++k) t += "  " + std::to_string(k + 1) + ". " + d.passi[k] + ".\n";
+    return t;
+}
+std::string passate_testo(const DaFare& d) {
+    std::string t;
+    for (const Allarme& a : d.passate) {
+        std::string x;
+        for (const std::string& y : a.ferma->perche) x += (x.empty() ? "" : "; ") + y;
+        t += "Resta annullata, com'era, " + corsa_testo(a) + ", " + a.quando + ": " + (a.giorni.size() == 1 ? "e' un giorno gia' passato" : "sono giorni gia' passati") + ", e non puo' tornare. Il suo posto: " + x + ".\n";
+    }
     return t;
 }
 

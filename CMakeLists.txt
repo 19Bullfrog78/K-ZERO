@@ -336,6 +336,7 @@ add_library(kzero_api STATIC
   src/api/disco.cpp
   src/api/accesso.cpp
   src/api/annullate_testi.cpp
+  src/api/motivi_turni.cpp
   src/api/ritorni.cpp
   src/api/ristampa.cpp
   src/api/preavvisi_testi.cpp

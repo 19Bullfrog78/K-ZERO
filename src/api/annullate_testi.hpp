@@ -20,7 +20,9 @@ std::string corsa_testo(const Json& c);   // una riga, dallo stesso documento
 // Il turno di quel giorno: le corse annullate, l'orario spostato o no (e perche'), "senza corse". Vuoto (null) se non c'e' niente di annullato. personali: si dice anche il motivo di
 // un'assenza e chi e' occupato.
 Json turno_json(const kzero::ShiftDay& sd, bool personali);
-std::vector<std::string> turno_testo(const Json& t);   // le righe in testa al turno
+// Chi fa il turno, nelle frasi: "l'autista", o "chi fa il turno" se e' il turno di un assistente (M1).
+const char* chi_lo_fa(kzero::ShiftRole r);
+std::vector<std::string> turno_testo(const Json& t, const std::string& chi);   // le righe in testa al turno
 // Nessuna corsa quel giorno, tutte annullate con la conferma, e chi fa il turno viene lo stesso perche' lo dice la scelta.
 bool viene_a_disposizione(const Json& t);
 

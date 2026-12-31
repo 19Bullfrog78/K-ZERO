@@ -80,7 +80,7 @@ struct LineaSu {
     Lettura nuova;
     Risultato uscita;
 };
-LineaSu linea_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe);
+LineaSu linea_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe, bool scritto = true);   // scritto: falso = l'anteprima
 Risultato linee_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 // K-047: i turni (comando_turni.cpp): i comandi che scrivono turni.json, e l'elenco; su un pacchetto gia' letto per le prove interne.
 Risultato esegui_turno(const DefinizioneComando& c, const Parametri& p);

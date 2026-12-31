@@ -1534,7 +1534,8 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
             else if (!comp.empty()) t += "    Competenze richieste: " + elenco_di(comp.get<std::vector<std::string>>()) + "\n";
             if (!v.at("nota").is_null()) t += "    Nota: " + v.at("nota").get<std::string>() + "\n";
             if (v.contains("annullate"))
-                for (const std::string& r : annullate::turno_testo(v.at("annullate"))) t += "    " + r + "\n";
+                for (const std::string& r : annullate::turno_testo(v.at("annullate"), annullate::chi_lo_fa(s.at("ruolo") == "assistente" ? kzero::ShiftRole::Escort : kzero::ShiftRole::Driver)))
+                    t += "    " + r + "\n";
             if (v.contains("preavvisi"))
                 for (const std::string& r : preavvisi::del_turno_testo(v.at("preavvisi"))) t += "    " + r + "\n";
             for (const Json& e : v.at("elementi")) {

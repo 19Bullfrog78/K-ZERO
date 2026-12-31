@@ -286,8 +286,9 @@ struct Uscita {
     std::vector<InterruzioneToccata> interruzioni;
     std::vector<DataToccata> date;
     std::vector<Saltata> saltate;
-    std::vector<ritorni::Allarme> allarmi;   // K-048: le corse che si devono fare e che nessuno fa, prima di tutto il resto
-    ritorni::Esito ritorno;
+    ritorni::Esito ritorno;                  // K-048: che cosa torna e che cosa no
+    ritorni::DaFare da_fare;                 // le corse che si devono fare e che nessuno fa, prima di tutto il resto, con i passi
+    std::vector<std::string> lasciarli;      // togli-interruzione: come lasciare annullati i giorni gia' passati che tornerebbero
     ristampa::Esito ristampa;                // i fogli che non valgono piu', chi fa quei turni, le corse che tornano
     Giornate cambiate;                       // tutte le giornate in cui qualcosa cambia
     Giornate tolte;                          // giornate in cui la corsa girava e adesso no
@@ -808,7 +809,7 @@ private:
             std::vector<std::string> saltate;
             for (const kzero::PlannedItem& x : sd.items)
                 if (x.skipped) saltate.push_back(kzero::item_words(*x.item, x.usual_start));
-            dice(sd, c, 2, "nel turno " + t + " non resta nessuna corsa: chi lo fa non viene, e se la corsa torna l'autista non c'e'" + (saltate.empty() ? "" : ". Quel giorno non si fanno: " + elenco_di(saltate)) +
+            dice(sd, c, 2, "nel turno " + t + " non resta nessuna corsa: chi lo fa non viene, e se la corsa torna " + annullate::chi_lo_fa(sd.shift->role) + " non c'e'" + (saltate.empty() ? "" : ". Quel giorno non si fanno: " + elenco_di(saltate)) +
                               ". Per farlo venire lo stesso: kzero correggi-interruzione --corse " + i.cancelled->line->code + " --dal " + data(i.cancelled->interruption->from) + ", con \"senza corse: viene\"", d);
             return;
         }
@@ -823,7 +824,7 @@ private:
             const std::string dove = inizio ? "comincia" : "finisce";
             if (e.moved())
                 dice(sd, c, 3, "chi fa il turno " + t + " " + dove + " alle " + ora_testo(inizio ? sd.start : sd.end) + " invece delle " + ora_testo(inizio ? sd.usual_start : sd.usual_end) +
-                                   ": se la corsa torna, l'autista non c'e'", d);
+                                   ": se la corsa torna, " + annullate::chi_lo_fa(sd.shift->role) + " non c'e'", d);
             else
                 dice(sd, c, 3, "chi fa il turno " + t + " " + dove + " all'ora solita: " + j.at(inizio ? "inizio" : "fine").at("perche_solito").get<std::string>(), d,
                      e.why == kzero::WhyUsual::Place ? per_quei_giorni(sd, e, inizio) : nullptr);
@@ -847,7 +848,7 @@ private:
         righe.push_back("aggiungi attivita: " + tipo + " / " + e.from + " / verso " + e.to + " / HH:MM-HH:MM / km vuoti N");
         return [this, righe, inizio, turno = sd.shift->code](const std::set<Day>& giorni) {
             return std::string(". Per farlo ") + (inizio ? "cominciare dopo" : "finire prima") + " si scrive il viaggio che manca, con le ore e i km: " +
-                   turno_giorni::cambia(piano_, turno, giorni, [&](const kzero::ShiftVersion&) { return righe; }, true);
+                   turno_giorni::cambia(piano_, turno, giorni, righe, true);
         };
     }
     // Un viaggio a vuoto o un'attesa che c'erano per la corsa annullata, senza "serve a": si farebbero lo stesso. Il comando con la riga intera.
@@ -877,7 +878,7 @@ private:
                 if (&v.items[q] == x.item) {
                     kzero::ShiftActivity nuova = a;
                     nuova.serves.push_back({c.trip->code, {}});
-                    dice(sd, c.trip->code, 4, cosa + ": l'autista la fa per niente. Se serve solo a quella corsa: kzero correggi-turno --turno " + sd.shift->code + " --versione " + std::to_string(v.number) +
+                    dice(sd, c.trip->code, 4, cosa + ": " + annullate::chi_lo_fa(sd.shift->role) + " la fa per niente. Se serve solo a quella corsa: kzero correggi-turno --turno " + sd.shift->code + " --versione " + std::to_string(v.number) +
                                                   ", con \"sostituisci " + turni::come_si_indica(v.items, q, piano_.index()) + ": " + turni::riga_dell_attivita(nuova) + "\"", d);
                 }
         }
@@ -900,7 +901,7 @@ void chi_ha_le_annullate(const Lettura& vecchia, const Lettura& nuova, const Vis
                 if (const auto i = prima.find(c); d >= periodo.from && d <= periodo.to && (i == prima.end() || !i->second.count(d))) giorni[d].insert(c);
         // Le stesse ferme di prima, ma con un'altra scelta, la conferma o l'allarme: si ridicono.
         for (const kzero::LineInterruption& i : t.interruptions) {
-            const auto uguale = std::find_if(era->interruptions.begin(), era->interruptions.end(), [&](const kzero::LineInterruption& x) { return x.from == i.from; });
+            const auto uguale = std::find_if(era->interruptions.begin(), era->interruptions.end(), [&](const kzero::LineInterruption& x) { return x.covers(i.from); });   // la stessa, o quella di cui resta un pezzo
             if (uguale != era->interruptions.end() && uguale->choices == i.choices && uguale->confirmation.has_value() == i.confirmation.has_value() && uguale->to_reorganize.has_value() == i.to_reorganize.has_value())
                 continue;
             for (const auto& [c, g] : dopo)
@@ -1247,6 +1248,7 @@ struct Comando {
     };
     std::vector<Deviata> deviate;
     std::vector<Code> fermate;   // le corse di linea con un'interruzione scritta, cambiata o tolta
+    std::vector<std::pair<Code, kzero::LineInterruption>> tolte;   // togli-interruzione: com'erano
 
     Comando(const Lettura& v, const Parametri& q, const std::vector<std::string>& rr) : vecchia(v), par(q), righe(rr), p(v.pacchetto), idx(v.pacchetto), r(v.pacchetto.line_register) {
         r.present = true;
@@ -1961,10 +1963,7 @@ struct Comando {
         if (!senza.empty() && g.linee.empty()) non_trovata("Nessuna interruzione che comincia il " + data(x) + " per " + elenco_di(senza));
         if (!senza.empty()) u.informazioni.push_back("Non hanno un'interruzione che comincia il " + data(x) + ", quindi non cambiano: " + elenco_di(senza) + ".");
         const kzero::LineInterruption& a = *v.front().second;
-        if (!diverse && std::any_of(v.begin(), v.end(), [&](const auto& y) {
-                const kzero::LineInterruption& b = *y.second;
-                return b.to != a.to || b.by != a.by || b.reason != a.reason || b.confirmation != a.confirmation || !(b.choices == a.choices) || b.to_reorganize.has_value() != a.to_reorganize.has_value();
-            })) {
+        if (!diverse && std::any_of(v.begin(), v.end(), [&](const auto& y) { return !uguali(a, *y.second); })) {
             std::vector<std::string> quali;
             for (const auto& [c, i] : v) quali.push_back(c + ", " + nome_interruzione(*i));
             non_ammessa("le interruzioni che cominciano il " + data(x) + " non sono tutte uguali: " + elenco_di(quali, "; ") + ". Indicare le corse, quelle uguali insieme (--corse)");
@@ -2006,6 +2005,31 @@ struct Comando {
         }
         u.cosa = cosa;
         if (v.size() == 1) u.corsa = v.front().first;
+    }
+    // Due interruzioni che si possono correggere insieme (quelle_dal): il comando ne cambia una sola cosa, uguale per tutte.
+    static bool uguali(const kzero::LineInterruption& a, const kzero::LineInterruption& b) {
+        return b.to == a.to && b.by == a.by && b.reason == a.reason && b.confirmation == a.confirmation && b.choices == a.choices && b.to_reorganize.has_value() == a.to_reorganize.has_value();
+    }
+    // I giorni gia' passati che una interruzione tolta rida' alla corsa: tornano come se si fosse fatta. Come lasciarli annullati: si toglie solo da --data in poi; una che e' gia' finita non si
+    // tocca (accorciarla no, allungarla chiede una conferma). Un comando per ogni insieme di interruzioni uguali: quelle diverse insieme si rifiutano.
+    std::vector<std::string> lasciare_i_passati(const ritorni::Esito& e) const {
+        const Day oggi = segno.mark.date;
+        std::vector<std::pair<const kzero::LineInterruption*, std::vector<Code>>> insiemi;
+        std::vector<Code> finite;
+        for (const auto& [c, i] : tolte) {
+            if (std::none_of(e.tornate.begin(), e.tornate.end(), [&, c_ = c](const ritorni::Giro& g) { return g.corsa == c_ && g.giorno < oggi; })) continue;
+            if (i.to && *i.to < oggi) {
+                finite.push_back(c);
+                continue;
+            }
+            auto x = std::find_if(insiemi.begin(), insiemi.end(), [&, i_ = &i](const auto& y) { return uguali(*y.first, *i_); });
+            if (x == insiemi.end()) x = insiemi.insert(insiemi.end(), {&i, {}});
+            x->second.push_back(c);
+        }
+        std::vector<std::string> v;
+        for (const auto& [i, corse] : insiemi) v.push_back("kzero correggi-interruzione --corse \"" + elenco_di(corse, ";") + "\" --dal " + data(i->from) + ", con \"al: " + data(oggi - 1) + "\"");
+        if (!finite.empty()) v.push_back((finite.size() == 1 ? "l'interruzione della corsa " : "le interruzioni delle corse ") + elenco_di(finite) + (finite.size() == 1 ? " e' gia' finita" : " sono gia' finite") + ": basta non toglier" + (finite.size() == 1 ? "la" : "le"));
+        return v;
     }
     static std::string codici_di(const std::vector<std::pair<Code, kzero::LineInterruption*>>& v) {
         std::vector<std::string> x;
@@ -2096,6 +2120,7 @@ struct Comando {
         for (const auto& [c, i] : v) {
             u.interruzioni.push_back({c, "tolta", Aperto{i->from, i->to}, std::nullopt, i->by, i->reason});
             corse.push_back(c);
+            tolte.push_back({c, *i});
         }
         for (const Code& c : corse) {
             LineTrip& t = corsa_di(r, c);
@@ -2432,15 +2457,20 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         u.ritorno = ritorni::rimetti(vecchia, c.r, c.segno);
         c.r = u.ritorno.registro;
         std::map<Code, std::set<std::pair<Day, Day>>> restano;
-        for (const ritorni::Trattenuta& x : u.ritorno.trattenute)
-            for (const kzero::LineInterruption& i : c.r.trip(x.giro.corsa)->interruptions)
-                if (i.covers(x.giro.giorno) && restano[x.giro.corsa].insert({i.from, *i.to}).second)
-                    u.interruzioni.push_back({x.giro.corsa, "da_riorganizzare", std::nullopt, Aperto{i.from, i.to}, i.by, i.reason});
-        if (!u.ritorno.trattenute.empty()) {
+        for (const auto& [quali, stato] : {std::make_pair(&u.ritorno.trattenute, "da_riorganizzare"), std::make_pair(&u.ritorno.passate, "resta_annullata")})
+            for (const ritorni::Trattenuta& x : *quali)
+                for (const kzero::LineInterruption& i : c.r.trip(x.giro.corsa)->interruptions)
+                    if (i.covers(x.giro.giorno) && restano[x.giro.corsa].insert({i.from, *i.to}).second)
+                        u.interruzioni.push_back({x.giro.corsa, stato, std::nullopt, Aperto{i.from, i.to}, i.by, i.reason});
+        const bool occupati = !u.ritorno.trattenute.empty(), passati = !u.ritorno.passate.empty();
+        if (occupati || passati) {
             for (const char* x : {" Quei giorni la corsa gira di nuovo.", " Quei giorni le corse girano di nuovo."})   // non tutti
                 if (const std::size_t i = u.titolo.find(x); i != std::string::npos) u.titolo.erase(i, std::string(x).size());
-            u.titolo += u.ritorno.tornate.empty() ? " Ma nessun giorno puo' tornare: restano da riorganizzare (vedi sopra)." : " Tornano i giorni liberi; quelli occupati restano da riorganizzare (vedi sopra).";
+            const std::string restano_ = std::string(occupati ? "restano da riorganizzare (vedi sopra)" : "") + (occupati && passati ? "; " : "") +
+                                         (passati ? "quelli gia' passati in cui il posto era occupato restano annullati (vedi sotto)" : "");
+            u.titolo += (u.ritorno.tornate.empty() ? " Ma nessun giorno puo' tornare: " : occupati ? " Tornano i giorni liberi; quelli occupati " : " Tornano i giorni liberi; ") + restano_ + ".";
         }
+        if (azione == Azione::InterruzioneTolta) u.lasciarli = c.lasciare_i_passati(u.ritorno);
     }
     verifica(c.r, vecchia.pacchetto, c.idx, c.toccate);
     verifica_deviazioni(c.r, c.idx, c.toccate, azione == Azione::Fine, u);
@@ -2547,8 +2577,15 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         if (x.check != kzero::Check::LineTemporaryOpen && c.toccate.count({corsa, versione})) u.avvisi.push_back(x);
     }
     if (ridanno) {
-        const Visibilita chieste = accesso::classi_chieste(par);
-        u.allarmi = ritorni::allarmi(u.ritorno, out.nuova, segno_data(par), chieste);
+        u.da_fare = ritorni::da_fare(u.ritorno, out.nuova, segno_data(par), accesso::classi_chieste(par));
+        // Solo giorni passati che non possono tornare: il comando non farebbe niente, e non si dice che l'ha fatto.
+        if (azione != Azione::InterruzioneCorretta && !u.ritorno.passate.empty() && u.ritorno.tornate.empty() && u.ritorno.trattenute.empty() && !u.cambiate.quante)
+        {
+            std::string x = ritorni::passate_testo(u.da_fare);
+            std::replace(x.begin(), x.end(), '\n', ' ');
+            while (!x.empty() && (x.back() == ' ' || x.back() == '.')) x.pop_back();
+            non_ammessa("nessuno di quei giorni puo' tornare. " + x);
+        }
     }
     if (!c.fermate.empty()) chi_ha_le_annullate(vecchia, out.nuova, accesso::classi_chieste(par), u);
     u.ristampa = ristampa::cosa_cambia(vecchia, out.nuova, segno_data(par));
@@ -2624,9 +2661,10 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
             gj.push_back({{"corsa", x.corsa}, {"data", data(x.data)}, {"stato", x.stato}, {"versione", x.versione ? Json(x.versione) : Json(nullptr)},
                           {"deviazione", x.deviazione ? Json(x.deviazione) : Json(nullptr)}});
         for (const Saltata& x : u.saltate) sj.push_back({{"corsa", x.corsa}, {"perche", x.perche}, {"interruzione", aperto_json(x.interruzione)}});
-        Json al = Json::array();
-        for (const ritorni::Allarme& x : u.allarmi) al.push_back(ritorni::allarme_json(x));
-        j["si_deve_fare_e_nessuno_la_fa"] = al;
+        j["si_deve_fare_e_nessuno_la_fa"] = ritorni::allarmi_json(u.da_fare);
+        j["passi"] = u.da_fare.passi;
+        j["restano_annullate"] = ritorni::passate_json(u.da_fare);
+        j["per_lasciare_annullati_i_giorni_passati"] = scritto ? std::vector<std::string>() : u.lasciarli;
         j["torna"] = ristampa::tornano_json(u.ristampa);
         j["deviazioni"] = dj;
         j["interruzioni"] = ij;
@@ -2658,7 +2696,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         return {testo_json(j), 0};
     }
     std::string t;
-    for (const ritorni::Allarme& x : u.allarmi) t += ritorni::allarme_testo(x);
+    t += ritorni::allarmi_testo(u.da_fare);
     t += ristampa::tornano_testo(u.ristampa);
     if (!scritto) t += "Anteprima (niente e' stato scritto: per scrivere, --scrivi).\n";
     t += u.titolo + "\n";
@@ -2678,6 +2716,9 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         t += (cambia_o_correggi ? std::string("Giorni scoperti: la corsa girava e adesso no, ") : std::string("Non gira piu': ")) + giornate_testo(u.tolte) + ".\n";
     if (u.passate.quante)
         t += "Attenzione: cambiano anche giorni gia' passati alla data del comando (" + data(segno_data(par)) + "): " + giornate_testo(u.passate) + ".\n";
+    if (!scritto && !u.lasciarli.empty())
+        t += "Quei giorni tornano come se la corsa si fosse fatta. Per lasciarli annullati, al posto di questo comando: " + elenco_di(u.lasciarli, "; e ") + ".\n";
+    t += ritorni::passate_testo(u.da_fare);
     for (const std::string& x : u.informazioni) t += x + "\n";
     if (!u.da_vedere.empty()) {
         t += u.interruzioni.empty() ? "Da fare a mano (il programma non cambia i turni):\n" : "Nei turni (il programma non li cambia):\n";
@@ -2789,10 +2830,10 @@ Risultato esegui_linea(const DefinizioneComando& comando, const Parametri& par) 
     return uscita(comando, par, *calcolo, true, r, r.registro_voci, elenco::avvisi_di(r, par.utente));
 }
 
-LineaSu linea_su(const DefinizioneComando& comando, const Parametri& par, const Lettura& vecchia, const std::vector<std::string>& righe) {
+LineaSu linea_su(const DefinizioneComando& comando, const Parametri& par, const Lettura& vecchia, const std::vector<std::string>& righe, bool scritto) {
     const Calcolo c = calcola(azione_di(comando, par), vecchia, par, righe);
     cassaforte::Riepilogo r;
-    return {c.nuova, uscita(comando, par, c, true, r, 0, {})};
+    return {c.nuova, uscita(comando, par, c, scritto, r, 0, {})};
 }
 
 // --- L'elenco (kzero linee) -----------------------------------------------------------------------------------------------------------------------

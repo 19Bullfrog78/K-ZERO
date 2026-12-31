@@ -125,13 +125,15 @@ bool viene_a_disposizione(const Json& t) {
            std::all_of(t.at("corse").begin(), t.at("corse").end(), [](const Json& c) { return c.at("stato") == "non_si_fa"; });
 }
 
-std::vector<std::string> turno_testo(const Json& t) {
+const char* chi_lo_fa(kzero::ShiftRole r) { return r == kzero::ShiftRole::Escort ? "chi fa il turno" : "l'autista"; }
+
+std::vector<std::string> turno_testo(const Json& t, const std::string& chi) {
     std::vector<std::string> v;
     if (t.is_null()) return v;
     const Json& senza = t.at("senza_corse");
     std::string saltate;
     for (const Json& x : t.at("attivita_saltate")) saltate += (saltate.empty() ? "" : ", ") + x.get<std::string>();
-    if (!senza.is_null() && senza.at("scelta") == "non_viene") v.push_back("NESSUNA CORSA: non serve presentarsi. Se la corsa torna, l'autista non c'e'.");
+    if (!senza.is_null() && senza.at("scelta") == "non_viene") v.push_back("NESSUNA CORSA: non serve presentarsi. Se la corsa torna, " + chi + " non c'e'.");
     for (const Json& c : t.at("corse"))
         if (c.at("stato") != "non_si_fa" || c.at("come_si_vede") == "tolta" || (!senza.is_null() && senza.at("scelta") == "non_viene")) v.push_back(corsa_testo(c));
     if (!senza.is_null() && senza.at("scelta") == "non_viene" && !saltate.empty())
@@ -140,9 +142,9 @@ std::vector<std::string> turno_testo(const Json& t) {
     if (!senza.is_null() && viene_a_disposizione(t)) v.push_back("Nessuna corsa: chi fa il turno viene lo stesso, all'ora solita, a disposizione.");
     const Json &a = t.at("inizio"), &b = t.at("fine"), &solito = t.at("orario_solito");
     if (!a.is_null() && a.at("spostato") == true)
-        v.push_back("ORARIO SPOSTATO: comincia alle " + testo_di(a, "ora") + " invece delle " + testo_di(solito, "dalle") + ". Se la corsa torna, l'autista non c'e'.");
+        v.push_back("ORARIO SPOSTATO: comincia alle " + testo_di(a, "ora") + " invece delle " + testo_di(solito, "dalle") + ". Se la corsa torna, " + chi + " non c'e'.");
     if (!b.is_null() && b.at("spostato") == true)
-        v.push_back("ORARIO SPOSTATO: finisce alle " + testo_di(b, "ora") + " invece delle " + testo_di(solito, "alle") + ". Se la corsa torna, l'autista non c'e'.");
+        v.push_back("ORARIO SPOSTATO: finisce alle " + testo_di(b, "ora") + " invece delle " + testo_di(solito, "alle") + ". Se la corsa torna, " + chi + " non c'e'.");
     if ((!senza.is_null() ? senza.at("scelta") != "non_viene" : true) && !saltate.empty()) v.push_back("Pausa che quel giorno si salta: " + saltate + ".");
     if (!a.is_null() && a.at("spostato") == false) v.push_back("Comincia all'ora solita, non piu' tardi: " + testo_di(a, "perche_solito") + ".");
     if (!b.is_null() && b.at("spostato") == false) v.push_back("Finisce all'ora solita, non prima: " + testo_di(b, "perche_solito") + ".");

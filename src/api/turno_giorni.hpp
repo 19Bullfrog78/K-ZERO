@@ -4,10 +4,10 @@
 // versione e' una correzione).
 
 #include <algorithm>
-#include <functional>
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "domain_models.hpp"
@@ -33,6 +33,14 @@ inline std::set<kzero::Day> tutti(const kzero::Planner& piano, const kzero::Shif
     for (const auto& [n, g] : per_versione(piano, s, vuoti)) t.insert(g.begin(), g.end());
     return t;
 }
+using Righe = std::vector<std::string>;
+using RighePerGiorno = std::map<kzero::Day, Righe>;   // cosa si scrive nel turno, giorno per giorno
+
+inline std::string con(const Righe& righe) {
+    std::string t;
+    for (const std::string& x : righe) t += (t.empty() ? ", con \"" : "\" e \"") + x;
+    return t.empty() ? t : t + "\"";
+}
 // " --dal A --al B" per ogni periodo; dal secondo in poi "; poi lo stesso con --dal C --al D".
 inline std::string periodi(const std::string& inizio, const std::vector<kzero::DateRange>& p, const std::string& fine) {
     const auto quando = [](const kzero::DateRange& r) { return " --dal " + kzero::text_from_day(r.from) + " --al " + kzero::text_from_day(r.to); };
@@ -40,26 +48,54 @@ inline std::string periodi(const std::string& inizio, const std::vector<kzero::D
     for (std::size_t k = 0; k < p.size(); ++k) t += k ? (k == 1 ? "; poi lo stesso con" : ", poi") + quando(p[k]) : inizio + quando(p[k]) + fine;
     return t;
 }
-// "kzero cambia-turno --turno T-1 --dal A --al B, con \"mezzo: ...\"". righe: quelle da scrivere, che possono dipendere dalla versione. aggiunge: tra le righe c'e' un'attivita' nuova.
-inline std::string cambia(const kzero::Planner& piano, const kzero::Code& turno, const std::set<kzero::Day>& giorni, const std::function<std::vector<std::string>(const kzero::ShiftVersion&)>& righe,
-                          bool aggiunge = false) {
-    const kzero::Shift* s = piano.index().shift(turno);
-    std::string t;
-    if (!s || giorni.empty()) return t;
-    const std::set<kzero::Day> del_turno = tutti(piano, *s, aggiunge);
-    for (const auto& [numero, suoi] : per_versione(piano, *s, aggiunge)) {
-        const auto v = std::find_if(s->versions.begin(), s->versions.end(), [n = numero](const kzero::ShiftVersion& x) { return x.number == n; });
-        std::set<kzero::Day> da_cambiare;
-        for (kzero::Day d : giorni)
-            if (suoi.count(d)) da_cambiare.insert(d);
-        if (da_cambiare.empty()) continue;
-        std::string con;
-        for (const std::string& x : righe(*v)) con += (con.empty() ? ", con \"" : "\" e \"") + x;
-        if (!con.empty()) con += "\"";
-        t += t.empty() ? "" : "; e ";
-        t += da_cambiare == suoi ? "kzero correggi-turno --turno " + turno + " --versione " + std::to_string(numero) + con
-                                 : periodi("kzero cambia-turno --turno " + turno, giorni::periodi(da_cambiare, del_turno), con);
+// I giorni che hanno le stesse righe, insieme, nell'ordine del primo giorno. Un giorno senza righe non c'e': mai un comando senza niente da scrivere.
+inline std::vector<std::pair<Righe, std::set<kzero::Day>>> con_le_stesse_righe(const RighePerGiorno& righe, const std::set<kzero::Day>* solo = nullptr) {
+    std::vector<std::pair<Righe, std::set<kzero::Day>>> v;
+    for (const auto& [d, r] : righe) {
+        if (r.empty() || (solo && !solo->count(d))) continue;
+        auto i = std::find_if(v.begin(), v.end(), [&, r_ = &r](const auto& x) { return x.first == *r_; });
+        if (i == v.end()) i = v.insert(v.end(), {r, {}});
+        i->second.insert(d);
     }
+    return v;
+}
+// "kzero cambia-turno --turno T-1 --dal A --al B, con \"mezzo: ...\"". I comandi si fanno uno dopo l'altro, come sono scritti: ognuno prende dei giorni a una versione sola, e l'ultimo, se
+// toglierebbe alla versione tutti quelli che le restano, e' una correzione (kzero cambia-turno si rifiuta). aggiunge: tra le righe c'e' un'attivita' nuova.
+inline std::string cambia(const kzero::Planner& piano, const kzero::Code& turno, const RighePerGiorno& righe, bool aggiunge = false) {
+    const kzero::Shift* s = piano.index().shift(turno);
+    if (!s) return "";
+    const std::set<kzero::Day> del_turno = tutti(piano, *s, aggiunge);
+    std::string t;
+    const auto uno = [&](const std::string& x) { t += (t.empty() ? "" : "; e ") + x; };
+    for (const auto& [numero, suoi] : per_versione(piano, *s, aggiunge)) {
+        const auto gruppi = con_le_stesse_righe(righe, &suoi);
+        std::size_t toccati = 0;
+        for (const auto& g : gruppi) toccati += g.second.size();
+        const std::string correggi = "kzero correggi-turno --turno " + turno + " --versione " + std::to_string(numero), cambia_ = "kzero cambia-turno --turno " + turno;
+        const bool tutti_ = toccati == suoi.size();
+        if (tutti_ && gruppi.size() == 1) {
+            uno(correggi + con(gruppi[0].first));
+            continue;
+        }
+        for (std::size_t k = 0; k < gruppi.size(); ++k) {
+            std::vector<kzero::DateRange> p = giorni::periodi(gruppi[k].second, del_turno);
+            const bool ultimo = tutti_ && k + 1 == gruppi.size();
+            if (ultimo) p.pop_back();   // quando restano solo questi giorni
+            if (!p.empty()) uno(periodi(cambia_, p, con(gruppi[k].first)));
+            if (ultimo) uno(correggi + con(gruppi[k].first));
+        }
+    }
+    return t;
+}
+inline std::string cambia(const kzero::Planner& piano, const kzero::Code& turno, const std::set<kzero::Day>& giorni, const Righe& righe, bool aggiunge = false) {
+    RighePerGiorno m;
+    for (kzero::Day d : giorni) m[d] = righe;
+    return cambia(piano, turno, m, aggiunge);
+}
+// Un turno che sceglie chi legge: i periodi sono quelli delle corse (tutti: i giorni in cui girerebbero).
+inline std::string cambia_un_altro(const RighePerGiorno& righe, const std::set<kzero::Day>& tutti) {
+    std::string t;
+    for (const auto& [r, g] : con_le_stesse_righe(righe)) t += (t.empty() ? "" : "; e ") + periodi("kzero cambia-turno --turno ...", giorni::periodi(g, tutti), con(r));
     return t;
 }
 
