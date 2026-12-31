@@ -1572,7 +1572,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         p.push_back(al("L'ultimo giorno di un'interruzione aperta.", {"--riapri"}));
         p.push_back(riapri("Toglie la fine: l'interruzione torna aperta."));
         c.push_back({"chiudi-interruzione", "Scrive l'ultimo giorno delle interruzioni aperte che cominciano quel giorno (--al), o le riapre (--riapri, con una conferma nuova "
-                     "sull'ingresso). I giorni liberi tornano subito; un giorno in cui il posto della corsa e' occupato resta fermo, da riorganizzare, e il comando dice i passi." + gruppo_testo + anteprima, cartella, p, uscita,
+                     "sull'ingresso). I giorni liberi tornano subito; un giorno in cui il posto della corsa e' occupato resta fermo, da riorganizzare, e il comando dice i passi (un giorno prima di --data resta annullato com'era)." + gruppo_testo + anteprima, cartella, p, uscita,
                      esegui_linea});
     }
     {
@@ -1580,7 +1580,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         gruppo(p);
         p.push_back(dal("Il primo giorno dell'interruzione da togliere: la riconosce."));
         c.push_back({"togli-interruzione", "Toglie le interruzioni che cominciano quel giorno: le corse si fanno di nuovo. Non chiede niente. I giorni liberi tornano subito; un giorno in "
-                     "cui il posto della corsa e' occupato resta fermo, da riorganizzare, e il comando dice chi lo tiene e i passi." + gruppo_testo + anteprima, cartella, p, uscita,
+                     "cui il posto della corsa e' occupato resta fermo, da riorganizzare, e il comando dice chi lo tiene e i passi (un giorno prima di --data resta annullato com'era)." + gruppo_testo + anteprima, cartella, p, uscita,
                      esegui_linea});
     }
     const auto date = [&] {

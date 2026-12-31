@@ -241,6 +241,19 @@ TEST(Passi, DueAzioniSulloStessoTurno) {
     gira_davvero(m, fatto, "CL-000004", {kG}, "due azioni");
 }
 
+// Il turno della corsa e' cambiato (ha un'altra cosa alla stessa ora) e in piu' il suo mezzo e' occupato, tra la corsa e quello che c'e' dopo. Dare via la corsa non basta: serve un altro mezzo, e
+// siccome la corsa resta li' va tolta anche l'altra cosa. In un comando solo.
+TEST(Passi, IlTurnoCambiatoEIlMezzoOccupato) {
+    PacchettoInMemoria m = ferma_corse(con_un_altro_turno(mattina()), "CL-000001", kG).m;
+    m = passo_turno(m, "cambia-turno", riga("--turno T-PROVA --dal 2027-02-04 --al 2027-02-05"), {"aggiungi attivita: PULIZIA / F-STAZIONE / 06:05-06:20"}, "2027-02-01").m;
+    m = occupa_a_lungo(m, kG1, kG1, "ALFA-08", "T-ALTRO", "06:45-07:05");
+    fino_in_fondo({"cambiato e occupato", m, "CL-000001", kG, {{"CL-000001", {kG1, kG2}}}});
+    const Righe passi = passi_del_ritorno(m, "CL-000001");
+    ASSERT_EQ(solo(passi, "oppure").size(), 1u) << JsonDati(passi).dump(1);
+    C_E(solo(passi, "oppure")[0], ", e dare un altro mezzo al turno T-PROVA (quel giorno non basta togliergli la corsa CL-000001: il mezzo gli serve anche prima e dopo) e togliere l'altra cosa dal turno T-PROVA: ");
+    C_E(solo(passi, "oppure")[0], "--dal 2027-02-04 --al 2027-02-04, con \"mezzo: ...\" e \"togli: PULIZIA 06:05\"");
+}
+
 // A caso, con semi fissi: corse, turni che occupano la persona o il mezzo in giorni a caso, turni cambiati mentre la corsa era ferma. Seguendo i passi come sono scritti, per tutte e due le strade,
 // ogni corsa gira in tutti i giorni dell'allarme.
 class PassiACaso : public ::testing::TestWithParam<int> {};
