@@ -440,8 +440,9 @@ ancora (senza le categorie di tempo: avviso K-CTR-101), [docs/schema/aziende.v1.
 versione 5 (K-032: il bordo della ditta sulle finestre dei centri, `finestre_centri`)
 [docs/schema/aziende.v5.schema.json](schema/aziende.v5.schema.json), che si legge ancora; versione 6 (K-041: l'attesa massima della
 ditta al trasbordo, `attesa_massima_trasbordo_minuti`) [docs/schema/aziende.v6.schema.json](schema/aziende.v6.schema.json), che si legge ancora; versione 7
-(K-047: i metri sotto cui due luoghi sono lo stesso posto per il mezzo, `stesso_posto_metri`) [docs/schema/aziende.v7.schema.json](schema/aziende.v7.schema.json). Per
-passare alla 3, alla 4, alla 5, alla 6 o alla 7 si scrive `"schema_versione"`: nient'altro cambia (la 4, la 5, la 6 e la 7 aggiungono un campo
+(K-047: i metri sotto cui due luoghi sono lo stesso posto per il mezzo, `stesso_posto_metri`) [docs/schema/aziende.v7.schema.json](schema/aziende.v7.schema.json), che si legge
+ancora; versione 8 (K-048: come si trattano le corse annullate, `corse_annullate`) [docs/schema/aziende.v8.schema.json](schema/aziende.v8.schema.json). Per
+passare alla 3, alla 4, alla 5, alla 6, alla 7 o alla 8 si scrive `"schema_versione"`: nient'altro cambia (la 4, la 5, la 6, la 7 e la 8 aggiungono un campo
 facoltativo; nelle versioni di prima il campo nuovo e' fermato dallo schema).
 
 | Campo | Obbl. | Classe | Significato |
@@ -466,6 +467,7 @@ facoltativo; nelle versioni di prima il campo nuovo e' fermato dallo schema).
 | `aziende[].finestre_centri[]` | no (v5) | comune | K-032: il **bordo della ditta**, per centro (`scuola`, un centro di `scuole.json`): `andata_minuti` e `ritorno_minuti` (con la finestra del regolamento: arrivo dall'apertura a tanti minuti dopo, partenza da tanti minuti prima della chiusura alla chiusura) oppure `anticipo_minuti` (con l'orario fisso: arrivo almeno tanti minuti prima dell'appuntamento), `nota`. Solo piu' stretto della regola: piu' largo, con l'altra forma, su una scuola o due volte e' un errore (K-CTR-223). Sotto, "Finestre dei centri" |
 | `aziende[].attesa_massima_trasbordo_minuti` | no (v6) | comune | K-041: l'**attesa massima della ditta al trasbordo** della catena, in minuti (un numero intero da 0 a 1440): quanto la persona puo' aspettare la scheda B (all'andata dall'arrivo della scheda A alla partenza della B, al ritorno dall'arrivo della B alla partenza della A), un numero solo per l'andata e il ritorno, 0 ammesso. Vale per le schede utente dei contratti dell'azienda; con il limite del regolamento vale il piu' stretto (un limite della ditta piu' largo non allarga niente e non e' un errore). Oltre il limite solo un avviso (K-CTR-248). Il perche' si scrive nella `nota` dell'azienda. Sotto, "Legami persona -> scheda servizio" (la catena) |
 | `aziende[].stesso_posto_metri` | no (v7) | comune | K-047: sotto questi metri, in linea d'aria, per il mezzo due luoghi sono **lo stesso posto** (le due fermate di fronte, la piazza e la scuola accanto): l'avviso K-CTR-256 tace. Un numero intero da 1 a 500. Spegne solo l'avviso: i km non cambiano. In un passaggio del mezzo tra due aziende serve il numero di tutte e due, e vale il piu' piccolo. Senza il numero l'avviso c'e' |
+| `aziende[].corse_annullate` | no (v8) | comune | K-048: tre scelte separate per le corse annullate dei suoi turni (sotto turni.json, "La corsa annullata nel turno"), ognuna facoltativa: `come_si_vede` (`resta`, `tolta`), `orario_autista` (`solito`, `dopo`), `senza_corse` (`viene`, `non_viene`). Chi non ha scelto: `resta`, `solito`, `viene`. Una singola interruzione puo' dire altro (linee.json) |
 | `aziende[].nota` | no | comune | Note |
 
 Le impostazioni sono solo dati: il costo delle scelte lo mostrera' il calcolo. Nel codice non c'e' nessun tipo di
@@ -1463,9 +1465,46 @@ corsa, persona o mezzo in due posti, un pezzo di corsa che manca) o un altro err
 Con `--accetta-errori` l'uscita mette in evidenza gli errori rimasti aperti, come si chiudono e quale altro turno scrivere: fino ad allora `kzero giornata` resta ferma. Un errore che c'era gia' non
 ferma. Gli errori sugli orari di lavoro si dicono, non fermano.
 
-**L'uscita** ([docs/schema/turno.v1.schema.json](schema/turno.v1.schema.json)) dice le versioni che cambiano, le giornate vere che cambiano e quelle gia' passate, per ogni gruppo di giornate uguali
+**L'uscita** ([docs/schema/turno.v2.schema.json](schema/turno.v2.schema.json); la [1](schema/turno.v1.schema.json) non si produce piu') dice le versioni che cambiano, le giornate vere che cambiano e quelle gia' passate, per ogni gruppo di giornate uguali
 inizio, fine, durata, km e mezzo prima e dopo, i giorni che restano senza turno, le corse che restano senza turno e i problemi nuovi. Le giornate si contano nel periodo del pacchetto. I km non
-scritti non sono mai 0: si conta quanti elementi non li hanno. L'elenco ha la sua uscita ([docs/schema/elenco_turni.v1.schema.json](schema/elenco_turni.v1.schema.json)).
+scritti non sono mai 0: si conta quanti elementi non li hanno. L'elenco ha la sua uscita ([docs/schema/elenco_turni.v2.schema.json](schema/elenco_turni.v2.schema.json); la [1](schema/elenco_turni.v1.schema.json) non si produce piu').
+
+**La corsa annullata nel turno** (K-048). Una corsa di linea che un giorno girerebbe ma ha un'interruzione (linee.json) resta nei turni di quel giorno e **si vede sempre**: in ogni turno che la contiene, anche solo un
+pezzo, e per ogni ruolo. Il turno quel giorno c'e', anche se era la sua sola corsa. Nel turno non si scrive niente: e' un calcolo del giorno.
+- *Quale corsa.* Di una corsa di linea si vede una volta sola l'elemento che quel giorno girerebbe (la deviazione, se prende il giorno; se no la versione). Se un calendario scritto a mano fa girare lo stesso
+  anche una sola versione o deviazione, la corsa **si fa**: nel dubbio si parte.
+- *Le attivita' con `serve_a`.* Se gira almeno una delle sue corse resta com'e'; se non ne gira nessuna e almeno una e' annullata, e' annullata anche lei; se nessuna girerebbe, non c'e'. Un'attivita' senza `serve_a`
+  resta: `kzero interrompi-corse` dice i viaggi a vuoto e le attese attaccati alla corsa annullata, con la riga pronta per legarli.
+- *Con la conferma scritta*: "NON SI FA", il motivo e chi l'ha confermata. *Senza* (nel registro, o fermata a mano nel calendario): "SENZA CONFERMA ... Presentarsi comunque", con il comando per scriverla, e valgono
+  sempre `resta`, `solito` e `viene`. Un giorno tolto dal calendario **di base** e' un giorno in cui la corsa non e' prevista: non e' annullata.
+- *Le tre scelte* dell'azienda del turno (aziende.json) o della singola interruzione, separate:
+
+| Scelta | Valore | Cosa succede |
+|---|---|---|
+| `come_si_vede` | `resta` | la corsa e' al suo posto nell'elenco, con scritto NON SI FA |
+| | `tolta` | non e' nell'elenco, ma in testa al turno c'e' la riga "NON SI FA: corsa delle 06:03 ..." |
+| `orario_autista` | `solito` | chi fa il turno comincia e finisce come sempre |
+| | `dopo` | con le corse annullate all'inizio del turno, le attivita' vere che le precedono (la presa del mezzo) si spostano in blocco, con la loro durata, attaccate alla prima cosa che si fa davvero; alla fine, al contrario; in mezzo non cambia niente. Una pausa tra le corse annullate e il resto si salta |
+| `senza_corse` | `viene` | se quel giorno nel turno non resta nessuna corsa vera, chi lo fa viene lo stesso, all'ora solita, a disposizione |
+| | `non_viene` | il turno c'e', con in testa "NESSUNA CORSA: non serve presentarsi" e le righe NON SI FA; ore e km zero, persona e mezzo liberi; le altre attivita' (presa, pulizia) quel giorno non si fanno, e si elencano |
+
+- *Quando `dopo` non vale* (e l'uscita dice perche'): il luogo non torna (dove finisce il blocco, o comincia il turno, non e' dove comincia quello che resta: si scrive il viaggio a vuoto che manca, e
+  `kzero interrompi-corse` da' il comando con le ore e i km da riempire); alla nuova ora la persona o il mezzo sono in un altro turno, assenti, non disponibili o in fermo; nel turno non resta nessuna corsa vera. Allora
+  vale l'ora solita. Lo stesso `non_viene` se nel turno resta una riserva o una reperibilita' (senza mezzo, tempo `disponibilita` o `reperibilita`, o non scritto), o se due interruzioni dicono cose diverse.
+- *I conti*: i km delle cose annullate sono **zero**, detto "annullata", diverso da "non noti"; il loro tempo, con l'ora solita, e' disponibilita' e mai guida, per tutti i ruoli (una pausa, una disponibilita' e una
+  reperibilita' restano quello che sono). Dove si accavalla con una cosa vera, il minuto e' della cosa vera. Se e' tempo pagato non lo dice il programma. Una corsa annullata non fa valere nessuna legge sugli orari.
+- *Una cosa annullata non ne blocca una vera*: K-CTR-259 (docs/controlli.md, "Le corse annullate").
+
+**Quando la corsa torna** (K-048): `kzero togli-interruzione`, `chiudi-interruzione --al`, `correggi-interruzione`. Una regola sola (src/api/ritorni.hpp):
+- ogni corsa e ogni giorno **libero** torna subito;
+- un giorno in cui rimetterla farebbe nascere un errore nei dati (chi la fa, o il suo mezzo, sono occupati; il turno quel giorno e' cambiato) resta annullato, scritto nel registro con `da_riorganizzare`: come
+  l'interruzione di prima (motivo, decisione, conferma), piu' d'una se in mezzo la corsa torna. Le prime righe del comando sono "ATTENZIONE: la corsa ... SI DEVE FARE e nessuno la fa", i giorni, chi la tiene ferma e
+  i passi in ordine; l'ultimo la rimette. Il comando riesce (uscita 0);
+- finche' c'e' l'allarme: K-CTR-260, "DA RIORGANIZZARE" al posto di NON SI FA, in testa a `kzero giornata` qualunque sia il filtro, in `kzero turni` e in `kzero linee`; valgono `resta`, `solito` e `viene`. **Non torna mai da
+  sola**: un comando dei turni che libera il posto lo dice, con il comando per rimetterla. Se il committente la annulla di nuovo, `correggi-interruzione` con una conferma nuova toglie l'allarme;
+- se due corse che tornano si tolgono il posto tra loro, torna la prima per giorno, ora e codice. Gli errori sugli orari di lavoro non trattengono niente. Fuori dal periodo del pacchetto i giorni tornano;
+- **libera non vuol dire coperta**: se la corsa torna ma il turno e' scoperto, senza mezzo, o nessun turno la fa (o ne manca un pezzo), le prime righe lo dicono allo stesso modo, con il perche' (il motivo di un'assenza
+  solo con `--includi-dati-personali`).
 
 ### rotazioni.json
 
@@ -2337,8 +2376,9 @@ vuoto per la ditta; le versioni 1 tra quelle non piu' prodotte).
 (K-045) Il **registro delle linee**: quello che il committente affida (una linea alla volta, o piu' insieme in un lotto) e come si fa, con la sua
 storia. Facoltativo. Lo scrivono solo i comandi (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`,
 `correggi-linea`, `fine-linee`, `togli-linea`, `togli-corsa-linea`, `lotto-linee`, sotto), che da qui fanno servizi, gruppi, corse, calendari e
-gruppi di servizi. Schema: [docs/schema/linee.v2.schema.json](schema/linee.v2.schema.json); la versione 1
-([docs/schema/linee.v1.schema.json](schema/linee.v1.schema.json)), senza i cambi temporanei, si legge ancora, e un comando scrive sempre la 2. Tutto comune (docs/sicurezza.md).
+gruppi di servizi. Schema: [docs/schema/linee.v3.schema.json](schema/linee.v3.schema.json); la versione 1
+([docs/schema/linee.v1.schema.json](schema/linee.v1.schema.json)), senza i cambi temporanei, e la 2 ([docs/schema/linee.v2.schema.json](schema/linee.v2.schema.json)), senza la conferma delle
+interruzioni, si leggono ancora, e un comando scrive sempre la 3. Tutto comune (docs/sicurezza.md).
 
 **Due cose, due parole.** La parola "linea" ha due sensi (REGOLE.md): qui sono due elementi distinti.
 
@@ -2370,6 +2410,10 @@ gruppi di servizi. Schema: [docs/schema/linee.v2.schema.json](schema/linee.v2.sc
 | `...versioni[].elementi` | si' | comune | `corsa` e `calendario` fatti dalla versione |
 | `corse[].deviazioni[]` | no | comune | (Versione 2, K-046) Un cambio temporaneo di **una** versione: `numero` (mai ridato dentro la corsa), `versione`, `dal`, `al` (se manca e' **aperta**), `giorni` (se mancano, quelli della versione), `motivo`, il contenuto (`linee` con i pezzi, `fermate`, `km_totali`, `coincidenze`, `testo_esposto`, `nota`) e i suoi `elementi` |
 | `corse[].interruzioni[]` | no | comune | (Versione 2) I giorni in cui la corsa non si fa: `dal` (la riconosce), `al` (se manca e' **aperta**), `decisa_da` (`committente`, `azienda`, `causa_esterna`), `motivo` |
+| `corse[].interruzioni[].conferma` | no | comune | (Versione 3, K-048) Chi ha confermato che la corsa non si fa: `da` (es. "mail del committente", senza nomi di persone), `data`, `ora`. I comandi la vogliono sempre; se manca (scritta prima, o a mano) l'interruzione vale, ma chi fa la corsa si presenta comunque (K-CTR-258) |
+| `...interruzioni[].come_si_vede`, `orario_autista`, `senza_corse` | no | comune | (Versione 3) Le tre scelte dell'azienda (aziende.json, `corse_annullate`), solo per questa interruzione |
+| `...interruzioni[].da_riorganizzare` | no | comune | (Versione 3) `data`, `riferimento`: la corsa si deve fare, ma in questi giorni il suo posto e' occupato e nessuno la fa (K-CTR-260; turni.json, "Quando la corsa torna"). Lo scrive solo un comando che rida' giorni alla corsa |
+| `...interruzioni[].correzioni[].conferma_di_prima` | no | comune | (Versione 3) La conferma che c'era, quando un comando ne scrive una nuova |
 | `corse[].date_aggiunte[]` | no | comune | (Versione 2) I giorni in cui la corsa si fa anche se non sarebbe uno dei suoi: `data`, `motivo` |
 | `...scritta`, `...correzioni[]` | si' (`correzioni` no) | comune | Di ogni lotto, linea, corsa, versione, deviazione e interruzione (le date aggiunte non si correggono: si tolgono): la data, il riferimento e l'utente; e ogni correzione, con **quali** cose sono cambiate (mai i valori) |
 | `tolte[]` | no | comune | Quello che e' stato tolto perche' scritto per errore: linee, lotti e, di una corsa, le `versioni`, le `deviazioni` (i numeri), le `interruzioni` (il primo giorno) e le `date_aggiunte` |
@@ -2454,8 +2498,8 @@ una versione tutta dentro il periodo del pacchetto.
 **I comandi delle linee.** Scrivono solo in un pacchetto chiuso, con i permessi dei dati personali e particolari, come i comandi delle schede
 della ditta: `--riferimento "..."` (la mail, la lettera, la telefonata: senza nomi di persone), `--data AAAA-MM-GG` (oggi: il programma non usa
 l'orologio) e `--utente` obbligatori, i valori sull'ingresso standard dopo la password (`campo: valore`, una riga per valore, al massimo 200;
-scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea versione 2](schema/linea.v2.schema.json) (la
-[versione 1](schema/linea.v1.schema.json), prima dei cambi temporanei, non si produce piu').
+scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea versione 3](schema/linea.v3.schema.json) (la
+[versione 1](schema/linea.v1.schema.json) e la [versione 2](schema/linea.v2.schema.json) non si producono piu').
 
 | Comando | Cosa fa |
 |---|---|
@@ -2468,7 +2512,7 @@ scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea vers
 | `kzero fine-linee <pacchetto> (--linee "LN;LN" \| --lotto L) --dal X --decisa-da committente\|azienda` | X e' il primo giorno in cui le linee non si fanno piu'. Si rifiuta, con l'elenco, se dal giorno X una corsa fa anche una linea che non finisce, o se una versione comincia da X in poi. Con `--togli` (senza `--dal` e `--decisa-da`) la annulla |
 | `kzero togli-linea <pacchetto> --linea LN` | Una linea scritta per errore, con le sue corse (una linea persa ha una fine) |
 | `kzero togli-corsa-linea <pacchetto> --corsa CL [--versione N]` | Una versione, o tutta la corsa, scritta per errore. Con `--versione` si rifiuta se la versione ha delle deviazioni e, se e' l'unica (con lei se ne va la corsa), anche se la corsa ha interruzioni o date aggiunte: dice quali e le due strade, toglierle prima oppure togliere la corsa intera, senza `--versione` |
-| `kzero linee <pacchetto> [--contratto CT] [--lotto L] [--linea LN]` | L'elenco, lotto per lotto. Legge soltanto (anche un pacchetto in chiaro). Sotto ogni versione le sue deviazioni, sotto la corsa le interruzioni e le date aggiunte; dice cosa e' aperto e fin dove vale adesso; le giornate sono quelle in cui la corsa gira davvero, con a parte quelle interrotte. Uscita JSON: [elenco_linee versione 2](schema/elenco_linee.v2.schema.json) (la [versione 1](schema/elenco_linee.v1.schema.json) non si produce piu') |
+| `kzero linee <pacchetto> [--contratto CT] [--lotto L] [--linea LN]` | L'elenco, lotto per lotto. Legge soltanto (anche un pacchetto in chiaro). Sotto ogni versione le sue deviazioni, sotto la corsa le interruzioni e le date aggiunte; dice cosa e' aperto e fin dove vale adesso; le giornate sono quelle in cui la corsa gira davvero, con a parte quelle interrotte. Uscita JSON: [elenco_linee versione 3](schema/elenco_linee.v3.schema.json) (la [versione 1](schema/elenco_linee.v1.schema.json) e la [versione 2](schema/elenco_linee.v2.schema.json) non si producono piu'). Di ogni interruzione la conferma, le scelte e l'allarme "da riorganizzare" (K-048) |
 
 *I cambi temporanei* (K-046; cosa sono: sopra, "I cambi temporanei"):
 
@@ -2478,17 +2522,18 @@ scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea vers
 | `kzero correggi-deviazione <pacchetto> --corsa CL --deviazione N` | `dal:`, `al:` (o `al: aperta`), `giorni:` (o `giorni: della versione`), `motivo:` e il contenuto, con lo stesso codice della corsa |
 | `kzero chiudi-deviazione <pacchetto> --corsa CL --deviazione N (--al Y \| --riapri)` | L'ultimo giorno di una deviazione aperta, o di nuovo aperta. Dal giorno dopo la corsa torna da sola al percorso della versione |
 | `kzero togli-deviazione <pacchetto> --corsa CL --deviazione N` | Una deviazione scritta per errore. Si rifiuta se un turno, un blocco o il modo delle corse usa la sua corsa |
-| `kzero interrompi-corse <pacchetto> (--corse "CL;CL" \| --linee "LN;LN" \| --lotto L) --dal X [--al Y] --decisa-da committente\|azienda\|causa_esterna` | I giorni in cui le corse non si fanno, con `motivo:`. O tutte o nessuna. Le corse che in quei giorni non girano, o sono gia' ferme, si saltano e si dicono |
-| `kzero correggi-interruzione <pacchetto> (...) --dal X` | Le interruzioni che cominciano il giorno X: `dal:`, `al:` (o `al: aperta`), `decisa da:`, `motivo:` |
-| `kzero chiudi-interruzione <pacchetto> (...) --dal X (--al Y \| --riapri)` | L'ultimo giorno di quelle aperte che cominciano il giorno X, o di nuovo aperte |
-| `kzero togli-interruzione <pacchetto> (...) --dal X` | Quelle che cominciano il giorno X, scritte per errore |
+| `kzero interrompi-corse <pacchetto> (--corse "CL;CL" \| --linee "LN;LN" \| --lotto L) --dal X [--al Y] --decisa-da committente\|azienda\|causa_esterna` | I giorni in cui le corse non si fanno, con `motivo:` e la **conferma** (K-048): `confermata da:` e `confermata il: AAAA-MM-GG HH:MM`, non dopo `--data`. Senza, si rifiuta e propone il preavviso. Facoltative: `come si vede:`, `orario autista:`, `senza corse:` (con `dell'azienda` si toglie la scelta). O tutte o nessuna. Le corse che in quei giorni non girano, o sono gia' ferme, si saltano e si dicono |
+| `kzero correggi-interruzione <pacchetto> (...) --dal X` | Le interruzioni che cominciano il giorno X: `dal:`, `al:` (o `al: aperta`), `decisa da:`, `motivo:`, le tre scelte e la conferma. Un `dal` prima, un `al` piu' lontano o `aperta` annullano altri giorni: vogliono una **conferma nuova** |
+| `kzero chiudi-interruzione <pacchetto> (...) --dal X (--al Y \| --riapri)` | L'ultimo giorno di quelle aperte che cominciano il giorno X (chi finiva gia' prima resta com'era), o di nuovo aperte: `--riapri` vuole una conferma nuova |
+| `kzero togli-interruzione <pacchetto> (...) --dal X` | Quelle che cominciano il giorno X: la corsa si fa di nuovo. Non chiede niente |
 | `kzero aggiungi-date-corsa <pacchetto> --corsa CL --date "G;G"` | Uno o piu' giorni in cui la corsa si fa anche se non sarebbero suoi, con `motivo:`. Dice con quale contenuto gira. Si rifiuta se quel giorno gira gia', se non c'e' nessuna versione o se c'e' un'interruzione |
 | `kzero togli-date-corsa <pacchetto> --corsa CL --date "G;G"` | Date aggiunte. Si rifiuta se una deviazione resterebbe senza nessun giorno |
 
 Con `--linee` o `--lotto` un'interruzione si rifiuta, con l'elenco, se in quei giorni una corsa fa anche una linea che non e' tra quelle: si indicano le corse.
 Una corsa gia' ferma in tutti quei giorni non riceve la seconda interruzione: l'uscita dice quale la ferma e che, se quella finisce prima, la nuova va scritta
 anche per lei; se e' ferma solo in alcuni di quei giorni il comando si rifiuta per tutte. Correggere, chiudere o togliere vale per le interruzioni del gruppo che
-cominciano lo stesso giorno; se non sono tutte uguali si rifiuta, con l'elenco.
+cominciano lo stesso giorno; se non sono tutte uguali correggere e riaprire si rifiutano, con l'elenco. Toglierle o chiuderle si puo' anche se sono diverse (K-048): ridare giorni alla corsa e' la
+strada prudente, e deve essere la piu' facile. Quando la corsa torna e il suo posto e' occupato: turni.json, "Quando la corsa torna".
 
 *Le righe della corsa* (nuova-linea, nuova-corsa-linea; per cambiare e correggere solo quelle che cambiano):
 
@@ -2523,8 +2568,8 @@ e' quella del suo passaggio; in un anello con le fermate cambiate il passaggio p
 un'ora. Dice anche i blocchi, il modo
 delle corse e le assegnazioni del singolo giorno da guardare, e ricorda le attivita' vicine nel turno (es. il viaggio a vuoto). Anche la corsa di una
 **deviazione** si aggiunge, senza togliere quella della versione, che serve agli altri giorni. Se nel turno un'attivita' ha in `serve_a` solo la corsa di prima (es. il
-viaggio a vuoto), nei giorni della corsa nuova non c'e': l'uscita dice quale, e di scriverne una per la corsa nuova o di aggiungere la corsa a "serve a". Un'**interruzione** non tocca i turni: l'uscita dice in quali
-turni e in quali assegnazioni del singolo giorno la corsa non c'e'. Per una **data aggiunta** dice se il turno che ha la corsa quel giorno non c'e'.
+viaggio a vuoto), nei giorni della corsa nuova non c'e': l'uscita dice quale, e di scriverne una per la corsa nuova o di aggiungere la corsa a "serve a". Un'**interruzione** non tocca i turni: la corsa
+annullata ci resta, e l'uscita dice che cosa succede in ognuno (turni.json, "La corsa annullata nel turno"). Per una **data aggiunta** dice se il turno che ha la corsa quel giorno non c'e'.
 
 *Con dei cambi temporanei* gli altri comandi si comportano cosi'. "Cambia" da X si rifiuta se una deviazione della versione vale ancora da X in poi: il
 messaggio dice come chiuderla o toglierla. "Correggi" una versione si rifiuta se una deviazione resterebbe fuori dal periodo, senza giorni, con un giorno
@@ -2545,6 +2590,29 @@ un dato particolare (es. il tipo del servizio) si contano soltanto, con la riga 
 sempre vuoto, perche' i comandi vogliono i due permessi). Un errore riservato conta come gli altri per `giornata_ferma` e per K-ERR-078. **Un rifiuto**
 (K-ERR-076, K-ERR-078) segue la stessa regola (K-046): con le opzioni dice quale errore e' e i nomi, senza opzioni solo codici, in anteprima e con
 `--scrivi`. La voce del registro degli accessi, di un comando riuscito o rifiutato, dice le classi mostrate.
+
+### preavvisi.json
+
+(K-048) Le corse che **potrebbero non farsi**: "domani neve", uno sciopero annunciato, un servizio privato in attesa di conferma. Facoltativo, per tutte le corse (linee, scuola, handicap). Un
+preavviso **non cambia niente**: ne' corse, ne' orari, ne' km, ne' ore, ne' controlli. Aggiunge soltanto, accanto alla corsa e in testa al turno, "POTREBBE NON FARSI", il motivo e
+"presentarsi comunque". Per annullare davvero una corsa di linea serve la conferma (linee.json, `kzero interrompi-corse`): allora vale NON SI FA; tolta l'interruzione, il preavviso torna.
+Schema: [docs/schema/preavvisi.v1.schema.json](schema/preavvisi.v1.schema.json). Tutto comune: la forma e' la stessa per ogni corsa e non dice mai il tipo di servizio (K-017).
+
+| Campo | Obbl. | Classe | Significato |
+|---|---|---|---|
+| `ultimo_numero` | si' | comune | L'ultimo numero dato: un numero non si riusa mai |
+| `preavvisi[].numero` | si' | comune | Il numero, per correggerlo e toglierlo |
+| `preavvisi[].corse[]` | uno solo di questi quattro | comune | Le corse una per una: quelle di linea con il codice `CL-000001` (vale per tutte le versioni e le deviazioni), quelle fatte da una scheda del committente o della ditta con il codice della **scheda** (il codice della corsa cambia a ogni versione, e il preavviso si perderebbe), le altre con il codice della corsa |
+| `preavvisi[].linee[]` | | comune | Tutte le corse che fanno una di queste linee |
+| `preavvisi[].lotto` | | comune | Tutte le corse con un servizio del lotto (`gruppi_servizi.json`) |
+| `preavvisi[].azienda` | | comune | Tutte le corse con almeno un servizio di un contratto dell'azienda |
+| `preavvisi[].dal`, `al` | si' | comune | Il primo e l'ultimo giorno: la fine c'e' sempre |
+| `preavvisi[].motivo` | si' | comune | Perche' potrebbe non farsi. Senza nomi di persone e senza motivi di salute: passa dall'avviso sui testi liberi (K-018) |
+| `preavvisi[].scritta`, `correzioni[]` | si' (`correzioni` no) | comune | La data, il riferimento e l'utente; e ogni correzione, con quali cose sono cambiate (mai i valori) |
+| `tolti[]` | no | comune | I preavvisi tolti: il numero, la data, il riferimento, l'utente |
+
+Resta scritta la scelta com'e' stata fatta, e ogni giorno si guarda quali corse comprende: vale anche per le versioni, le deviazioni e le corse scritte dopo. Piu' preavvisi sulla stessa corsa sono
+ammessi: si vedono tutti i motivi.
 
 ### profili_schede_persona.json
 

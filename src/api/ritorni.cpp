@@ -217,6 +217,25 @@ std::vector<std::string> righe_per_togliere(const kzero::ShiftVersion& v, const 
     return r;
 }
 
+// I giorni dell'allarme per periodi: due giorni stanno nello stesso periodo se in mezzo la corsa non girerebbe mai (un fine settimana, una festa).
+std::string quando_testo(const Allarme& a, const LineTrip& corsa, const kzero::Index& idx) {
+    const kzero::LineDays regola(corsa, idx);
+    std::string t;
+    for (auto i = a.giorni.begin(); i != a.giorni.end();) {
+        const Day dal = *i;
+        Day al = dal;
+        int quanti = 1;
+        for (++i; i != a.giorni.end(); ++i, ++quanti) {
+            bool di_fila = true;
+            for (Day d = al + 1; d < *i && di_fila; ++d) di_fila = !regola.on(d).would_run();
+            if (!di_fila) break;
+            al = *i;
+        }
+        t += (t.empty() ? "" : ", ") + (dal == al ? "il " + data(dal) : "dal " + data(dal) + " al " + data(al) + " (" + std::to_string(quanti) + " giornate)");
+    }
+    return t;
+}
+
 class Passi {
 public:
     Passi(const Lettura& l, const Visibilita& vista) : p_(l.pacchetto), piano_(l.pacchetto), vista_(vista) {}
@@ -437,6 +456,8 @@ std::vector<Allarme> allarmi(const Esito& e, const Lettura& nuova, Day oggi, con
             out[it->second].giorni.insert(g.giorno);
         }
     }
+    const kzero::Index idx(nuova.pacchetto);
+    for (Allarme& a : out) a.quando = quando_testo(a, *nuova.pacchetto.line_register.trip(a.corsa), idx);
     return out;
 }
 
@@ -448,7 +469,7 @@ Json allarme_json(const Allarme& a) {
 }
 
 std::string allarme_testo(const Allarme& a) {
-    std::string t = "ATTENZIONE: la corsa " + a.corsa + (a.nome.empty() ? "" : " \"" + a.nome + "\"") + " delle " + kzero::text_from_minutes(a.ora) + " SI DEVE FARE e nessuno la fa, " + giorni_testo(a.giorni) + ".\n";
+    std::string t = "ATTENZIONE: la corsa " + a.corsa + (a.nome.empty() ? "" : " \"" + a.nome + "\"") + " delle " + kzero::text_from_minutes(a.ora) + " SI DEVE FARE e nessuno la fa, " + a.quando + ".\n";
     t += a.tornata ? "  E' tornata, ma" : "  Resta ferma, DA RIORGANIZZARE:";
     for (std::size_t k = 0; k < a.perche.size(); ++k) t += (k ? "; " : " ") + a.perche[k];
     t += ".\n";

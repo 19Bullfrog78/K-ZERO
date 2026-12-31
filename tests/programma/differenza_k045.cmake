@@ -33,7 +33,7 @@ passo(linea-ab RIGHE "nome: Il pezzo del sabato" "lotto: LOTTO-A" "corsa: A-B de
       ARGOMENTI nuova-linea "${USCITA}/linee" --contratto CT-LIN)
 # K-046: anche i cambi temporanei, nei giorni delle schede e dei punti.
 passo(deviazione RIGHE "motivo: Lavori" "orario: F-STAZIONE 07:00" ARGOMENTI nuova-deviazione "${USCITA}/linee" --corsa CL-000001 --dal 2026-09-21)
-passo(interruzione RIGHE "motivo: Neve" ARGOMENTI interrompi-corse "${USCITA}/linee" --corse CL-000001__E__CL-000002 --dal 2026-11-16 --al 2026-11-21 --decisa-da causa_esterna)
+passo(interruzione RIGHE "motivo: Neve" "confermata da: mail del committente" "confermata il: 2026-09-03 08:00" ARGOMENTI interrompi-corse "${USCITA}/linee" --corse CL-000001__E__CL-000002 --dal 2026-11-16 --al 2026-11-21 --decisa-da causa_esterna)
 passo(date RIGHE "motivo: Fiera" ARGOMENTI aggiungi-date-corsa "${USCITA}/linee" --corsa CL-000001 --date 2026-10-11__E__2026-09-20)
 set(comandi "posti-liberi" "confronta-schede" "legami-persona" "schede-persona" "schede-ditta" "proponi-punti --dal 2026-09-14" "proponi-legami --dal 2026-09-14"
             "riepilogo-scheda --scheda SCH-4000911-1")

@@ -1066,7 +1066,7 @@ std::vector<DefinizioneComando> comandi_ditta() {
 std::vector<DefinizioneComando> comandi_turni() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
-    const Schema uscita{"turno", 1};
+    const Schema uscita{"turno", 2};
     const auto interruttore = [](const char* nome, std::string descrizione, std::vector<std::string> incompatibili, void (*applica)(Parametri&, const std::string&)) {
         DefinizioneParametro t;
         t.nome = nome;
@@ -1207,7 +1207,7 @@ std::vector<DefinizioneComando> comandi_turni() {
         c.push_back({"turni",
                      "Elenca i turni: le versioni con i loro periodi, in quanti giorni c'e' ognuna, il mezzo, i luoghi e gli elementi in ordine, con ore, luoghi, km (\"non scritti\" se mancano, mai 0) e "
                      "come si indicano nei comandi. Legge soltanto, anche un pacchetto in chiaro.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_turni", 1}, esegui_turni});
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_turni", 2}, esegui_turni});
     }
     return c;
 }
@@ -1217,7 +1217,7 @@ std::vector<DefinizioneComando> comandi_turni() {
 std::vector<DefinizioneComando> comandi_linee() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
-    const Schema uscita{"linea", 2};
+    const Schema uscita{"linea", 3};
     const auto scrittura = [](const std::string& di_che) {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
                                             parametro_dati_personali(), parametro_dati_particolari()};
@@ -1471,7 +1471,9 @@ std::vector<DefinizioneComando> comandi_linee() {
                                                   [](Parametri& par, const std::string& v) { par.decisa_da = v; });
         p.push_back(x);
         c.push_back({"interrompi-corse",
-                     "Scrive un'interruzione: i giorni in cui una o piu' corse di linea non si fanno (neve, sciopero, strada impraticabile), con \"motivo: ...\" sull'ingresso. Vale per tutte le "
+                     "Scrive un'interruzione: i giorni in cui una o piu' corse di linea non si fanno (neve, sciopero, strada impraticabile), con \"motivo: ...\" e la conferma sull'ingresso: \"confermata "
+                     "da: mail del committente\" e \"confermata il: AAAA-MM-GG HH:MM\" (senza, si rifiuta: la corsa si fa; se potrebbe non farsi: kzero nuovo-preavviso). Facoltative: \"come si vede: "
+                     "resta|tolta\", \"orario autista: solito|dopo\", \"senza corse: viene|non viene\". Nei turni la corsa annullata resta, e si vede. Vale per tutte le "
                      "versioni e le deviazioni, anche per quelle scritte dopo. Le corse del gruppo che in quei giorni non girano, o sono gia' ferme, si saltano e si dicono; si rifiuta sopra una "
                      "data aggiunta o sopra un'altra interruzione." + gruppo_testo + anteprima,
                      cartella, p, uscita, esegui_linea});
@@ -1481,7 +1483,8 @@ std::vector<DefinizioneComando> comandi_linee() {
         gruppo(p);
         p.push_back(dal("Il primo giorno dell'interruzione da correggere: la riconosce."));
         c.push_back({"correggi-interruzione",
-                     "Corregge le interruzioni che cominciano quel giorno: \"dal\", \"al\" (o \"al: aperta\"), \"decisa da\", \"motivo\" sull'ingresso. Se quelle del gruppo non sono tutte uguali si "
+                     "Corregge le interruzioni che cominciano quel giorno: \"dal\", \"al\" (o \"al: aperta\"), \"decisa da\", \"motivo\", la conferma, \"come si vede\", \"orario "
+                     "autista\", \"senza corse\" (\"dell'azienda\" toglie la scelta) sull'ingresso. Annullare altri giorni vuole una conferma nuova; ridarne alla corsa no. Se quelle del gruppo non sono tutte uguali si "
                      "rifiuta, con l'elenco." + gruppo_testo + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
@@ -1491,14 +1494,16 @@ std::vector<DefinizioneComando> comandi_linee() {
         p.push_back(dal("Il primo giorno dell'interruzione: la riconosce."));
         p.push_back(al("L'ultimo giorno di un'interruzione aperta.", {"--riapri"}));
         p.push_back(riapri("Toglie la fine: l'interruzione torna aperta."));
-        c.push_back({"chiudi-interruzione", "Scrive l'ultimo giorno delle interruzioni aperte che cominciano quel giorno (--al), o le riapre (--riapri)." + gruppo_testo + anteprima, cartella, p, uscita,
+        c.push_back({"chiudi-interruzione", "Scrive l'ultimo giorno delle interruzioni aperte che cominciano quel giorno (--al), o le riapre (--riapri, con una conferma nuova "
+                     "sull'ingresso). I giorni liberi tornano subito; un giorno in cui il posto della corsa e' occupato resta fermo, da riorganizzare, e il comando dice i passi." + gruppo_testo + anteprima, cartella, p, uscita,
                      esegui_linea});
     }
     {
         auto p = scrittura("del togliere");
         gruppo(p);
         p.push_back(dal("Il primo giorno dell'interruzione da togliere: la riconosce."));
-        c.push_back({"togli-interruzione", "Toglie le interruzioni scritte per errore che cominciano quel giorno (una finita si chiude, non si toglie)." + gruppo_testo + anteprima, cartella, p, uscita,
+        c.push_back({"togli-interruzione", "Toglie le interruzioni che cominciano quel giorno: le corse si fanno di nuovo. Non chiede niente. I giorni liberi tornano subito; un giorno in "
+                     "cui il posto della corsa e' occupato resta fermo, da riorganizzare, e il comando dice chi lo tiene e i passi." + gruppo_testo + anteprima, cartella, p, uscita,
                      esegui_linea});
     }
     const auto date = [&] {
@@ -1531,7 +1536,7 @@ std::vector<DefinizioneComando> comandi_linee() {
                      "ha scritti il committente (o \"non scritti\"). Sotto ogni versione le sue deviazioni; sotto la corsa le interruzioni (chi l'ha deciso, quante "
                      "giornate) e le date aggiunte; dice quali sono aperte e fin dove valgono adesso. Le giornate sono quelle in cui la corsa gira davvero, con a parte "
                      "quelle interrotte. Legge soltanto.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_linee", 2}, esegui_linee});
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_linee", 3}, esegui_linee});
     }
     return c;
 }
@@ -2024,7 +2029,7 @@ std::vector<DefinizioneComando> crea_comandi() {
          {{"cartella", "Cartella del pacchetto dati, con il manifesto pacchetto.json."}},
          {parametro_formato(), parametro_dati_personali(), parametro_dati_particolari(), parametro_data(), parametro_persona(),
           parametro_mezzo(), parametro_utente(false), parametro_password_da_ingresso()},
-         {"giornata", 6},
+         {"giornata", 7},
          esegui_giornata},
         {"ore",
          "Mostra gli orari di lavoro delle persone, giorno per giorno, in un giorno (--data) o in un periodo (--dal e --al): "
@@ -2038,7 +2043,7 @@ std::vector<DefinizioneComando> crea_comandi() {
          {parametro_formato(), parametro_dati_personali(), parametro_dati_particolari(), parametro_data_o_periodo(),
           parametro_periodo(true), parametro_periodo(false), parametro_persona_ore(), parametro_utente(false),
           parametro_password_da_ingresso()},
-         {"ore", 3},
+         {"ore", 4},
          esegui_ore},
         {"versione",
          "Mostra la versione del programma.",
@@ -2112,7 +2117,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"scheda_persona", 7}, {"lettura_schede_persona", 1},   // K-040: i luoghi ricordati delle schede utente
         {"legami_persona", 5},                                  // K-041: i massimi dell'attesa al trasbordo
         {"posti_liberi", 3},  {"decisione_giro", 1}, {"scheda_ditta", 1},   // K-043: i problemi sui dati particolari, il numero dei disabili
-        {"linea", 1},         {"elenco_linee", 1}};             // K-046: i cambi temporanei delle linee
+        {"linea", 1},         {"elenco_linee", 1},              // K-046: i cambi temporanei delle linee
+        {"giornata", 6}, {"ore", 3}, {"turno", 1}, {"elenco_turni", 1}, {"linea", 2}, {"elenco_linee", 2}};   // K-048: le corse annullate
     return s;
 }
 

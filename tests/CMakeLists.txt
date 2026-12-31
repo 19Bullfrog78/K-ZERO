@@ -114,6 +114,12 @@ target_link_libraries(test_turni_versioni PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_turni_versioni PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_turni_versioni PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}" KZERO_SORGENTI="${PROJECT_SOURCE_DIR}")
 gtest_discover_tests(test_turni_versioni PROPERTIES LABELS "turni;sicurezza")
+# K-048: le corse annullate nei turni, il loro ritorno, i preavvisi, che cosa ristampare.
+add_executable(test_annullate test_annullate.cpp test_ritorni.cpp test_conferma.cpp)
+target_link_libraries(test_annullate PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_annullate PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_annullate PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_annullate PROPERTIES LABELS "annullate;turni;linee")
 # K-048, 0a: i comandi che leggono righe, lanciati da un terminale (finto): devono mostrare l'esempio delle righe.
 if(UNIX)
   add_executable(test_terminale test_terminale.cpp)
@@ -4922,16 +4928,16 @@ kzero_temporanei(correggi_json USCITA 0 FORMATO json SCHEMA linea RIGHE "al: 202
                  ARGOMENTI correggi-deviazione @PACCHETTO@ --corsa CL-000001 --deviazione 1 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
 kzero_temporanei(chiudi_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"deviazione_chiusa\"" "\"stato\": \"chiusa\""
                  ARGOMENTI chiudi-deviazione @PACCHETTO@ --corsa CL-000001 --deviazione 3 --al 2027-05-14 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
-kzero_temporanei(riapri_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"interruzione_riaperta\"" "\"stato\": \"riaperta\""
+kzero_temporanei(riapri_json USCITA 0 FORMATO json SCHEMA linea RIGHE "confermata da: mail del committente" "confermata il: 2026-09-03 08:00" CONTIENE "\"azione\": \"interruzione_riaperta\"" "\"stato\": \"riaperta\""
                  PREPARA chiudi-interruzione @PACCHETTO@ --corse CL-000002 --dal 2027-05-24 --al 2027-05-29 ${K045_RIF} --utente TITOLARE --password-da-ingresso --scrivi @PACCHETTO@
                  PREPARA_INGRESSO "${PW_K045}"
                  ARGOMENTI chiudi-interruzione @PACCHETTO@ --corse CL-000002 --dal 2027-05-24 --riapri ${K045_RIF} --formato json)
 kzero_temporanei(togli_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"azione\": \"deviazione_tolta\"" "\"dopo\": null"
                  ARGOMENTI togli-deviazione @PACCHETTO@ --corsa CL-000001 --deviazione 2 ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
-kzero_temporanei(interrompi_lotto_json USCITA 0 FORMATO json SCHEMA linea RIGHE "motivo: Neve"
+kzero_temporanei(interrompi_lotto_json USCITA 0 FORMATO json SCHEMA linea RIGHE "motivo: Neve" "confermata da: mail del committente" "confermata il: 2026-09-03 08:00"
                  CONTIENE "\"azione\": \"interruzione_scritta\"" "\"decisa_da\": \"committente\"" "\"perche\": \"non_gira\"" "\"lotto\": \"LOTTO-A\""
                  ARGOMENTI interrompi-corse @PACCHETTO@ --lotto LOTTO-A --dal 2027-01-18 --al 2027-01-20 --decisa-da committente ${K045_RIF} --scrivi @PACCHETTO@ --formato json)
-kzero_temporanei(interrompi_altra_linea USCITA 2 FORMATO testo ERRORE K-ERR-076 RIGHE "motivo: Neve" CONTIENE "la corsa CL-000002 fa anche LN-000002" "Niente e' cambiato."
+kzero_temporanei(interrompi_altra_linea USCITA 2 FORMATO testo ERRORE K-ERR-076 RIGHE "motivo: Neve" "confermata da: mail del committente" "confermata il: 2026-09-03 08:00" CONTIENE "la corsa CL-000002 fa anche LN-000002" "Niente e' cambiato."
                  ARGOMENTI interrompi-corse @PACCHETTO@ --lotto LOTTO-A --dal 2027-01-18 --al 2027-01-23 --decisa-da committente ${K045_RIF} --scrivi @PACCHETTO@)
 kzero_temporanei(interrompi_due_gruppi USCITA 2 FORMATO testo ERRORE K-ERR-015 CONTIENE "--lotto"
                  ARGOMENTI interrompi-corse @PACCHETTO@ --lotto LOTTO-A --corse CL-000001 --dal 2027-01-18 --decisa-da committente ${K045_RIF})

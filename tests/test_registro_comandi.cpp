@@ -262,7 +262,7 @@ std::vector<Rifiuto> rifiuti() {
         {"correggi-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1"}), {"motivo: Lavori"}, "K-ERR-077", {}},
         {"chiudi-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1", "--al", "2027-02-01"}), {}, "K-ERR-077", {}},
         {"togli-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1"}), {}, "K-ERR-077", {}},
-        {"interrompi-corse", linee_due, con({"--linee", "LN-000002", "--dal", "2027-02-01", "--decisa-da", "azienda"}), {"motivo: Neve"}, "K-ERR-076", {}},
+        {"interrompi-corse", linee_due, con({"--linee", "LN-000002", "--dal", "2027-02-01", "--decisa-da", "azienda"}), {"motivo: Neve", "confermata da: mail del committente", "confermata il: 2026-09-01 08:00"}, "K-ERR-076", {}},
         {"correggi-interruzione", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01"}), {"motivo: Neve"}, "K-ERR-077", {}},
         {"chiudi-interruzione", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01", "--riapri"}), {}, "K-ERR-077", {}},
         {"togli-interruzione", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01"}), {}, "K-ERR-077", {}},

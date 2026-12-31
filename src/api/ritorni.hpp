@@ -40,6 +40,7 @@ struct Allarme {
     std::string nome;
     kzero::Minutes ora = 0;
     std::set<kzero::Day> giorni;
+    std::string quando;                    // gli stessi giorni a parole, mai tagliati: "dal 2027-02-08 al 2027-03-26 (34 giornate)" se in mezzo ci sono tutti quelli in cui la corsa girerebbe
     bool tornata = false;                  // la corsa e' tornata, ma nessuno la fa
     std::vector<std::string> perche, passi;
 };

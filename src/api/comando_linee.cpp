@@ -2748,7 +2748,10 @@ Risultato esegui_linea(const DefinizioneComando& comando, const Parametri& par) 
     cripto::niente_core_dump();
     // I valori dopo la password, prima di aprire la cassaforte.
     std::vector<std::string> righe;
-    if (con_ingresso(azione))
+    if (azione == Azione::InterruzioneScritta || azione == Azione::InterruzioneCorretta || azione == Azione::InterruzioneRiaperta)
+        righe = righe_dall_ingresso("Scrivi i valori, una riga per valore (es. \"motivo: Neve\", \"confermata da: mail del committente\", \"confermata il: 2027-02-01 17:40\", \"orario autista: "
+                                    "dopo\"); una riga vuota per finire.\n");
+    else if (con_ingresso(azione))
         righe = righe_dall_ingresso("Scrivi i valori, una riga per valore (es. \"nome: La linea delle 6.03\", \"fermata: 06:03 / F-STAZIONE\", \"orario: F-STAZIONE "
                                     "06:01\"); una riga vuota per finire.\n");
     const Visibilita mostrate = accesso::classi_chieste(par);   // quello che l'uscita mostra, anche nella voce del registro

@@ -59,7 +59,7 @@ std::vector<std::string> tutti_i_comandi(const std::string& t) {
 TEST(LineeAMano, UnoToltoEUnoAggiuntoNeiDueOrdini) {
     const PacchettoInMemoria m = tolto_e_aggiunto();
     const std::map<Day, std::string> nel_file = percorsi(m);
-    const auto neve = [](const PacchettoInMemoria& x) { return passo(x, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-10"), {"motivo: Neve"}); };
+    const auto neve = [](const PacchettoInMemoria& x) { return passo(x, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-10"), con_conferma("Neve")); };
     const auto fiera = [](const PacchettoInMemoria& x) { return passo(x, "aggiungi-date-corsa", date("2027-03-14"), {"motivo: Fiera"}); };
     const Passo prima_neve = neve(m), prima_fiera = fiera(m);
     // Quello che non riguarda il comando resta com'era, con il motivo se c'era, e lo dice: gira o no, e il comando per scriverlo.
@@ -81,15 +81,15 @@ TEST(LineeAMano, UnoToltoEUnoAggiuntoNeiDueOrdini) {
 TEST(LineeAMano, UnaSospensioneSiPortaUnPezzoAllaVolta) {
     const PacchettoInMemoria m = a_mano(due(), kV, campo("sospensioni", JsonDati::array({{{"dal", "2027-03-08"}, {"al", "2027-03-19"}, {"motivo", "Frana sul passo"}}})));
     const std::map<Day, std::string> nel_file = percorsi(m);
-    const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-12"), {"motivo: Frana"});
+    const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-12"), con_conferma("Frana"));
     EXPECT_EQ(percorsi(p.m), nel_file);
     JsonDati calendari = documento(p.m, "calendari.json");
     const JsonDati sospensioni = per_codice_json(calendari["calendari"], kV).at("sospensioni");
     ASSERT_EQ(sospensioni.size(), 3u) << sospensioni.dump();
     EXPECT_EQ(sospensioni[0], (JsonDati{{"dal", "2027-03-08"}, {"al", "2027-03-09"}, {"motivo", "Frana sul passo"}}));
     EXPECT_EQ(sospensioni[2], (JsonDati{{"dal", "2027-03-13"}, {"al", "2027-03-19"}, {"motivo", "Frana sul passo"}}));
-    PacchettoInMemoria x = passo(p.m, "interrompi-corse", ferma("CL-000001", "2027-03-08", "2027-03-09"), {"motivo: Frana"}).m;
-    x = passo(x, "interrompi-corse", ferma("CL-000001", "2027-03-13", "2027-03-19"), {"motivo: Frana"}).m;
+    PacchettoInMemoria x = passo(p.m, "interrompi-corse", ferma("CL-000001", "2027-03-08", "2027-03-09"), con_conferma("Frana")).m;
+    x = passo(x, "interrompi-corse", ferma("CL-000001", "2027-03-13", "2027-03-19"), con_conferma("Frana")).m;
     EXPECT_EQ(percorsi(x), nel_file);
     a_posto(x, "tutta nel registro");
 }
@@ -99,7 +99,7 @@ TEST(LineeAMano, RestaAncheIlPeriodoCambiatoAMano) {
     for (const auto& [nome, valore] : {std::pair<const char*, JsonDati>{"al", "2027-06-04"}, {"giorni", {"lunedi", "martedi", "giovedi", "venerdi"}}}) {
         const PacchettoInMemoria m = a_mano(due(), kV, campo(nome, valore));
         std::map<Day, std::string> atteso = percorsi(m);
-        const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-08", "2027-03-08"), {"motivo: Neve"});
+        const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-08", "2027-03-08"), con_conferma("Neve"));
         atteso.erase(giorno("2027-03-08"));
         EXPECT_EQ(percorsi(p.m), atteso) << nome;
         C_E(p.uscita, std::string("resta com'era quello che e' scritto a mano: \"") + nome + "\"");
@@ -153,9 +153,9 @@ TEST(LineeAMano, UnaDomenicaDellaVersioneDentroUnaDeviazione) {
     segui_il_consiglio(a_mano(marzo(), kV, campo("date_aggiunte", {"2027-03-14"})),
                        {"kzero aggiungi-date-corsa --corsa CL-000001 --date \"2027-03-14\"", kCorreggi1 + "\"al: 2027-03-13\"", kNuova + "2027-03-15 --al 2027-03-19" + kStesse}, "la domenica");
     // Lo stesso consiglio lo da' chi la lascia nel file, e chi la porta nel registro dice che per adesso risulta due volte.
-    const std::vector<std::string> passi = tutti_i_comandi(passo(m, "interrompi-corse", ferma("CL-000001", "2027-04-05", "2027-04-05"), {"motivo: Neve"}).uscita);
+    const std::vector<std::string> passi = tutti_i_comandi(passo(m, "interrompi-corse", ferma("CL-000001", "2027-04-05", "2027-04-05"), con_conferma("Neve")).uscita);
     ASSERT_EQ(passi.size(), 3u);
-    PacchettoInMemoria x = passo(m, "interrompi-corse", ferma("CL-000001", "2027-04-05", "2027-04-05"), {"motivo: Neve"}).m;
+    PacchettoInMemoria x = passo(m, "interrompi-corse", ferma("CL-000001", "2027-04-05", "2027-04-05"), con_conferma("Neve")).m;
     const std::map<Day, std::string> atteso = percorsi(x);
     const Passo data = passo(x, "aggiungi-date-corsa", date("2027-03-14"), {"motivo: Fiera"});
     C_E(data.uscita, "La corsa CL-000001 gira il 2027-03-14, ma per adesso risulta due volte: con il percorso scritto a mano (il percorso della versione) e con quello del registro.");
@@ -193,7 +193,7 @@ TEST(LineeAMano, UnaDataFuoriDaOgniVersioneResta) {
                              "correggi-corsa-linea --corsa CL-000001 --versione 1, \"al: 2027-06-20\") o scriverne una (kzero cambia-corsa-linea --corsa CL-000001 --dal 2027-06-20, \"al: "
                              "2027-06-20\"), poi, se non e' uno dei suoi giorni, kzero aggiungi-date-corsa --corsa CL-000001.";
     // Ogni comando la lascia nel file, non solo i due.
-    const Passo neve = passo(m, "interrompi-corse", ferma("CL-000001", "2027-04-05", "2027-04-05"), {"motivo: Neve"});
+    const Passo neve = passo(m, "interrompi-corse", ferma("CL-000001", "2027-04-05", "2027-04-05"), con_conferma("Neve"));
     const Passo lunga = passo(m, "correggi-corsa-linea", versione_uno(), {"al: 2027-06-20"});
     const Passo gemello = passo(con_gemello(m), "correggi-corsa-linea", versione_uno(), kGemello);
     for (const Passo* p : {&neve, &lunga, &gemello}) EXPECT_EQ(gira(p->m, "2027-06-20"), "C-CL-000001");
@@ -222,14 +222,14 @@ TEST(LineeAMano, UnaDataFuoriDaOgniVersioneResta) {
 
 TEST(LineeAMano, UnaDomenicaDentroLInterruzioneLHaDecisoChiScrive) {
     const PacchettoInMemoria m = a_mano(due(), kV, campo("date_aggiunte", {"2027-03-14"}));
-    const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-08", "2027-03-14"), {"motivo: Neve"});
+    const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-08", "2027-03-14"), con_conferma("Neve"));
     C_E(p.uscita, "Nel file la corsa CL-000001 girava il 2027-03-14: adesso non gira, perche' e' dentro l'interruzione scritta adesso.");
     EXPECT_EQ(gira(p.m, "2027-03-14"), "");
     a_posto(p.m, "ferma");
     // Lo stesso allungando un'interruzione che c'e' gia'.
-    const Passo prima = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-08", "2027-03-12"), {"motivo: Neve"});
+    const Passo prima = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-08", "2027-03-12"), con_conferma("Neve"));
     EXPECT_EQ(gira(prima.m, "2027-03-14"), "C-CL-000001");
-    const Passo q = passo(prima.m, "correggi-interruzione", ferma("CL-000001", "2027-03-08"), {"al: 2027-03-14"});
+    const Passo q = passo(prima.m, "correggi-interruzione", ferma("CL-000001", "2027-03-08"), {"al: 2027-03-14", "confermata da: mail", "confermata il: 2026-09-03 09:00"});
     C_E(q.uscita, "adesso non gira, perche' e' dentro l'interruzione scritta adesso");
     a_posto(q.m, "allungata");
 }
@@ -295,7 +295,7 @@ void consigli_a_caso(unsigned seme) {
         EXPECT_EQ(percorsi(x), nel_file);
         a_posto(x, "in fondo");
         // Il comando che le lascia.
-        const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-24", "2027-04-06"), {"motivo: Neve"});
+        const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-24", "2027-04-06"), con_conferma("Neve"));
         std::map<Day, std::string> atteso = nel_file;
         for (Day d = giorno("2027-03-24"); d <= giorno("2027-04-06"); ++d) atteso.erase(d);
         EXPECT_EQ(percorsi(p.m), atteso) << p.uscita;

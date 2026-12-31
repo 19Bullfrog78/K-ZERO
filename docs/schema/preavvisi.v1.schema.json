@@ -92,7 +92,7 @@
           },
           "lotto": {
             "$ref": "#/definitions/codice",
-            "description": "Tutte le corse delle linee del lotto, anche quelle scritte dopo.",
+            "description": "Tutte le corse con almeno un servizio del lotto (gruppi_servizi.json), anche quelle scritte dopo.",
             "x-kzero-classe": "comune"
           },
           "azienda": {

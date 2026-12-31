@@ -1391,7 +1391,7 @@ void check_lines(const Package& p, const Index& idx, std::vector<Problem>& out) 
                 }
             if (giorni.days.empty()) continue;
             out.push_back(Problem{i.to_reorganize ? Check::LineToReorganize : Check::LineUnconfirmed, 0, i.src,
-                                  {corsa, date_param("dal", i.from), time_param("ora", *ora), text_param("motivo", i.reason), std::move(giorni)}});
+                                  {corsa, text_param("codice", t.code), date_param("dal", i.from), time_param("ora", *ora), text_param("motivo", i.reason), std::move(giorni)}});
         }
         for (const LineInterruption& i : t.interruptions) {
             if (i.to || detta) continue;
