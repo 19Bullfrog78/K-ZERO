@@ -114,6 +114,15 @@ target_link_libraries(test_turni_versioni PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_turni_versioni PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_turni_versioni PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}" KZERO_SORGENTI="${PROJECT_SOURCE_DIR}")
 gtest_discover_tests(test_turni_versioni PROPERTIES LABELS "turni;sicurezza")
+# K-048, 0a: i comandi che leggono righe, lanciati da un terminale (finto): devono mostrare l'esempio delle righe.
+if(UNIX)
+  add_executable(test_terminale test_terminale.cpp)
+  target_link_libraries(test_terminale PRIVATE GTest::gtest_main)
+  target_compile_options(test_terminale PRIVATE ${KZERO_WARNINGS})
+  target_compile_definitions(test_terminale PRIVATE KZERO_ESEGUIBILE="$<TARGET_FILE:kzero>" KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+  add_dependencies(test_terminale kzero)
+  gtest_discover_tests(test_terminale PROPERTIES LABELS "turni;linee")
+endif()
 
 # K-031: le schede persona (tests/esempi/k031-persone).
 add_executable(test_schede_persona test_schede_persona.cpp)

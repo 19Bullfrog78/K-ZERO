@@ -11,8 +11,9 @@
 #include <string>
 #include <vector>
 
-#if defined(KZERO_ISATTY)
+#if defined(__unix__) || defined(__APPLE__)
 #include <unistd.h>
+#define KZERO_ISATTY 1
 #endif
 
 #include "accesso.hpp"

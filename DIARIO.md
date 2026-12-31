@@ -2138,6 +2138,11 @@
   che servono solo alla corsa di prima. **M3.** Un turno che nei suoi giorni non ha niente da fare: una riga. **M4.** Le due righe intere quando si toglie una corsa a cui serve un'attivita'.
   **T1-T4.** Le quattro prove che mancavano. Tredici prove nuove (da 2483 a 2496). Sabotaggi su copie separate, tutti presi; l'elenco caso -> prova e' nel resoconto per l'arbitro.
 
+- **2026-12-31 - K-048 - La corsa che non si fa (o che forse non si fara')** (proposta "K-048: la corsa che non si fa"). Prima del codice le domande e le proposte per l'arbitro
+  (K-048-domande-per-l-arbitro.md: D1-D8, P1-P12, S1-S9, I1), poi le risposte (versione 2).
+  **Punto 0, due cose del K-047.** Dal terminale i comandi dei turni mostrano l'esempio delle righe da scrivere, come gli altri (in comando_turni.cpp mancava la definizione di KZERO_ISATTY): la prova
+  lancia il programma da un terminale finto (tests/test_terminale.cpp). La prova che mancava: il consiglio di K-CTR-064 a cavallo della mezzanotte, con il mezzo da un'assegnazione del giorno prima.
+
 ## Bug e limiti noti
 - (K-045) Le linee: i limiti che restano.
   - Una fermata nuova si scrive a mano in luoghi.json (`esporta`, la modifica, `richiudi`): nessun comando la crea.
@@ -2167,7 +2172,6 @@
   - Le rotazioni, i servizi fissi e le assegnazioni del giorno si scrivono ancora a mano. Lo stesso per i turni quando una linea cambia: lo dicono i comandi delle linee (K-048).
   - Un turno scritto e tolto a mano dal file tra due comandi non lascia traccia: il suo codice si potrebbe riusare.
   - Togliendo una versione, gli stessi giorni possono tornare nel file con un confine diverso ("fino al 23" e "dal 24" invece di "fino al 24" e "dal 25"): cambia solo come sono scritti.
-  - Dal terminale i comandi dei turni non mostrano l'esempio delle righe da scrivere (gli altri comandi si'): in src/api/comando_turni.cpp manca la definizione di KZERO_ISATTY.
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
   - Nessun comando scrive i limiti: si scrivono a mano nel JSON (per i luoghi privati con `esporta`, la modifica e `richiudi`).
