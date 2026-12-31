@@ -36,7 +36,10 @@
     "non_verificato",
     "avvisi",
     "cassaforte",
-    "si_deve_fare_e_nessuno_la_fa"
+    "si_deve_fare_e_nessuno_la_fa",
+    "torna",
+    "da_ristampare",
+    "da_avvisare"
   ],
   "properties": {
     "schema": {

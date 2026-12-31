@@ -250,6 +250,9 @@ TEST(Ritorni, AnnullataDiNuovo) {
     ASSERT_EQ(allarmi(m), "CL-000003 2027-02-04/2027-02-04");
     const std::string e = errore(m, "interrompi-corse", corse("CL-000003", kG1, kG1, "committente"), confermata(), "2027-02-02");
     C_E(e, "e' da riorganizzare: si deve fare, e nessuno la fa. Per annullarla di nuovo: kzero correggi-interruzione --corse CL-000003 --dal 2027-02-04, con una conferma nuova");
+    // Un periodo piu' largo del giorno trattenuto: le due si sovrappongono, e il rifiuto dice la stessa cosa.
+    const std::string largo = errore(m, "interrompi-corse", corse("CL-000003", kG, kG2, "committente"), confermata(), "2027-02-02");
+    C_E(largo, "che si sovrappone. In quei giorni e' da riorganizzare: si deve fare, e nessuno la fa. Per annullarla di nuovo: kzero correggi-interruzione --corse CL-000003 --dal 2027-02-04");
     const std::string gruppo = passo(m, "interrompi-corse", corse("CL-000001;CL-000003", kG1, kG1, "committente"), confermata(), "2027-02-02").uscita;
     C_E(gruppo, "Per annullarla di nuovo: kzero correggi-interruzione --corse CL-000003 --dal 2027-02-04");
     const PacchettoInMemoria di_nuovo = passo(m, "correggi-interruzione", corse("CL-000003", kG1), {"confermata da: telefonata del committente", "confermata il: 2027-02-02 09:00"}, "2027-02-02").m;

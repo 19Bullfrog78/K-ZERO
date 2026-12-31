@@ -117,6 +117,8 @@ const std::vector<DefinizioneErrore>& catalogo_errori() {
             {Errore::ErroriNuoviNelPacchetto, "K-ERR-078", CodiceUscita::ErroreParametri, "Errori nuovi nel pacchetto"},
             {Errore::TurnoNonAmmesso, "K-ERR-079", CodiceUscita::ErroreParametri, "Scrittura dei turni non ammessa"},
             {Errore::TurnoNonTrovato, "K-ERR-080", CodiceUscita::ErroreParametri, "Turno o versione del turno non presente"},
+            {Errore::PreavvisoNonAmmesso, "K-ERR-081", CodiceUscita::ErroreParametri, "Preavviso non ammesso"},
+            {Errore::PreavvisoNonTrovato, "K-ERR-082", CodiceUscita::ErroreParametri, "Preavviso non presente"},
         };
         std::sort(c.begin(), c.end(), [](const DefinizioneErrore& a, const DefinizioneErrore& b) {
             return a.codice < b.codice;

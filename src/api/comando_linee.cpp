@@ -41,9 +41,11 @@
 #include "linee.hpp"
 #include "linee_a_mano.hpp"
 #include "linee_scrittura.hpp"
+#include "preavvisi_testi.hpp"
 #include "problemi_mostrati.hpp"
 #include "problemi_nuovi.hpp"
 #include "righe_campi.hpp"
+#include "ristampa.hpp"
 #include "ritorni.hpp"
 #include "salti_mezzo.hpp"
 #include "schede_scrittura.hpp"
@@ -285,6 +287,7 @@ struct Uscita {
     std::vector<Saltata> saltate;
     std::vector<ritorni::Allarme> allarmi;   // K-048: le corse che si devono fare e che nessuno fa, prima di tutto il resto
     ritorni::Esito ritorno;
+    ristampa::Esito ristampa;                // i fogli che non valgono piu', chi fa quei turni, le corse che tornano
     Giornate cambiate;                       // tutte le giornate in cui qualcosa cambia
     Giornate tolte;                          // giornate in cui la corsa girava e adesso no
     Giornate passate;                        // giornate prima di --data che cambiano
@@ -770,12 +773,10 @@ class NeiTurni {
 public:
     NeiTurni(const Lettura& nuova, const Visibilita& vista) : l_(nuova), piano_(nuova.pacchetto), vista_(vista) {}
 
-    void guarda(Day d, const std::set<Code>& ferme, const std::set<Code>& tornate) {
+    void guarda(Day d, const std::set<Code>& ferme) {
         for (const kzero::ShiftDay& sd : piano_.day(d)) {
             for (const kzero::PlannedItem& i : sd.items) {
                 if (!i.trip) continue;
-                if (i.real() && tornate.count(i.trip->code))
-                    dice(sd, i.trip->code, 0, "nel turno " + sd.shift->code + " la corsa " + i.trip->code + " delle " + ora_testo(i.start) + " c'e' di nuovo", d);
                 if (i.cancelled && ferme.count(i.trip->code)) annullata(sd, i, d);
             }
         }
@@ -810,6 +811,8 @@ private:
             return;
         }
         const Json j = annullate::turno_json(sd, vista_.personali);
+        if (annullate::viene_a_disposizione(j))
+            dice(sd, c, 2, "nel turno " + t + " non resta nessuna corsa: chi lo fa viene lo stesso, all'ora solita, a disposizione", d);
         if (!j.at("senza_corse").is_null() && !j.at("senza_corse").at("perche_viene").is_null())
             dice(sd, c, 2, "nel turno " + t + " non resta nessuna corsa, ma chi lo fa viene lo stesso: " + j.at("senza_corse").at("perche_viene").get<std::string>(), d);
         for (const bool inizio : {true, false}) {
@@ -886,18 +889,14 @@ private:
 void chi_ha_le_annullate(const Lettura& vecchia, const Lettura& nuova, const Visibilita& vista, Uscita& u) {
     const kzero::DateRange periodo = nuova.pacchetto.manifest.period;
     const kzero::Index a(vecchia.pacchetto), b(nuova.pacchetto);
-    std::map<Day, std::pair<std::set<Code>, std::set<Code>>> giorni;   // ferme adesso, tornate
+    std::map<Day, std::set<Code>> giorni;   // ferme adesso; quelle che tornano le dice ristampa.hpp
     for (const LineTrip& t : nuova.pacchetto.line_register.trips) {
         const LineTrip* era = vecchia.pacchetto.line_register.trip(t.code);
         if (!era || (era->interruptions.empty() && t.interruptions.empty())) continue;
         const std::map<Code, std::set<Day>> prima = ferme(*era, a), dopo = ferme(t, b);
-        const auto meno = [&](const std::map<Code, std::set<Day>>& x, const std::map<Code, std::set<Day>>& y, bool ferma) {
-            for (const auto& [c, g] : x)
-                for (Day d : g)
-                    if (const auto i = y.find(c); d >= periodo.from && d <= periodo.to && (i == y.end() || !i->second.count(d))) (ferma ? giorni[d].first : giorni[d].second).insert(c);
-        };
-        meno(dopo, prima, true);
-        meno(prima, dopo, false);
+        for (const auto& [c, g] : dopo)
+            for (Day d : g)
+                if (const auto i = prima.find(c); d >= periodo.from && d <= periodo.to && (i == prima.end() || !i->second.count(d))) giorni[d].insert(c);
         // Le stesse ferme di prima, ma con un'altra scelta, la conferma o l'allarme: si ridicono.
         for (const kzero::LineInterruption& i : t.interruptions) {
             const auto uguale = std::find_if(era->interruptions.begin(), era->interruptions.end(), [&](const kzero::LineInterruption& x) { return x.from == i.from; });
@@ -905,12 +904,12 @@ void chi_ha_le_annullate(const Lettura& vecchia, const Lettura& nuova, const Vis
                 continue;
             for (const auto& [c, g] : dopo)
                 for (Day d : g)
-                    if (i.covers(d) && d >= periodo.from && d <= periodo.to) giorni[d].first.insert(c);
+                    if (i.covers(d) && d >= periodo.from && d <= periodo.to) giorni[d].insert(c);
         }
     }
     if (giorni.empty()) return;
     NeiTurni n(nuova, vista);
-    for (const auto& [d, x] : giorni) n.guarda(d, x.first, x.second);
+    for (const auto& [d, x] : giorni) n.guarda(d, x);
     n.scrivi(u);
 }
 // Una data aggiunta (o tolta): un turno che ha quella corsa ma quel giorno non c'e', o nessun turno.
@@ -2417,6 +2416,16 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
     }
     Uscita& u = c.u;
     codici_degli_elementi(c.r, vecchia.pacchetto);
+    {   // K-048: un preavviso su una corsa, una linea o un lotto che non c'e' piu' si perderebbe in silenzio
+        std::set<Code> via;
+        for (const LineTrip& t : vecchia.pacchetto.line_register.trips)
+            if (!c.r.trip(t.code)) via.insert(t.code);
+        for (const ServiceLine& l : vecchia.pacchetto.line_register.lines)
+            if (!c.r.line(l.code)) via.insert(l.code);
+        for (const kzero::LineLot& l : vecchia.pacchetto.line_register.lots)
+            if (!c.r.lot(l.code)) via.insert(l.code);
+        if (const std::string n = preavvisi::chi_nomina(vecchia.pacchetto, via); !n.empty()) non_ammessa(n);
+    }
     const bool ridanno = azione == Azione::InterruzioneTolta || azione == Azione::InterruzioneChiusa || azione == Azione::InterruzioneCorretta;
     if (ridanno) {   // K-048: torna tutto quello che e' libero; il resto resta fermo, scritto "da riorganizzare"
         u.ritorno = ritorni::rimetti(vecchia, c.r, c.segno);
@@ -2538,6 +2547,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         u.allarmi = ritorni::allarmi(u.ritorno, out.nuova, segno_data(par), chieste);
     }
     if (!c.fermate.empty()) chi_ha_le_annullate(vecchia, out.nuova, accesso::classi_chieste(par), u);
+    u.ristampa = ristampa::cosa_cambia(vecchia, out.nuova, segno_data(par));
     out.u = std::move(u);
     out.nota = c.nota;
     return out;
@@ -2613,6 +2623,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         Json al = Json::array();
         for (const ritorni::Allarme& x : u.allarmi) al.push_back(ritorni::allarme_json(x));
         j["si_deve_fare_e_nessuno_la_fa"] = al;
+        j["torna"] = ristampa::tornano_json(u.ristampa);
         j["deviazioni"] = dj;
         j["interruzioni"] = ij;
         j["date"] = gj;
@@ -2637,12 +2648,14 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         j["non_verificato"] = non_verificato_json(f.non_verificati);
         Json av = Json::array();
         for (const accesso::AvvisoMostrato& a : avvisi) av.push_back({{"codice", a.codice.empty() ? Json(nullptr) : Json(a.codice)}, {"messaggio", a.messaggio}});
+        ristampa::nel_json(j, u.ristampa, vista);
         j["avvisi"] = av;
         j["cassaforte"] = {{"id", r.id}, {"generazione", r.generazione}, {"voci_registro", voci}};
         return {testo_json(j), 0};
     }
     std::string t;
     for (const ritorni::Allarme& x : u.allarmi) t += ritorni::allarme_testo(x);
+    t += ristampa::tornano_testo(u.ristampa);
     if (!scritto) t += "Anteprima (niente e' stato scritto: per scrivere, --scrivi).\n";
     t += u.titolo + "\n";
     if (!u.cosa.empty()) t += "Cosa cambia: " + cosa_testo(u.cosa) + ".\n";
@@ -2684,6 +2697,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
     for (const Mostrato& a : avvisi_registro) t += "Avviso " + a.d->codice + ": " + a.messaggio + "\n";
     t += riga_problemi_riservati(0, f.avvisi_riservati);
     t += righe_non_verificati(f.non_verificati, false);
+    t += ristampa::in_fondo(u.ristampa, vista);
     t += "Cassaforte " + r.id + ", chiusura numero " + std::to_string(r.generazione) + "; registro degli accessi: " + std::to_string(voci) + (voci == 1 ? " voce.\n" : " voci.\n");
     for (const accesso::AvvisoMostrato& a : avvisi) t += "Avviso" + (a.codice.empty() ? "" : " " + a.codice) + ": " + a.messaggio + "\n";
     return {t, 0};

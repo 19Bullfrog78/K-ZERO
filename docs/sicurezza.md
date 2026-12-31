@@ -186,7 +186,8 @@ mai la casa, l'indirizzo, i giorni o "consegna:" fuori dal loro comando); dal K-
 `kzero conferma-legami` (la scheda, i luoghi, le volte, i giorni: stesso bersaglio `persone-campi`); dal K-045 le righe dei comandi delle
 linee (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`, `correggi-linea`, `lotto-linee`: bersaglio
 `linee-campi`), fino a 200 righe invece di 64, perche' una fermata e' una riga; dal K-046 anche quelle di deviazioni, interruzioni e date aggiunte (stesso
-bersaglio); dal K-047 le righe dei comandi dei turni (`kzero nuovo-turno`, `cambia-turno`, `correggi-turno`: bersaglio `turni-campi`), fino a 200. Resta
+bersaglio); dal K-047 le righe dei comandi dei turni (`kzero nuovo-turno`, `cambia-turno`, `correggi-turno`: bersaglio `turni-campi`), fino a 200; dal K-048 la conferma e le scelte di un'interruzione (`linee-campi`) e le righe dei
+preavvisi (`preavvisi-campi`). Resta
 che i valori scritti a mano possono finire altrove sul PC se chi li scrive li copia da un file in chiaro o da una mail: e' fuori
 dal controllo del programma (consigli, sotto).
 
@@ -227,7 +228,7 @@ A ogni proposta, oltre alle prove normali:
 - **sanitizer**: il programma e tutte le prove compilati con AddressSanitizer (errori di memoria: letture e scritture
   fuori posto, memoria usata dopo averla liberata, perdite) e UndefinedBehaviorSanitizer (operazioni dal risultato non
   definito); il primo problema ferma la prova;
-- **fuzzing** (prove con dati casuali e deformati, libFuzzer): 52 bersagli (docs/comandi.md), cioe' ogni tipo di file del pacchetto (il demo
+- **fuzzing** (prove con dati casuali e deformati, libFuzzer): 55 bersagli (docs/comandi.md), cioe' ogni tipo di file del pacchetto (il demo
   con quel file sostituito: lettura, controlli, messaggi), la riga di comando, date e orari e, dal K-010, il file della
   cassaforte, il testo decifrato delle sue sezioni, il file e il testo del registro, le password (per non calcolare
   Argon2id a ogni caso questi bersagli usano parametri leggeri che il programma kzero non accetta); partono dai file del demo e
@@ -514,6 +515,10 @@ non ha una password; non protegge da tutto. Detto onestamente:
   abituale che sparisse perche' la persona non e' autorizzata per quel tipo di servizio direbbe il tipo (K-014). La **distanza** da un luogo privato non si dice, e un luogo privato non e' mai "lo
   stesso posto" di un altro: un avviso che si spegne direbbe che la casa e' a meno di quei metri. **Rischio che resta**: che un turno cominci o finisca in un luogo privato si vede dal suo codice,
   com'era prima (K-008). Nomi, note e riferimenti entrano nell'avviso sui nomi liberi (K-018), in ogni versione, anche quelle finite.
+- **Le corse annullate e i preavvisi** (K-048). Tutto comune: chi ha confermato si scrive senza nomi di persone ("mail del committente"), e `conferma.da`, i motivi e i riferimenti entrano nell'avviso sui nomi
+  liberi (K-018). Un preavviso ha la stessa forma per ogni corsa e non dice mai il tipo di servizio (K-017). Il motivo di un'assenza (K-CTR-259 variante 3, una corsa che torna con il turno scoperto) e chi fa un
+  turno da avvisare si dicono solo con `--includi-dati-personali`: se no "chi fa il turno T-...", nemmeno il codice della persona. **Rischio che resta**: che un preavviso sia su tutte le corse di un lotto o di
+  un'azienda si vede, com'e' giusto; non dice niente di chi viaggia.
 - **Le schede della ditta e il riepilogo** (K-029). La scheda della ditta (`schede_ditta.json`) ha la stessa forma della copia di una
   scheda del committente: il tipo, "individualizzato", "attrezzato" e il numero dei disabili sono particolari (nella cassaforte, legati per
   codice della scheda e numero della versione), "a chi" dello stato mandata e' personale (D8: spesso e' il nome di una persona); il resto e'

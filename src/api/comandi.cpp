@@ -1212,6 +1212,83 @@ std::vector<DefinizioneComando> comandi_turni() {
     return c;
 }
 
+// K-048: i preavvisi, le corse che potrebbero non farsi. Come i comandi delle linee e dei turni; l'elenco legge soltanto, anche un pacchetto in chiaro.
+std::vector<DefinizioneComando> comandi_preavvisi() {
+    std::vector<DefinizioneComando> c;
+    const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
+    const Schema uscita{"preavviso", 1};
+    const auto scrittura = [] {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true), parametro_dati_personali(), parametro_dati_particolari()};
+        DefinizioneParametro s = parametro_scrivi("La cartella del pacchetto chiuso, la stessa dell'argomento: con --scrivi si scrive; senza, si vede soltanto (anteprima).");
+        s.obbligatorio = false;
+        p.push_back(s);
+        DefinizioneParametro r;
+        r.nome = "--riferimento";
+        r.tipo = TipoParametro::Valore;
+        r.forma = FormaValore::Testo;
+        r.obbligatorio = true;
+        r.descrizione = "Il riferimento (es. il bollettino, la mail, la telefonata). Dato comune: senza nomi di persone.";
+        r.applica = [](Parametri& par, const std::string& v) { par.riferimento = v; };
+        p.push_back(r);
+        p.push_back(parametro_data_valore("--data", true, "La data di oggi, scritta dall'utente (il programma non usa l'orologio): i fogli dei giorni prima non si ristampano.",
+                                          [](Parametri& par, const std::string& v) { par.data_sblocco = kzero::day_from_text(v); }));
+        return p;
+    };
+    const auto testo = [](const char* nome, std::string descrizione, bool obbligatorio, void (*applica)(Parametri&, const std::string&)) {
+        DefinizioneParametro x;
+        x.nome = nome;
+        x.tipo = TipoParametro::Valore;
+        x.forma = FormaValore::Testo;
+        x.obbligatorio = obbligatorio;
+        x.descrizione = std::move(descrizione);
+        x.applica = applica;
+        return x;
+    };
+    const std::string anteprima = " Serve chi ha i dati personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.";
+    {
+        auto p = scrittura();
+        DefinizioneParametro corse = testo("--corse", "Una o piu' corse, separate da \";\": di linea con il codice CL-000001, fatte da una scheda con il codice della scheda, le altre con il codice della corsa.",
+                                           false, [](Parametri& par, const std::string& v) { par.corse = v; });
+        corse.incompatibili = {"--linee", "--lotto", "--azienda"};
+        p.push_back(corse);
+        DefinizioneParametro linee = testo("--linee", "Tutte le corse che fanno una di queste linee (es. \"LN-000001;LN-000002\").", false, [](Parametri& par, const std::string& v) { par.linee = v; });
+        linee.incompatibili = {"--corse", "--lotto", "--azienda"};
+        p.push_back(linee);
+        DefinizioneParametro lotto = parametro_codice("--lotto", "Tutte le corse con un servizio di questo lotto.", false, [](Parametri& par, const std::string& v) { par.lotto = v; });
+        lotto.incompatibili = {"--corse", "--linee", "--azienda"};
+        p.push_back(lotto);
+        DefinizioneParametro azienda = parametro_codice("--azienda", "Tutte le corse con un servizio di un contratto di questa azienda (\"domani neve\").", false,
+                                                        [](Parametri& par, const std::string& v) { par.azienda = v; });
+        azienda.incompatibili = {"--corse", "--linee", "--lotto"};
+        p.push_back(azienda);
+        p.push_back(parametro_data_valore("--dal", true, "Il primo giorno.", [](Parametri& par, const std::string& v) { par.dal = kzero::day_from_text(v); }));
+        p.push_back(parametro_data_valore("--al", true, "L'ultimo giorno: c'e' sempre.", [](Parametri& par, const std::string& v) { par.al = kzero::day_from_text(v); }));
+        c.push_back({"nuovo-preavviso",
+                     "Scrive un preavviso: delle corse, di linea, di scuola o di qualunque servizio, che in quei giorni potrebbero non farsi (neve, sciopero, un servizio in attesa di conferma), con "
+                     "\"motivo: ...\" sull'ingresso. Non cambia niente: ne' corse, ne' orari, ne' km, ne' ore; chi le fa si presenta comunque. Accanto alla corsa e in testa al turno si legge \"POTREBBE NON "
+                     "FARSI\". Vale anche per le versioni e le corse scritte dopo. Dice quali corse prende e in quanti giorni." + anteprima,
+                     cartella, p, uscita, esegui_preavviso});
+    }
+    {
+        auto p = scrittura();
+        p.push_back(testo("--numero", "Il numero del preavviso (kzero preavvisi).", true, [](Parametri& par, const std::string& v) { par.numeri = v; }));
+        c.push_back({"correggi-preavviso", "Corregge un preavviso: \"dal\", \"al\", \"motivo\" sull'ingresso. Le corse non si cambiano: si toglie e se ne scrive un altro." + anteprima, cartella, p, uscita,
+                     esegui_preavviso});
+    }
+    {
+        auto p = scrittura();
+        p.push_back(testo("--numeri", "Il numero del preavviso, o piu' d'uno separati da \";\" (es. \"3;5\").", true, [](Parametri& par, const std::string& v) { par.numeri = v; }));
+        c.push_back({"togli-preavviso", "Toglie uno o piu' preavvisi. I numeri non si riusano." + anteprima, cartella, p, uscita, esegui_preavviso});
+    }
+    {
+        std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(false), parametro_dati_personali(), parametro_dati_particolari()};
+        p.push_back(parametro_data_valore("--data", false, "Solo quelli che valgono quel giorno.", [](Parametri& par, const std::string& v) { par.data = kzero::day_from_text(v); }));
+        c.push_back({"preavvisi", "Elenca i preavvisi: i giorni, il motivo, le corse che prendono e in quali giorni. Legge soltanto, anche un pacchetto in chiaro.", {{"cartella", kCartellaPacchetto}}, p,
+                     Schema{"elenco_preavvisi", 1}, esegui_preavvisi});
+    }
+    return c;
+}
+
 // K-045: le linee. Come i comandi delle schede della ditta (pacchetto chiuso, i permessi dei dati personali e particolari, i valori
 // sull'ingresso standard, --riferimento e --data obbligatori, anteprima senza --scrivi); l'elenco legge soltanto.
 std::vector<DefinizioneComando> comandi_linee() {
@@ -2059,6 +2136,7 @@ std::vector<DefinizioneComando> crea_comandi() {
     for (DefinizioneComando& x : comandi_posti()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_ditta()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_linee()) c.push_back(std::move(x));
+    for (DefinizioneComando& x : comandi_preavvisi()) c.push_back(std::move(x));   // K-048
     for (DefinizioneComando& x : comandi_turni()) c.push_back(std::move(x));
     for (DefinizioneComando& x : comandi_persone()) c.push_back(std::move(x));
     for (auto& comando : c)

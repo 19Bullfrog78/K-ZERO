@@ -113,12 +113,18 @@ void prova_turni_campi(const std::uint8_t* dati, std::size_t n);
 void scrivi_semi_turni(const std::string& cartella);
 int prova_semi_turni();
 
+// K-048: le righe dei comandi dei preavvisi (preavvisi-campi): mai un'eccezione che non sia K-ERR-050; un preavviso accettato rispetta lo schema e si rilegge uguale. Con i semi di
+// preavvisi.json, linee.json alla versione 3 e aziende.json alla versione 8 nei loro bersagli.
+void prova_preavvisi_campi(const std::uint8_t* dati, std::size_t n);
+void scrivi_semi_preavvisi(const std::string& cartella);
+int prova_semi_preavvisi();
+
 // I file del formato, cioe' i bersagli "pacchetto-<file>".
 std::vector<std::string> file_del_formato();
 
 // Esegue il bersaglio con quel nome ("pacchetto-corse.json", "parametri", "date-e-orari", "cassaforte",
 // "cassaforte-voci", "registro", "registro-voci", "password", "elenco-archivio", "elenco-foglio", "elenco-righe", "elenco-campi", "schede-righe",
-// "punti-campi", "giri-campi", "ditta-campi", "persone-righe", "persone-campi", "linee-campi", "turni-campi"); false se non esiste.
+// "punti-campi", "giri-campi", "ditta-campi", "persone-righe", "persone-campi", "linee-campi", "turni-campi", "preavvisi-campi"); false se non esiste.
 bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n);
 
 }  // namespace kzero::fuzz

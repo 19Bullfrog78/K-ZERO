@@ -124,6 +124,37 @@ inline std::string problemi(const Controllo& c) {
     }
     return t;
 }
+// I comandi dei preavvisi (punto 3) sul pacchetto in memoria.
+inline Passo passo_preavviso(const PacchettoInMemoria& m, const std::string& comando, const Cambia& f, const Righe& righe = {}, const char* data = "2027-02-01") {
+    kzero::api::Parametri p = par(data);
+    if (f) f(p);
+    const kzero::api::PreavvisoSu x = kzero::api::preavviso_su(*kzero::api::trova_comando(comando), p, lettura(m), righe);
+    return {da_lettura(x.nuova), x.uscita.uscita};
+}
+inline Cambia prende(const std::string& come, const std::string& quali, const char* dal, const char* al) {   // come: corse, linee, lotto, azienda
+    return [=](auto& p) {
+        (come == "corse" ? p.corse : come == "linee" ? p.linee : come == "lotto" ? p.lotto : p.azienda) = quali;
+        p.dal = giorno(dal);
+        p.al = giorno(al);
+    };
+}
+inline Cambia numero(const std::string& n) {
+    return [n](auto& p) { p.numeri = n; };
+}
+inline Passo preavviso(const PacchettoInMemoria& m, const std::string& corse, const char* dal, const char* al, const std::string& motivo = "Domani neve") {
+    return passo_preavviso(m, "nuovo-preavviso", prende("corse", corse, dal, al), {"motivo: " + motivo});
+}
+inline std::string elenco_preavvisi(const PacchettoInMemoria& m, const char* data = "", bool json = false) {
+    kzero::api::Parametri p;
+    p.argomenti = {"prova"};
+    if (*data) p.data = giorno(data);
+    p.formato = json ? kzero::api::Formato::Json : kzero::api::Formato::Testo;
+    kzero::api::accesso::LetturaPerComando lc;
+    lc.lettura = lettura(m);
+    lc.visibilita = {true, true};
+    return kzero::api::preavvisi_su(*kzero::api::trova_comando("preavvisi"), p, std::move(lc)).uscita;
+}
+
 // Il turno di un giorno dal piano; vuoto: quel giorno non c'e'.
 struct DelGiorno {
     Lettura l;

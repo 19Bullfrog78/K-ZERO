@@ -117,6 +117,12 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   `aggiungi-date-corsa ... --corsa CL-000001 --date "AAAA-MM-GG;AAAA-MM-GG"`, `togli-date-corsa ...`, sempre con `--riferimento`, `--data`, `--utente`,
   `[--scrivi <pacchetto chiuso>]` e i valori sull'ingresso standard. Prove con dati inventati: tests/test_linee_temporanei.cpp (i dati),
   tests/test_linee_temporanei_comandi.cpp (i comandi), tests/test_linee_temporanei_controlli.cpp (i controlli) e le prove `temporanei_*` sul programma (tests/programma/prepara_k046.cmake).
+  Dal K-048 `interrompi-corse`, e ogni comando che annulla altri giorni, vuole sull'ingresso `confermata da: ...` e `confermata il: AAAA-MM-GG HH:MM`.
+- Le corse annullate e i preavvisi (K-048, docs/formato-dati.md `turni.json`, "La corsa annullata nel turno" e "Quando la corsa torna", e `preavvisi.json`): `./build/kzero nuovo-preavviso <pacchetto chiuso>
+  (--corse "CL-000001;SCH-1;C-AM-1" | --linee "LN-000001" | --lotto CODICE | --azienda CODICE) --dal AAAA-MM-GG --al AAAA-MM-GG`, `correggi-preavviso ... --numero N`, `togli-preavviso ... --numeri "3;5"`, sempre
+  con `--riferimento`, `--data`, `--utente`, `[--scrivi <pacchetto chiuso>]`; legge soltanto: `./build/kzero preavvisi <cartella> [--data AAAA-MM-GG]`. Prove con dati inventati: tests/test_annullate.cpp (nel
+  turno), test_ritorni.cpp (la corsa che torna), test_conferma.cpp, test_preavvisi.cpp, test_ristampa.cpp (cosa ristampare), test_annullate_caso.cpp (a caso, semi fissi) e le prove `annullate_*` sul programma
+  (tests/programma/prepara_k048.cmake); solo quest'area: `ctest --test-dir build -L annullate`.
 - Schede persona (K-031, docs/formato-dati.md `profili_schede_persona.json` e `schede_persona.json`): `./build/kzero leggi-schede-persona
   <file.xlsx> <pacchetto chiuso> --profilo CODICE --contratto CODICE --data AAAA-MM-GG --riferimento "..." --utente CODICE [--validita ...]
   [--validita-scheda "Numero=valore;..."] [--stessa-persona "Numero=Numero;Numero=PT-000001"] [--scrivi <pacchetto chiuso>]` (senza
@@ -235,7 +241,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   cmake --build build-fuzz --target fuzz_pacchetto fuzz_parametri fuzz_date_e_orari fuzz_cassaforte fuzz_elenco rigioca_fuzz`
   (rigioca_fuzz prepara i semi della cassaforte, con chiavi nuove a ogni giro, e quelli dell'elenco e delle schede dai testi delle
   prove), poi
-  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (53 bersagli: `pacchetto-<file>`,
+  `tests/fuzz/fuzz.sh build-fuzz <secondi per bersaglio> [cartella di lavoro] [bersagli]` (55 bersagli: `pacchetto-<file>`,
   `parametri`, `date-e-orari` e, dal K-010, `cassaforte`, `cassaforte-voci`, `registro`, `registro-voci`, `password`; dal K-019
   `elenco-archivio`, `elenco-foglio`, `elenco-righe`; dal K-020 `elenco-campi`; dal K-021 `schede-righe` e i file `profili_schede.json` e `schede_servizi.json`;
   dal K-027 `punti-campi` e i file `elenco_utenti.json` e `stradari.json`; dal K-028 `giri-campi` e il file `giri.json`; dal K-029
@@ -245,7 +251,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   righe dei legami in `persone-campi` e il file `schede_persona.json` alla versione 4; dal K-037 la riga del visto sull'ora in `persone-campi`
   e il file `schede_persona.json` alla versione 5; dal K-044 il file `luoghi.json` alla versione 4; dal K-045
   `linee-campi` e il file `linee.json` (dal K-046 le righe dei cambi temporanei e la versione 2); dal K-047 `turni-campi` e i file `turni.json` alla versione 2 e
-  `aziende.json` alla versione 7; nel
+  `aziende.json` alla versione 7; dal K-048 `preavvisi-campi`, il file `preavvisi.json`, `linee.json` alla versione 3 e `aziende.json` alla versione 8; nel
   controllo GitHub 20 secondi; in locale a lungo, es. `KZERO_FUZZ_PARALLELI=4
   tests/fuzz/fuzz.sh build-fuzz 3600 ~/kzero-fuzz`). Un guasto lascia il file che lo provoca in
   `<lavoro>/guasti/<bersaglio>/`: si corregge e il file va in `tests/fuzz/casi/<bersaglio>/` (diventa una prova normale).

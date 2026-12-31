@@ -55,6 +55,8 @@ TEST(Annullate, RestaESolito) {
     const JsonDati c = elemento(x, "C-CL-000001");
     EXPECT_EQ(c.at("annullata"), "non_si_fa");
     EXPECT_EQ(c.at("km_pieni"), 0.0);
+    // Un giorno annullato conta tra le giornate del turno (S1).
+    EXPECT_EQ(nella_giornata(ferma_corse(mattina(), "CL-000003", kG, kG).m, kG, "T-SOLO").at("giorni_nel_periodo"), nella_giornata(mattina(), kG, "T-SOLO").at("giorni_nel_periodo"));
     // L'assistente della stessa corsa la vede anche lui, e il suo turno c'e'.
     C_E(giornata_testo(m, kG, "T-ASSISTE"), "NON SI FA: corsa C-CL-000001");
     EXPECT_EQ(controlla(m).errori_nei_dati, 0) << problemi(controlla(m));
@@ -505,6 +507,7 @@ TEST(Annullate, NelDubbioLaCorsaSiFa) {
     const PacchettoInMemoria ferma = ferma_corse(mattina(), "CL-000001", kG, kG).m;
     const PacchettoInMemoria gira_lo_stesso = a_mano(ferma, "CAL-CL-000001", [](JsonDati& k) { k.erase("sospensioni"); });
     EXPECT_EQ(cosa_fa(gira_lo_stesso, kG, "T-PROVA"), cosa_fa(mattina(), kG, "T-PROVA"));
+    NON_C_E(cosa_fa(gira_lo_stesso, kG, "T-PROVA"), "annullata");
 }
 
 // kzero turni: la corsa annullata resta nell'elenco, con e senza --data (S1).

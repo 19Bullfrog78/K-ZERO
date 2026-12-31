@@ -1,6 +1,8 @@
 // K-Zero API - come si dicono le corse annullate (vedi annullate_testi.hpp).
 #include "annullate_testi.hpp"
 
+#include <algorithm>
+
 #include "salti_mezzo.hpp"
 
 namespace kzero::api::annullate {
@@ -115,6 +117,12 @@ Json turno_json(const kzero::ShiftDay& sd, bool personali) {
     return j;
 }
 
+bool viene_a_disposizione(const Json& t) {
+    const Json& senza = t.at("senza_corse");
+    return !senza.is_null() && senza.at("scelta") == "viene" && senza.at("perche_viene").is_null() &&
+           std::all_of(t.at("corse").begin(), t.at("corse").end(), [](const Json& c) { return c.at("stato") == "non_si_fa"; });
+}
+
 std::vector<std::string> turno_testo(const Json& t) {
     std::vector<std::string> v;
     if (t.is_null()) return v;
@@ -127,6 +135,7 @@ std::vector<std::string> turno_testo(const Json& t) {
     if (!senza.is_null() && senza.at("scelta") == "non_viene" && !saltate.empty())
         v.push_back("Quel giorno non si fanno: " + saltate + "." + (senza.at("per_farlo_venire").is_null() ? "" : " Per farlo venire lo stesso: " + testo_di(senza, "per_farlo_venire") + "."));
     if (!senza.is_null() && !senza.at("perche_viene").is_null()) v.push_back("Nessuna corsa, ma chi fa il turno viene lo stesso, all'ora solita: " + testo_di(senza, "perche_viene") + ".");
+    if (!senza.is_null() && viene_a_disposizione(t)) v.push_back("Nessuna corsa: chi fa il turno viene lo stesso, all'ora solita, a disposizione.");
     const Json &a = t.at("inizio"), &b = t.at("fine"), &solito = t.at("orario_solito");
     if (!a.is_null() && a.at("spostato") == true)
         v.push_back("ORARIO SPOSTATO: comincia alle " + testo_di(a, "ora") + " invece delle " + testo_di(solito, "dalle") + ". Se la corsa torna, l'autista non c'e'.");

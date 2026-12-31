@@ -44,6 +44,7 @@
 #include "legami_persona.hpp"
 #include "linee.hpp"
 #include "linee_scrittura.hpp"
+#include "preavvisi_testi.hpp"
 #include "punti.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
@@ -1418,6 +1419,25 @@ void prova_deviazione(const kzero::LineInput& a, const Lettura& base, const kzer
             (void)linee::elementi(reg);
         }
 }
+// K-048: un'interruzione con la sua conferma e le sue scelte, nel registro del seme: rispetta lo schema e si rilegge uguale.
+void prova_interruzione(const kzero::LineInput& a, const Lettura& base) {
+    kzero::LineRegister reg = base.pacchetto.line_register;
+    kzero::LineInterruption i;
+    i.from = a.from.value_or(reg.trips.front().versions.front().valid.from);
+    if (a.to && *a.to >= i.from) i.to = *a.to;
+    i.by = a.by.value_or(i.by);
+    i.reason = a.reason.value_or("prova");
+    i.mark = reg.trips.front().mark;
+    i.choices = a.choices;
+    if (a.confirmed_from && a.confirmed_when) i.confirmation = kzero::LineConfirmation{*a.confirmed_from, a.confirmed_when->first, a.confirmed_when->second};
+    i.edits.push_back({i.mark, {"conferma"}, i.confirmation});
+    reg.trips.front().interruptions = {i};
+    const std::string dopo = registro_scritto(reg);
+    Lettura riletta = base_senza("linee.json");
+    leggi_file("linee.json", dopo, riletta);
+    if (!riletta.usato("linee.json")) guasto("il registro con l'interruzione non rispetta lo schema");
+    if (registro_scritto(riletta.pacchetto.line_register) != dopo) guasto("il registro con l'interruzione non si rilegge uguale");
+}
 }  // namespace
 
 void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
@@ -1431,7 +1451,7 @@ void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
     const kzero::Index idx(base.pacchetto);
     using Modo = kzero::LineInputMode;
     for (const Modo modo : {Modo::NewLine, Modo::NewTrip, Modo::ChangeTrip, Modo::CorrectVersion, Modo::CorrectTrip, Modo::CorrectLine, Modo::Lot, Modo::NewDeviation,
-                            Modo::CorrectDeviation, Modo::NewInterruption, Modo::CorrectInterruption, Modo::ExtraDays}) {
+                            Modo::CorrectDeviation, Modo::NewInterruption, Modo::CorrectInterruption, Modo::ExtraDays, Modo::Confirmation}) {
         const kzero::LineInput a = kzero::parse_line_input(r.righe, modo);
         const kzero::LineInput b = kzero::parse_line_input(r.righe, modo);
         if (a.fault != b.fault || a.line != b.line || a.field != b.field || a.edits.size() != b.edits.size() || a.stops.has_value() != b.stops.has_value())
@@ -1439,7 +1459,12 @@ void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
         if (a.line < 0 || a.line > righe) guasto("riga del problema fuori dalle righe");
         if (a.fault != kzero::LineInputFault::None) continue;
         const bool deviazione = modo == Modo::NewDeviation || modo == Modo::CorrectDeviation;                                       // K-046
-        const bool ferma = modo == Modo::NewInterruption || modo == Modo::CorrectInterruption || modo == Modo::ExtraDays;
+        const bool ferma = modo == Modo::NewInterruption || modo == Modo::CorrectInterruption || modo == Modo::ExtraDays || modo == Modo::Confirmation;
+        const bool interruzione = modo == Modo::NewInterruption || modo == Modo::CorrectInterruption;   // K-048
+        if ((a.confirmed_from || a.confirmed_when) && !interruzione && modo != Modo::Confirmation) guasto("una conferma in un altro comando");
+        if ((a.view_set || a.hours_set || a.no_trips_set) && !interruzione) guasto("le scelte di un'interruzione in un altro comando");
+        if ((a.confirmed_from && (a.confirmed_from->empty() || a.confirmed_from->size() > 300)) || (a.confirmed_when && (a.confirmed_when->second < 0 || a.confirmed_when->second >= 1440)))
+            guasto("una conferma fuori dai limiti accettata");
         if ((a.reason && (!(deviazione || ferma) || a.reason->empty() || a.reason->size() > 300)) || ((a.to_open || a.by || a.days_of_version) && !(deviazione || ferma)))
             guasto("valori di un cambio temporaneo in un altro comando");
         if (deviazione && a.base) guasto("il calendario di base in una deviazione: e' sempre quello della versione");
@@ -1450,6 +1475,7 @@ void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
         if (ferma) {
             if (a.lines || a.base || a.days || a.stops || !a.edits.empty() || a.connections || a.totals_set || a.name) guasto("contenuto in un'interruzione o in una data");
             if (a.to && a.to_open) guasto("una fine scritta e aperta insieme");
+            if (interruzione) prova_interruzione(a, base);
             continue;
         }
         const bool versione = modo != Modo::CorrectTrip && modo != Modo::CorrectLine && modo != Modo::Lot;
@@ -1629,6 +1655,10 @@ void scrivi_semi_linee(const std::string& cartella) {
     scrivi("seme-deviazione-corretta", "dal: 2026-10-06\nal: aperta\ngiorni: della versione\nmotivo: Lavori in piazza\norario: F-STAZIONE 06:00\n");
     scrivi("seme-interruzione", "dal: 2027-02-02\nal: 2027-02-04\ndecisa da: causa esterna\nmotivo: Neve\n");
     scrivi("seme-motivo", "motivo: Fiera\n");
+    // La conferma e le scelte (K-048).
+    scrivi("seme-conferma", "motivo: Neve\nconfermata da: mail del committente\nconfermata il: 2027-02-01 17:40\ncome si vede: tolta\norario autista: dopo\nsenza corse: non viene\n");
+    scrivi("seme-conferma-sola", "confermata da: telefonata\nconfermata il: 2027-02-01 8:05\n");
+    scrivi("seme-scelte-tolte", "come si vede: dell'azienda\norario autista: dell'azienda\nsenza corse: dell'azienda\nal: aperta\n");
 }
 
 int prova_semi_linee() {
@@ -1655,6 +1685,67 @@ int prova_semi_linee() {
     prova("pacchetto-linee.json", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
     if (reg.lines.size() != 2 || reg.trips.size() != 2) guasto("il seme di linee.json non si legge come atteso");
     return n + 1;
+}
+
+// --- K-048: i preavvisi ------------------------------------------------------------------------------------------------------------
+
+void prova_preavvisi_campi(const std::uint8_t* dati, std::size_t n) {
+    const campi::Righe r = campi::leggi_testo(std::string(reinterpret_cast<const char*>(dati), n));
+    if (r.motivo != campi::Motivo::Nessuno) return;
+    for (const bool con_date : {false, true}) {
+        preavvisi::Valori v;
+        try {
+            v = preavvisi::leggi(r.righe, con_date);
+        } catch (const ErroreKZero& e) {
+            if (e.definizione().codice != "K-ERR-050") guasto("le righe di un preavviso rifiutate con un altro errore");
+            continue;
+        }
+        if (!con_date && (v.dal || v.al)) guasto("una data in un preavviso nuovo: e' un parametro");
+        kzero::TripNotice x;
+        x.number = 1;
+        x.company = kzero::Ref{"ALFA", {}};
+        const kzero::Day oggi = *kzero::day_from_text("2027-02-03");
+        x.valid = {v.dal.value_or(oggi), std::max(v.al.value_or(oggi), v.dal.value_or(oggi))};
+        x.reason = v.motivo.value_or("prova");
+        x.mark = kzero::LineMark{kzero::ManualMark{"prova", oggi}, "TITOLARE"};
+        x.edits.push_back({x.mark, {"motivo"}, {}});
+        kzero::NoticeRegister reg;
+        reg.present = true;
+        reg.last = 1;
+        reg.notices.push_back(x);
+        const std::string testo = preavvisi::documento(reg).dump();
+        Lettura riletta = base_senza("preavvisi.json");
+        leggi_file("preavvisi.json", testo, riletta);
+        if (!riletta.usato("preavvisi.json")) guasto("un preavviso accettato non rispetta lo schema");
+        if (preavvisi::documento(riletta.pacchetto.notices).dump() != testo) guasto("un preavviso non si rilegge uguale");
+    }
+}
+void scrivi_semi_preavvisi(const std::string& cartella) {
+    namespace fs = std::filesystem;
+    fs::create_directories(fs::path(cartella) / "preavvisi-campi");
+    const auto scrivi = [&](const std::string& nome, const std::string& testo) { std::ofstream(fs::path(cartella) / "preavvisi-campi" / nome, std::ios::binary) << testo; };
+    scrivi("seme-motivo", "motivo: Domani neve\n");
+    scrivi("seme-correzione", "dal: 2027-02-03\nal: 2027-02-05\nmotivo: Sciopero\n");
+}
+int prova_semi_preavvisi() {
+    int n = 0;
+    for (const char* t : {"motivo: Domani neve\n", "dal: 2027-02-03\nal: 2027-02-05\nmotivo: Sciopero\n"}) {
+        prova("preavvisi-campi", reinterpret_cast<const std::uint8_t*>(t), std::string(t).size());
+        ++n;
+    }
+    for (const auto& [f, seme] : std::vector<std::pair<std::string, std::string>>{{"preavvisi.json", "seme-preavvisi-v1.json"}, {"linee.json", "seme-k048.json"}, {"aziende.json", "seme-aziende-v8.json"}}) {
+        const std::string t = testo_di(std::string(KZERO_SORGENTI) + "/tests/fuzz/semi/pacchetto-" + f + "/" + seme);
+        prova("pacchetto-" + f, reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
+        ++n;
+        Lettura b = base_senza(f);
+        leggi_file(f, t, b);
+        const kzero::Package& p = b.pacchetto;
+        const bool ok = f == "preavvisi.json" ? p.notices.notices.size() == 3 && p.notices.removed.size() == 1 && preavvisi::documento(p.notices) == JsonDati::parse(t)
+                        : f == "linee.json"   ? p.line_register.trips.size() == 2 && p.line_register.trips[1].interruptions.size() == 2 && p.line_register.trips[1].interruptions[1].to_reorganize.has_value()
+                                              : std::any_of(p.company_settings.begin(), p.company_settings.end(), [](const kzero::CompanySettings& x) { return x.cancelled.no_trips == kzero::NoTripsDay::StaysHome; });
+        if (!b.usato(f) || !ok) guasto("il seme di " + f + " non si legge come atteso");
+    }
+    return n;
 }
 
 // --- K-031: le schede persona ------------------------------------------------------------------------------------------------------
@@ -2083,6 +2174,7 @@ bool prova(const std::string& bersaglio, const std::uint8_t* dati, std::size_t n
     else if (bersaglio == "persone-righe") prova_persone_righe(dati, n);
     else if (bersaglio == "linee-campi") prova_linee_campi(dati, n);
     else if (bersaglio == "turni-campi") prova_turni_campi(dati, n);
+    else if (bersaglio == "preavvisi-campi") prova_preavvisi_campi(dati, n);
     else if (bersaglio == "persone-campi") prova_persone_campi(dati, n);
     else if (bersaglio.rfind("pacchetto-", 0) == 0 && file_dati_per_nome(bersaglio.substr(10)))
         prova_file_del_pacchetto(bersaglio.substr(10), dati, n);

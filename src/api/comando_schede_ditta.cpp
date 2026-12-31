@@ -32,6 +32,7 @@
 #include "errori.hpp"
 #include "esecutori.hpp"
 #include "posti.hpp"
+#include "preavvisi_testi.hpp"
 #include "problemi_mostrati.hpp"
 #include "punti.hpp"
 #include "rifiuti.hpp"
@@ -1108,6 +1109,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
                     non_ammesso(Errore::SchedaDittaNonAmmessa, "l'ultima versione ha tolto dai conti altre versioni: non si possono rimettere (si toglie "
                                                                "solo tutta la scheda, --tutte)");
             }
+            if (via.size() == s.versions.size())   // K-048
+                if (const std::string n = preavvisi::chi_nomina(p, {s.code}); !n.empty()) non_ammesso(Errore::SchedaDittaNonAmmessa, "la scheda " + n);
             kzero::RemovedCardVersions r;
             r.card = s.code;
             r.id = s.code;

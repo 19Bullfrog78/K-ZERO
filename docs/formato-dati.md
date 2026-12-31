@@ -1495,6 +1495,11 @@ pezzo, e per ogni ruolo. Il turno quel giorno c'e', anche se era la sua sola cor
   reperibilita' restano quello che sono). Dove si accavalla con una cosa vera, il minuto e' della cosa vera. Se e' tempo pagato non lo dice il programma. Una corsa annullata non fa valere nessuna legge sugli orari.
 - *Una cosa annullata non ne blocca una vera*: K-CTR-259 (docs/controlli.md, "Le corse annullate").
 
+**Cosa ristampare e chi avvisare** (K-048). Un foglio stampato e' fermo a quando e' stato stampato. Ogni comando che cambia i turni di un giorno (linee, interruzioni, date aggiunte, turni, preavvisi) dice in fondo
+"DA RISTAMPARE", con i turni e i giorni da `--data` in poi in cui il turno e' diverso, e "DA AVVISARE (K-Zero non lo fa)", con chi fa quei turni: il nome solo con `--includi-dati-personali`, se no "chi fa il turno T-...".
+Un turno e' diverso se cambia qualcosa che `kzero giornata` ne mostra, tranne chi lo fa, il calendario e quante giornate ha. Quando una corsa annullata torna lo dicono le prime righe, con l'ora e con quello che dice il
+foglio di prima ("l'autista ha un foglio che dice di cominciare alle 07:00"). Il testo taglia un elenco lungo e dice quanti ne mancano; il JSON (`torna`, `da_ristampare`, `da_avvisare`) ha tutto.
+
 **Quando la corsa torna** (K-048): `kzero togli-interruzione`, `chiudi-interruzione --al`, `correggi-interruzione`. Una regola sola (src/api/ritorni.hpp):
 - ogni corsa e ogni giorno **libero** torna subito;
 - un giorno in cui rimetterla farebbe nascere un errore nei dati (chi la fa, o il suo mezzo, sono occupati; il turno quel giorno e' cambiato) resta annullato, scritto nel registro con `da_riorganizzare`: come
@@ -2613,6 +2618,17 @@ Schema: [docs/schema/preavvisi.v1.schema.json](schema/preavvisi.v1.schema.json).
 
 Resta scritta la scelta com'e' stata fatta, e ogni giorno si guarda quali corse comprende: vale anche per le versioni, le deviazioni e le corse scritte dopo. Piu' preavvisi sulla stessa corsa sono
 ammessi: si vedono tutti i motivi.
+
+| Comando | Cosa fa |
+|---|---|
+| `kzero nuovo-preavviso <pacchetto> (--corse "..." \| --linee "..." \| --lotto L \| --azienda A) --dal X --al Y` | Un preavviso, con `motivo:` sull'ingresso. Dice quali corse prende e in quanti giorni; se nessuna, si rifiuta. Il codice di una corsa fatta da una corsa di linea o da una scheda si rifiuta, e dice quale usare |
+| `kzero correggi-preavviso <pacchetto> --numero N` | `dal:`, `al:`, `motivo:`. Per altre corse si toglie e se ne scrive un altro |
+| `kzero togli-preavviso <pacchetto> --numeri "3;5"` | Uno o piu' preavvisi |
+| `kzero preavvisi <pacchetto> [--data G]` | L'elenco, con le corse che prendono. Legge soltanto |
+
+Come i comandi delle linee: `--riferimento`, `--data`, `--utente` obbligatori, anteprima senza `--scrivi`. Uscite JSON: [preavviso versione 1](schema/preavviso.v1.schema.json),
+[elenco_preavvisi versione 1](schema/elenco_preavvisi.v1.schema.json). Una corsa di linea, una scheda, una linea o un lotto nominati da un preavviso non si tolgono finche' c'e' (il rifiuto da' il comando).
+I preavvisi scritti male a mano sono errori: una corsa, una linea, un lotto o un'azienda che non c'e' (K-CTR-010), `dal` dopo `al` (K-CTR-012), un numero ripetuto o oltre l'ultimo dato (K-CTR-009).
 
 ### profili_schede_persona.json
 

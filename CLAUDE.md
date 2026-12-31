@@ -116,6 +116,8 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   competenze, impostazioni) la scrive e la cambia l'utente nei dati; il programma la registra, la controlla e
   piu' avanti la proporra', ma non decide niente da solo e ogni scelta dell'utente vince. ALP e' solo un
   esempio nei dati.
+- IMPORTANTE (supervisore, K-048), nel dubbio la corsa si fa: "e' meglio presentarsi per niente che non presentarsi affatto quando serve". Annullare vuole una conferma scritta, ridare la corsa non
+  chiede niente. Un foglio stampato e' fermo a quando e' stato stampato: nessun testo deve dire o far credere che l'autista e' stato avvisato, il programma non avvisa nessuno.
 - IMPORTANTE (supervisore, risposta 43), domande e AI: le domande all'utente le fara' il programma stesso, a scelta multipla,
   senza AI, con le risposte salvate nei dati. Un assistente AI e' solo un aiuto facoltativo e di base non riceve ne'
   nomi ne' dati sulla salute (le uscite di base sono gia' filtrate).
@@ -316,6 +318,10 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
 - Il mezzo dentro la giornata (K-047, K-CTR-256): si segue il mezzo, non la persona, e la catena passa da un turno all'altro (se no ogni cambio lungo la corsa da' un avviso falso); si usano la
   persona e il mezzo previsti, mai chi fa davvero il turno (puo' dipendere dal tipo di servizio); la notte non si guarda; un luogo privato non e' mai "lo stesso posto" di un altro e la sua
   distanza non si dice.
+- Corse annullate (K-048): "annullata" lo dice solo `CancelledTrips` (src/nucleo/annullate.hpp); chi legge un turno guarda le cose vere (`PlannedItem::real()`, `real_spans`), mai tutti gli elementi: una cosa
+  annullata non fa nascere un errore, non blocca una vera (K-CTR-259), non sposta il mezzo, e i suoi km sono zero, non "non noti". Ogni uscita che elenca le corse di un turno la mostra. Mai "NON SI FA" senza la
+  conferma. Un giorno che torna passa da `ritorni::rimetti`: niente di libero resta fermo, niente di occupato torna con un errore, e l'allarme non si toglie da solo. Un preavviso non cambia nessun numero, e segue
+  la corsa di linea o la scheda, mai il codice di una versione. Ogni comando nuovo che cambia i turni di un giorno chiama `ristampa::cosa_cambia`.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

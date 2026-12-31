@@ -66,6 +66,8 @@ cosa protegge e cosa resta: [sicurezza.md](sicurezza.md). Il formato dei file no
 - **Turni** (K-047): i comandi dei turni scrivono `turni.json` con la stessa scrittura, solo per chi ha i dati personali e particolari (le competenze richieste sono particolari, e chi evita un turno
   e' un dato personale). Le competenze stanno nella versione del turno e si legano al suo **numero** (`x-kzero-chiave`), mai alla posizione: `chiudi`, `esporta` e `richiudi` non le scambiano. `kzero turni`
   legge con i permessi che l'utente ha.
+- **Preavvisi** (K-048): i comandi scrivono `preavvisi.json` con la stessa scrittura, solo per chi ha i dati personali e particolari. Il file e' tutto comune e resta fuori dalla cassaforte, come la conferma e le
+  scelte delle interruzioni in `linee.json`. `kzero preavvisi` legge con i permessi che l'utente ha.
 - **Linee** (K-045): i comandi delle linee scrivono `linee.json` e gli elementi che ne nascono con la stessa scrittura, solo per chi ha i dati
   personali e particolari (il tipo del servizio di una linea va nella cassaforte). `linee.json` e' tutto comune e resta fuori dalla cassaforte:
   `chiudi`, `esporta` e `richiudi` lo tengono com'e', cambi temporanei compresi (K-046). `kzero linee` legge con i permessi che l'utente ha (solo dati comuni). I problemi nelle uscite

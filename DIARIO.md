@@ -2151,7 +2151,11 @@
   `da_riorganizzare` (K-CTR-260), e il comando dice per prima cosa "SI DEVE FARE e nessuno la fa", chi la tiene ferma e i passi. Lo stesso se torna ma nessuno la fa. Un comando dei turni che libera il posto lo dice.
   **Punto 2, la conferma** (linee.json versione 3; la 1 e la 2 si leggono ancora): per annullare serve sempre, e una nuova per ogni giorno annullato in piu' (quella di prima resta tra le correzioni); per ridare
   giorni alla corsa non serve niente. `togli-interruzione` e `chiudi-interruzione --al` accettano anche interruzioni diverse, e non allungano mai.
-  Prove: tests/test_annullate.cpp, test_ritorni.cpp, test_conferma.cpp. Per differenza con il programma di prima: 408 uscite (testo e JSON, 7 pacchetti di prova senza interruzioni) identiche, tolto il numero di
+  **Punto 3, il preavviso "potrebbe non farsi"** (preavvisi.json; `kzero nuovo-preavviso`, `correggi-preavviso`, `togli-preavviso`, `preavvisi`): per tutte le corse, per corse, linee, lotto o azienda ("domani
+  neve"). Non cambia nessun numero; si vede accanto alla corsa e in testa al turno, con "presentarsi comunque". Una corsa annullata non ne ha. Una corsa, una scheda, una linea o un lotto nominati non si tolgono.
+  **Punto 4, cosa ristampare e chi avvisare** (src/api/ristampa.hpp), in fondo a ogni comando che scrive linee, turni o preavvisi; la corsa che torna per prima cosa, con quello che dice il foglio di prima.
+  **Punto 5**: schemi, descrivi, testi comuni, fuzzing (preavvisi.json, linee.json versione 3, aziende.json versione 8, la conferma, le scelte, `preavvisi-campi`), REGOLE.md, CLAUDE.md, DECISIONI.md.
+  Prove: tests/test_annullate.cpp, test_ritorni.cpp, test_conferma.cpp, test_preavvisi.cpp, test_ristampa.cpp, test_annullate_caso.cpp (comandi a caso, semi fissi). Per differenza con il programma di prima: 408 uscite (testo e JSON, 7 pacchetti di prova senza interruzioni) identiche, tolto il numero di
   versione dello schema.
 
 ## Bug e limiti noti

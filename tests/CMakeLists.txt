@@ -115,7 +115,7 @@ target_compile_options(test_turni_versioni PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_turni_versioni PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}" KZERO_SORGENTI="${PROJECT_SOURCE_DIR}")
 gtest_discover_tests(test_turni_versioni PROPERTIES LABELS "turni;sicurezza")
 # K-048: le corse annullate nei turni, il loro ritorno, i preavvisi, che cosa ristampare.
-add_executable(test_annullate test_annullate.cpp test_ritorni.cpp test_conferma.cpp)
+add_executable(test_annullate test_annullate.cpp test_ritorni.cpp test_conferma.cpp test_preavvisi.cpp test_ristampa.cpp test_annullate_caso.cpp)
 target_link_libraries(test_annullate PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_annullate PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_annullate PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -4901,6 +4901,50 @@ kzero_linee(linee_corsa_cambiata_a_mano due USCITA 0 FORMATO testo CONTIENE "K-C
 kzero_linee(linee_registro_incoerente due USCITA 1 FORMATO testo RESOCONTO CONTIENE "Errore K-CTR-254" "va rimesso com'era"
             MODIFICA SOSTITUISCI "linee.json" "\"ultimo_numero_corsa\": 2" "\"ultimo_numero_corsa\": 1"
             ARGOMENTI controlla @PACCHETTO@)
+# --- K-048: le corse annullate, il preavviso e la corsa che torna, sul programma vero ---
+set(KZERO_K048 ${CMAKE_CURRENT_BINARY_DIR}/k048)
+add_test(NAME annullate.prepara
+         COMMAND ${CMAKE_COMMAND} -DKZERO=$<TARGET_FILE:kzero> -DK045=${KZERO_K045} -DUSCITA=${KZERO_K048}
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/programma/prepara_k048.cmake)
+set_tests_properties(annullate.prepara PROPERTIES FIXTURES_REQUIRED k045 FIXTURES_SETUP k048 LABELS "programma;annullate")
+set(K048_RIF --riferimento "mail di prova" --data 2026-11-02)
+set(K048_TUTTI --includi-dati-personali --includi-dati-particolari)
+function(kzero_annullate nome)
+  cmake_parse_arguments(E "" "" "ARGOMENTI;RIGHE" ${ARGN})
+  kzero_prova(annullate_${nome} BASE ${KZERO_K048}/ferme INGRESSO "${PW_K045}" ${E_RIGHE} ${E_UNPARSED_ARGUMENTS}
+              ARGOMENTI ${E_ARGOMENTI} --utente TITOLARE --password-da-ingresso)
+  set_tests_properties(programma.annullate_${nome} PROPERTIES FIXTURES_REQUIRED k048 LABELS "programma;annullate")
+endfunction()
+kzero_annullate(giornata_json USCITA 0 FORMATO json SCHEMA giornata CONTIENE "\"annullata\": \"non_si_fa\"" "\"conferma\"" "\"come_si_vede\": \"resta\"" NON_CONTIENE "\"preavvisi\""
+                ARGOMENTI giornata @PACCHETTO@ --data 2026-11-10 ${K048_TUTTI} --formato json)
+kzero_annullate(giornata_testo USCITA 0 FORMATO testo CONTIENE "NON SI FA: corsa C-CL-000001" "Motivo: Neve. Confermata da: mail del committente, il 2026-11-01 alle 18:30"
+                ARGOMENTI giornata @PACCHETTO@ --data 2026-11-10)
+kzero_annullate(giornata_preavviso_json USCITA 0 FORMATO json SCHEMA giornata CONTIENE "\"motivo\": \"Domani neve\"" NON_CONTIENE "\"annullata\""
+                ARGOMENTI giornata @PACCHETTO@ --data 2026-11-16 --formato json)
+kzero_annullate(giornata_allarme_json USCITA 0 FORMATO json SCHEMA giornata CONTIENE "\"da_riorganizzare\":" "\"stato\": \"da_riorganizzare\""
+                ARGOMENTI giornata @PACCHETTO@ --data 2026-12-02 --persona P-D --formato json)
+kzero_annullate(turni_json USCITA 0 FORMATO json SCHEMA elenco_turni CONTIENE "\"annullata\":" "\"preavvisi\":" ARGOMENTI turni @PACCHETTO@ --turno T-PRIMO --formato json)
+kzero_annullate(turni_del_giorno_json USCITA 0 FORMATO json SCHEMA elenco_turni CONTIENE "\"annullate\":" ARGOMENTI turni @PACCHETTO@ --turno T-PRIMO --data 2026-11-10 --formato json)
+kzero_annullate(ore_json USCITA 0 FORMATO json SCHEMA ore CONTIENE "\"corse_annullate\":" ARGOMENTI ore @PACCHETTO@ --data 2026-11-10 ${K048_TUTTI} --formato json)
+kzero_annullate(linee_json USCITA 0 FORMATO json SCHEMA elenco_linee CONTIENE "\"conferma\":" "\"da_riorganizzare\":" ARGOMENTI linee @PACCHETTO@ --formato json)
+# Uscita 1: con la corsa in piu' T-PRIMO passa le ore di lavoro (errori del piano, che non fermano la giornata).
+kzero_annullate(controlla_allarme USCITA 1 FORMATO testo RESOCONTO CONTIENE "K-CTR-260" "DA RIORGANIZZARE" ARGOMENTI controlla @PACCHETTO@)
+kzero_annullate(torna_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"si_deve_fare_e_nessuno_la_fa\":" "\"torna\":" "\"da_ristampare\":" "\"chi\": \"chi fa il turno T-PRIMO\"" NON_CONTIENE "Rossi"
+                ARGOMENTI togli-interruzione @PACCHETTO@ --corse CL-000001 --dal 2026-11-09 ${K048_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_annullate(torna_occupata_json USCITA 0 FORMATO json SCHEMA linea CONTIENE "\"stato\": \"da_riorganizzare\"" "\"passi\":"
+                ARGOMENTI togli-interruzione @PACCHETTO@ --corse CL-000001 --dal 2026-12-02 ${K048_RIF} --formato json)
+kzero_annullate(senza_conferma USCITA 2 FORMATO testo ERRORE K-ERR-076 RIGHE "motivo: Neve" CONTIENE "serve la conferma scritta" "kzero nuovo-preavviso"
+                ARGOMENTI interrompi-corse @PACCHETTO@ --corse CL-000002 --dal 2027-01-09 --al 2027-01-09 --decisa-da committente ${K048_RIF} --scrivi @PACCHETTO@)
+kzero_annullate(preavviso_json USCITA 0 FORMATO json SCHEMA preavviso RIGHE "motivo: Sciopero" CONTIENE "\"numero\": 2" "\"prende\":"
+                ARGOMENTI nuovo-preavviso @PACCHETTO@ --corse CL-000001 --dal 2026-11-17 --al 2026-11-18 ${K048_RIF} --scrivi @PACCHETTO@ --formato json)
+kzero_annullate(preavviso_corretto_json USCITA 0 FORMATO json SCHEMA preavviso RIGHE "al: 2026-11-17" "motivo: Frana" CONTIENE "\"azione\": \"corretto\"" "\"cosa_cambia\":"
+                ARGOMENTI correggi-preavviso @PACCHETTO@ --numero 1 ${K048_RIF} --formato json)
+kzero_annullate(preavviso_tolto_json USCITA 0 FORMATO json SCHEMA preavviso CONTIENE "\"azione\": \"tolto\"" "\"scritto\": false" ARGOMENTI togli-preavviso @PACCHETTO@ --numeri 1 ${K048_RIF} --formato json)
+kzero_annullate(preavviso_codice_sbagliato USCITA 2 FORMATO json SCHEMA errore ERRORE K-ERR-081 RIGHE "motivo: Neve"
+                ARGOMENTI nuovo-preavviso @PACCHETTO@ --corse C-CL-000001 --dal 2026-11-17 --al 2026-11-18 ${K048_RIF} --formato json)
+kzero_annullate(preavviso_che_non_c_e USCITA 2 FORMATO testo ERRORE K-ERR-082 CONTIENE "Il preavviso 9 non c'e'" ARGOMENTI togli-preavviso @PACCHETTO@ --numeri 9 ${K048_RIF})
+kzero_annullate(preavvisi_json USCITA 0 FORMATO json SCHEMA elenco_preavvisi CONTIENE "\"azienda\": \"ALFA\"" ARGOMENTI preavvisi @PACCHETTO@ --formato json)
+kzero_prova(annullate_preavvisi_in_chiaro USCITA 0 FORMATO testo CONTIENE "Nessun preavviso." ARGOMENTI preavvisi ${KZERO_DEMO})
 # --- K-046: i cambi temporanei delle linee (deviazioni, interruzioni, date aggiunte) sul programma vero ---
 set(KZERO_K046 ${CMAKE_CURRENT_BINARY_DIR}/k046)
 add_test(NAME temporanei.prepara

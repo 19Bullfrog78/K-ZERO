@@ -31,7 +31,9 @@
     "problemi_riservati",
     "non_verificato",
     "avvisi",
-    "cassaforte"
+    "cassaforte",
+    "da_ristampare",
+    "da_avvisare"
   ],
   "properties": {
     "schema": {

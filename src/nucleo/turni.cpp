@@ -1025,8 +1025,8 @@ void Planner::person_and_vehicle(ShiftDay& sd) const {
     }
 }
 
-std::vector<ShiftDay> Planner::day(Day d) const {
-    std::vector<ShiftDay> out = usual_day(d);
+std::vector<ShiftDay> Planner::day(Day d, const std::set<const Shift*>* only) const {
+    std::vector<ShiftDay> out = usual_day(d, only);
     if (!cancelled_.none()) later(out, d);
 
     // Assistenti e secondi autisti: il mezzo e' quello del turno dell'autista che fa le stesse corse. Il secondo
@@ -1040,7 +1040,7 @@ std::vector<ShiftDay> Planner::day(Day d) const {
     return out;
 }
 
-std::vector<ShiftDay> Planner::usual_day(Day d) const {
+std::vector<ShiftDay> Planner::usual_day(Day d, const std::set<const Shift*>* only) const {
     std::vector<ShiftDay> out;
     if (!days_.in_period(d)) return out;
 
@@ -1058,6 +1058,7 @@ std::vector<ShiftDay> Planner::usual_day(Day d) const {
     }
 
     for (std::size_t si = 0; si < p_.shifts.size(); ++si) {
+        if (only && !only->count(&p_.shifts[si])) continue;
         ShiftDay sd;
         if (!what_it_does(p_.shifts[si], d, sd)) continue;
         sd.rotation_candidates = std::move(rotation_candidates[si]);

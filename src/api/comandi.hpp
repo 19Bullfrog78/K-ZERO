@@ -89,6 +89,7 @@ struct Parametri {
     std::string turno;                    // --turno: il codice del turno
     std::string azienda;                  // --azienda: l'azienda del turno nuovo, o quella dell'elenco
     std::string ruolo;                    // --ruolo: autista, assistente, secondo-autista
+    std::string numeri;                   // --numero e --numeri (K-048): il numero di un preavviso, o piu' d'uno separati da ";"
     bool accetta_errori = false;          // --accetta-errori: scrive anche con un errore tra turni, che un altro comando chiudera'
     std::vector<std::string> argomenti;   // argomenti del comando (es. la cartella), nell'ordine della definizione
 };

@@ -264,7 +264,9 @@ public:
     const CalendarDays& days() const { return days_; }
 
     // Tutti i turni che ci sono nel giorno d (dentro il periodo del pacchetto), in ordine di inizio e di codice.
-    std::vector<ShiftDay> day(Day d) const;
+    // only: solo quei turni (nullptr: tutti). Il risultato di ognuno e' lo stesso se dentro ci sono anche i turni che fanno le stesse corse (il mezzo a bordo) e se quel giorno, quello
+    // prima e quello dopo non c'e' niente di annullato (l'orario "dopo" guarda tutti gli altri).
+    std::vector<ShiftDay> day(Day d, const std::set<const Shift*>* only = nullptr) const;
 
     // L'elemento del turno c'e' nel giorno d? Una corsa se vale il suo calendario (e il pezzo si trova nella corsa),
     // un'attivita' se vale il suo calendario (o non ne ha), se e' uno dei suoi giorni e, se serve a delle corse, se ne gira almeno
@@ -306,7 +308,7 @@ private:
     std::vector<PlannedItem> later_items(const ShiftDay& sd, bool start, LaterEnd& out) const;
     void later(std::vector<ShiftDay>& out, Day d) const;
     static void hours_of(ShiftDay& sd);              // inizio, fine e quando usa il mezzo, dagli elementi
-    std::vector<ShiftDay> usual_day(Day d) const;   // il piano con l'orario solito, senza "a bordo"
+    std::vector<ShiftDay> usual_day(Day d, const std::set<const Shift*>* only = nullptr) const;   // il piano con l'orario solito, senza "a bordo"
 
     // Corsa e pezzo di ogni elemento-corsa dei turni: non cambiano da un giorno all'altro, si calcolano una volta sola.
     struct TripItem {

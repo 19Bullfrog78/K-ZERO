@@ -1,0 +1,193 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - uscita di kzero preavvisi, versione 1",
+  "description": "L'elenco dei preavvisi (K-048), in ordine di numero.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "data",
+    "preavvisi"
+  ],
+  "properties": {
+    "schema": {
+      "const": "elenco_preavvisi"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "data": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Con --data: solo quelli che valgono quel giorno."
+    },
+    "preavvisi": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "numero",
+          "corse",
+          "linee",
+          "lotto",
+          "azienda",
+          "dal",
+          "al",
+          "motivo",
+          "prende",
+          "scritta",
+          "correzioni"
+        ],
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "corse": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "Le corse una per una (codice CL, della scheda, o della corsa). Uno solo tra corse, linee, lotto e azienda non e' null."
+          },
+          "linee": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "lotto": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "azienda": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dal": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "al": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "prende": {
+            "type": "array",
+            "description": "Le corse che comprende e che girano (o girerebbero, se annullate) in quei giorni, dentro il periodo del pacchetto.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "corsa",
+                "ora",
+                "nome",
+                "giornate"
+              ],
+              "properties": {
+                "corsa": {
+                  "type": "string"
+                },
+                "ora": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                },
+                "nome": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "giornate": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quante",
+                    "periodi"
+                  ],
+                  "properties": {
+                    "quante": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "periodi": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "dal",
+                          "al"
+                        ],
+                        "properties": {
+                          "dal": {
+                            "type": "string",
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                          },
+                          "al": {
+                            "type": "string",
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "scritta": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "properties": {
+              "data": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              "riferimento": {
+                "type": "string"
+              },
+              "utente": {
+                "type": "string"
+              }
+            }
+          },
+          "correzioni": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Quante volte e' stato corretto."
+          }
+        }
+      }
+    }
+  }
+}

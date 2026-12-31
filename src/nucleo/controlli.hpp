@@ -321,6 +321,8 @@ enum class Element {
     CardTypeRule,
     // K-045
     Line, LineTrip, LineLot,
+    // K-048
+    Notice, NoticeTrip,
 };
 
 // Un valore da mettere nel messaggio, al posto di {nome}.

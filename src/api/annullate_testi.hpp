@@ -21,6 +21,8 @@ std::string corsa_testo(const Json& c);   // una riga, dallo stesso documento
 // un'assenza e chi e' occupato.
 Json turno_json(const kzero::ShiftDay& sd, bool personali);
 std::vector<std::string> turno_testo(const Json& t);   // le righe in testa al turno
+// Nessuna corsa quel giorno, tutte annullate con la conferma, e chi fa il turno viene lo stesso perche' lo dice la scelta.
+bool viene_a_disposizione(const Json& t);
 
 // "PRESA 05:40" e la riga intera di un'attivita', per i comandi pronti.
 std::string ora(kzero::Minutes m);

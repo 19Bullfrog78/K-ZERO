@@ -2452,6 +2452,8 @@ const char* nome_elementi(kzero::Element e) {
         case kzero::Element::Line: return "le linee";
         case kzero::Element::LineTrip: return "le corse di linea";
         case kzero::Element::LineLot: return "i lotti delle linee";
+        case kzero::Element::Notice: return "i preavvisi";
+        case kzero::Element::NoticeTrip: return "le corse di linea, le schede e le altre corse (una corsa di linea si indica con CL-..., una fatta da una scheda con il codice della scheda)";
     }
     return "gli elementi";
 }
@@ -2733,6 +2735,8 @@ std::string Presentatore::riferimento(kzero::Element e, const std::string& codic
         case kzero::Element::CardProfile:
         case kzero::Element::ServiceCard:
         case kzero::Element::CardTypeRule:
+        case kzero::Element::Notice:
+        case kzero::Element::NoticeTrip:
         case kzero::Element::ListUser: break;   // K-019: solo il codice (il nome di un utente dell'elenco non serve nei messaggi)
     }
     if (!src || nome.empty() || !dati_->versioni) return codice;

@@ -1411,3 +1411,26 @@ Formato: data - decisione - perche'.
   serve; il mezzo abituale si dice, senza dire di chi; con la stessa corsa nei due turni vale solo il consiglio di K-CTR-062. Una prova per caso segue il consiglio fino in fondo.
 - 2026-12-30 - K-047 - **Un giorno di due versioni: il comando dice di chi e', e propone solo strade provate** (M1). "Il file e' stato cambiato a mano" resta in `kzero controlla`: nessun comando lo scrive.
   Le strade (i giorni della settimana, la versione da togliere prima) si provano sul turno prima di scriverle nel messaggio: una che non va in fondo non si propone.
+- 2026-12-31 - K-048 - **La corsa annullata e' del nucleo, non del registro** (P7): `CancelledTrips` confronta giorno per giorno la regola del registro (`LineDays`) con i calendari del file. Se nel file gira anche
+  una sola versione o deviazione, la corsa si fa: nel dubbio si parte. Se nel file non gira nessuna e il registro direbbe di si', e' "fermata a mano" e si vede come le altre (D4).
+- 2026-12-31 - K-048 - **Una cosa annullata non fa mai nascere un errore e non toglie mai al turno la persona o il mezzo** (D3 = A): una regola sola, al posto di quattro controlli trattati uno per uno. I controlli
+  guardano le cose vere; quello che succederebbe se la corsa tornasse e' un avviso (K-CTR-259).
+- 2026-12-31 - K-048 - **Un turno occupa la persona e il mezzo per pezzi** (D1 = A): prima contava dal primo all'ultimo elemento, e una corsa annullata in mezzo al turno continuava a bloccare le cose vere. Il buco
+  va dalla fine della cosa vera prima all'inizio di quella dopo. Un turno senza corse annullate resta un pezzo solo: uscite identiche a prima.
+- 2026-12-31 - K-048 - **L'orario "dopo" e' un calcolo del giorno, e vale solo se e' certo**: il luogo torna, la persona e il mezzo ci sono (guardando gli altri turni sia all'ora solita sia a quella spostata, cosi'
+  due turni con "dopo" non dipendono dall'ordine). Se no vale l'ora solita, e si dice perche'. Il controllo del luogo vale anche quando prima delle corse annullate non resta niente di vero: se no il turno
+  comincerebbe alla stazione con il mezzo in rimessa.
+- 2026-12-31 - K-048 - **"Senza corse" e' una terza scelta** (supervisore), separata dalle altre due: con una corsa sola "dopo" farebbe venire l'autista per dieci minuti. Una riserva o una reperibilita' che resta, o
+  due interruzioni diverse, lo fanno venire comunque: nel dubbio si presenta.
+- 2026-12-31 - K-048 - **Senza una conferma scritta non si dice mai NON SI FA** (D4, supervisore): la corsa conta come annullata (km zero, nessun posto bloccato), ma chi la fa si presenta comunque, qualunque sia la
+  scelta dell'azienda.
+- 2026-12-31 - K-048 - **La conferma nuova si chiede guardando il periodo scritto** (P3), non i giorni in cui la corsa gira: un `dal` prima, un `al` piu' lontano, aperta. Ridare giorni non chiede niente.
+- 2026-12-31 - K-048 - **Una corsa che torna non si rifiuta piu' tutta per un giorno occupato** (risposte, sezione 3): torna quello che e' libero, il resto resta annullato con l'allarme scritto nel registro. L'allarme
+  sta nei dati, non solo nell'uscita del comando: se no si perderebbe, e il foglio direbbe ancora NON SI FA. Quale giorno trattenere si decide provando: si rimette una corsa alla volta (giorno, ora, codice) e si
+  guardano gli errori nei dati dei turni di quel giorno, di quello prima e di quello dopo. Cosi' il giorno trattenuto e' quello della corsa, non quello dell'errore.
+- 2026-12-31 - K-048 - **Gli errori sugli orari di lavoro non trattengono una corsa**: non fermano niente nemmeno negli altri comandi, e una corsa da fare si fa.
+- 2026-12-31 - K-048 - **"Preavviso", non "avviso"** (P1): "avviso" nel programma sono gia' i problemi K-CTR. Resta scritta la scelta com'e' stata fatta (D6 = A), non l'elenco delle corse di quel momento: una versione
+  o una corsa scritta dopo e' compresa. Per questo una corsa fatta da una scheda si indica con la scheda.
+- 2026-12-31 - K-048 - **Una funzione sola dice che cosa ristampare** (src/api/ristampa.hpp; D7 = A): confronta quello che `kzero giornata` mostrerebbe del turno prima e dopo, tranne chi lo fa, il calendario e
+  quante giornate ha. Guarda per intero solo i giorni in cui un turno toccato cambia: su 1.200 turni non aggiunge tempo misurabile.
+- 2026-12-31 - K-048 - **I codici K-ERR-081 e 082 per i preavvisi; per quelli scritti male a mano i controlli che ci sono** (K-CTR-009, 010, 012; P10).
