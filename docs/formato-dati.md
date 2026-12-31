@@ -1489,7 +1489,8 @@ pezzo, e per ogni ruolo. Il turno quel giorno c'e', anche se era la sua sola cor
 | | `non_viene` | il turno c'e', con in testa "NESSUNA CORSA: non serve presentarsi" e le righe NON SI FA; ore e km zero, persona e mezzo liberi; le altre attivita' (presa, pulizia) quel giorno non si fanno, e si elencano |
 
 - *Quando `dopo` non vale* (e l'uscita dice perche'): il luogo non torna (dove finisce il blocco, o comincia il turno, non e' dove comincia quello che resta: si scrive il viaggio a vuoto che manca, e
-  `kzero interrompi-corse` da' il comando con le ore e i km da riempire); alla nuova ora la persona o il mezzo sono in un altro turno, assenti, non disponibili o in fermo, o chi legge non puo' aprire i dati personali (non si sa delle assenze); nel turno non resta nessuna corsa vera. Allora
+  `kzero interrompi-corse` da' il comando con le ore e i km da riempire); tra quello che si sposterebbe c'e' una riserva o una reperibilita' (disponibilita' o reperibilita' senza mezzo, anche con il tempo non
+  scritto): ha il suo orario, e il turno comincia o finisce comunque con lei (l'altro capo segue la sua regola); alla nuova ora la persona o il mezzo sono in un altro turno, assenti, non disponibili o in fermo, o chi legge non puo' aprire i dati personali (non si sa delle assenze); nel turno non resta nessuna corsa vera. Allora
   vale l'ora solita. Lo stesso `non_viene` se nel turno resta una riserva o una reperibilita' (senza mezzo, tempo `disponibilita` o `reperibilita`, o non scritto), o se due interruzioni dicono cose diverse.
 - *I conti*: i km delle cose annullate sono **zero**, detto "annullata", diverso da "non noti"; il loro tempo, con l'ora solita, e' disponibilita' e mai guida, per tutti i ruoli (una pausa, una disponibilita' e una
   reperibilita' restano quello che sono). Dove si accavalla con una cosa vera, il minuto e' della cosa vera. Se e' tempo pagato non lo dice il programma. Una corsa annullata non fa valere nessuna legge sugli orari.
@@ -1503,13 +1504,19 @@ foglio di prima ("l'autista ha un foglio che dice di cominciare alle 07:00"). Il
 **Quando la corsa torna** (K-048): `kzero togli-interruzione`, `chiudi-interruzione --al`, `correggi-interruzione`. Una regola sola (src/api/ritorni.hpp):
 - ogni corsa e ogni giorno **libero** torna subito;
 - un giorno in cui rimetterla farebbe nascere un errore nei dati (chi la fa, o il suo mezzo, sono occupati; il turno quel giorno e' cambiato) resta annullato, scritto nel registro con `da_riorganizzare`: come
-  l'interruzione di prima (motivo, decisione, conferma), piu' d'una se in mezzo la corsa torna. Le prime righe del comando sono "ATTENZIONE: la corsa ... SI DEVE FARE e nessuno la fa", i giorni, chi la tiene ferma e
-  i passi in ordine; l'ultimo la rimette. Il comando riesce (uscita 0);
+  l'interruzione di prima (motivo, decisione, conferma), piu' d'una se in mezzo la corsa torna. Le prime righe del comando sono "ATTENZIONE: la corsa ... SI DEVE FARE e nessuno la fa", una per corsa, con tutti i
+  suoi giorni e chi la tiene ferma (e l'ora e il codice, se in quei giorni cambiano). Il comando riesce (uscita 0);
+- poi **"COME FARE, in ordine"**: una lista di passi sola per tutto il comando, dove ogni azione c'e' una volta, con i comandi pronti. Prima si libera il posto; "oppure" si da' la corsa a un altro turno; per ultimi i
+  comandi che la rimettono, uno per interruzione rimasta. Dove dare via la corsa non si puo' (il turno resterebbe vuoto) o non basta (senza di lei il turno tiene il mezzo o la persona dalla prima all'ultima cosa, e
+  si accavalla ancora), al suo posto c'e' un altro mezzo o un'altra persona per quel turno. Fatti i passi come sono scritti, la corsa gira in tutti i giorni. In JSON: `si_deve_fare_e_nessuno_la_fa` e `passi`;
+- un giorno **gia' passato** (prima di `--data`) che non puo' tornare resta annullato com'era (motivo, conferma, scelte), senza allarme: quel giorno la corsa era davvero annullata. L'uscita lo dice, con chi teneva
+  il posto (`restano_annullate`). Un allarme gia' scritto invece resta anche quando il suo giorno passa. I giorni passati e liberi tornano, come se la corsa si fosse fatta: l'anteprima di
+  `kzero togli-interruzione` da' il comando per lasciarli annullati;
 - finche' c'e' l'allarme: K-CTR-260, "DA RIORGANIZZARE" al posto di NON SI FA, in testa a `kzero giornata` qualunque sia il filtro, in `kzero turni` e in `kzero linee`; valgono `resta`, `solito` e `viene`. **Non torna mai da
   sola**: un comando dei turni che libera il posto lo dice, con il comando per rimetterla. Se il committente la annulla di nuovo, `correggi-interruzione` con una conferma nuova toglie l'allarme;
 - se due corse che tornano si tolgono il posto tra loro, torna la prima per giorno, ora e codice. Gli errori sugli orari di lavoro non trattengono niente. Fuori dal periodo del pacchetto i giorni tornano;
-- **libera non vuol dire coperta**: se la corsa torna ma il turno e' scoperto, senza mezzo, o nessun turno la fa (o ne manca un pezzo), le prime righe lo dicono allo stesso modo, con il perche' (il motivo di un'assenza
-  solo con `--includi-dati-personali`).
+- **libera non vuol dire coperta**: se la corsa torna ma il turno e' scoperto, senza mezzo, o nessun turno la fa, le prime righe lo dicono allo stesso modo, con il perche'. Il motivo di un turno che non si puo' fare
+  segue la regola di `kzero giornata` (K-014, docs/sicurezza.md): senza `--includi-dati-particolari` si vede il fatto, non il perche'.
 
 ### rotazioni.json
 

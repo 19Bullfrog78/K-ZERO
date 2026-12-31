@@ -516,8 +516,11 @@ non ha una password; non protegge da tutto. Detto onestamente:
   stesso posto" di un altro: un avviso che si spegne direbbe che la casa e' a meno di quei metri. **Rischio che resta**: che un turno cominci o finisca in un luogo privato si vede dal suo codice,
   com'era prima (K-008). Nomi, note e riferimenti entrano nell'avviso sui nomi liberi (K-018), in ogni versione, anche quelle finite.
 - **Le corse annullate e i preavvisi** (K-048). Tutto comune: chi ha confermato si scrive senza nomi di persone ("mail del committente"), e `conferma.da`, i motivi e i riferimenti entrano nell'avviso sui nomi
-  liberi (K-018). Un preavviso ha la stessa forma per ogni corsa e non dice mai il tipo di servizio (K-017). Il motivo di un'assenza (K-CTR-259 variante 3, una corsa che torna con il turno scoperto) e chi fa un
-  turno da avvisare si dicono solo con `--includi-dati-personali`: se no "chi fa il turno T-...", nemmeno il codice della persona. **Rischio che resta**: che un preavviso sia su tutte le corse di un lotto o di
+  liberi (K-018). Un preavviso ha la stessa forma per ogni corsa e non dice mai il tipo di servizio (K-017). Il motivo di un'assenza in K-CTR-259 (variante 3: solo assenze e
+  indisponibilita', mai una causa che dipende dal tipo) e chi fa un turno da avvisare si dicono solo con `--includi-dati-personali`: se no "chi fa il turno T-...", nemmeno il codice della persona. Quando una corsa
+  torna e il suo turno e' scoperto, senza mezzo, o non si puo' fare (K-CTR-067, 068, 069, 071, 072), vale la regola della scelta A (K-014) e i dati personali **non bastano**: senza `--includi-dati-particolari` si
+  vede il fatto e non il perche', con lo stesso testo e lo stesso passo per ogni causa, anche un fermo o un'assenza; se il motivo fosse detto solo per quelle, il silenzio sulle altre direbbe il tipo di servizio. I
+  testi sono quelli di `kzero giornata` (src/api/motivi_turni.hpp); per tutti gli altri problemi decide la regola di `kzero controlla` (src/api/problemi_mostrati.hpp). **Rischio che resta**: che un preavviso sia su tutte le corse di un lotto o di
   un'azienda si vede, com'e' giusto; non dice niente di chi viaggia.
 - **Le schede della ditta e il riepilogo** (K-029). La scheda della ditta (`schede_ditta.json`) ha la stessa forma della copia di una
   scheda del committente: il tipo, "individualizzato", "attrezzato" e il numero dei disabili sono particolari (nella cassaforte, legati per

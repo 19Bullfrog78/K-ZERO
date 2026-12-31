@@ -105,27 +105,34 @@ public:
         const auto i = annullate_.lower_bound(d - 1);
         return i != annullate_.end() && *i <= d + 1;
     }
-    // Quello che fanno quel giorno quei turni, senza chi li fa: se nei due pacchetti e' uguale, quel giorno nessun foglio cambia.
+    // Quello che fanno quel giorno quei turni, senza chi li fa: se nei due pacchetti e' uguale, quel giorno nessun foglio cambia. Qui contano anche le scelte: l'orario "dopo" si calcola solo
+    // guardando il giorno intero.
     std::string in_breve(Day d, const char* quale) {
         std::string t;
         for (const kzero::Shift* s : guardati_) {
             ShiftDay sd;
-            if (piano_.what_it_does(*s, d, sd)) t += s->code + "=" + di(sd, quale) + "\n";
+            if (!piano_.what_it_does(*s, d, sd)) continue;
+            t += s->code + "=" + di(sd, quale);
+            for (const PlannedItem& i : sd.items)
+                if (i.cancelled) t += "|" + std::to_string(static_cast<int>(i.choices.view)) + std::to_string(static_cast<int>(i.choices.hours)) + std::to_string(static_cast<int>(i.choices.no_trips));
+            t += "\n";
         }
         return t;
     }
 
+    // Conta quello che si legge sul foglio, non la scelta scritta: una scelta diversa che non cambia niente non fa ristampare (M3). Quindi le righe in testa come le scrive kzero giornata, e di
+    // ogni elemento quello che si vede.
     std::string di(const ShiftDay& sd, const char* quale) {
         std::string t = versione(*sd.version, *sd.shift);
         const auto n = [&](long long x) { t += "|" + std::to_string(x); };
-        n(sd.stays_home);
         n(sd.start);
         n(sd.end);
         t += "|" + (sd.vehicle ? sd.vehicle->code : sd.aboard ? sd.aboard->code : Code());
-        n(static_cast<int>(sd.later_start.why));
-        n(static_cast<int>(sd.later_end.why));
-        n(static_cast<int>(sd.why_comes));
+        if (sd.has_cancelled)
+            for (const std::string& r : annullate::turno_testo(annullate::turno_json(sd, true), annullate::chi_lo_fa(sd.shift->role))) t += "|" + r;
+        if (sd.stays_home) return t;   // "non serve presentarsi": le corse sono in testa, gli elementi non si scrivono
         for (const PlannedItem& i : sd.items) {
+            if (i.cancelled && i.choices.view == kzero::CancelledView::Removed) continue;   // non e' nell'elenco: lo dice la riga in testa
             t += ";" + elemento(*i.item);
             n(i.start);
             n(i.end);
@@ -133,10 +140,7 @@ public:
             if (i.trip && corse_.count(i.trip->code)) t += quale;   // la corsa e' un'altra: nei due pacchetti il foglio e' diverso
             if (i.cancelled) {
                 t += std::string("|") + annullate::stato(i.cancelled->state);
-                n(static_cast<int>(i.choices.view));
-                n(static_cast<int>(i.choices.hours));
-                n(static_cast<int>(i.choices.no_trips));
-                if (const kzero::LineInterruption* x = i.cancelled->interruption)
+                if (const kzero::LineInterruption* x = i.cancelled->interruption; x && i.trip)
                     t += "|" + x->reason + "|" + (x->confirmation ? x->confirmation->from + data(x->confirmation->date) + kzero::text_from_minutes(x->confirmation->time) : std::string());
             } else if (i.trip && !preavvisi_.none()) {
                 for (const kzero::TripNotice* p : preavvisi_.on(i.trip->code, sd.day)) t += "|preavviso " + std::to_string(p->number) + " " + p->reason;
@@ -177,15 +181,17 @@ private:
 };
 
 std::string foglio_dice(const ShiftDay& prima, const Code& corsa) {
-    if (prima.stays_home) return "l'autista ha un foglio che dice di non presentarsi";
-    if (prima.later_start.moved()) return "l'autista ha un foglio che dice di cominciare alle " + kzero::text_from_minutes(prima.start) + " invece delle " + kzero::text_from_minutes(prima.usual_start);
-    if (prima.later_end.moved()) return "l'autista ha un foglio che dice di finire alle " + kzero::text_from_minutes(prima.end) + " invece delle " + kzero::text_from_minutes(prima.usual_end);
+    const std::string chi = annullate::chi_lo_fa(prima.shift->role), dice = chi + " ha un foglio che dice ";
+    const auto ora = [](kzero::Minutes m) { return kzero::text_from_minutes(m); };
+    if (prima.stays_home) return dice + "di non presentarsi";
+    if (prima.later_start.moved()) return dice + "di cominciare alle " + ora(prima.start) + " invece delle " + ora(prima.usual_start);
+    if (prima.later_end.moved()) return dice + "di finire alle " + ora(prima.end) + " invece delle " + ora(prima.usual_end);
     for (const PlannedItem& i : prima.items) {
         if (!i.trip || i.trip->code != corsa || !i.cancelled) continue;
-        if (i.cancelled->state == kzero::CancelState::Confirmed) return "l'autista ha un foglio che dice NON SI FA";
-        if (i.cancelled->state == kzero::CancelState::ToReorganize) return "l'autista puo' avere un foglio che dice NON SI FA, quello di quando era annullata";
+        if (i.cancelled->state == kzero::CancelState::Confirmed) return dice + "NON SI FA";
+        if (i.cancelled->state == kzero::CancelState::ToReorganize) return chi + " puo' avere un foglio che dice NON SI FA, quello di quando era annullata";
     }
-    return "l'autista ha un foglio che la dice annullata, senza conferma";
+    return chi + " ha un foglio che la dice annullata, senza conferma";
 }
 
 }  // namespace

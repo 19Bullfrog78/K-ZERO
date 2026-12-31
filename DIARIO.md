@@ -2156,7 +2156,12 @@
   neve"). Non cambia nessun numero; si vede accanto alla corsa e in testa al turno, con "presentarsi comunque". Una corsa annullata non ne ha. Una corsa, una scheda, una linea o un lotto nominati non si tolgono.
   **Punto 4, cosa ristampare e chi avvisare** (src/api/ristampa.hpp), in fondo a ogni comando che scrive linee, turni o preavvisi; la corsa che torna per prima cosa, con quello che dice il foglio di prima.
   **Punto 5**: schemi, descrivi, testi comuni, fuzzing (preavvisi.json, linee.json versione 3, aziende.json versione 8, la conferma, le scelte, `preavvisi-campi`), REGOLE.md, CLAUDE.md, DECISIONI.md.
-  Prove: tests/test_annullate.cpp, test_ritorni.cpp, test_conferma.cpp, test_preavvisi.cpp, test_ristampa.cpp, test_annullate_caso.cpp (comandi a caso, semi fissi). Per differenza con il programma di prima: 408 uscite (testo e JSON, 7 pacchetti di prova senza interruzioni) identiche, tolto il numero di
+  **Le correzioni dopo il controllo dell'arbitro** (C1-C4, T1-T2, M1-M5). "Dopo" non sposta una riserva o una reperibilita'. Un giorno gia' passato che non puo' tornare resta annullato com'era, senza allarme, e
+  l'anteprima di `togli-interruzione` dice come lasciare annullati i giorni passati. Il motivo di un turno che non si puo' fare segue la regola di `kzero giornata` (src/api/motivi_turni.hpp): i soli dati personali non
+  bastano. I passi sono una lista sola, e arrivano in fondo: in piu' dei casi dell'arbitro, le prove a caso hanno trovato un turno che ha solo quella corsa (toglierla si rifiuta), uno che ha altro prima e dopo
+  (toglierla non basta), un pezzo di corsa, un viaggio a vuoto che serve anche a un'altra corsa, un turno cambiato che ha anche il mezzo occupato. Nel turno di un assistente si dice "chi fa il turno". K-CTR-260 parla
+  di quando si e' provato a rimetterla. DA RISTAMPARE guarda quello che si legge sul foglio.
+  Prove: tests/test_annullate.cpp, test_ritorni.cpp, test_conferma.cpp, test_preavvisi.cpp, test_ristampa.cpp, test_passi.cpp (i passi eseguiti come sono scritti, anche a caso), test_annullate_caso.cpp (comandi a caso, semi fissi). Per differenza con il programma di prima: 408 uscite (testo e JSON, 7 pacchetti di prova senza interruzioni) identiche, tolto il numero di
   versione dello schema.
 
 ## Bug e limiti noti
@@ -2168,6 +2173,12 @@
   - Un giorno tolto dal calendario di **base** e' un giorno in cui la corsa non e' prevista, non una corsa annullata: non si vede.
   - Una corsa tornata senza nessun turno la dicono il comando che la rimette e `kzero controlla` (K-CTR-080), non `kzero giornata`.
   - Le corse di scuola e per disabili non si annullano: per loro c'e' solo il preavviso.
+  - **Un allarme su un giorno passato** (K-CTR-260: era scritto prima, e il giorno e' passato) si chiude cosi': se qualcuno la corsa l'ha fatta, si scrive nei turni di quel giorno e si rimette
+    (`kzero togli-interruzione`); se il committente conferma che non si doveva fare, `kzero correggi-interruzione` con la conferma nuova; se no resta, perche' e' vero.
+  - Una rete di sicurezza senza prova: se rimettendo una corsa nascesse un errore che non si lega a una corsa e a un giorno, il comando rifiuta e non scrive niente ("ANCORA ANNULLATE", K-ERR-078). Nessun comando
+    conosciuto ci arriva.
+  - Due corse di turni diversi date allo stesso altro turno, negli stessi giorni, con due comandi: il secondo e' rifiutato (toglierebbe tutti i giorni alla versione appena nata) e dice il comando giusto. Il
+    programma non sa quale turno si sceglie.
 - (K-045) Le linee: i limiti che restano.
   - Una fermata nuova si scrive a mano in luoghi.json (`esporta`, la modifica, `richiudi`): nessun comando la crea.
   - Ogni versione e' una corsa con un codice nuovo: i turni, i blocchi e il modo delle corse si aggiornano a mano (l'uscita dice dove), e un turno che

@@ -125,3 +125,18 @@ TEST(Ristampa, IlTestoTagliaEDiceQuanti) {
     C_E(u, "e altri 2 periodi, in tutto 7 giornate fino al 2027-03-20 (tutti con --formato json)");
     EXPECT_EQ(linee_json(m, "aggiungi-date-corsa", f, {"motivo: Fiera"}).at("da_ristampare").at(0).at("giornate").at("periodi").size(), 7u);
 }
+
+// Conta quello che si legge sul foglio, non la scelta scritta (M3): in un turno senza corse vere "dopo" e "solito" fanno lo stesso foglio; dove c'e' una corsa vera no. E se la riga e' tolta
+// dall'elenco, il foglio cambia.
+TEST(Ristampa, UnaSceltaCheNonSiVede) {
+    const PacchettoInMemoria m = ferma_corse(mattina(), "CL-000001;CL-000003", kG, kG, {"orario autista: dopo"}).m;
+    const auto correggi = [&](const char* corsa, const char* riga_) { return passo(m, "correggi-interruzione", corse(corsa, kG), {riga_}, "2027-02-01").uscita; };
+    C_E(correggi("CL-000003", "orario autista: solito"), "DA RISTAMPARE: niente.");
+    const std::string con_una_vera = correggi("CL-000001", "orario autista: solito");
+    C_E(con_una_vera, "  - turno T-PROVA, il 2027-02-03.");
+    NON_C_E(con_una_vera, "  - turno T-ASSISTE");   // ha solo quella corsa: l'orario era gia' il solito
+    C_E(correggi("CL-000003", "come si vede: tolta"), "  - turno T-SOLO, il 2027-02-03.");
+    C_E(correggi("CL-000003", "senza corse: non viene"), "  - turno T-SOLO, il 2027-02-03.");
+    C_E(correggi("CL-000003", "motivo: Sciopero"), "  - turno T-SOLO, il 2027-02-03.");
+    NON_C_E(correggi("CL-000003", "decisa da: azienda"), "  - turno T-SOLO");   // sul foglio non c'e'
+}

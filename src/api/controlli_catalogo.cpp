@@ -1122,8 +1122,8 @@ void aggiungi_storia_dei_turni(std::vector<DefinizioneControllo>& c) {
                  {{3, Classe::Personale}},
                  {{3, annullata + "e a quell'ora chi fa il turno non c'e' (il motivo e' un dato personale: --includi-dati-personali), {giorni}: se la corsa torna, nessuno la fa."}}});
     c.push_back({Check::LineToReorganize, "K-CTR-260", Livello::Avviso, Classe::Comune, "Corsa di linea da riorganizzare: si deve fare e nessuno la fa",
-                 {"DA RIORGANIZZARE: la corsa di linea {corsa} delle {ora} si deve fare e nessuno la fa, {giorni}. Era annullata ({motivo}); rimetterla in quei giorni darebbe un errore, perche' chi la faceva o "
-                  "il suo mezzo e' occupato. Liberare il posto, o darla a un altro turno, e poi rimetterla: kzero togli-interruzione --corse {codice} --dal {dal} (il comando dice i passi)."}});
+                 {"DA RIORGANIZZARE: la corsa di linea {corsa} delle {ora} si deve fare e nessuno la fa, {giorni}. Era annullata ({motivo}); quando si e' provato a rimetterla, in "
+                  "quei giorni il suo posto era occupato. Per rimetterla: kzero togli-interruzione --corse {codice} --dal {dal}. Se adesso il posto e' libero il comando la rimette; se no dice i passi."}});
     c.push_back({Check::ShiftVersionsInvalid, "K-CTR-257", Livello::Errore, Classe::Comune, "La storia di un turno non torna",
                  {"Turno {turno}: le versioni {versione} e {altra} valgono tutte e due {giorni}. Un giorno e' di una versione sola." + comandi,
                   "Turno {turno}, versione {versione}: un periodo comincia il {dal} e finisce il {al}, prima di cominciare." + comandi,

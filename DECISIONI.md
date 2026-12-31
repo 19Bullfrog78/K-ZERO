@@ -1420,6 +1420,16 @@ Formato: data - decisione - perche'.
 - 2026-12-31 - K-048 - **L'orario "dopo" e' un calcolo del giorno, e vale solo se e' certo**: il luogo torna, la persona e il mezzo ci sono (guardando gli altri turni sia all'ora solita sia a quella spostata, cosi'
   due turni con "dopo" non dipendono dall'ordine). Se no vale l'ora solita, e si dice perche'. Il controllo del luogo vale anche quando prima delle corse annullate non resta niente di vero: se no il turno
   comincerebbe alla stazione con il mezzo in rimessa.
+- 2026-12-31 - K-048 - **Una lista di passi sola per tutto il comando** (correzione C4 dell'arbitro): gli allarmi sono uno per corsa, i passi stanno insieme e ognuno c'e' una volta. Due allarmi con lo stesso
+  passo, o due comandi di fila sullo stesso turno e gli stessi giorni, si rifiutavano (K-ERR-079): `turno_giorni::cambia` riceve le righe giorno per giorno e sa quando un comando prenderebbe tutti i giorni che
+  restano a una versione. **Dare la corsa a un altro turno non sempre si puo'**: un turno che ha solo lei non puo' restare vuoto (kzero lo rifiuta), e uno che ha altro prima e dopo terrebbe ancora il mezzo o la
+  persona per tutto il tempo (un turno senza corse annullate li occupa dalla prima all'ultima cosa). Li' il passo e' un altro mezzo, o un'altra persona, per quel turno. Le prove eseguono i passi come sono scritti,
+  anche su casi fatti a caso (tests/test_passi.cpp).
+- 2026-12-31 - K-048 - **Un giorno passato non prende l'allarme** (C2): prima di `--data` la corsa era davvero annullata, e nessuno la deve piu' fare. Un allarme gia' scritto invece resta: quella si doveva fare.
+- 2026-12-31 - K-048 - **Il motivo di un turno che non si puo' fare lo decide una regola sola** (C3; K-014): i testi di `kzero giornata` stanno in src/api/motivi_turni.hpp e li usa anche la corsa che torna; gli altri
+  problemi passano dal catalogo e da `problemi_mostrati`. Dire "assente" con i soli dati personali direbbe, quando tace, che la causa e' il tipo di servizio.
+- 2026-12-31 - K-048 - **"Dopo" non sposta una riserva o una reperibilita'** (C1): la stessa regola di "viene lo stesso" (`Planner::on_reserve`). Spostata, nessuno risponderebbe alla sua ora.
+- 2026-12-31 - K-048 - **Da ristampare: conta quello che si legge, non la scelta scritta** (M3): il confronto usa le righe del foglio com'e' scritto da `kzero giornata`.
 - 2026-12-31 - K-048 - **Un comando pronto vale per tutti i giorni di cui parla** (`turno_giorni::cambia`): un comando per periodo, una versione alla volta; se sono tutti i giorni della versione e' una
   correzione. Un giorno in cui il turno non fa niente non spezza il periodo, tranne quando il comando aggiunge un'attivita'.
 - 2026-12-31 - K-048 - **Senza i dati personali l'orario non si sposta** (trovato rileggendo le uscite): chi non puo' aprire le assenze leggerebbe "comincia alle 07:00" anche quando un'assenza lo impedisce. Nel

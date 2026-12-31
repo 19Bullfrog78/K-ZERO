@@ -692,3 +692,19 @@ TEST(Annullate, TolteTuttoComePrima) {
         EXPECT_EQ(leggi(di_nuovo, "ore", ore, json).uscita, leggi(prima, "ore", ore, json).uscita);
     }
 }
+
+// Nel turno di un assistente non si dice "l'autista": e' "chi fa il turno" (M1). Nei turni degli autisti resta com'e'.
+TEST(Annullate, IlTurnoDellAssistente) {
+    const Passo p = ferma_corse(mattina(), "CL-000001", kG, kG, {"senza corse: non viene"});
+    const std::string t = giornata_testo(p.m, kG, "T-ASSISTE");
+    C_E(t, "NESSUNA CORSA: non serve presentarsi. Se la corsa torna, chi fa il turno non c'e'.");
+    NON_C_E(t, "autista non");
+    C_E(p.uscita, "nel turno T-ASSISTE non resta nessuna corsa: chi lo fa non viene, e se la corsa torna chi fa il turno non c'e'");
+    C_E(rimetti(p.m, "CL-000001", kG).uscita, "  turno T-ASSISTE: chi fa il turno ha un foglio che dice di non presentarsi.\n");
+    C_E(rimetti(ferma_corse(mattina(), "CL-000001", kG, kG).m, "CL-000001", kG).uscita,
+        "  turno T-ASSISTE: chi fa il turno ha un foglio che dice NON SI FA.\n  turno T-PROVA: l'autista ha un foglio che dice NON SI FA.\n");
+    C_E(elenco_turni(p.m, [](auto& q) { q.turno = "T-ASSISTE"; q.data = giorno(kG); }).uscita, "Se la corsa torna, chi fa il turno non c'e'.");
+    // Un autista, con l'orario spostato.
+    const Passo dopo = ferma_corse(mattina(), "CL-000001", kG, kG, {"orario autista: dopo"});
+    C_E(giornata_testo(dopo.m, kG, "T-PROVA"), "ORARIO SPOSTATO: comincia alle 07:00 invece delle 05:40. Se la corsa torna, l'autista non c'e'.");
+}
