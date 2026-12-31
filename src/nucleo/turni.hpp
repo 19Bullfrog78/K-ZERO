@@ -58,7 +58,8 @@ struct RotationCandidate {
 };
 
 // Perche' vale l'orario solito al posto di "dopo" (K-048).
-enum class WhyUsual { None, NoTrips, Place, OtherShift, VehicleBusy, Absent, Unavailable, Stopped, NotVerified };   // NotVerified: chi legge non puo' aprire i dati personali
+// Reserve: si sposterebbe una riserva o una reperibilita'. NotVerified: chi legge non puo' aprire i dati personali.
+enum class WhyUsual { None, NoTrips, Reserve, Place, OtherShift, VehicleBusy, Absent, Unavailable, Stopped, NotVerified };
 // Perche' chi fa il turno viene lo stesso, dove la scelta era "non viene": resta una riserva, o due interruzioni dicono cose diverse.
 enum class WhyComes { None, Reserve, Different };
 // Un capo del turno con delle corse annullate e la scelta "dopo": spostato, o perche' no.
@@ -305,6 +306,7 @@ private:
     void cancelled_day(ShiftDay& sd) const;   // K-048: nessuna corsa vera: viene o non viene
     void person_and_vehicle(ShiftDay& sd) const;
     // K-048, "dopo": i capi del turno che si possono spostare (il luogo torna), e se alla nuova ora la persona e il mezzo ci sono.
+    static bool on_reserve(const PlannedItem& i, const CompanySettings* s);
     std::vector<PlannedItem> later_items(const ShiftDay& sd, bool start, LaterEnd& out) const;
     void later(std::vector<ShiftDay>& out, Day d) const;
     static void hours_of(ShiftDay& sd);              // inizio, fine e quando usa il mezzo, dagli elementi

@@ -17,6 +17,7 @@ const char* chi(kzero::LineStopBy b) { return b == kzero::LineStopBy::Company ? 
 std::string perche_solito(const kzero::LaterEnd& e, bool personali) {
     using W = kzero::WhyUsual;
     switch (e.why) {
+        case W::Reserve: return "c'e' una riserva o una reperibilita', che ha il suo orario e non si sposta";
         case W::Place: return "il luogo non torna: quello che c'e' prima finisce a " + e.from + ", quello che resta comincia a " + e.to;
         case W::OtherShift: return "chi lo fa a quell'ora e' nel turno " + e.other;
         case W::VehicleBusy: return "a quell'ora il mezzo e' nel turno " + e.other;

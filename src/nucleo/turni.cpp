@@ -834,6 +834,14 @@ bool Planner::what_it_does(const Shift& s, Day d, ShiftDay& sd) const {
     return true;
 }
 
+// Una riserva o una reperibilita' vera: disponibilita' o reperibilita', senza mezzo; anche se il tempo dell'attivita' non e' scritto. Ha un orario suo, che non dipende dalle corse: con lei
+// chi fa il turno viene lo stesso ("senza corse"), e "dopo" non la sposta. Una regola sola.
+bool Planner::on_reserve(const PlannedItem& i, const CompanySettings* s) {
+    if (i.trip || i.cancelled || i.uses_vehicle) return false;
+    const ActivityType* t = s ? CompanySettings::find_in(s->activities, i.item->activity.type.code) : nullptr;
+    return !t || !t->time || *t->time == TimeCategory::Availability || *t->time == TimeCategory::OnCall;
+}
+
 void Planner::cancelled_day(ShiftDay& sd) const {
     bool corsa_vera = false, conferma = true;
     std::set<NoTripsDay> scelte;
@@ -847,11 +855,7 @@ void Planner::cancelled_day(ShiftDay& sd) const {
     sd.no_trips = !corsa_vera && !scelte.empty();
     if (!sd.no_trips || !conferma || !scelte.count(NoTripsDay::StaysHome)) return;
     const CompanySettings* s = idx_.settings(sd.shift->company.code);
-    const bool riserva = std::any_of(sd.items.begin(), sd.items.end(), [&](const PlannedItem& i) {
-        if (i.trip || i.cancelled || i.uses_vehicle) return false;
-        const ActivityType* t = s ? CompanySettings::find_in(s->activities, i.item->activity.type.code) : nullptr;
-        return !t || !t->time || *t->time == TimeCategory::Availability || *t->time == TimeCategory::OnCall;
-    });
+    const bool riserva = std::any_of(sd.items.begin(), sd.items.end(), [&](const PlannedItem& i) { return on_reserve(i, s); });
     sd.why_comes = scelte.size() > 1 ? WhyComes::Different : riserva ? WhyComes::Reserve : WhyComes::None;
     sd.stays_home = sd.why_comes == WhyComes::None;
     if (!sd.stays_home) return;
@@ -864,7 +868,7 @@ void Planner::cancelled_day(ShiftDay& sd) const {
 
 // "Dopo" a un capo del turno. All'inizio: il blocco sono le attivita' vere prima della prima cosa annullata, il punto d'arrivo e' la prima cosa vera dopo quel gruppo di cose
 // annullate (saltando le pause); il blocco si sposta tutto insieme e finisce dove comincia il punto d'arrivo. Alla fine lo stesso, al contrario. Una cosa annullata con l'orario
-// solito conta come una che resta. Vuoto: niente da spostare, o non si puo' (out dice perche').
+// solito conta come una che resta. Una riserva o una reperibilita' nel blocco lo ferma tutto. Vuoto: niente da spostare, o non si puo' (out dice perche').
 std::vector<PlannedItem> Planner::later_items(const ShiftDay& sd, bool start, LaterEnd& out) const {
     out = LaterEnd();
     if (!sd.has_cancelled || sd.no_trips) return {};
@@ -884,6 +888,12 @@ std::vector<PlannedItem> Planner::later_items(const ShiftDay& sd, bool start, La
     while (arrivo < v.size() && (dopo(v[arrivo]) || pausa(v[arrivo]))) ++arrivo;
     if (arrivo == v.size()) return {};
     out.asked = true;
+    // Una riserva o una reperibilita' tra quello che si sposterebbe: il turno comincia (o finisce) comunque con lei, all'ora sua. Non c'e' niente da guadagnare, e spostata nessuno
+    // risponderebbe alla sua ora.
+    if (std::any_of(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(blocco), [&](const PlannedItem& i) { return on_reserve(i, s); })) {
+        out.why = WhyUsual::Reserve;
+        return {};
+    }
     if (!p_.personal_known) {   // senza le assenze e gli orari delle persone non si sa se alla nuova ora chi lo fa c'e': nel dubbio viene all'ora solita
         out.why = WhyUsual::NotVerified;
         return {};

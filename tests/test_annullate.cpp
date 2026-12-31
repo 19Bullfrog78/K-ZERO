@@ -219,6 +219,126 @@ TEST(Annullate, DopoSoloSeCiSono) {
     NON_C_E(senza, "assente");
 }
 
+// Una riserva o una reperibilita' ha il suo orario: "dopo" non la sposta. Quel capo del turno resta all'ora solita, e si dice perche'; l'altro segue la sua regola (C1).
+TEST(Annullate, DopoNonSpostaLaRiserva) {
+    const auto con = [](const char* tipo, const char* luogo, const char* dalle, const char* alle, bool prima) {
+        return nel_turno(mattina(), "T-PROVA", [&](JsonDati& t) {
+            JsonDati& e = versione(t, 1)["elementi"];
+            const JsonDati a = {{"attivita", tipo}, {"luogo", luogo}, {"dalle", dalle}, {"alle", alle}};
+            e.insert(prima ? e.begin() : e.end(), a);
+        });
+    };
+    const std::string perche = "c'e' una riserva o una reperibilita', che ha il suo orario e non si sposta";
+    const Righe dopo = {"orario autista: dopo"};
+    // All'inizio: riserva, presa, la 06:03 annullata.
+    const Passo inizio = ferma_corse(con("RISERVA", "L-RIMESSA-ALFA", "04:30", "05:30", true), "CL-000001", kG, kG, dopo);
+    const std::string a = giornata_testo(inizio.m, kG, "T-PROVA");
+    C_E(a, "T-PROVA  04:30-08:04");
+    C_E(a, "04:30-05:30  ");
+    C_E(a, "05:40-05:50  ");
+    C_E(a, "Comincia all'ora solita, non piu' tardi: " + perche + ".");
+    NON_C_E(a, "ORARIO SPOSTATO");
+    EXPECT_EQ(nella_giornata(inizio.m, kG, "T-PROVA").at("inizio"), "04:30");
+    C_E(inizio.uscita, "chi fa il turno T-PROVA comincia all'ora solita: " + perche);
+    // Alla fine: la 07:25 annullata, poi la reperibilita'.
+    const PacchettoInMemoria reperibile = con("REPERIBILE", "L-RIMESSA-ALFA", "08:10", "12:00", false);
+    const Passo fine = ferma_corse(reperibile, "CL-000002", kG, kG, dopo);
+    const std::string b = giornata_testo(fine.m, kG, "T-PROVA");
+    C_E(b, "08:10-12:00  ");
+    C_E(b, "Finisce all'ora solita, non prima: " + perche + ".");
+    NON_C_E(b, "ORARIO SPOSTATO");
+    EXPECT_EQ(nella_giornata(fine.m, kG, "T-PROVA").at("fine"), "12:00");
+    // Un capo si' e uno no: reperibilita' alla fine, presa all'inizio. Serve una corsa vera in mezzo.
+    PacchettoInMemoria tre = passo(reperibile, "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; },
+                                   {"nome: Di mezzo", "corsa: Delle 7", "dal: 2026-09-14", "al: 2027-06-10", "calendario: CAL-FERIALI", "giorni: lunedi, martedi, mercoledi, giovedi, venerdi", "fermata: 07:00 / F-STAZIONE",
+                                    "fermata: 07:08 / F-PRADELLO / km 13,5"}, "2026-09-04").m;
+    tre = nel_turno(tre, "T-PROVA", [](JsonDati& t) {
+        JsonDati& e = versione(t, 1)["elementi"];
+        e[4]["dalle"] = "06:48";   // il viaggio a vuoto verso la stazione, prima della corsa delle 07:00
+        e[4]["alle"] = "06:56";
+        e[4].erase("serve_a");
+        e.insert(e.begin() + 5, JsonDati{{"corsa", "C-CL-000005"}});
+    });
+    const PacchettoInMemoria due = ferma_corse(tre, "CL-000001;CL-000002", kG, kG, dopo).m;
+    const JsonDati x = nella_giornata(due, kG, "T-PROVA");
+    EXPECT_EQ(x.at("inizio"), "06:38") << giornata_testo(due, kG, "T-PROVA");
+    EXPECT_EQ(x.at("fine"), "12:00");
+    EXPECT_EQ(x.at("annullate").at("inizio").at("spostato"), true);
+    EXPECT_EQ(x.at("annullate").at("fine").at("spostato"), false);
+    EXPECT_EQ(x.at("annullate").at("fine").at("perche_solito"), perche);
+    // La regola e' quella di "viene lo stesso": anche un'attivita' senza mezzo e senza il tempo scritto resta ferma; una con il tempo scritto (altre mansioni) si sposta.
+    Lettura l = lettura(ferma_corse(con("A-PIEDI", "L-RIMESSA-ALFA", "05:20", "05:30", true), "CL-000001", kG, kG, dopo).m);
+    const auto comincia = [&] {
+        const Planner piano(l.pacchetto);
+        for (const ShiftDay& sd : piano.day(giorno(kG)))
+            if (sd.shift->code == "T-PROVA") return std::make_pair(text_from_minutes(sd.start), sd.later_start.why);
+        throw std::logic_error("il turno non c'e'");
+    };
+    EXPECT_EQ(comincia(), std::make_pair(std::string("06:40"), WhyUsual::None));
+    for (CompanySettings& s : l.pacchetto.company_settings)
+        for (ActivityType& y : s.activities)
+            if (y.code == "A-PIEDI") y.time.reset();
+    EXPECT_EQ(comincia(), std::make_pair(std::string("05:20"), WhyUsual::Reserve));
+}
+
+// Due turni con "dopo", con lo stesso mezzo o la stessa persona, che si toccano solo alle ore nuove (06:49-07:04 e 07:00-07:10): tutti e due all'ora solita, e nessun errore. Con un altro mezzo
+// e un'altra persona si spostano tutti e due (T1).
+TEST(Annullate, DueTurniConDopo) {
+    PacchettoInMemoria base = ferma_corse(mattina(), "CL-000001", kG, kG, {"orario autista: dopo"}).m;
+    for (const auto& [ora_, arrivo] : {std::pair{"06:25", "06:49"}, std::pair{"09:10", "09:34"}})
+        base = passo(base, "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; },
+                     {std::string("nome: Linea ") + ora_, std::string("corsa: Delle ") + ora_, "dal: 2026-09-14", "al: 2027-06-10", "calendario: CAL-FERIALI", "giorni: lunedi, martedi, mercoledi, giovedi, venerdi",
+                      std::string("fermata: ") + ora_ + " / F-STAZIONE", std::string("fermata: ") + arrivo + " / F-PRADELLO / km 13,5"}, "2026-09-04").m;
+    base = ferma_corse(base, "CL-000006", kG, kG, {"orario autista: dopo"}).m;
+    const auto con = [&](const char* mezzo, const char* persona) {
+        const PacchettoInMemoria m = turno_nuovo(base, std::string("--turno T-INC --azienda ALFA --ruolo autista --dal ") + kG + " --al " + kG,
+                                                 {"calendario: CAL-FERIALI", std::string("mezzo: ") + mezzo, "inizio: F-STAZIONE", "fine: F-PRADELLO", "corsa: C-CL-000005", "corsa: C-CL-000006",
+                                                  "attivita: FINE / F-PRADELLO / 09:45-10:00"});
+        return assegna(m, kG, "T-INC", persona);
+    };
+    struct Caso {
+        const char *mezzo, *persona, *inizio, *fine, *perche;
+    };
+    for (const Caso& c : {Caso{"ALFA-08", "P-Z", "05:40", "10:00", "a quell'ora il mezzo e' nel turno "}, Caso{"ALFA-10", "P-X", "05:40", "10:00", "chi lo fa a quell'ora e' nel turno "}, Caso{"ALFA-10", "P-Z", "07:00", "07:04", ""}}) {
+        const PacchettoInMemoria m = con(c.mezzo, c.persona);
+        const std::string quale = std::string(c.mezzo) + " " + c.persona, matt = giornata_testo(m, kG, "T-PROVA"), inc = giornata_testo(m, kG, "T-INC");
+        EXPECT_EQ(controlla(m).errori_nei_dati, 0) << quale << problemi(controlla(m));
+        EXPECT_EQ(nella_giornata(m, kG, "T-PROVA").at("inizio"), c.inizio) << quale << "\n" << matt;
+        EXPECT_EQ(nella_giornata(m, kG, "T-INC").at("fine"), c.fine) << quale << "\n" << inc;
+        if (*c.perche) {
+            C_E(matt, std::string("Comincia all'ora solita, non piu' tardi: ") + c.perche + "T-INC.") << quale;
+            C_E(inc, std::string("Finisce all'ora solita, non prima: ") + c.perche + "T-PROVA.") << quale;
+        }
+    }
+}
+
+// "Dopo" guarda anche il turno del giorno prima e quello del giorno dopo, a cavallo della mezzanotte (T2).
+TEST(Annullate, DopoEIlGiornoPrimaEDopo) {
+    const PacchettoInMemoria ferma = ferma_corse(mattina(), "CL-000001", kG, kG, {"orario autista: dopo"}).m;
+    ASSERT_EQ(nella_giornata(ferma, kG, "T-PROVA").at("inizio"), "07:00");
+    // Il 2 febbraio un turno di notte con lo stesso mezzo, fino alle 31:05: le 07:05 del 3.
+    const PacchettoInMemoria notte = turno_nuovo(ferma, "--turno T-NOTTURNO --azienda ALFA --ruolo autista --dal 2027-02-02 --al 2027-02-02",
+                                                 {"calendario: CAL-FERIALI", "mezzo: ALFA-08", "inizio: L-RIMESSA-ALFA", "fine: L-RIMESSA-ALFA", "attivita: PULIZIA / L-RIMESSA-ALFA / 30:43-31:05"});
+    EXPECT_EQ(controlla(notte).errori_nei_dati, 0) << problemi(controlla(notte));
+    EXPECT_EQ(nella_giornata(notte, kG, "T-PROVA").at("inizio"), "05:40");
+    C_E(giornata_testo(notte, kG, "T-PROVA"), "Comincia all'ora solita, non piu' tardi: a quell'ora il mezzo e' nel turno T-NOTTURNO.");
+    // Il giorno dopo: la presa delle 22:00 andrebbe alle 25:20 (l'01:20 del 4), quando il mezzo e' gia' nel turno del 4.
+    PacchettoInMemoria sera = mattina();
+    for (const auto& [ora_, arrivo] : {std::pair{"23:00", "23:24"}, std::pair{"25:30", "25:54"}})
+        sera = passo(sera, "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; },
+                     {std::string("nome: Linea ") + ora_, std::string("corsa: Delle ") + ora_, "dal: 2026-09-14", "al: 2027-06-10", "calendario: CAL-FERIALI", "giorni: lunedi, martedi, mercoledi, giovedi, venerdi",
+                      std::string("fermata: ") + ora_ + " / F-STAZIONE", std::string("fermata: ") + arrivo + " / F-PRADELLO / km 13,5"}, "2026-09-04").m;
+    sera = turno_nuovo(sera, "--turno T-SERA --azienda ALFA --ruolo autista --dal 2027-02-03 --al 2027-02-03",
+                       {"calendario: CAL-FERIALI", "mezzo: ALFA-10", "inizio: F-STAZIONE", "fine: F-PRADELLO", "attivita: PRESA / F-STAZIONE / 22:00-22:10", "corsa: C-CL-000005", "corsa: C-CL-000006"});
+    sera = ferma_corse(sera, "CL-000005", kG, kG, {"orario autista: dopo"}).m;
+    EXPECT_EQ(nella_giornata(sera, kG, "T-SERA").at("inizio"), "25:20");
+    const PacchettoInMemoria presto = turno_nuovo(sera, "--turno T-PRESTO --azienda ALFA --ruolo autista --dal 2027-02-04 --al 2027-02-04",
+                                                  {"calendario: CAL-FERIALI", "mezzo: ALFA-10", "inizio: F-STAZIONE", "fine: F-STAZIONE", "attivita: PULIZIA / F-STAZIONE / 01:10-01:25"});
+    EXPECT_EQ(controlla(presto).errori_nei_dati, 0) << problemi(controlla(presto));
+    EXPECT_EQ(nella_giornata(presto, kG, "T-SERA").at("inizio"), "22:00") << giornata_testo(presto, kG, "T-SERA");
+    C_E(giornata_testo(presto, kG, "T-SERA"), "a quell'ora il mezzo e' nel turno T-PRESTO.");
+}
+
 // Chi non puo' aprire i dati personali non vede le assenze: per lui vale l'ora solita, e si dice perche'. Se no leggerebbe un inizio piu' tardi che per chi le vede non c'e'.
 TEST(Annullate, DopoSenzaIDatiPersonaliNonVale) {
     Lettura l = lettura(ferma_corse(mattina(), "CL-000001", kG, kG, {"orario autista: dopo"}).m);
