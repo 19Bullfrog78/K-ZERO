@@ -35,7 +35,7 @@ inline std::string testo(const std::set<kzero::Day>& g, const std::set<kzero::Da
         for (auto i = g.lower_bound(p[k].from); i != g.end() && *i <= p[k].to; ++i) ++quanti;
         if (quanti > 1) t += " (" + std::to_string(quanti) + " giornate)";
     }
-    if (massimo && p.size() > massimo) t += " e altri " + std::to_string(p.size() - massimo) + " periodi, in tutto " + std::to_string(g.size()) + " giornate fino al " + kzero::text_from_day(p.back().to);
+    if (massimo && p.size() > massimo) t += " e altri " + std::to_string(p.size() - massimo) + " periodi, in tutto " + std::to_string(g.size()) + " giornate fino al " + kzero::text_from_day(p.back().to) + " (tutti con --formato json)";
     return t;
 }
 

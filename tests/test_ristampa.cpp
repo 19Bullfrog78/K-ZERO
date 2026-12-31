@@ -122,6 +122,6 @@ TEST(Ristampa, IlTestoTagliaEDiceQuanti) {
     const auto f = [](auto& p) { p.corsa = "CL-000003"; p.date = "2027-02-06;2027-02-13;2027-02-20;2027-02-27;2027-03-06;2027-03-13;2027-03-20"; };
     // Sette sabati: tra uno e l'altro il turno c'e' (gli altri giorni) e non cambia.
     const std::string u = passo(m, "aggiungi-date-corsa", f, {"motivo: Fiera"}, "2027-02-01").uscita;
-    C_E(u, "e altri 2 periodi, in tutto 7 giornate fino al 2027-03-20");
+    C_E(u, "e altri 2 periodi, in tutto 7 giornate fino al 2027-03-20 (tutti con --formato json)");
     EXPECT_EQ(linee_json(m, "aggiungi-date-corsa", f, {"motivo: Fiera"}).at("da_ristampare").at(0).at("giornate").at("periodi").size(), 7u);
 }

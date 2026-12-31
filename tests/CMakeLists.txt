@@ -4925,7 +4925,7 @@ kzero_annullate(giornata_allarme_json USCITA 0 FORMATO json SCHEMA giornata CONT
                 ARGOMENTI giornata @PACCHETTO@ --data 2026-12-02 --persona P-D --formato json)
 kzero_annullate(turni_json USCITA 0 FORMATO json SCHEMA elenco_turni CONTIENE "\"annullata\":" "\"preavvisi\":" ARGOMENTI turni @PACCHETTO@ --turno T-PRIMO --formato json)
 kzero_annullate(turni_del_giorno_json USCITA 0 FORMATO json SCHEMA elenco_turni CONTIENE "\"annullate\":" ARGOMENTI turni @PACCHETTO@ --turno T-PRIMO --data 2026-11-10 --formato json)
-kzero_annullate(ore_json USCITA 0 FORMATO json SCHEMA ore CONTIENE "\"corse_annullate\":" ARGOMENTI ore @PACCHETTO@ --data 2026-11-10 ${K048_TUTTI} --formato json)
+kzero_annullate(ore_json USCITA 0 FORMATO json SCHEMA ore CONTIENE "\"corse_annullate\":" ARGOMENTI ore @PACCHETTO@ --data 2026-12-02 ${K048_TUTTI} --formato json)
 kzero_annullate(linee_json USCITA 0 FORMATO json SCHEMA elenco_linee CONTIENE "\"conferma\":" "\"da_riorganizzare\":" ARGOMENTI linee @PACCHETTO@ --formato json)
 # Uscita 1: con la corsa in piu' T-PRIMO passa le ore di lavoro (errori del piano, che non fermano la giornata).
 kzero_annullate(controlla_allarme USCITA 1 FORMATO testo RESOCONTO CONTIENE "K-CTR-260" "DA RIORGANIZZARE" ARGOMENTI controlla @PACCHETTO@)
@@ -4944,6 +4944,13 @@ kzero_annullate(preavviso_codice_sbagliato USCITA 2 FORMATO json SCHEMA errore E
                 ARGOMENTI nuovo-preavviso @PACCHETTO@ --corse C-CL-000001 --dal 2026-11-17 --al 2026-11-18 ${K048_RIF} --formato json)
 kzero_annullate(preavviso_che_non_c_e USCITA 2 FORMATO testo ERRORE K-ERR-082 CONTIENE "Il preavviso 9 non c'e'" ARGOMENTI togli-preavviso @PACCHETTO@ --numeri 9 ${K048_RIF})
 kzero_annullate(preavvisi_json USCITA 0 FORMATO json SCHEMA elenco_preavvisi CONTIENE "\"azienda\": \"ALFA\"" ARGOMENTI preavvisi @PACCHETTO@ --formato json)
+# Chi non puo' aprire i dati personali non sa delle assenze: per lui l'orario non si sposta mai.
+kzero_annullate(giornata_orario_spostato USCITA 0 FORMATO testo CONTIENE "ORARIO SPOSTATO: comincia alle 07:15 invece delle 06:03. Se la corsa torna, l'autista non c'e'."
+                ARGOMENTI giornata @PACCHETTO@ --data 2026-11-10)
+kzero_prova(annullate_giornata_senza_personali BASE ${KZERO_K048}/ferme INGRESSO "una frase lunga per chi legge meno" USCITA 0 FORMATO testo
+            CONTIENE "Comincia all'ora solita, non piu' tardi: le assenze e gli orari di chi lo fa sono dati personali che l'utente non puo' aprire" NON_CONTIENE "ORARIO SPOSTATO"
+            ARGOMENTI giornata @PACCHETTO@ --data 2026-11-10 --utente PARTI --password-da-ingresso)
+set_tests_properties(programma.annullate_giornata_senza_personali PROPERTIES FIXTURES_REQUIRED k048 LABELS "programma;annullate")
 kzero_prova(annullate_preavvisi_in_chiaro USCITA 0 FORMATO testo CONTIENE "Nessun preavviso." ARGOMENTI preavvisi ${KZERO_DEMO})
 # --- K-046: i cambi temporanei delle linee (deviazioni, interruzioni, date aggiunte) sul programma vero ---
 set(KZERO_K046 ${CMAKE_CURRENT_BINARY_DIR}/k046)

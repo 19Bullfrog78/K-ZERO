@@ -3778,6 +3778,7 @@ Lettura leggi_pacchetto(const Sorgente& sorgente, const ValoriCassaforte* cassaf
             continue;
         }
         out.leggibili = Visibilita{false, false};
+        out.pacchetto.personal_known = false;
         if (!out.cassaforte_presente) {
             out.problemi.push_back(problema(Check::VaultMissing, "pacchetto.json", "/cassaforte"));
             continue;
@@ -3792,6 +3793,7 @@ Lettura leggi_pacchetto(const Sorgente& sorgente, const ValoriCassaforte* cassaf
         }
         usabili = cassaforte;
         out.leggibili = cassaforte->leggibili;
+        out.pacchetto.personal_known = out.leggibili.personali;
     }
 
     // Valori della cassaforte per file che non ci sono o che non sono stati letti: senza il loro elemento (uno per file e

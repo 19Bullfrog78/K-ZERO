@@ -2162,6 +2162,7 @@
 - (K-048) La corsa che non si fa: i limiti che restano.
   - L'orario "dopo" non sa i tempi di strada: se la corsa che resta parte dalla stazione e la presa e' in rimessa, vale l'ora solita e `kzero interrompi-corse` da' il comando con il viaggio a vuoto da
     riempire. Quando ci saranno i tempi di strada lo calcolera' da solo (scelta del supervisore: 05:40 per la 06:03 diventa 06:45 per essere alla corsa delle 07:10).
+  - Chi non puo' aprire i dati personali non vede le assenze: per lui "dopo" non vale mai, e l'uscita dice perche'. Il foglio lo stampa chi li puo' aprire.
   - Lo stesso controllo del luogo vale anche quando prima delle corse annullate non resta niente di vero: se il turno comincia in rimessa e la prima cosa vera e' alla stazione, vale l'ora solita.
   - Un giorno tolto dal calendario di **base** e' un giorno in cui la corsa non e' prevista, non una corsa annullata: non si vede.
   - Una corsa tornata senza nessun turno la dicono il comando che la rimette e `kzero controlla` (K-CTR-080), non `kzero giornata`.

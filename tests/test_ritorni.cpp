@@ -83,6 +83,7 @@ TEST(Ritorni, TornaTuttoTranneIlGiornoOccupato) {
     EXPECT_EQ(allarmi(libera.m), "CL-000003 2027-02-04/2027-02-04");
     const Passo fine = rimetti(libera.m, "CL-000003", kG1);
     NON_C_E(fine.uscita, "ATTENZIONE");
+    C_E(fine.uscita, "  turno T-SOLO: l'autista puo' avere un foglio che dice NON SI FA, quello di quando era annullata.\n");
     EXPECT_EQ(allarmi(fine.m), "");
     EXPECT_TRUE(giorni_fermi(fine.m, "CL-000003").empty());
     EXPECT_EQ(controlla(fine.m).quanti("K-CTR-260"), 0);
@@ -269,6 +270,7 @@ TEST(Ritorni, UnaCorrezioneNonToglieLAllarme) {
     EXPECT_EQ(allarmi(corretta), "CL-000003 2027-02-04/2027-02-04");
     const Passo di_nuovo = rimetti(corretta, "CL-000003", kG1, "2027-02-02");
     EXPECT_EQ(di_nuovo.uscita.rfind(kAttenzione3 + "il 2027-02-04.\n", 0), 0u) << di_nuovo.uscita;
+    C_E(di_nuovo.uscita, "Interruzione dal 2027-02-04 tolta: CL-000003. Ma nessun giorno puo' tornare: restano da riorganizzare (vedi sopra).");
     const JsonDati i = corsa_json(di_nuovo.m, "CL-000003").at("interruzioni");
     ASSERT_EQ(i.size(), 1u);
     EXPECT_EQ(i.at(0).at("da_riorganizzare").at("data"), "2027-02-01");

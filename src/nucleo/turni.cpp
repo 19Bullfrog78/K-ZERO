@@ -884,6 +884,10 @@ std::vector<PlannedItem> Planner::later_items(const ShiftDay& sd, bool start, La
     while (arrivo < v.size() && (dopo(v[arrivo]) || pausa(v[arrivo]))) ++arrivo;
     if (arrivo == v.size()) return {};
     out.asked = true;
+    if (!p_.personal_known) {   // senza le assenze e gli orari delle persone non si sa se alla nuova ora chi lo fa c'e': nel dubbio viene all'ora solita
+        out.why = WhyUsual::NotVerified;
+        return {};
+    }
     const PlannedItem& qui = v[arrivo];
     // Il luogo: dove finisce il blocco (o dove comincia il turno) deve cominciare quello che resta.
     const Code& prima = blocco ? (start ? end_place(v[blocco - 1]) : start_place(v[blocco - 1])) : (start ? sd.version->start_place.code : sd.version->end_place.code);

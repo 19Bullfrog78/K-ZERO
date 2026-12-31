@@ -199,6 +199,21 @@ TEST(Annullate, DopoSoloSeCiSono) {
     NON_C_E(senza, "assente");
 }
 
+// Chi non puo' aprire i dati personali non vede le assenze: per lui vale l'ora solita, e si dice perche'. Se no leggerebbe un inizio piu' tardi che per chi le vede non c'e'.
+TEST(Annullate, DopoSenzaIDatiPersonaliNonVale) {
+    Lettura l = lettura(ferma_corse(mattina(), "CL-000001", kG, kG, {"orario autista: dopo"}).m);
+    const auto turno_ = [&] {
+        const Planner piano(l.pacchetto);
+        for (const ShiftDay& sd : piano.day(giorno(kG)))
+            if (sd.shift->code == "T-PROVA") return sd;
+        throw std::logic_error("il turno non c'e'");
+    };
+    EXPECT_EQ(turno_().start, ora("07:00"));
+    l.pacchetto.personal_known = false;
+    EXPECT_EQ(turno_().start, ora("05:40"));
+    EXPECT_EQ(turno_().later_start.why, WhyUsual::NotVerified);
+}
+
 // "Dopo" senza nessuna corsa vera: non sposta niente, vale "senza corse" (qui: viene, all'ora solita).
 TEST(Annullate, DopoSenzaCorseNonVale) {
     const PacchettoInMemoria m = ferma_corse(mattina(), "CL-000001;CL-000002", kG, kG, {"orario autista: dopo"}).m;

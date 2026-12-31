@@ -788,7 +788,8 @@ void turno_testo(std::string& t, const Json& x) {
     }
     t += "   Comincia a " + luogo_testo(x.at("luogo_inizio")) + ", finisce a " + luogo_testo(x.at("luogo_fine")) + "\n";
     if (!x.at("nota").is_null()) t += "   Nota: " + x.at("nota").get<std::string>() + "\n";
-    for (const auto& e : x.at("elementi")) elemento_testo(t, e, non_si_fa);
+    if (!x.at("inizio").is_null())   // "non viene": le corse sono gia' in testa
+        for (const auto& e : x.at("elementi")) elemento_testo(t, e, non_si_fa);
     const Json& tot = x.at("totali");
     const std::string pezzi = pezzi_non_noti_testo(tot);
     t += "   Totale del turno: " + km_totali_testo(tot) + (pezzi.empty() ? std::string() : " (" + pezzi + ")") + "; fermo " +

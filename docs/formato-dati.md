@@ -1489,7 +1489,7 @@ pezzo, e per ogni ruolo. Il turno quel giorno c'e', anche se era la sua sola cor
 | | `non_viene` | il turno c'e', con in testa "NESSUNA CORSA: non serve presentarsi" e le righe NON SI FA; ore e km zero, persona e mezzo liberi; le altre attivita' (presa, pulizia) quel giorno non si fanno, e si elencano |
 
 - *Quando `dopo` non vale* (e l'uscita dice perche'): il luogo non torna (dove finisce il blocco, o comincia il turno, non e' dove comincia quello che resta: si scrive il viaggio a vuoto che manca, e
-  `kzero interrompi-corse` da' il comando con le ore e i km da riempire); alla nuova ora la persona o il mezzo sono in un altro turno, assenti, non disponibili o in fermo; nel turno non resta nessuna corsa vera. Allora
+  `kzero interrompi-corse` da' il comando con le ore e i km da riempire); alla nuova ora la persona o il mezzo sono in un altro turno, assenti, non disponibili o in fermo, o chi legge non puo' aprire i dati personali (non si sa delle assenze); nel turno non resta nessuna corsa vera. Allora
   vale l'ora solita. Lo stesso `non_viene` se nel turno resta una riserva o una reperibilita' (senza mezzo, tempo `disponibilita` o `reperibilita`, o non scritto), o se due interruzioni dicono cose diverse.
 - *I conti*: i km delle cose annullate sono **zero**, detto "annullata", diverso da "non noti"; il loro tempo, con l'ora solita, e' disponibilita' e mai guida, per tutti i ruoli (una pausa, una disponibilita' e una
   reperibilita' restano quello che sono). Dove si accavalla con una cosa vera, il minuto e' della cosa vera. Se e' tempo pagato non lo dice il programma. Una corsa annullata non fa valere nessuna legge sugli orari.

@@ -58,7 +58,7 @@ struct RotationCandidate {
 };
 
 // Perche' vale l'orario solito al posto di "dopo" (K-048).
-enum class WhyUsual { None, NoTrips, Place, OtherShift, VehicleBusy, Absent, Unavailable, Stopped };
+enum class WhyUsual { None, NoTrips, Place, OtherShift, VehicleBusy, Absent, Unavailable, Stopped, NotVerified };   // NotVerified: chi legge non puo' aprire i dati personali
 // Perche' chi fa il turno viene lo stesso, dove la scelta era "non viene": resta una riserva, o due interruzioni dicono cose diverse.
 enum class WhyComes { None, Reserve, Different };
 // Un capo del turno con delle corse annullate e la scelta "dopo": spostato, o perche' no.

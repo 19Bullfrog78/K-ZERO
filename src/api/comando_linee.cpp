@@ -771,7 +771,7 @@ std::map<Code, std::set<Day>> ferme(const LineTrip& t, const kzero::Index& idx) 
 // pacchetto nuovo, giorno per giorno: quello che e' uguale in piu' giorni si dice una volta sola.
 class NeiTurni {
 public:
-    NeiTurni(const Lettura& nuova, const Visibilita& vista) : l_(nuova), piano_(nuova.pacchetto), vista_(vista) {}
+    NeiTurni(const Lettura& nuova, const Visibilita& vista) : piano_(nuova.pacchetto), vista_(vista) {}
 
     void guarda(Day d, const std::set<Code>& ferme) {
         for (const kzero::ShiftDay& sd : piano_.day(d)) {
@@ -881,7 +881,6 @@ private:
         }
     }
 
-    const Lettura& l_;
     kzero::Planner piano_;
     Visibilita vista_;
     std::map<std::tuple<Code, int, Code, std::string>, std::pair<std::string, std::set<Day>>> dette_;   // turno, ordine, corsa
@@ -2435,8 +2434,11 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             for (const kzero::LineInterruption& i : c.r.trip(x.giro.corsa)->interruptions)
                 if (i.covers(x.giro.giorno) && restano[x.giro.corsa].insert({i.from, *i.to}).second)
                     u.interruzioni.push_back({x.giro.corsa, "da_riorganizzare", std::nullopt, Aperto{i.from, i.to}, i.by, i.reason});
-        if (!u.ritorno.trattenute.empty())
-            u.titolo += u.ritorno.tornate.empty() ? " Ma nessun giorno puo' tornare: restano da riorganizzare." : " Tornano i giorni liberi; quelli occupati restano da riorganizzare (vedi sopra).";
+        if (!u.ritorno.trattenute.empty()) {
+            for (const char* x : {" Quei giorni la corsa gira di nuovo.", " Quei giorni le corse girano di nuovo."})   // non tutti
+                if (const std::size_t i = u.titolo.find(x); i != std::string::npos) u.titolo.erase(i, std::string(x).size());
+            u.titolo += u.ritorno.tornate.empty() ? " Ma nessun giorno puo' tornare: restano da riorganizzare (vedi sopra)." : " Tornano i giorni liberi; quelli occupati restano da riorganizzare (vedi sopra).";
+        }
     }
     verifica(c.r, vecchia.pacchetto, c.idx, c.toccate);
     verifica_deviazioni(c.r, c.idx, c.toccate, azione == Azione::Fine, u);

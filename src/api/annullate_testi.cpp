@@ -23,6 +23,7 @@ std::string perche_solito(const kzero::LaterEnd& e, bool personali) {
         case W::Absent: return personali ? "chi lo fa a quell'ora e' assente" : "chi lo fa a quell'ora non c'e'";
         case W::Unavailable: return personali ? "chi lo fa a quell'ora non e' disponibile" : "chi lo fa a quell'ora non c'e'";
         case W::Stopped: return "a quell'ora il mezzo e' in fermo";
+        case W::NotVerified: return "le assenze e gli orari di chi lo fa sono dati personali che l'utente non puo' aprire, quindi non si sa se alla nuova ora c'e'";
         case W::NoTrips:
         case W::None: break;
     }

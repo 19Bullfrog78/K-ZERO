@@ -721,7 +721,9 @@ private:
     // coppia di turni, per giorno.
     template <class T>
     void holes(const std::map<const T*, std::vector<HoleInterval>>& holes, const std::map<const T*, std::vector<Interval>>& all, int variant, Element e) {
-        for (const auto& [x, v] : holes) {
+        for (const auto& uno_ : holes) {
+            const T* x = uno_.first;
+            const std::vector<HoleInterval>& v = uno_.second;
             const auto veri = all.find(x);
             std::set<std::tuple<const Shift*, const Shift*, Day>> dette;
             const auto uno = [&](const HoleInterval& h, long long a, long long b, const Shift* altro, Day d, bool unverified) {

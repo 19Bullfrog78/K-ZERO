@@ -2927,6 +2927,8 @@ struct NoticeRegister {
 // Tutti i dati di un pacchetto. I luoghi privati (case) stanno insieme ai pubblici, segnati da is_private.
 struct Package {
     Manifest manifest;
+    // K-048: falso se chi legge non puo' aprire i dati personali (cassaforte): assenze e orari delle persone mancano, e non vuol dire che non ci sono.
+    bool personal_known = true;
     std::vector<CompanySettings> company_settings;
     std::vector<Norms> norms;
     std::vector<Place> places;

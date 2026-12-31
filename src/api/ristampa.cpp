@@ -180,9 +180,12 @@ std::string foglio_dice(const ShiftDay& prima, const Code& corsa) {
     if (prima.stays_home) return "l'autista ha un foglio che dice di non presentarsi";
     if (prima.later_start.moved()) return "l'autista ha un foglio che dice di cominciare alle " + kzero::text_from_minutes(prima.start) + " invece delle " + kzero::text_from_minutes(prima.usual_start);
     if (prima.later_end.moved()) return "l'autista ha un foglio che dice di finire alle " + kzero::text_from_minutes(prima.end) + " invece delle " + kzero::text_from_minutes(prima.usual_end);
-    for (const PlannedItem& i : prima.items)
-        if (i.trip && i.trip->code == corsa && i.cancelled && i.cancelled->state == kzero::CancelState::Confirmed) return "l'autista ha un foglio che dice NON SI FA";
-    return "il foglio di prima la dava annullata";
+    for (const PlannedItem& i : prima.items) {
+        if (!i.trip || i.trip->code != corsa || !i.cancelled) continue;
+        if (i.cancelled->state == kzero::CancelState::Confirmed) return "l'autista ha un foglio che dice NON SI FA";
+        if (i.cancelled->state == kzero::CancelState::ToReorganize) return "l'autista puo' avere un foglio che dice NON SI FA, quello di quando era annullata";
+    }
+    return "l'autista ha un foglio che la dice annullata, senza conferma";
 }
 
 }  // namespace
