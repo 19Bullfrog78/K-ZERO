@@ -297,6 +297,13 @@ TEST(TurniVersioni, UnaSchedaDellaDittaUsataSoloInUnaVersioneNonSiToglie) {
     const auto togli = [&](const PacchettoInMemoria& x) { return ditta::errore([&] { ditta::passo(x, "togli-scheda-ditta", p); }); };
     const PacchettoInMemoria due = due_versioni(m, "T-RISERVA", fino("2027-01-31"), da("2027-02-01"), [](JsonDati&) {});
     EXPECT_EQ(togli(due), "");
+    // K-048 (P9): nominata da un preavviso, nemmeno.
+    kzero::api::Parametri q = par("2026-11-26");
+    q.corse = "SD-000001";
+    q.dal = giorno("2026-11-30");
+    q.al = giorno("2026-12-04");
+    const PacchettoInMemoria nominata = da_lettura(kzero::api::preavviso_su(*kzero::api::trova_comando("nuovo-preavviso"), q, lettura(due), {"motivo: Neve"}).nuova);
+    C_E(togli(nominata), "la scheda SD-000001 e' nel preavviso 1 (corse che potrebbero non farsi): prima kzero togli-preavviso --numeri \"1\"");
     for (const int quale : {1, 2})
         C_E(togli(nel_turno(due, "T-RISERVA", [&](JsonDati& t) { versione(t, quale)["elementi"].push_back({{"corsa", corsa}}); })), "la corsa " + corsa);
 }

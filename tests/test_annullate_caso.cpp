@@ -80,7 +80,9 @@ private:
             Righe r = {"motivo: Neve", "confermata da: mail del committente", "confermata il: 2027-01-28 08:00"};
             if (n(4) == 0) r.push_back(n(2) ? "orario autista: dopo" : "orario autista: solito");
             if (n(4) == 0) r.push_back(n(2) ? "senza corse: non viene" : "senza corse: viene");
-            lancia("interrompi-corse", [&] { return passo(m_, "interrompi-corse", corse(c, dal.c_str(), al.c_str(), "committente"), r, oggi); });
+            if (lancia("interrompi-corse", [&] { return passo(m_, "interrompi-corse", corse(c, dal.c_str(), al.c_str(), "committente"), r, oggi); })) {
+                EXPECT_LE(errori_nei_dati(lettura(m_)), errori) << problemi(controlla(m_));   // annullare, con qualunque scelta, non fa mai nascere un errore
+            }
         } else if (quale <= 4 && !v.empty()) {   // la corsa torna, tutta o in parte
             const auto& [c, i] = v[static_cast<std::size_t>(n(static_cast<int>(v.size())))];
             const std::string dal = text_from_day(i->from), al = text_from_day(i->from + n(4));

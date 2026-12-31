@@ -245,6 +245,20 @@ TEST(Ritorni, LiberaNonVuolDireCoperta) {
     NON_C_E(rimetti(senza_turni, "CL-000003", kG).uscita, "ATTENZIONE");
 }
 
+// h) Ne manca un pezzo: rimetterla darebbe K-CTR-061, quindi quel giorno resta ferma, e il passo dice di mettere il pezzo in un turno. Fatto, si rimette.
+TEST(Ritorni, NeMancaUnPezzo) {
+    const PacchettoInMemoria ferma = ferma_corse(mattina(), "CL-000004", kG, kG1).m;
+    const PacchettoInMemoria senza = passo_turno(ferma, "cambia-turno", riga("--turno T-DUE --dal 2027-02-04 --al 2027-02-04"),
+                                                 {"togli: C-CL-000004", "aggiungi attivita: RISERVA / F-CASTELROVO-ALTO / 10:00-10:05"}, "2027-02-01").m;
+    const Passo p = rimetti(senza, "CL-000004", kG);
+    EXPECT_EQ(allarmi(p.m), "CL-000004 2027-02-04/2027-02-04") << p.uscita;
+    C_E(p.uscita, "un pezzo della corsa non e' in nessun turno, il 2027-02-04");
+    C_E(p.uscita, "mettere il pezzo che manca in un turno (kzero cambia-turno, con \"aggiungi corsa: C-CL-000004 / da ... / a ...\")");
+    torna_bene(senza, p, "un pezzo");
+    const PacchettoInMemoria fatto = passo_turno(p.m, "togli-turno", riga("--turno T-DUE --versione 2"), {}, "2027-02-01").m;
+    EXPECT_EQ(allarmi(rimetti(fatto, "CL-000004", kG1).m), "");
+}
+
 // e) Il committente annulla di nuovo: interrompi-corse dice il comando, correggi-interruzione con una conferma nuova toglie l'allarme.
 TEST(Ritorni, AnnullataDiNuovo) {
     const PacchettoInMemoria m = rimetti(occupa(ferma_corse(mattina(), "CL-000003", kG).m, kG1), "CL-000003", kG).m;
