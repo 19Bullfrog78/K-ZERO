@@ -298,6 +298,22 @@ TEST(Ritorni, ConLAllarmeSiViene) {
     C_E(t, "T-SOLO  09:00-09:25");
     C_E(t, "DA RIORGANIZZARE");
     NON_C_E(t, "non serve presentarsi");
+    // L'orario: con la conferma comincia alle 07:00; con l'allarme alle 05:40, anche quando il posto si e' liberato e nessuno ha ancora rimesso la corsa. E la corsa e' al suo posto.
+    const PacchettoInMemoria ferma = ferma_corse(base, "CL-000001", kG).m;
+    EXPECT_EQ(nella_giornata(ferma, kG1, "T-PROVA").at("inizio"), "07:00");
+    const PacchettoInMemoria occupato = turno_nuovo(ferma, std::string("--turno T-ALTRO --azienda ALFA --ruolo autista --dal ") + kG1 + " --al " + kG1,
+                                                    {"calendario: CAL-FERIALI", "mezzo: ALFA-08", "inizio: F-STAZIONE", "fine: F-STAZIONE", "attivita: PULIZIA / F-STAZIONE / 06:10-06:20"});
+    const PacchettoInMemoria allarme = rimetti(occupato, "CL-000001", kG).m;
+    EXPECT_EQ(allarmi(allarme), "CL-000001 2027-02-04/2027-02-04");
+    const PacchettoInMemoria libero = passo_turno(allarme, "togli-turno", riga("--turno T-ALTRO"), {}, "2027-02-01").m;
+    EXPECT_EQ(allarmi(libero), "CL-000001 2027-02-04/2027-02-04");
+    for (const PacchettoInMemoria& x : {allarme, libero}) {
+        const JsonDati g = nella_giornata(x, kG1, "T-PROVA");
+        EXPECT_EQ(g.at("inizio"), "05:40");
+        const std::string testo = giornata_testo(x, kG1, "T-PROVA");
+        C_E(testo, "06:03-06:27  DA RIORGANIZZARE");
+        NON_C_E(testo, "ORARIO SPOSTATO");
+    }
 }
 
 // f) Fuori dal periodo del pacchetto non ci sono turni da guardare: quei giorni tornano, anche con un giorno occupato dentro.
