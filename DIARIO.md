@@ -2172,6 +2172,10 @@
   ...", `togli`, `sostituisci`, `aggiungi`, "margine: accettato"; `--righe` nei comandi che prima non leggevano niente. Le attese si adattano da sole. L'uscita dice i minuti prima e adesso e, in evidenza, quanto si aspetta.
   **Punto 3, il segno sul turno** (src/nucleo/segni_corse.hpp, src/api/segni_testi.hpp; linee.json versione 4, giornata versione 8): TURNO CAMBIATO, DEVIATA, ORARIO NUOVO, PERCORSO NUOVO.
   Il pacchetto demo ha aziende.json alla versione 9 (ATTESA e SOSTA si adattano alla corsa).
+  **Punto 4.** Prove nuove: test_condizioni, test_turni_seguono, test_orari_attorno, test_segni e la prova a caso test_seguono_caso (otto semi: deviazioni, versioni, interruzioni, turni, le righe dei rifiuti eseguite come sono
+  scritte, e alla fine tutto tolto e uguale a prima). Da lei un errore vero: dopo la correzione di una corsa gli elementi del turno potevano restare fuori ordine (K-CTR-055). Rileggendo il Mostrami altri due: il segno sul pezzo di
+  una corsa divisa nominava le fermate dell'altro autista, e due corse sovrapposte erano dette due volte. Con sette pacchetti senza linee cambiate 350 uscite uguali a prima, tranne i numeri di versione degli schemi. Sulla
+  prova di scala `kzero controlla` e `kzero giornata` hanno gli stessi tempi.
 
 ## Bug e limiti noti
 - (K-049) I turni che seguono le linee: i limiti che restano.
