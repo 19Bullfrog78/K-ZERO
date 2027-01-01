@@ -307,7 +307,13 @@ TEST(Seguono, LaStradaNonDiceUnDatoRiservato) {
     PacchettoInMemoria m = del_turno(mandato(), "nuovo-turno", "--turno T-ACCANTO --azienda ALFA --ruolo assistente --dal 2026-09-14 --al 2027-06-10",
                                      {"calendario: CAL-FERIALI", "inizio: F-STAZIONE", "fine: F-PRADELLO", "corsa: C-CL-000003"}).m;
     m = comando(m, "correggi-corsa-linea", di_linea("CL-000003", "", "", 0, 1), {"al: 2027-01-15"}).m;
-    m = nel_turno(m, "T-SOLO", [](JsonDati& t) { versione(t, 1)["mezzo"]["codice"] = "ALFA-01"; });   // un errore che c'e' gia', e che la corsa riporterebbe in altri giorni
+    cambia(m, "mezzi.json", [](JsonDati& d) {   // un mezzo libero che non puo' fare le linee
+        JsonDati x = per_codice_json(d["mezzi"], "ALFA-01");
+        x["codice"] = "ALFA-20";
+        x["targa"] = "ZZ020ZZ";
+        d["mezzi"].push_back(x);
+    });
+    m = nel_turno(m, "T-SOLO", [](JsonDati& t) { versione(t, 1)["mezzo"]["codice"] = "ALFA-20"; });   // un errore che c'e' gia', e che la corsa riporterebbe in altri giorni
     const auto e = [&](bool particolari) {
         return no(m, "cambia-corsa-linea", [&](auto& p) { di_linea("CL-000003", "2027-03-01")(p); p.includi_dati_particolari = particolari; }, {"al: 2027-06-10", "orario: F-STAZIONE 08:55"});
     };

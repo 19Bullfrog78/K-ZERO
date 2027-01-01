@@ -126,7 +126,9 @@ TEST(LineeTemporaneiComandi, CorreggiEChiudi) {
     // Correggere: il periodo, i giorni, il motivo e il contenuto; lo stesso codice della corsa.
     const PacchettoInMemoria con_d1 = con_turno(passo(due(), "nuova-deviazione", dev("2027-05-03", "2027-05-14"), kSalta).m, "T-DEV", {"C-CL-000001-D1"}), nei_suoi_giorni = [&] {
         PacchettoInMemoria x = con_d1;
-        cambia(x, "turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-DEV")["versioni"][0]["quando"] = JsonDati::parse(R"([{"dal":"2027-05-03","al":"2027-05-14"}])"); });
+        cambia(x, "calendari.json", [](JsonDati& d) { d["calendari"].push_back({{"codice", "CAL-DEV"}, {"nome", "I giorni della deviazione"}, {"dal", "2027-05-03"}, {"al", "2027-05-14"},
+                                                                                {"giorni", {"lunedi", "martedi", "mercoledi", "giovedi", "venerdi"}}}); });
+        cambia(x, "turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-DEV")["calendario"] = "CAL-DEV"; });
         return x;
     }();
     const Passo q = passo(nei_suoi_giorni, "correggi-deviazione", quale(1), {"dal: 2027-05-04", "al: aperta", "giorni: martedi, giovedi", "motivo: Lavori in piazza", "orario: F-STAZIONE 06:00"});
