@@ -1534,6 +1534,22 @@ foglio di prima ("l'autista ha un foglio che dice di cominciare alle 07:00"). Il
 - **libera non vuol dire coperta**: se la corsa torna ma il turno e' scoperto, senza mezzo, o nessun turno la fa, le prime righe lo dicono allo stesso modo, con il perche'. Il motivo di un turno che non si puo' fare
   segue la regola di `kzero giornata` (K-014, docs/sicurezza.md): senza `--includi-dati-particolari` si vede il fatto, non il perche'.
 
+**Il segno sul turno** (K-049, src/nucleo/segni_corse.hpp, src/api/segni_testi.hpp). Quando una corsa di linea e' deviata, o ha un orario o un percorso nuovo, `kzero giornata` e `kzero turni --data` lo
+scrivono in cima al turno e accanto alla corsa (in JSON `cambi` e `cambio`, solo quando c'e' qualcosa da dire), per ogni ruolo:
+
+| Riga | Quando |
+|---|---|
+| `TURNO CAMBIATO: comincia alle 05:38, di solito alle 05:40` | Il turno comincia o finisce a un'altra ora rispetto a quella che avrebbe quel giorno con la corsa di prima. Se nel turno la corsa di prima non c'e' la riga non si scrive |
+| `DEVIATA fino al 2027-02-19 (Lavori): non passa da ...; passa da ...` | In tutti i giorni della deviazione, mai dopo, su ogni pezzo. Aperta: `DEVIATA, fine non ancora decisa` |
+| `ORARIO NUOVO dal 2027-03-01: 05:59, prima 06:03`, `PERCORSO NUOVO dal ...: non passa da ...; passa da ...` | Una versione nuova, o una versione corretta, per i giorni scritti dall'azienda (`giorni_segno_cambio`, di base 14, 0 = mai), solo sul pezzo che cambia |
+
+- I giorni sono di calendario, contati dal primo giorno, dalla data scritta in poi, in cui la corsa gira davvero con quel contenuto: se era annullata o deviata si conta da dopo, e un cambio scritto tardi si segna
+  da quando e' scritto.
+- "Prima" e' quello che la corsa faceva l'ultimo giorno in cui ha girato. Per una correzione sta nel registro (linee.json, `fermate_di_prima`): corretta due volte a giorni di distanza, si dice due volte. Con
+  un orario che non ha mai girato, o se per chi guida non cambia niente (km, note, codici, coincidenze, giorni), nessun segno.
+- Le corse annullate vengono prima: una che non si fa (con la conferma) porta il segno solo accanto a lei, dopo NON SI FA; "SENZA CONFERMA" e "DA RIORGANIZZARE" stanno sopra il segno. "POTREBBE NON FARSI" insieme.
+- Il segno non fa ristampare un foglio da solo: quando cambia la corsa di quel giorno lo dice gia' DA RISTAMPARE. E non vuol dire che qualcuno e' stato avvisato.
+
 ### rotazioni.json
 
 Una **rotazione** e' un ciclo di passi che si ripete: per ogni passo e ogni persona, i turni che fa oppure
@@ -2404,9 +2420,9 @@ vuoto per la ditta; le versioni 1 tra quelle non piu' prodotte).
 (K-045) Il **registro delle linee**: quello che il committente affida (una linea alla volta, o piu' insieme in un lotto) e come si fa, con la sua
 storia. Facoltativo. Lo scrivono solo i comandi (`kzero nuova-linea`, `nuova-corsa-linea`, `cambia-corsa-linea`, `correggi-corsa-linea`,
 `correggi-linea`, `fine-linee`, `togli-linea`, `togli-corsa-linea`, `lotto-linee`, sotto), che da qui fanno servizi, gruppi, corse, calendari e
-gruppi di servizi. Schema: [docs/schema/linee.v3.schema.json](schema/linee.v3.schema.json); la versione 1
-([docs/schema/linee.v1.schema.json](schema/linee.v1.schema.json)), senza i cambi temporanei, e la 2 ([docs/schema/linee.v2.schema.json](schema/linee.v2.schema.json)), senza la conferma delle
-interruzioni, si leggono ancora, e un comando scrive sempre la 3. Tutto comune (docs/sicurezza.md).
+gruppi di servizi. Schema: [docs/schema/linee.v4.schema.json](schema/linee.v4.schema.json); la versione 1
+([docs/schema/linee.v1.schema.json](schema/linee.v1.schema.json)), senza i cambi temporanei, la 2 ([docs/schema/linee.v2.schema.json](schema/linee.v2.schema.json)), senza la conferma delle
+interruzioni, e la 3 ([docs/schema/linee.v3.schema.json](schema/linee.v3.schema.json)), senza le fermate di prima, si leggono ancora, e un comando scrive sempre la 4. Tutto comune (docs/sicurezza.md).
 
 **Due cose, due parole.** La parola "linea" ha due sensi (REGOLE.md): qui sono due elementi distinti.
 
@@ -2436,6 +2452,7 @@ interruzioni, si leggono ancora, e un comando scrive sempre la 3. Tutto comune (
 | `...versioni[].accorcia` | no | comune | La versione che questa ha accorciato nascendo (`versione`, `al_prima`, `al`): togliendo questa, quella riprende la sua fine. `fine_annullabile`: se la sua fine era gia' tagliata dalla fine di una linea, la fine ancora prima |
 | `...versioni[].al_prima_della_fine` | no | comune | La versione e' stata accorciata dalla fine di una linea: la fine che aveva, che `kzero fine-linee --togli` le ridara'. Vale solo finche' la versione fa la linea che l'ha tagliata (quella che finisce il giorno dopo): se con "cambia" o "correggi" non la fa piu', se ne va |
 | `...versioni[].elementi` | si' | comune | `corsa` e `calendario` fatti dalla versione |
+| `...versioni[].correzioni[].fermate_di_prima` | no | comune | (Versione 4, K-049) Le fermate (luogo, ore, transito) che la versione faceva l'ultimo giorno in cui la corsa ha girato prima di quella correzione; solo se per chi guida cambia qualcosa. Da qui `kzero giornata` scrive "prima 06:03" |
 | `corse[].deviazioni[]` | no | comune | (Versione 2, K-046) Un cambio temporaneo di **una** versione: `numero` (mai ridato dentro la corsa), `versione`, `dal`, `al` (se manca e' **aperta**), `giorni` (se mancano, quelli della versione), `motivo`, il contenuto (`linee` con i pezzi, `fermate`, `km_totali`, `coincidenze`, `testo_esposto`, `nota`) e i suoi `elementi` |
 | `corse[].interruzioni[]` | no | comune | (Versione 2) I giorni in cui la corsa non si fa: `dal` (la riconosce), `al` (se manca e' **aperta**), `decisa_da` (`committente`, `azienda`, `causa_esterna`), `motivo` |
 | `corse[].interruzioni[].conferma` | no | comune | (Versione 3, K-048) Chi ha confermato che la corsa non si fa: `da` (es. "mail del committente", senza nomi di persone), `data`, `ora`. I comandi la vogliono sempre; se manca (scritta prima, o a mano) l'interruzione vale, ma chi fa la corsa si presenta comunque (K-CTR-258) |

@@ -122,10 +122,15 @@ target_compile_definitions(test_annullate PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_
 gtest_discover_tests(test_annullate PROPERTIES LABELS "annullate;turni;linee")
 # K-049: i turni seguono le linee (le condizioni, chi segue).
 add_executable(test_seguono test_condizioni.cpp test_turni_seguono.cpp test_orari_attorno.cpp test_segni.cpp)
+add_executable(test_seguono_caso test_seguono_caso.cpp)
 target_link_libraries(test_seguono PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_seguono PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_seguono PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_seguono PROPERTIES LABELS "seguono;turni;linee")
+target_link_libraries(test_seguono_caso PRIVATE kzero_api GTest::gtest_main)
+target_compile_options(test_seguono_caso PRIVATE ${KZERO_WARNINGS})
+target_compile_definitions(test_seguono_caso PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
+gtest_discover_tests(test_seguono_caso PROPERTIES LABELS "seguono;turni;linee")
 # K-048, 0a: i comandi che leggono righe, lanciati da un terminale (finto): devono mostrare l'esempio delle righe.
 if(UNIX)
   add_executable(test_terminale test_terminale.cpp)

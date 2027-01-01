@@ -187,6 +187,14 @@ Le regole sono divise in due parti:
 - **"Potrebbe non farsi"** (neve annunciata, sciopero, un servizio privato in attesa di conferma): e' un preavviso, mai un annullamento. Non cambia niente e l'autista si presenta comunque.
 - Se il tempo di una corsa annullata e' pagato non lo dice il programma: per gli orari di lavoro e' tempo a disposizione, mai guida.
 
+## I turni seguono le linee (K-049, scelte del supervisore)
+- Quando una corsa di linea cambia orario o percorso, per sempre o per una deviazione, la fa ancora **lo stesso turno**: stessa persona, stesso mezzo di quel giorno, con una conferma sola. Se il turno non puo' farla lo
+  scrive una persona, e la corsa si da' a un altro.
+- L'azienda puo' scrivere quanti **minuti** un turno deve avere **prima della partenza**. Se con l'orario nuovo ne restano meno di quelli, e meno di prima, ci si ferma: una persona accetta, o sposta.
+- **La presa segue il viaggio**: se il viaggio a vuoto si anticipa, la presa servizio attaccata si anticipa con lui, con la stessa durata. Il programma propone contando all'indietro; decide una persona. Solo nei giorni
+  della corsa nuova.
+- **Il cambio balza subito all'occhio** sul turno di quel giorno: in cima e accanto alla corsa, in maiuscolo. Una deviazione in tutti i suoi giorni, un orario nuovo per i giorni scelti dall'azienda (di base 14).
+
 ## Servizi fissi
 - Alcuni servizi restano sempre allo stesso autista, fuori dalla rotazione, per ridurre km a vuoto e ore di lavoro.
   Hanno i loro giorni (es. solo il mercoledi'); gli altri giorni il turno segue la rotazione.

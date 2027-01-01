@@ -303,8 +303,8 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   del pacchetto) senza rivivere mai; il motivo e' particolare, "riservato" sempre nella stessa forma, e `--togli` lo toglie anche dalla
   cassaforte; i periodi non si spezzano mai sul motivo.
 - Linee (K-045): linee.json e' la fonte e i file ne sono fatti (mai cambiare a mano gli elementi `-LN-` e `-CL-`); la linea affidata e la corsa di
-  linea sono due cose; un cambio non tocca mai i giorni prima della sua data e un passaggio si indica con luogo e volta; i turni non cambiano da soli
-  (la corsa nuova si aggiunge, quella di prima resta); km non scritti mai 0; K-CTR-015 non guarda i calendari del registro; il tipo del servizio non
+  linea sono due cose; un cambio non tocca mai i giorni prima della sua data e un passaggio si indica con luogo e volta; i turni seguono la corsa
+  (K-049, sotto); km non scritti mai 0; K-CTR-015 non guarda i calendari del registro; il tipo del servizio non
   si ricava mai da li'.
 - Cambi temporanei delle linee (K-046): cosa fa la corsa un giorno lo dice solo `LineDays` (mai i calendari dei file, mai la sola versione); una deviazione e' di una
   versione, con le sue linee e la sua base, e il suo periodo si ricava e non si riscrive mai; interruzioni e date aggiunte sono della corsa; una data aggiunta sta in un
@@ -323,6 +323,14 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
   conferma. Un giorno che torna passa da `ritorni::rimetti`: niente di libero resta fermo, niente di occupato torna con un errore, e l'allarme non si toglie da solo. Un preavviso non cambia nessun numero, e segue
   la corsa di linea o la scheda, mai il codice di una versione. Ogni comando nuovo che cambia i turni di un giorno chiama `ristampa::cosa_cambia`. Un comando pronto per piu' giorni passa da `turno_giorni::cambia`, e la prova lo esegue com'e' scritto (`esegui_passo`, `segui`): due comandi di fila sullo stesso turno e gli stessi giorni si rifiutano. Un giorno
   prima di `--data` non prende mai un allarme nuovo. Perche' un turno non si puo' fare lo dicono solo `motivi_turni.hpp` e il catalogo, mai un testo scritto a parte.
+- I turni seguono le linee (K-049): quando una corsa di linea cambia, chi la faceva quel giorno la fa ancora, con lo stesso comando (src/api/turni_seguono.hpp): linea e turni insieme o niente, si vede prima e si scrive
+  solo con `--scrivi`. La corsa nuova si aggiunge nella STESSA versione del turno e quella di prima resta: le date le tiene solo la linea. "Di quale corsa e' il giorno" lo dice solo giorni_corse.hpp (chi gira nel file; se
+  nessuno, chi girerebbe; un sabato non e' di nessuno), anche per le condizioni `vale_con` / `non_vale_con`. Prima si aggiunge la corsa in `serve_a`, poi si toglie l'altra. Una corsa entra in una versione, non in un giorno:
+  se finirebbe in giorni di un altro turno ci si ferma, con la strada. Un errore nato dai turni ferma (`nasce_dai_turni`); un turno scoperto no, e lo dicono le prime righe. Un turno che non la faceva non la riprende.
+- Gli orari attorno alla corsa (K-049, src/api/orari_attorno.hpp): ci si ferma per un accavallamento, per il luogo (K-CTR-256) o per meno minuti del minimo dell'azienda E di prima; quello che era gia' cosi' non ferma. Mai una durata
+  inventata, mai una riserva, una pausa o un altro turno spostati, mai un orario scritto senza la conferma; le ore nuove solo nei giorni della corsa nuova. Quali attivita' si accorciano da sole lo scrive l'azienda.
+- Il segno sul turno (K-049, src/nucleo/segni_corse.hpp): DEVIATA in tutti i suoi giorni; un orario nuovo per N giorni dal primo in cui gira davvero, e "prima" e' quello che ha girato davvero (linee.json, `fermate_di_prima`); mai per
+  i km o le note; mai davanti a NON SI FA; non vuol dire che qualcuno e' stato avvisato.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

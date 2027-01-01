@@ -64,6 +64,14 @@ TEST(Seguono, UnCambioPerSempre) {
     EXPECT_EQ(uscite(via, {"2027-02-26", "2027-03-02", "2027-04-02"}), uscite(mandato(), {"2027-02-26", "2027-03-02", "2027-04-02"}));
 }
 
+// Corretta una corsa (stesso codice, altra ora), gli elementi del turno restano in ordine anche quando nel turno non cambia altro. Trovato con la prova a caso.
+TEST(Seguono, LOrdineDopoUnaCorrezione) {
+    const PacchettoInMemoria d = comando(mandato(), "nuova-deviazione", di_linea("CL-000002", "2027-02-10", "2027-02-19"), {"motivo: Lavori", "orario: F-STAZIONE 07:20"}).m;
+    const PacchettoInMemoria c = comando(d, "correggi-deviazione", di_linea("CL-000002", "", "", 1), {"orario: F-STAZIONE 07:29"}).m;
+    senza_errori(c, "corretta");
+    C_E(cosa_fa(c, "2027-02-10", "T-PROVA"), "C-CL-000002-D1 07:29-07:49");
+}
+
 // Una deviazione, accorciata, riaperta, chiusa, tolta: le date le tiene solo la linea. Sabotaggi: il turno non segue con una deviazione; riaperta o tolta, non torna.
 TEST(Seguono, UnaDeviazione) {
     const Passo p = comando(mandato(), "nuova-deviazione", di_linea("CL-000001", "2027-02-10", "2027-02-19"), kSalta);
@@ -89,6 +97,10 @@ TEST(Seguono, UnaDeviazione) {
     const PacchettoInMemoria in_piu = del_turno(p.m, "correggi-turno", "--turno T-PROVA --versione 1", {"aggiungi attivita: PULIZIA / F-PRADELLO / 06:27-06:30 / serve a C-CL-000001-D1"}).m;
     C_E(cosa_fa(in_piu, "2027-02-10", "T-PROVA"), "PULIZIA 06:27-06:30");
     EXPECT_EQ(elementi(comando(in_piu, "togli-deviazione", di_linea("CL-000001", "", "", 1)).m, "T-PROVA"), elementi(mandato(), "T-PROVA"));
+    // Un blocco che usa la corsa deviata: quello il comando non lo tocca, e si ferma.
+    PacchettoInMemoria blocco = p.m;
+    cambia(blocco, "blocchi.json", [](JsonDati& d) { d["blocchi"][0]["corse"].push_back("C-CL-000001-D1"); });
+    C_E(no(blocco, "togli-deviazione", di_linea("CL-000001", "", "", 1)), "dal blocco");
     // Due corse deviate, in giorni che si incrociano, accorciate e tolte una alla volta. Sabotaggio: la seconda deviazione cambia i giorni della prima.
     PacchettoInMemoria due = comando(p.m, "nuova-deviazione", di_linea("CL-000002", "2027-02-15", "2027-02-26"), {"motivo: Fiera", "orario: F-STAZIONE 07:26"}).m;
     const auto corse = [&](const char* quando) {
@@ -120,6 +132,8 @@ TEST(Seguono, OgniVersioneDelTurno) {
     EXPECT_EQ(cosa_fa(lunga.m, "2027-02-16", "T-PROVA"), kDeviata);
     C_E(lunga.uscita, "turno T-PROVA (versione 2), dal 2027-02-15 al 2027-02-19 (5 giornate): fa la corsa C-CL-000001-D1");
     senza_errori(lunga.m, "allungata");
+    // Lo stesso riaprendola: la versione 2 non aveva la corsa deviata.
+    EXPECT_EQ(cosa_fa(comando(corta, "chiudi-deviazione", di_linea("CL-000001", "", "", 1, 0, true)).m, "2027-02-16", "T-PROVA"), kDeviata);
     // I giorni dopo la fine del turno non si vedono, ma annullando la fine il turno ha la corsa giusta.
     const PacchettoInMemoria chiuso = del_turno(mandato(), "fine-turno", "--turno T-PROVA --dal 2027-03-15").m;
     const PacchettoInMemoria dopo = comando(chiuso, "cambia-corsa-linea", di_linea("CL-000001", "2027-04-01"), {"orario: F-STAZIONE 06:01"}).m;
@@ -231,6 +245,11 @@ TEST(Seguono, LaCorsaDivisa) {
     const PacchettoInMemoria corretta = comando(nuovo.m, "correggi-deviazione", di_linea("CL-000004", "", "", 1), {"orario: F-CASTELROVO 10:17"}).m;
     EXPECT_EQ(cosa_fa(corretta, "2027-02-10", "T-DUE"), "VUOTO 10:14-10:17; C-CL-000004-D1 10:17-10:27");
     EXPECT_EQ(documento(corretta, "turni.json"), documento(nuovo.m, "turni.json"));
+    // S7: un pezzo scritto con l'ora prende l'ora nuova.
+    const PacchettoInMemoria con_ora = del_turno(del_turno(mandato(), "correggi-turno", "--turno T-DUE --versione 1", {"mezzo: ALFA-10"}).m, "correggi-turno", "--turno T-UNO --versione 1",
+                                                 {"sostituisci C-CL-000004: corsa: C-CL-000004 / da F-STAZIONE / a F-CASTELROVO-ALTO 10:20"}).m;
+    const JsonDati sua = elementi(comando(con_ora, "nuova-deviazione", quella, {"motivo: Lavori", "orario: F-CASTELROVO-ALTO 10:22"}).m, "T-UNO");
+    EXPECT_TRUE(std::any_of(sua.begin(), sua.end(), [](const JsonDati& e) { return e.value("corsa", "") == "C-CL-000004-D1" && e.at("a") == JsonDati({{"luogo", "F-CASTELROVO-ALTO"}, {"orario", "10:22"}}); })) << sua;
     // Un tratto senza nessuno, o di due: un errore nato dai turni ferma.
     for (const auto& [due, codice] : std::map<std::string, std::string>{{"turno T-DUE: non la fa", "K-CTR-061"}, {"turno T-DUE: pezzo: intera", "K-CTR-062"}}) {
         const std::string x = no(mandato(), "nuova-deviazione", quella, con({"motivo: Lavori"}, con(altra, {"turno T-UNO: pezzo: da F-STAZIONE / a F-CASTELROVO", due})));

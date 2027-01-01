@@ -223,7 +223,7 @@ private:
                         mancano_.push_back({d, c});
                     }
                 }
-                in_ordine(v);
+                if (in_ordine(v)) cambiata(d);   // anche solo l'ordine: il file vuole gli elementi in ordine di orario (K-CTR-055)
             });
         }
     }
@@ -243,11 +243,15 @@ private:
         cambiata(d);
     }
     // L'ora d'inizio, poi quella di fine (come turni_righe.cpp). Un pezzo che non si trova resta in fondo: lo dira' K-CTR-054.
-    void in_ordine(ShiftVersion& v) const {
-        std::stable_sort(v.items.begin(), v.items.end(), [&](const ShiftItem& a, const ShiftItem& b) {
+    // Vero: ha cambiato qualcosa.
+    bool in_ordine(ShiftVersion& v) const {
+        const auto prima_di = [&](const ShiftItem& a, const ShiftItem& b) {
             const turni::Orari x = turni::orari_di(a, nidx_), y = turni::orari_di(b, nidx_);
             return std::make_pair(x.inizio.value_or(99999), x.fine.value_or(99999)) < std::make_pair(y.inizio.value_or(99999), y.fine.value_or(99999));
-        });
+        };
+        if (std::is_sorted(v.items.begin(), v.items.end(), prima_di)) return false;
+        std::stable_sort(v.items.begin(), v.items.end(), prima_di);
+        return true;
     }
     std::set<Day> suoi_giorni(const Linea& l, const Dove& d, const Code& corsa) {
         std::set<Day> g;
