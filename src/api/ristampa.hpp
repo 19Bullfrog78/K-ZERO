@@ -16,6 +16,7 @@ struct Foglio {   // un turno, i giorni in cui e' diverso
     kzero::Code turno;
     std::set<kzero::Day> giorni, tutti;   // tutti: quelli in cui il turno c'e' (prima o dopo), per dirli a periodi
     bool non_c_e_piu = false;             // in quei giorni il turno non c'e' piu'
+    std::set<kzero::Code> altrove;        // K-049, con un comando delle linee: le corse di linea che aveva quei giorni e che si fanno lo stesso, ma non in questo turno
 };
 struct Chi {      // chi fa quei turni; persona vuota: il turno e' scoperto. Le persone non note a chi chiede non si dicono: "chi fa il turno T-..."
     kzero::Code turno, persona;

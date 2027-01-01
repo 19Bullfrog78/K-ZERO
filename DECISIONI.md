@@ -1448,13 +1448,13 @@ Formato: data - decisione - perche'.
 - 2026-12-31 - K-048 - **Una funzione sola dice che cosa ristampare** (src/api/ristampa.hpp; D7 = A): confronta quello che `kzero giornata` mostrerebbe del turno prima e dopo, tranne chi lo fa, il calendario e
   quante giornate ha. Guarda per intero solo i giorni in cui un turno toccato cambia: su 1.200 turni non aggiunge tempo misurabile.
 - 2026-12-31 - K-048 - **I codici K-ERR-081 e 082 per i preavvisi; per quelli scritti male a mano i controlli che ci sono** (K-CTR-009, 010, 012; P10).
-- 2027-01-01 - K-049 - **I turni seguono le linee** (supervisore): chi fa una corsa la fa ancora quando la corsa cambia, con la stessa conferma. Cambia la D1 del K-045 ("i turni non cambiano da soli"); resta il suo
+- 2027-01-01 - K-049 - **I turni seguono le linee** (supervisore): chi fa una corsa la fa ancora quando la corsa cambia, con la stessa conferma. Al posto della decisione del K-045 "i turni non cambiano da soli, e il consiglio e' aggiungi"; resta il suo
   principio: si vede prima, si scrive solo con `--scrivi`, e ogni scelta scritta da una persona vince.
 - 2027-01-01 - K-049 - **Nella stessa versione del turno, con le condizioni, e non una versione nuova**: le date le tiene solo la linea. Con una versione del turno per ogni deviazione, accorciarla o toglierla lascerebbe il
   turno sbagliato. Il prezzo: un turno accumula una corsa per ogni versione o deviazione (DIARIO.md, limiti).
 - 2027-01-01 - K-049 - **Di quale corsa e' il giorno** (D1, D2 = A): quella che gira nel file; se non ne gira nessuna, quella che girerebbe per il registro. Un giorno annullato resta della sua corsa (il turno la riprende quando
   torna), un sabato non e' di nessuna (la presa non si sposta). Corsa, `serve_a` e condizioni leggono la stessa regola.
-- 2027-01-01 - K-049 - **Come si riconosce un errore nato dai turni** (D4, supervisore): dal codice del controllo, non dal confronto. Lo sono i controlli sui turni (K-CTR-054 ... 087 e dal 256 in poi) esclusi quelli sugli
+- 2027-01-01 - K-049 - **Come si riconosce un errore nato dai turni** (D4, supervisore; cambia in parte la D1 del K-045, che fermava solo "correggi" e "togli"): dal codice del controllo, non dal confronto. Lo sono i controlli sui turni (K-CTR-054 ... 087 e dal 256 in poi) esclusi quelli sugli
   orari di lavoro: un comando delle linee non scrive turni con quegli errori, e dice la strada ("non la fa" c'e' sempre, tranne in una correzione della corsa di sempre). Ogni altro errore nuovo segue la regola del K-045.
   Nel dubbio ci si ferma. Un turno scoperto non e' un errore: la linea si scrive, e le prime righe dicono che la corsa si deve fare e nessuno la fa.
 - 2027-01-01 - K-049 - **Una corsa di sempre non finisce in due turni, e non resta scoperta** (D3 = A): se l'altro turno ce l'ha solo in una parte dei giorni ci si ferma, con il comando per i giorni che restano.

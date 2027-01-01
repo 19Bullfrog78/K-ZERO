@@ -282,6 +282,8 @@ TEST(Seguono, NonLaFa) {
     EXPECT_EQ(cosa_fa(solo_lei.m, "2027-02-26", "T-SOLO"), "C-CL-000003 09:00-09:25");
     EXPECT_EQ(cosa_fa(solo_lei.m, "2027-03-02", "T-SOLO"), "il turno non c'e'");
     C_E(solo_lei.uscita, "SI DEVE FARE e nessuno la fa, dal 2027-03-01");
+    // S14: quel turno non c'e', e il foglio va tolto davvero; ma la corsa si fa.
+    C_E(solo_lei.uscita, "in quei giorni il turno non c'e' piu', il foglio va tolto (la corsa CL-000003 si fa, ma non in questo turno).");
     // Una correzione della corsa di sempre vale anche per i giorni gia' fatti: li' non si puo', e si dice.
     const std::string e = no(mandato(), "correggi-corsa-linea", di_linea("CL-000003", "", "", 0, 1), {"orario: F-STAZIONE 08:55", "turno T-SOLO: non la fa"});
     C_E(e, "K-ERR-076");
