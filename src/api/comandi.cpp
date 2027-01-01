@@ -1207,7 +1207,7 @@ std::vector<DefinizioneComando> comandi_turni() {
         c.push_back({"turni",
                      "Elenca i turni: le versioni con i loro periodi, in quanti giorni c'e' ognuna, il mezzo, i luoghi e gli elementi in ordine, con ore, luoghi, km (\"non scritti\" se mancano, mai 0) e "
                      "come si indicano nei comandi. Legge soltanto, anche un pacchetto in chiaro.",
-                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_turni", 2}, esegui_turni});
+                     {{"cartella", kCartellaPacchetto}}, p, Schema{"elenco_turni", 3}, esegui_turni});
     }
     return c;
 }
@@ -1294,7 +1294,7 @@ std::vector<DefinizioneComando> comandi_preavvisi() {
 std::vector<DefinizioneComando> comandi_linee() {
     std::vector<DefinizioneComando> c;
     const std::vector<DefinizioneArgomento> cartella = {{"cartella", "Cartella del pacchetto (chiuso, per scrivere)."}};
-    const Schema uscita{"linea", 3};
+    const Schema uscita{"linea", 4};
     const auto scrittura = [](const std::string& di_che) {
         std::vector<DefinizioneParametro> p{parametro_formato(), parametro_password_da_ingresso(), parametro_utente(true),
                                             parametro_dati_personali(), parametro_dati_particolari()};
@@ -2196,7 +2196,8 @@ const std::vector<Schema>& schemi_ritirati() {
         {"legami_persona", 5},                                  // K-041: i massimi dell'attesa al trasbordo
         {"posti_liberi", 3},  {"decisione_giro", 1}, {"scheda_ditta", 1},   // K-043: i problemi sui dati particolari, il numero dei disabili
         {"linea", 1},         {"elenco_linee", 1},              // K-046: i cambi temporanei delle linee
-        {"giornata", 6}, {"ore", 3}, {"turno", 1}, {"elenco_turni", 1}, {"linea", 2}, {"elenco_linee", 2}};   // K-048: le corse annullate
+        {"giornata", 6}, {"ore", 3}, {"turno", 1}, {"elenco_turni", 1}, {"linea", 2}, {"elenco_linee", 2},   // K-048: le corse annullate
+        {"elenco_turni", 2}, {"linea", 3}};   // K-049: i turni seguono le linee
     return s;
 }
 

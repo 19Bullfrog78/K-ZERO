@@ -5,8 +5,9 @@
 //
 // Le regole stanno nel nucleo (linee.hpp). Come i comandi delle schede della ditta: solo un pacchetto chiuso, i permessi dei dati personali e
 // particolari, i valori sull'ingresso standard, --riferimento e --data obbligatori, anteprima senza --scrivi. In piu':
-// - i giorni prima della data di un cambio non cambiano mai; niente si corregge, si taglia o si sposta da solo; i turni non cambiano da soli:
-//   l'uscita dice cosa aggiungere e dove;
+// - i giorni prima della data di un cambio non cambiano mai; niente si corregge, si taglia o si sposta da solo;
+// - quando una corsa cambia, per sempre o per un po', i turni che la facevano la seguono con lo stesso comando (K-049, turni_seguono.hpp); un errore nato da li' ferma il comando.
+//   Blocchi, modo delle corse e assegnazioni del singolo giorno no: l'uscita dice cosa guardare;
 // - prima di scrivere si confrontano gli errori di kzero controlla prima e dopo: "correggi" e "togli" con un errore nuovo nei dati si fermano;
 //   gli altri lo dicono. Gli errori del piano (gli orari di lavoro) si dicono sempre e non fermano mai: l'orario lo decide il committente;
 // - i problemi si mostrano con la regola di kzero controlla (problemi_mostrati.hpp) e le opzioni del comando, anche in un rifiuto (K-046: anche un
@@ -51,6 +52,8 @@
 #include "schede_scrittura.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
+#include "turni_scrittura.hpp"
+#include "turni_seguono.hpp"
 #include "turno_giorni.hpp"
 
 namespace kzero::api {
@@ -289,6 +292,7 @@ struct Uscita {
     ritorni::Esito ritorno;                  // K-048: che cosa torna e che cosa no
     ritorni::DaFare da_fare;                 // le corse che si devono fare e che nessuno fa, prima di tutto il resto, con i passi
     std::vector<std::string> lasciarli;      // togli-interruzione: come lasciare annullati i giorni gia' passati che tornerebbero
+    seguono::Esito seguono;                  // K-049: i turni che seguono la corsa
     ristampa::Esito ristampa;                // i fogli che non valgono piu', chi fa quei turni, le corse che tornano
     Giornate cambiate;                       // tutte le giornate in cui qualcosa cambia
     Giornate tolte;                          // giornate in cui la corsa girava e adesso no
@@ -538,39 +542,6 @@ void giorno_per_giorno(const LineRegister& a, const LineRegister& b, const kzero
 
 // --- Chi usa la corsa: turni, blocchi, assegnazioni, modi. Il programma non li cambia: dice cosa fare. ---------------------------------------
 
-std::optional<kzero::Minutes> comincia(const kzero::ShiftItem& i, const kzero::Package& p) {
-    if (!i.is_trip) return i.activity.start;
-    for (const kzero::Trip& t : p.trips)
-        if (t.code == i.trip.trip.code) {
-            const kzero::PartResolution r = kzero::resolve_part(i.trip, t);
-            if (r.problem == kzero::PartProblem::None && !t.passages.empty()) return t.passages[r.from].time;
-        }
-    return std::nullopt;
-}
-
-// Il passaggio dove comincia un pezzo della corsa vecchia, nella versione nuova. Certo solo se le fermate sono gli stessi luoghi nello stesso ordine
-// (cambiano gli orari), o se il luogo c'e' una volta sola prima e dopo; se no vuoto: in un anello la stessa volta puo' essere un altro passaggio.
-const kzero::LineStop* stesso_passaggio(const kzero::Trip* vecchia, const kzero::ShiftTrip& pezzo, const LineTripVersion& nuova) {
-    if (!pezzo.from) return &nuova.stops.front();   // il pezzo comincia con la corsa
-    if (!vecchia) return nullptr;
-    const kzero::PartResolution p = kzero::resolve_part(pezzo, *vecchia);
-    if (p.problem != kzero::PartProblem::None) return nullptr;
-    if (std::equal(vecchia->passages.begin(), vecchia->passages.end(), nuova.stops.begin(), nuova.stops.end(),
-                   [](const kzero::Passage& a, const kzero::LineStop& b) { return a.place.code == b.place; }))
-        return &nuova.stops[p.from];
-    const Code& luogo = pezzo.from->place.code;
-    const auto prima = std::count_if(vecchia->passages.begin(), vecchia->passages.end(), [&](const kzero::Passage& a) { return a.place.code == luogo; });
-    const auto qui = [&](const kzero::LineStop& b) { return b.place == luogo; };
-    if (prima != 1 || std::count_if(nuova.stops.begin(), nuova.stops.end(), qui) != 1) return nullptr;
-    return &*std::find_if(nuova.stops.begin(), nuova.stops.end(), qui);
-}
-
-// Gli elementi di un turno vanno in ordine di orario (K-CTR-055), anche quelli che non ci sono lo stesso giorno.
-bool va_oltre(const kzero::ShiftVersion& s, std::size_t i, kzero::Minutes ora, const kzero::Package& p) {
-    for (std::size_t k = 0; k < s.items.size(); ++k)
-        if (const auto altro = comincia(s.items[k], p); altro && ((k < i && *altro > ora) || (k > i && *altro < ora))) return true;
-    return false;
-}
 // K-047: il consiglio guarda le versioni del turno che valgono nei giorni della corsa. Un turno con una versione sola, senza date ne' chiusura, si guarda sempre
 // (com'era prima delle versioni): il suo calendario puo' non avere ancora i giorni nuovi.
 bool sempre_uguale(const kzero::Shift& s) { return s.versions.size() == 1 && s.versions.front().when.empty() && !s.closing; }
@@ -598,31 +569,6 @@ std::string nome_turno(const kzero::Shift& s, const kzero::ShiftVersion& v) {
     return "turno " + s.code + (s.versions.size() > 1 ? " (versione " + std::to_string(v.number) + ")" : "");
 }
 
-// Le attivita' del turno che servono alla corsa di prima ("serve a") e non a quella nuova: nei giorni in cui gira la nuova, e nessun'altra delle loro corse, l'attivita' non c'e' (es. il viaggio
-// a vuoto). quando: "in quei giorni", "dal ...". Da aggiungere in fondo al consiglio.
-std::string chi_serviva_a_lei(const kzero::ShiftVersion& v, const Code& prima, const Code& nuova, const std::set<Day>& giorni, const std::string& quando, const kzero::Index& idx) {
-    std::string t;
-    for (std::size_t k = 0; k < v.items.size(); ++k) {
-        if (v.items[k].is_trip) continue;
-        const std::vector<kzero::Ref>& serve = v.items[k].activity.serves;
-        const auto a = [&](const Code& c) { return std::any_of(serve.begin(), serve.end(), [&](const kzero::Ref& x) { return x.code == c; }); };
-        if (!a(prima) || a(nuova)) continue;
-        const auto resta = [&](Day d) {
-            return std::any_of(serve.begin(), serve.end(), [&](const kzero::Ref& x) {
-                const kzero::Trip* c = x.code == prima ? nullptr : idx.trip(x.code);
-                const kzero::Calendar* suo = c ? idx.calendar(c->calendar.code) : nullptr;
-                return suo && kzero::calendar_active(*suo, d, idx);
-            });
-        };
-        if (!giorni.empty() && std::all_of(giorni.begin(), giorni.end(), resta)) continue;
-        std::vector<std::string> corse;
-        for (const kzero::Ref& x : serve) corse.push_back(x.code);
-        t += ". L'attivita' " + turni::come_si_indica(v.items, k, idx) + (corse.size() == 1 ? " serve solo a " : " serve a ") + elenco_di(corse) + ": " + quando +
-             (corse.size() == 1 ? "" : ", se non gira nessuna di loro,") + " non c'e'; scriverne una per " + nuova + ", o aggiungerla a \"serve a\"";
-    }
-    return t;
-}
-
 std::string modo_da_scrivere(const kzero::CompanySettings& s, const kzero::ModeEntry& m, const Code& vecchia, const Code& nuova) {
     return std::string("la scelta \"") + (m.mode == kzero::TripModeKind::Out ? "out" : "tachigrafo") + "\" scritta per la corsa " + vecchia + " (aziende.json, modo_corse, azienda " +
            s.company.code + ") non vale per " + nuova + ": se serve, scriverla anche per lei";
@@ -631,59 +577,30 @@ std::string modo_da_scrivere(const kzero::CompanySettings& s, const kzero::ModeE
 // Quel giorno il turno ha la corsa? (Il turno di sempre: si', anche se il suo calendario quel giorno non c'e'.)
 bool ha_la_corsa(const kzero::Shift& s, const Code& corsa, Day d, const kzero::Index& idx) { return !versioni_con(s, corsa, {d}, idx).empty(); }
 
-// vecchia: la corsa (corse.json) che c'era; nuova: quella che la segue (vuota: nessuna), con le sue fermate; giorni: quelli in cui la vecchia non
-// gira piu' (o, per una correzione, cambia).
-void chi_la_usa(const kzero::Package& p, const kzero::Index& idx, const Code& vecchia, const LineTripVersion* nuova, DateRange giorni, bool corretta, Uscita& u) {
-    const kzero::Trip* corsa = nullptr;
-    for (const kzero::Trip& t : p.trips)
-        if (t.code == vecchia) corsa = &t;
-    // I giorni in cui la corsa girava (una correzione puo' dargliene altri: tutti).
-    std::set<Day> suoi;
-    const kzero::Calendar* suo = corsa && !corretta ? idx.calendar(corsa->calendar.code) : nullptr;
+// vecchia: la corsa (corse.json) che c'era; nuova: quella che la segue (vuota: nessuna); giorni: quelli in cui la vecchia non gira piu'. I turni che seguono la corsa nuova li cambia il
+// comando (turni_seguono.hpp): qui solo quando non ne viene un'altra (la fine di una linea), e quello che resta da guardare a mano.
+void chi_la_usa(const kzero::Package& p, const kzero::Index& idx, const Code& vecchia, const LineTripVersion* nuova, DateRange giorni, Uscita& u) {
+    const kzero::Trip* corsa = idx.trip(vecchia);
+    std::set<Day> suoi;   // i giorni in cui la corsa girava
+    const kzero::Calendar* suo = corsa ? idx.calendar(corsa->calendar.code) : nullptr;
     for (Day d = giorni.from; d <= giorni.to; ++d)
         if (!suo || kzero::calendar_active(*suo, d, idx)) suoi.insert(d);
-    for (const kzero::Shift& s : p.shifts)
-        for (const auto& [v, g] : versioni_con(s, vecchia, suoi, idx)) {
-            std::string serviva = nuova && !corretta ? chi_serviva_a_lei(*v, vecchia, nuova->trip, g, "dal " + data(giorni.from), idx) : std::string();
-            for (std::size_t i = 0; i < v->items.size(); ++i) {
-                const std::string nel = "nel " + nome_turno(s, *v);
-                const kzero::ShiftItem& it = v->items[i];
-                if (!it.is_trip || it.trip.trip.code != vecchia) continue;
-                DaVedere x{"turno", s.code, vecchia, nuova && !corretta ? nuova->trip : Code(), "", ""};
-                const bool a_pezzi = it.trip.from || it.trip.to;
-                const std::optional<kzero::Minutes> prima = comincia(it, p);
-                if (corretta) {
-                    x.messaggio = nel + " c'e' la corsa " + vecchia + ": da adesso vale il suo contenuto nuovo";
-                } else if (const kzero::LineStop* f = nuova ? stesso_passaggio(corsa, it.trip, *nuova) : nullptr; nuova && !f) {
-                    x.messaggio = nel + " aggiungi la corsa " + nuova->trip + ", senza togliere " + vecchia + ": serve ai giorni prima del " + data(giorni.from) +
-                                  ". Il posto e' da guardare: il passaggio da " + it.trip.from->place.code + ", dove comincia il pezzo, nella corsa nuova non si riconosce con certezza";
-                } else if (nuova) {
-                    const kzero::Minutes ora = f->time;
-                    x.dove = prima && ora < *prima ? "prima" : "dopo";
-                    x.messaggio = nel + " aggiungi la corsa " + nuova->trip + " (" + ora_testo(ora) + ") " + x.dove + (x.dove == "prima" ? " della" : " la") +
-                                  " corsa " + vecchia + (prima ? " (" + ora_testo(*prima) + ")" : std::string()) + ", senza togliere " + vecchia +
-                                  ": serve ai giorni prima del " + data(giorni.from);
-                    if (va_oltre(*v, i, ora, p)) x.messaggio += ". Con questo orario va oltre altri elementi del turno: scriverla nel suo posto, in ordine di orario";
-                } else {
-                    x.messaggio = nel + " la corsa " + vecchia + " dal " + data(giorni.from) + " non gira piu': lasciarla scritta, serve ai giorni prima";
-                }
-                if (a_pezzi && (nuova || corretta))
-                    x.messaggio += ". Il turno ne fa un pezzo: controllare le fermate del pezzo e, se c'e' l'orario del passaggio, scrivere quello nuovo";
-                x.messaggio += std::exchange(serviva, std::string());   // una volta sola, anche se il turno ha due pezzi della corsa
-                u.da_vedere.push_back(x);
-            }
-        }
+    if (!nuova)
+        for (const kzero::Shift& s : p.shifts)
+            for (const auto& [v, g] : versioni_con(s, vecchia, suoi, idx))
+                for (const kzero::ShiftItem& it : v->items)
+                    if (it.is_trip && it.trip.trip.code == vecchia)
+                        u.da_vedere.push_back({"turno", s.code, vecchia, "", "", "nel " + nome_turno(s, *v) + " la corsa " + vecchia + " dal " + data(giorni.from) + " non gira piu': lasciarla scritta, serve ai giorni prima"});
     for (const kzero::Shift& s : p.shifts) {
-        if (corretta || !kzero::shift_uses_trip(s, vecchia)) continue;
+        if (!kzero::shift_uses_trip(s, vecchia)) continue;
         std::vector<std::string> date;
         for (const kzero::DayAssignment& a : p.day_assignments)
             if (a.shift.code == s.code && a.date >= giorni.from && a.date <= giorni.to && ha_la_corsa(s, vecchia, a.date, idx)) date.push_back(data(a.date));
         if (!date.empty())
             u.da_vedere.push_back({"assegnazioni", s.code, vecchia, nuova ? nuova->trip : Code(), "",
                                    "il turno " + s.code + " ha assegnazioni del singolo giorno in cui la corsa " + vecchia + " non gira piu' (" + elenco_di(date) +
-                                       "): controllare che il turno ci sia ancora"});
+                                       "): controllare " + (nuova ? "persona e mezzo" : "che il turno ci sia ancora")});
     }
-    if (corretta) return;
     for (const kzero::Block& b : p.blocks)
         for (const kzero::Ref& t : b.trips)
             if (t.code == vecchia)
@@ -702,41 +619,9 @@ std::string giornate_di(const std::set<Day>& g) {
     return g.size() == 1 ? "il " + data(*g.begin()) : periodo({*g.begin(), *g.rbegin()}) + ", " + std::to_string(g.size()) + " giornate";
 }
 
-// Una deviazione: la sua corsa va AGGIUNTA dove c'e' quella della versione, che serve agli altri giorni. x: la deviazione vista come una versione;
-// giorni: quelli in cui la corsa la fa; contenuto: e' cambiato quello che fa (per chi l'ha gia').
-void chi_devia(const kzero::Package& p, const kzero::Index& idx, const Code& versione, const LineTripVersion& x, int numero, const std::set<Day>& giorni, bool contenuto, Uscita& u) {
-    const kzero::Trip* corsa = nullptr;
-    for (const kzero::Trip& t : p.trips)
-        if (t.code == versione) corsa = &t;
+// Una deviazione: quello che resta da guardare a mano (i turni seguono, turni_seguono.hpp). x: la deviazione vista come una versione; giorni: quelli in cui la corsa la fa.
+void chi_devia(const kzero::Package& p, const kzero::Index& idx, const Code& versione, const LineTripVersion& x, int numero, const std::set<Day>& giorni, Uscita& u) {
     for (const kzero::Shift& s : p.shifts) {
-        const auto gia = versioni_con(s, x.trip, giorni, idx);
-        for (const auto& [v, g] : gia)
-            if (contenuto) u.da_vedere.push_back({"turno", s.code, x.trip, "", "", "nel " + nome_turno(s, *v) + " c'e' la corsa " + x.trip + ": da adesso vale il suo contenuto nuovo"});
-        const auto versioni = versioni_con(s, versione, giorni, idx);
-        if (versioni.empty()) continue;
-        for (const auto& [quella, g] : versioni) {
-            std::string serviva = chi_serviva_a_lei(*quella, versione, x.trip, g, "in quei giorni", idx);
-            for (std::size_t i = 0; i < quella->items.size() && !kzero::version_uses_trip(*quella, x.trip); ++i) {
-                const std::string nel = "nel " + nome_turno(s, *quella);
-                const kzero::ShiftItem& it = quella->items[i];
-                if (!it.is_trip || it.trip.trip.code != versione) continue;
-                DaVedere v{"turno", s.code, versione, x.trip, "", ""};
-                const std::string serve = ", senza togliere " + versione + ": serve agli altri giorni";
-                if (const kzero::LineStop* f = stesso_passaggio(corsa, it.trip, x)) {
-                    const std::optional<kzero::Minutes> prima = comincia(it, p);
-                    v.dove = prima && f->time < *prima ? "prima" : "dopo";
-                    v.messaggio = nel + " aggiungi la corsa " + x.trip + " (" + ora_testo(f->time) + ") " + v.dove + (v.dove == "prima" ? " della" : " la") + " corsa " +
-                                  versione + (prima ? " (" + ora_testo(*prima) + ")" : std::string()) + serve;
-                    if (va_oltre(*quella, i, f->time, p)) v.messaggio += ". Con questo orario va oltre altri elementi del turno: scriverla nel suo posto, in ordine di orario";
-                } else {
-                    v.messaggio = nel + " aggiungi la corsa " + x.trip + serve + ". Il posto e' da guardare: il passaggio da " + it.trip.from->place.code +
-                                  ", dove comincia il pezzo, nella deviazione non si riconosce con certezza";
-                }
-                if (it.trip.from || it.trip.to) v.messaggio += ". Il turno ne fa un pezzo: controllare le fermate del pezzo e, se c'e' l'orario del passaggio, scrivere quello nuovo";
-                v.messaggio += std::exchange(serviva, std::string());
-                u.da_vedere.push_back(v);
-            }
-        }
         std::vector<std::string> date;
         for (const kzero::DayAssignment& a : p.day_assignments)
             if (a.shift.code == s.code && giorni.count(a.date) && ha_la_corsa(s, versione, a.date, idx)) date.push_back(data(a.date));
@@ -966,7 +851,8 @@ CheSeNeVa codici_del_registro(const LineRegister& r) {
         }
     return x;
 }
-std::vector<std::string> usati(const kzero::Package& p, const CheSeNeVa& via, const CheSeNeVa& nostri) {
+// seguono: le corse nei turni le sistema il comando (turni_seguono.hpp).
+std::vector<std::string> usati(const kzero::Package& p, const CheSeNeVa& via, const CheSeNeVa& nostri, bool seguono) {
     std::vector<std::string> out;
     const auto usa = [&](const std::set<Code>& quali, const Code& c, const char* cosa, const std::string& chi) {
         if (!quali.count(c)) return;
@@ -977,8 +863,8 @@ std::vector<std::string> usati(const kzero::Package& p, const CheSeNeVa& via, co
         for (const kzero::ShiftVersion& v : s.versions) {
             usa(via.calendari, v.calendar.code, "il calendario", "dal " + nome_turno(s, v));
             for (const kzero::ShiftItem& i : v.items) {
-                if (i.is_trip) usa(via.corse, i.trip.trip.code, "la corsa", "dal " + nome_turno(s, v));
-                else if (i.activity.calendar) usa(via.calendari, i.activity.calendar->code, "il calendario", "da un'attivita' del " + nome_turno(s, v));
+                if (i.is_trip && !seguono) usa(via.corse, i.trip.trip.code, "la corsa", "dal " + nome_turno(s, v));
+                else if (!i.is_trip && i.activity.calendar) usa(via.calendari, i.activity.calendar->code, "il calendario", "da un'attivita' del " + nome_turno(s, v));
             }
         }
     for (const kzero::Block& b : p.blocks)
@@ -1226,6 +1112,7 @@ struct Comando {
     const Lettura& vecchia;
     const Parametri& par;
     const std::vector<std::string>& righe;
+    const std::vector<int>& numeri;   // dove stavano nell'ingresso: le righe dei turni sono a parte (K-049)
     const kzero::Package& p;
     const kzero::Index idx;
     LineRegister r;
@@ -1238,30 +1125,31 @@ struct Comando {
         Code vecchia, corsa;     // la corsa di prima in corse.json; la corsa di linea
         int nuova = 0;           // la versione che la segue (0: nessuna)
         DateRange giorni;
-        bool corretta = false;
     };
     std::vector<Seguito> seguiti;
     struct Deviata {             // una deviazione scritta o cambiata: per dire chi ha la corsa della sua versione
         Code corsa;
         int numero = 0;
-        bool contenuto = false;
     };
     std::vector<Deviata> deviate;
     std::vector<Code> fermate;   // le corse di linea con un'interruzione scritta, cambiata o tolta
     std::vector<std::pair<Code, kzero::LineInterruption>> tolte;   // togli-interruzione: com'erano
 
-    Comando(const Lettura& v, const Parametri& q, const std::vector<std::string>& rr) : vecchia(v), par(q), righe(rr), p(v.pacchetto), idx(v.pacchetto), r(v.pacchetto.line_register) {
+    Comando(const Lettura& v, const Parametri& q, const std::vector<std::string>& rr, const std::vector<int>& nn) : vecchia(v), par(q), righe(rr), numeri(nn), p(v.pacchetto), idx(v.pacchetto), r(v.pacchetto.line_register) {
         r.present = true;
         segno = {{par.riferimento, par.data_sblocco ? *par.data_sblocco : 0}, par.utente};
     }
 
+    int riga_vera(int k) const { return k > 0 && static_cast<std::size_t>(k) <= numeri.size() ? numeri[static_cast<std::size_t>(k) - 1] : k; }
     kzero::LineInput leggi(kzero::LineInputMode m) const {
         kzero::LineInput in = kzero::parse_line_input(righe, m);
+        in.line = riga_vera(in.line);
         if (in.fault != kzero::LineInputFault::None) errore_righe(in);
         return in;
     }
     void applica(LineTripVersion& v, const kzero::LineInput& in, bool da_zero, std::vector<std::string>* cosa = nullptr) {
-        const kzero::LineApply a = kzero::apply_line_input(v, in, da_zero, r, idx);
+        kzero::LineApply a = kzero::apply_line_input(v, in, da_zero, r, idx);
+        a.line = riga_vera(a.line);
         if (a.refusal != kzero::LineApply::Refusal::None) rifiuto(a);
         if (cosa) *cosa = a.what;
         if (a.stops_changed)
@@ -1383,7 +1271,7 @@ struct Comando {
             u.versioni.push_back({t.code, base.number, "accorciata", base.valid, prima.valid, base.trip});
             toccate.insert({t.code, base.number});
         }
-        seguiti.push_back({base.trip, t.code, v.number, {x, buco ? v.valid.to : base.valid.to}, false});
+        seguiti.push_back({base.trip, t.code, v.number, {x, buco ? v.valid.to : base.valid.to}});
         t.versions.push_back(v);
         toccate.insert({t.code, v.number});
         u.versioni.push_back({t.code, v.number, "nuova", std::nullopt, v.valid, {}});
@@ -1407,7 +1295,6 @@ struct Comando {
         std::vector<std::string> cosa;
         applica(*v, in, false, &cosa);
         traccia_con_la_sua_linea(r, t, *v, prima_fine(r, com_era));
-        const bool contenuto = !cosa.empty();
         if (const std::vector<const LineDeviation*> sue = kzero::line_deviations_of(t, v->number); !sue.empty()) {
             std::vector<std::string> nomi;
             for (const LineDeviation* d : sue) nomi.push_back(nome_deviazione(*d));
@@ -1434,7 +1321,6 @@ struct Comando {
         for (const kzero::LinePart& y : v->lines) u.linee.push_back(y.line.code);
         toccate.insert({t.code, v->number});
         u.versioni.push_back({t.code, v->number, "corretta", com_era.valid, v->valid, v->trip});
-        if (contenuto) seguiti.push_back({v->trip, t.code, v->number, v->valid, true});
         u.titolo = "Corsa di linea " + t.code + " (" + t.name + "), versione " + std::to_string(v->number) + ": corretta, con lo stesso codice della corsa (" + v->trip + ").";
         nota = "corsa di linea corretta: " + t.code + ", versione " + std::to_string(v->number);
     }
@@ -1563,11 +1449,11 @@ struct Comando {
                 v.valid.to = x - 1;
                 toccate.insert({t.code, v.number});
                 u.versioni.push_back({t.code, v.number, "accorciata", prima, v.valid, v.trip});
-                seguiti.push_back({v.trip, t.code, 0, {x, prima.to}, false});
+                seguiti.push_back({v.trip, t.code, 0, {x, prima.to}});
                 // Le deviazioni che valevano ancora: i loro giorni si ricavano dal periodo della versione, non si riscrivono.
                 for (const LineDeviation* d : kzero::line_deviations_of(t, v.number)) {
                     if (d->to && *d->to < x) continue;
-                    seguiti.push_back({d->trip, t.code, 0, {x, d->to ? std::min(*d->to, prima.to) : prima.to}, false});
+                    seguiti.push_back({d->trip, t.code, 0, {x, d->to ? std::min(*d->to, prima.to) : prima.to}});
                 }
             }
         u.titolo = (u.lotto.empty() ? std::string("Fine") : "Fine del lotto " + u.lotto) + " dal " + data(x) + ", decisa " +
@@ -1678,14 +1564,14 @@ struct Comando {
             non_ammessa("la deviazione farebbe esattamente quello che fa la versione " + std::to_string(v.number) + ": serve almeno un valore diverso (fermate, orari, km, coincidenze, "
                         "pezzi, testo esposto o nota). Per far girare la corsa in un giorno in piu' c'e' kzero aggiungi-date-corsa, per fermarla kzero interrompi-corse");
     }
-    void tocca(const LineTrip& t, const LineTripVersion& v, const LineDeviation& d, const char* stato, const std::optional<Aperto>& prima, bool contenuto) {
+    void tocca(const LineTrip& t, const LineTripVersion& v, const LineDeviation& d, const char* stato, const std::optional<Aperto>& prima) {
         u.corsa = t.code;
         u.versione = v.number;
         u.deviazione = d.number;
         for (const kzero::LinePart& y : v.lines) u.linee.push_back(y.line.code);
         toccate.insert({t.code, v.number});
         u.deviazioni.push_back({t.code, d.number, v.number, stato, prima, Aperto{d.from, d.to}, d.trip});
-        deviate.push_back({t.code, d.number, contenuto});
+        deviate.push_back({t.code, d.number});
         if (!d.to)
             u.informazioni.push_back("La deviazione e' APERTA: adesso vale fino al " + data(v.valid.to) + ", la fine della sua versione. Quando finisce, chiuderla (kzero chiudi-deviazione "
                                      "--corsa " + t.code + " --deviazione " + std::to_string(d.number) + " --al ...).");
@@ -1713,7 +1599,7 @@ struct Comando {
         applica_deviazione(*v, d, in, u.cosa);
         diversa_dalla_versione(*v, d);
         t.deviations.push_back(d);
-        tocca(t, *v, d, "nuova", std::nullopt, true);
+        tocca(t, *v, d, "nuova", std::nullopt);
         u.titolo = della_corsa(t, d) + ", nuova: " + periodo_aperto(d.from, d.to) + (d.days ? ", solo " + giorni_testo(*d.days) : std::string()) + ", dal contenuto della versione " +
                    std::to_string(v->number) + ". Motivo: " + d.reason + ". La versione non cambia: finita la deviazione, la corsa torna da sola al suo percorso.";
         nota = "deviazione nuova: " + t.code + ", deviazione " + std::to_string(d.number);
@@ -1734,15 +1620,14 @@ struct Comando {
         if (d.to != era.to || d.from != era.from) fine_dentro(t, v, d);
         std::vector<std::string> cosa;
         applica_deviazione(v, d, in, cosa);
-        const bool contenuto = std::any_of(cosa.begin(), cosa.end(), [](const std::string& c) { return c != "giorni"; });
-        if (contenuto) diversa_dalla_versione(v, d);
+        if (std::any_of(cosa.begin(), cosa.end(), [](const std::string& c) { return c != "giorni"; })) diversa_dalla_versione(v, d);
         if (d.reason != era.reason) cosa.insert(cosa.begin(), "motivo");
         if (d.to != era.to) cosa.insert(cosa.begin(), "al");
         if (d.from != era.from) cosa.insert(cosa.begin(), "dal");
         if (cosa.empty()) non_ammessa("nessun valore cambia");
         d.edits.push_back({segno, cosa});
         u.cosa = cosa;
-        tocca(t, v, d, "corretta", Aperto{era.from, era.to}, contenuto);
+        tocca(t, v, d, "corretta", Aperto{era.from, era.to});
         u.titolo = della_corsa(t, d) + ": corretta, con lo stesso codice della corsa (" + d.trip + ").";
         nota = "deviazione corretta: " + t.code + ", deviazione " + std::to_string(d.number);
     }
@@ -1762,7 +1647,7 @@ struct Comando {
         fine_dentro(t, v, d);
         d.edits.push_back({segno, {"al"}});
         u.cosa = {"al"};
-        tocca(t, v, d, par.riapri ? "riaperta" : "chiusa", era, false);
+        tocca(t, v, d, par.riapri ? "riaperta" : "chiusa", era);
         u.titolo = della_corsa(t, d) + (par.riapri ? ": riaperta (finiva il " + data(*era.al) + ")." : ": chiusa, l'ultimo giorno e' il " + data(*d.to) + ". Dal giorno dopo la corsa torna al percorso "
                                                                                                     "della versione " + std::to_string(v.number) + ".");
         nota = std::string("deviazione ") + (par.riapri ? "riaperta" : "chiusa") + ": " + t.code + ", deviazione " + std::to_string(d.number);
@@ -2400,10 +2285,65 @@ struct Comando {
     }
 };
 
-Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, const std::vector<std::string>& righe) {
+// I comandi che cambiano quello che la corsa fa in certi giorni: i turni la seguono (K-049).
+bool i_turni_seguono(Azione a) {
+    return a == Azione::Cambia || a == Azione::CorreggiVersione || a == Azione::TogliVersione || a == Azione::DeviazioneNuova || a == Azione::DeviazioneCorretta || a == Azione::DeviazioneChiusa ||
+           a == Azione::DeviazioneRiaperta || a == Azione::DeviazioneTolta;
+}
+// D4 (supervisore, 1/1/2027): un errore nato dai turni che seguono ferma il comando. Lo sono tutti quelli dei controlli sui turni (K-CTR-054 ... 087 e dal 256 in poi: un pezzo, un
+// accavallamento, una persona o un mezzo in due posti, un'assegnazione): nel dubbio ci si ferma. Gli altri errori nuovi seguono la regola del K-045.
+bool nasce_dai_turni(const kzero::Problem& p) {
+    const DefinizioneControllo& d = definizione_controllo(p.check);
+    const int n = std::stoi(d.codice.substr(d.codice.rfind('-') + 1));
+    return !d.piano && ((n >= 54 && n <= 87) || n >= 256);
+}
+std::string valore(const kzero::Problem& p, const char* nome) {
+    for (const kzero::Param& x : p.params)
+        if (x.name == nome) return x.text;
+    return std::string();
+}
+// La strada di un errore nato dai turni: l'assegnazione del singolo giorno, se viene da li'; se no il turno che non la fa. Solo quello che si puo' fare davvero.
+std::string strada_dei_turni(const std::vector<kzero::Problem>& errori, const Lettura& nuova, const seguono::Esito& e) {
+    std::map<Code, std::set<Day>> assegnazioni;
+    std::set<Code> nominati;
+    for (const kzero::Problem& p : errori) {
+        for (const char* chi : {"turno", "altro"})
+            if (const Code c = valore(p, chi); !c.empty()) nominati.insert(c);
+        for (const kzero::Param& x : p.params)
+            if (x.kind == kzero::Param::Kind::Date && !valore(p, "turno").empty()) assegnazioni[valore(p, "turno")].insert(static_cast<Day>(x.number));
+    }
+    std::vector<std::string> v;
+    for (const auto& [turno, giorni] : assegnazioni) {
+        std::set<Day> sue;
+        for (const kzero::DayAssignment& a : nuova.pacchetto.day_assignments)
+            if (a.shift.code == turno && giorni.count(a.date)) sue.insert(a.date);
+        if (!sue.empty())
+            v.push_back("il turno " + turno + " ha " + (sue.size() == 1 ? "un'assegnazione" : "delle assegnazioni") + " del singolo giorno, " + ritorni::giorni_testo(sue) +
+                        ": prima cambiarl" + (sue.size() == 1 ? "a o toglierla" : "e o toglierle") + " (assegnazioni.json: kzero esporta, la modifica, kzero richiudi), poi ripetere questo comando");
+    }
+    std::set<Code> dette;
+    for (const seguono::Voce& x : e.voci)
+        if (x.aggiunta && !x.non_la_fa && (nominati.empty() || nominati.count(x.turno)) && dette.insert(x.turno).second)
+            v.push_back("se il turno " + x.turno + " non puo' farla, lo stesso comando con in piu' la riga \"turno " + x.turno + ": non la fa\": la linea si scrive, e la corsa si da' poi a un altro turno");
+    return v.empty() ? "" : " Come fare: " + elenco_di(v, "; oppure ") + ".";
+}
+
+Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, const std::vector<std::string>& tutte_le_righe) {
     if (!vecchia.forma_valida())
         throw ErroreKZero(Errore::PacchettoConErrori, "Il pacchetto ha errori nella forma dei file: prima vanno corretti (kzero controlla).");
-    Comando c(vecchia, par, righe);
+    const bool seguono_i_turni = i_turni_seguono(azione);
+    seguono::Divise righe;
+    if (seguono_i_turni) {
+        try {
+            righe = seguono::dividi(tutte_le_righe);
+        } catch (const turni::RigaSbagliata& e) {
+            throw ErroreKZero(Errore::CampiScrittiMale, "Valori dall'ingresso, riga " + std::to_string(e.riga) + ": " + e.what() + ". Niente e' cambiato.");
+        }
+    } else {
+        righe.linea = tutte_le_righe;
+        for (std::size_t k = 0; k < tutte_le_righe.size(); ++k) righe.numeri.push_back(static_cast<int>(k) + 1);
+    }
+    Comando c(vecchia, par, righe.linea, righe.numeri);
     // Un registro cambiato a mano che non torna: prima si rimette com'era, se no i comandi ragionerebbero su dati sbagliati.
     {
         std::vector<kzero::Problem> v;
@@ -2487,7 +2427,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
     meno(prima.servizi, dopo.servizi, via.servizi);
     meno(prima.gruppi, dopo.gruppi, via.gruppi);
     meno(prima.calendari, dopo.calendari, via.calendari);
-    if (const std::vector<std::string> chi = usati(vecchia.pacchetto, via, prima); !chi.empty())
+    if (const std::vector<std::string> chi = usati(vecchia.pacchetto, via, prima, seguono_i_turni); !chi.empty())
         non_ammessa(elenco_di(chi, "; ") + ": prima toglierlo da li'");
     for (VersioneToccata& x : u.versioni)
         if (x.elemento.empty()) {
@@ -2500,7 +2440,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         if (const LineTrip* t = c.r.trip(s.corsa))
             for (const LineTripVersion& v : t->versions)
                 if (v.number == s.nuova) nuova = &v;
-        chi_la_usa(vecchia.pacchetto, c.idx, s.vecchia, nuova, s.giorni, s.corretta, u);
+        chi_la_usa(vecchia.pacchetto, c.idx, s.vecchia, nuova, s.giorni, u);
     }
     // I cambi temporanei: chi ha la corsa della versione, chi resta fermo.
     for (DeviazioneToccata& x : u.deviazioni)
@@ -2517,7 +2457,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             std::set<Day> quando;
             for (Day g = suoi.from; g <= suoi.to; ++g)
                 if (const kzero::LineDay y = giorni.on(g); y.deviation == &d && y.runs()) quando.insert(g);
-            chi_devia(vecchia.pacchetto, c.idx, v.trip, kzero::line_deviation_as_version(v, d), d.number, quando, x.contenuto && azione == Azione::DeviazioneCorretta, u);
+            chi_devia(vecchia.pacchetto, c.idx, v.trip, kzero::line_deviation_as_version(v, d), d.number, quando, u);
         }
     }
     Calcolo out;
@@ -2539,6 +2479,17 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
     linee::AMano detto = linee::scritto_a_mano(vecchia, out.nuova, a_mano);
     if (!detto.rifiuto.empty()) non_ammessa(detto.rifiuto);
     u.informazioni.insert(u.informazioni.end(), std::make_move_iterator(detto.informazioni.begin()), std::make_move_iterator(detto.informazioni.end()));
+    if (seguono_i_turni) {   // K-049: la linea e i turni insieme, o niente
+        try {
+            u.seguono = seguono::segui(vecchia, out.nuova, righe.turni, c.segno);
+        } catch (const seguono::Ferma& e) {
+            throw ErroreKZero(e.scelta ? Errore::TurniChiedonoUnaScelta : Errore::LineaNonAmmessa, std::string(e.scelta ? "Linee e turni non scritti: " : "Linee non scritte: ") + e.what() + ". Niente e' cambiato.");
+        }
+        if (u.seguono.documento) {
+            documenti[turni::kFile] = *u.seguono.documento;
+            out.nuova = schede::con_documenti(vecchia, documenti);
+        }
+    }
     const kzero::Index nidx(out.nuova.pacchetto);
     giorno_per_giorno(vecchia.pacchetto.line_register, out.nuova.pacchetto.line_register, c.idx, nidx, segno_data(par), u);
     for (const LineTrip& t : out.nuova.pacchetto.line_register.trips)
@@ -2558,6 +2509,15 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "ANCORA ANNULLATE: " + elenco_di(quali) + ". Nessuno le fa: il comando non le ha rimesse, perche' il pacchetto avrebbe " +
                                                               std::string(v.size() == 1 ? "un errore nuovo" : "degli errori nuovi") + ", e kzero giornata si fermerebbe. " +
                                                               problemi_di_un_rifiuto(v, out.nuova, accesso::classi_chieste(par)) + " Prima sistemare quello, poi ripetere il comando. Niente e' cambiato.");
+    }
+    if (seguono_i_turni) {
+        std::vector<kzero::Problem> v;
+        for (const kzero::Problem& x : u.errori_nei_dati())
+            if (nasce_dai_turni(x)) v.push_back(x);
+        if (!v.empty())
+            throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "Linee e turni non scritti: con questo cambio nei turni " + std::string(v.size() == 1 ? "nascerebbe un errore" : "nascerebbero degli errori") +
+                                                                  ", e kzero giornata si fermerebbe. " + problemi_di_un_rifiuto(v, out.nuova, accesso::classi_chieste(par)) +
+                                                                  strada_dei_turni(v, out.nuova, u.seguono) + " Niente e' cambiato.");
     }
     if (const std::vector<kzero::Problem> v = u.errori_nei_dati(); si_ferma && !v.empty())
         throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "Linee non scritte: il pacchetto avrebbe " + std::string(v.size() == 1 ? "un errore nuovo" : "degli errori nuovi") +
@@ -2587,6 +2547,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             non_ammessa("nessuno di quei giorni puo' tornare. " + x);
         }
     }
+    // Le corse che adesso nessuno fa, e prima si': per prima cosa nell'uscita.
+    if (seguono_i_turni) u.da_fare = ritorni::nessuno_le_fa(vecchia, out.nuova, u.seguono.linee, segno_data(par), accesso::classi_chieste(par));
     if (!c.fermate.empty()) chi_ha_le_annullate(vecchia, out.nuova, accesso::classi_chieste(par), u);
     u.ristampa = ristampa::cosa_cambia(vecchia, out.nuova, segno_data(par));
     out.u = std::move(u);
@@ -2677,6 +2639,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         for (const DaVedere& x : u.da_vedere)
             dv.push_back({{"cosa", x.cosa}, {"elemento", x.elemento}, {"corsa", x.corsa}, {"corsa_nuova", x.corsa_nuova.empty() ? Json(nullptr) : Json(x.corsa_nuova)},
                           {"dove", x.dove.empty() ? Json(nullptr) : Json(x.dove)}, {"messaggio", x.messaggio}});
+        j["turni_che_seguono"] = seguono::voci_json(u.seguono);
         j["da_aggiornare_a_mano"] = dv;
         j["informazioni"] = u.informazioni;
         Json ej = Json::array();
@@ -2720,15 +2683,10 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         t += "Quei giorni tornano come se la corsa si fosse fatta. Per lasciarli annullati, al posto di questo comando: " + elenco_di(u.lasciarli, "; e ") + ".\n";
     t += ritorni::passate_testo(u.da_fare);
     for (const std::string& x : u.informazioni) t += x + "\n";
+    t += seguono::voci_testo(u.seguono);
     if (!u.da_vedere.empty()) {
-        t += u.interruzioni.empty() ? "Da fare a mano (il programma non cambia i turni):\n" : "Nei turni (il programma non li cambia):\n";
-        bool turni = false;
-        for (const DaVedere& x : u.da_vedere) {
-            t += "  - " + x.messaggio + ".\n";
-            turni = turni || (x.cosa == "turno" && (!x.corsa_nuova.empty() || u.azione == Azione::CorreggiVersione || u.azione == Azione::DeviazioneCorretta));
-        }
-        if (turni)
-            t += "  - guardare anche le attivita' vicine nel turno (es. il viaggio a vuoto prima della corsa): con l'orario nuovo possono accavallarsi.\n";
+        t += u.interruzioni.empty() ? "Da fare a mano (il programma non li cambia):\n" : "Nei turni (il programma non li cambia):\n";
+        for (const DaVedere& x : u.da_vedere) t += "  - " + x.messaggio + ".\n";
     }
     const auto errori_nuovi_testo = [&](bool piano, int riservati, const char* titolo) {
         std::string x;

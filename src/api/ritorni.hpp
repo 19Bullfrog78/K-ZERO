@@ -61,8 +61,11 @@ struct DaFare {
     std::vector<Allarme> allarmi;
     std::vector<std::string> passi;
     std::vector<Allarme> passate;          // i giorni gia' passati che restano annullati, con chi teneva il posto (solo "ferma")
+    bool per_un_cambio = false;            // K-049: non e' una corsa che torna, e' una linea che cambia ("tornata" dice perche' nessuno la fa)
 };
 DaFare da_fare(const Esito& e, const Lettura& nuova, kzero::Day data, const Visibilita& vista);
+// K-049: le corse di quelle linee (CL-000001) che dopo un cambio si devono fare e nessuno fa, da --data in poi. Non quelle che anche prima, quel giorno, non faceva nessuno.
+DaFare nessuno_le_fa(const Lettura& prima, const Lettura& dopo, const std::set<kzero::Code>& linee, kzero::Day data, const Visibilita& vista);
 Json allarmi_json(const DaFare& d);        // senza i passi
 Json passate_json(const DaFare& d);
 std::string allarmi_testo(const DaFare& d);   // "ATTENZIONE: la corsa ... SI DEVE FARE e nessuno la fa", i giorni, chi la tiene ferma; poi "COME FARE", i passi

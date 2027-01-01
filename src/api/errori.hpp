@@ -113,6 +113,7 @@ enum class Errore {
     TurnoNonTrovato,               // K-047: il turno o la sua versione non c'e'
     PreavvisoNonAmmesso,           // K-048: un preavviso non ammesso (il messaggio dice perche')
     PreavvisoNonTrovato,           // K-048: il numero del preavviso non c'e'
+    TurniChiedonoUnaScelta,        // K-049: una corsa di linea cambia, e i turni che la seguono chiedono una riga in piu' nello stesso comando
     ErroriNuoviNelPacchetto,       // K-045: "correggi" o "togli" darebbero al pacchetto un errore nuovo nei dati
 };
 

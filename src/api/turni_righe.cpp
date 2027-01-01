@@ -128,7 +128,17 @@ ShiftItem corsa(const std::string& v, const Riga& r) {
     }
     return i;
 }
-// "VUOTO / L-RIMESSA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1 / calendario CAL / giorni martedi / serve a C1, C2 / nota ..."
+std::vector<kzero::Ref> riferimenti(const std::vector<Code>& v) {
+    std::vector<kzero::Ref> out;
+    for (const Code& c : v) out.push_back({c, {}});
+    return out;
+}
+std::vector<Code> codici_di(const std::vector<kzero::Ref>& v) {
+    std::vector<Code> out;
+    for (const kzero::Ref& r : v) out.push_back(r.code);
+    return out;
+}
+// "VUOTO / L-RIMESSA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1 / calendario CAL / giorni martedi / serve a C1, C2 / vale con C3 / non vale con C4 / nota ..."
 ShiftItem attivita(const std::string& v, const Riga& r) {
     ShiftItem i;
     i.is_trip = false;
@@ -158,7 +168,13 @@ ShiftItem attivita(const std::string& v, const Riga& r) {
             a.days = giorni(*g, r);
         } else if (const auto s = dopo(p[k], "serve a")) {
             una_volta("serve a");
-            for (const Code& c : codici(*s, r, "la corsa")) a.serves.push_back({c, {}});
+            a.serves = riferimenti(codici(*s, r, "la corsa"));
+        } else if (const auto con = dopo(p[k], "vale con")) {
+            una_volta("vale con");
+            a.only_with = riferimenti(codici(*con, r, "la corsa"));
+        } else if (const auto non = dopo(p[k], "non vale con")) {
+            una_volta("non vale con");
+            a.not_with = riferimenti(codici(*non, r, "la corsa"));
         } else if (dopo(p[k], "nota")) {
             const std::size_t dove = v.find(p[k]);
             a.note = testo(*dopo(v.substr(dove), "nota"), r, kNota);
@@ -167,7 +183,7 @@ ShiftItem attivita(const std::string& v, const Riga& r) {
             una_volta("orario");
             std::tie(a.start, a.end) = dalle_alle(p[k], r);
         } else {
-            r.male("\"" + p[k] + "\" non si legge: si scrive \"verso LUOGO\", \"HH:MM-HH:MM\", \"km vuoti N\", \"calendario CODICE\", \"giorni ...\", \"serve a CORSA\", \"nota ...\"");
+            r.male("\"" + p[k] + "\" non si legge: si scrive \"verso LUOGO\", \"HH:MM-HH:MM\", \"km vuoti N\", \"calendario CODICE\", \"giorni ...\", \"serve a CORSA\", \"vale con CORSA\", \"non vale con CORSA\", \"nota ...\"");
         }
     }
     if (!visti.count("orario")) r.male("manca l'orario dell'attivita' (HH:MM-HH:MM)");
@@ -195,12 +211,15 @@ Riferimento riferimento(const std::vector<std::string>& p, const Riga& r) {
         else if (const auto c = dopo(p[k], "calendario")) x.calendario = codice(*c, r, "il calendario");
         else if (m == "senza giorni") x.giorni = kzero::Weekdays();
         else if (const auto g = dopo(p[k], "giorni")) x.giorni = giorni(*g, r);
+        else if (m == "senza vale con") x.vale_con = std::vector<Code>();
+        else if (const auto con = dopo(p[k], "vale con")) x.vale_con = codici(*con, r, "la corsa");
+        else if (const auto non = dopo(p[k], "non vale con")) x.non_vale_con = codici(*non, r, "la corsa");
         else if (const auto f = dopo(p[k], "fine")) x.fine = ora(*f, r);
         else if (const auto n = dopo(p[k], "numero")) {
             const auto q = righe_ns::intero(*n, 1000);
             if (!q || *q == 0) r.male("\"numero\" e' da 1 in su");
             x.numero = *q;
-        } else r.male("\"" + p[k] + "\" non si legge: un elemento si distingue con \"luogo\", \"verso\", \"calendario\", \"giorni\", \"fine\" o \"numero\"");
+        } else r.male("\"" + p[k] + "\" non si legge: un elemento si distingue con \"luogo\", \"verso\", \"calendario\", \"giorni\", \"vale con\", \"non vale con\", \"fine\" o \"numero\"");
     }
     return x;
 }
@@ -219,6 +238,8 @@ std::vector<std::size_t> quali(const std::vector<ShiftItem>& elementi, const Rif
         if ((x.luogo && luogo != *x.luogo) || (x.verso && verso != *x.verso)) continue;
         if (x.calendario && (i.is_trip || !i.activity.calendar ? Code() : i.activity.calendar->code) != *x.calendario) continue;
         if (x.giorni && !stessi_giorni(i.is_trip || !i.activity.days ? kzero::Weekdays() : *i.activity.days, *x.giorni)) continue;
+        if (x.vale_con && (i.is_trip ? std::vector<Code>() : codici_di(i.activity.only_with)) != *x.vale_con) continue;
+        if (x.non_vale_con && (i.is_trip ? std::vector<Code>() : codici_di(i.activity.not_with)) != *x.non_vale_con) continue;
         out.push_back(k);
     }
     if (x.numero) {
@@ -259,7 +280,8 @@ std::string riga_dell_attivita(const kzero::ShiftActivity& a) {
     }
     if (a.calendar) t += " / calendario " + a.calendar->code;
     if (a.days) t += " / giorni " + giorni_scritti(*a.days);
-    for (std::size_t k = 0; k < a.serves.size(); ++k) t += (k ? ", " : " / serve a ") + a.serves[k].code;
+    for (const auto& [come, corse] : {std::make_pair(" / serve a ", &a.serves), std::make_pair(" / vale con ", &a.only_with), std::make_pair(" / non vale con ", &a.not_with)})
+        for (std::size_t k = 0; k < corse->size(); ++k) t += (k ? ", " : come) + (*corse)[k].code;
     if (!a.note.empty()) {   // in fondo: puo' avere delle barre
         t += " / nota " + a.note;
         std::replace(t.begin(), t.end(), '\n', ' ');   // una nota scritta a mano nel file puo' andare a capo, una riga dell'ingresso no
@@ -305,6 +327,15 @@ std::string come_si_indica(const std::vector<ShiftItem>& elementi, std::size_t k
     prova(calendario.empty() ? "senza calendario" : "calendario " + calendario, [&](Riferimento& y) { y.calendario = calendario; });
     const kzero::Weekdays g = i.is_trip || !i.activity.days ? kzero::Weekdays() : *i.activity.days;
     prova(g.empty() ? "senza giorni" : "giorni " + giorni_scritti(g), [&](Riferimento& y) { y.giorni = g; });
+    // K-049: le condizioni. Un elenco vuoto si dice solo per "vale con": di due attivita' una sola e' di solito quella dei giorni di una corsa.
+    const auto elenco = [](const std::vector<Code>& v) {
+        std::string e;
+        for (const Code& c : v) e += (e.empty() ? "" : ", ") + c;
+        return e;
+    };
+    const std::vector<Code> con = i.is_trip ? std::vector<Code>() : codici_di(i.activity.only_with), non = i.is_trip ? std::vector<Code>() : codici_di(i.activity.not_with);
+    prova(con.empty() ? "senza vale con" : "vale con " + elenco(con), [&](Riferimento& y) { y.vale_con = con; });
+    if (!non.empty()) prova("non vale con " + elenco(non), [&](Riferimento& y) { y.non_vale_con = non; });
     if (o.fine) prova("fine " + kzero::text_from_minutes(*o.fine), [&](Riferimento& y) { y.fine = o.fine; });
     if (!solo()) {
         const std::vector<std::size_t> v = quali(elementi, x, idx);
@@ -318,6 +349,15 @@ std::string in_parole(const ShiftItem& i, const kzero::Index& idx) {
     const std::string quando = o.inizio ? kzero::text_from_minutes(*o.inizio) : std::string();
     if (i.is_trip) return "la corsa " + i.trip.trip.code + (quando.empty() ? "" : " (" + quando + ")");
     return "l'attivita' " + i.activity.type.code + " delle " + quando;
+}
+
+kzero::ShiftTrip pezzo_di(const std::string& testo, int riga) {
+    Riga r;
+    r.numero = riga;
+    kzero::ShiftTrip x = corsa("C / " + testo, r).trip;
+    if (x.escort || !x.note.empty() || (!x.from && !x.to)) r.male("un pezzo si scrive \"da LUOGO / a LUOGO\"; la corsa intera \"intera\"");
+    x.trip.code.clear();
+    return x;
 }
 
 RigheDelTurno leggi_righe(const std::vector<std::string>& righe, Righe quali) {
@@ -451,8 +491,9 @@ void ci_sono(const ShiftItem& i, const kzero::Shift& s, const kzero::Index& idx)
     luogo(a.place.code);
     if (a.to_place) luogo(a.to_place->code);
     if (a.calendar && !idx.calendar(a.calendar->code)) no("il calendario " + a.calendar->code + " non c'e' (calendari.json)");
-    for (const kzero::Ref& c : a.serves)
-        if (!idx.trip(c.code)) no("la corsa " + c.code + " di \"serve a\" non c'e' (corse.json)");
+    for (const auto& [come, corse] : {std::make_pair("serve a", &a.serves), std::make_pair("vale con", &a.only_with), std::make_pair("non vale con", &a.not_with)})
+        for (const kzero::Ref& c : *corse)
+            if (!idx.trip(c.code)) no("la corsa " + c.code + " di \"" + come + "\" non c'e' (corse.json)");
 }
 
 std::size_t trova(const std::vector<ShiftItem>& elementi, const Pezzo& p, const std::string& cosa, const kzero::Index& idx) {
@@ -479,6 +520,27 @@ std::string senza_la_corsa(kzero::ShiftActivity a, const std::set<Code>& ci_sono
     if (quale.empty()) return "togliere anche la riga dell'attivita', o scriverla cosi': \"" + std::string(a_pezzi ? "aggiungi " : "") + senza + "\"";
     return (riga ? "al posto della riga " + std::to_string(riga) + " serve una di queste: \"" : std::string("nella stessa scrittura serve anche una di queste righe: \"")) + "togli: " + quale +
            "\" oppure \"sostituisci " + quale + ": " + senza + "\"";
+}
+
+// Le corse che questa scrittura toglie, e le attivita' che non tocca ma che valgono, o non valgono, solo nei loro giorni (K-049): le righe che le sistemano, tutte insieme. Senza una corsa
+// a cui servire, o senza la corsa con cui valgono, se ne vanno; se no restano senza nominarla.
+std::vector<std::string> legate_alle_tolte(const std::vector<ShiftItem>& dopo, const std::vector<std::pair<std::string, int>>& com_era, const std::set<Code>& tolte) {
+    std::vector<std::string> righe;
+    bool condizioni = false;
+    for (std::size_t k = 0; k < dopo.size(); ++k) {
+        if (dopo[k].is_trip || com_era[k].first.empty() || com_era[k].second) continue;   // nuova, o gia' cambiata da una riga
+        kzero::ShiftActivity a = dopo[k].activity;
+        const auto senza = [&](std::vector<kzero::Ref>& corse) {
+            const std::size_t n = corse.size();
+            corse.erase(std::remove_if(corse.begin(), corse.end(), [&](const kzero::Ref& x) { return tolte.count(x.code) > 0; }), corse.end());
+            return corse.size() != n;
+        };
+        const bool serviva = senza(a.serves), con = senza(a.only_with), non = senza(a.not_with);
+        if (!serviva && !con && !non) continue;
+        condizioni = condizioni || con || non;
+        righe.push_back(con || (serviva && a.serves.empty()) ? "togli: " + com_era[k].first : "sostituisci " + com_era[k].first + ": " + riga_dell_attivita(a));
+    }
+    return condizioni ? righe : std::vector<std::string>();   // solo "serve a": lo dice il rifiuto di sempre
 }
 
 }  // namespace
@@ -555,6 +617,16 @@ void applica(kzero::ShiftVersion& v, const RigheDelTurno& r, const kzero::Shift&
         std::set<Code> corse;
         for (const ShiftItem& i : dopo_)
             if (i.is_trip) corse.insert(i.trip.trip.code);
+        std::set<Code> tolte;
+        for (const ShiftItem& i : v.items)
+            if (i.is_trip && !corse.count(i.trip.trip.code)) tolte.insert(i.trip.trip.code);
+        if (const std::vector<std::string> servono = legate_alle_tolte(dopo_, com_era, tolte); !servono.empty()) {
+            std::string t, quali;
+            for (const std::string& x : servono) t += (t.empty() ? "" : "; ") + ("\"" + x + "\"");
+            for (const Code& c : tolte) quali += (quali.empty() ? "" : ", ") + c;
+            no("nel turno resterebbero delle attivita' legate ai giorni " + std::string(tolte.size() == 1 ? "della corsa " : "delle corse ") + quali + ", che si toglie: nella stessa scrittura servono anche " +
+               (servono.size() == 1 ? "questa riga: " : "queste righe: ") + t);
+        }
         for (std::size_t k = 0; k < dopo_.size(); ++k)
             if (const ShiftItem& i = dopo_[k]; !i.is_trip)
                 for (const kzero::Ref& c : i.activity.serves)

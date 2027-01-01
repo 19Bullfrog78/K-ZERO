@@ -1,0 +1,70 @@
+#pragma once
+// K-Zero API - i turni seguono le linee (K-049). Quando una corsa di linea cambia, per sempre (una versione) o per un po' (una deviazione), ogni turno che la faceva la fa ancora, con lo
+// stesso comando: una conferma sola, linea e turni insieme o niente. Le regole (docs/formato-dati.md, "I turni seguono le linee"):
+// - nella STESSA versione del turno si aggiunge la corsa nuova, senza togliere quella di prima: le date le tiene solo la linea, e accorciando, riaprendo o togliendo una deviazione il
+//   turno torna giusto da solo. Niente versioni nuove del turno;
+// - si guarda chi faceva la corsa quel giorno, prima del comando: un turno che non la faceva non la prende;
+// - la corsa entra in una versione del turno, non in un giorno: se cosi' finirebbe anche in giorni che sono di un altro turno, ci si ferma, con la strada;
+// - di chi e' un giorno lo dice sempre giorni_corse.hpp (anche se la corsa quel giorno e' annullata).
+
+#include <map>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "lettore.hpp"
+#include "linee.hpp"
+#include "vista.hpp"
+
+namespace kzero::api::seguono {
+
+// Le righe dei turni nel comando della linea: "turno T-SOLO: non la fa", "turno T-UNO versione 2: pezzo: da F-STAZIONE / a F-NUOVA".
+struct Riga {
+    enum class Cosa { NonLaFa, Pezzo };
+    Cosa cosa = Cosa::NonLaFa;
+    kzero::Code turno;
+    int versione = 0;            // 0: tutte quelle che seguono
+    kzero::ShiftTrip pezzo;      // Pezzo: da e a (vuoti: la corsa intera)
+    int numero = 0;              // la riga dell'ingresso
+};
+struct Divise {
+    std::vector<std::string> linea;   // le righe della linea
+    std::vector<int> numeri;          // e dove stavano nell'ingresso
+    std::vector<Riga> turni;
+};
+// Una riga scritta male: turni::RigaSbagliata (K-ERR-050).
+Divise dividi(const std::vector<std::string>& righe);
+
+// Un turno che segue (o che non la fa): una voce per versione del turno e corsa nuova.
+struct Voce {
+    kzero::Code turno;
+    int versione = 0;
+    bool una_sola = true;               // il turno ha una versione sola
+    kzero::ShiftRole ruolo = kzero::ShiftRole::Driver;
+    kzero::Code corsa, al_posto_di;     // in corse.json: la corsa di quei giorni, quella che faceva prima
+    bool non_la_fa = false;
+    bool aggiunta = false;              // la corsa l'ha messa nel turno questo comando (se no il turno l'aveva gia')
+    std::vector<std::string> pezzi;     // "da F-STAZIONE a F-NUOVA"; vuoto: la corsa intera
+    std::vector<std::string> restano;   // con non_la_fa: le attivita' che si fanno lo stesso
+    std::set<kzero::Day> giorni;        // nel periodo del pacchetto
+};
+struct Esito {
+    std::optional<JsonDati> documento;  // turni.json nuovo; vuoto: nessun turno cambia
+    std::vector<Voce> voci;
+    std::set<kzero::Code> linee;        // le corse di linea che cambiano (CL-000001)
+};
+// Il comando si ferma: il messaggio dice perche' e la strada.
+struct Ferma : std::runtime_error {
+    Ferma(bool scelta_, const std::string& m) : std::runtime_error(m), scelta(scelta_) {}
+    bool scelta;   // K-ERR-083: basta una riga in piu' nello stesso comando; se no K-ERR-076
+};
+// vecchia: prima del comando; nuova: con le linee gia' cambiate e i turni ancora com'erano.
+Esito segui(const Lettura& vecchia, const Lettura& nuova, const std::vector<Riga>& righe, const kzero::LineMark& segno);
+
+Json voci_json(const Esito& e);
+std::string voci_testo(const Esito& e);
+
+}  // namespace kzero::api::seguono

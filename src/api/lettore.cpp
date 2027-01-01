@@ -1913,6 +1913,8 @@ ShiftVersion versione_del_turno(const JsonDati& s, const std::string& p, const C
             y.activity.calendar = c.ref_opz(e, "calendario", pe);
             if (e.contains("giorni")) y.activity.days = c.giorni(e.at("giorni"));
             y.activity.serves = riferimenti(e, "serve_a", pe, c);
+            y.activity.only_with = riferimenti(e, "vale_con", pe, c);
+            y.activity.not_with = riferimenti(e, "non_vale_con", pe, c);
             y.activity.note = c.testo(e, "nota");
         }
         x.items.push_back(y);

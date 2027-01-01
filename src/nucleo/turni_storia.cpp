@@ -5,6 +5,7 @@
 #include <limits>
 #include <stdexcept>
 
+#include "giorni_corse.hpp"
 #include "pacchetto.hpp"
 
 namespace kzero {
@@ -212,6 +213,17 @@ void check_shift_versions(const Package& p, const Index& idx, std::vector<Proble
                         if (idx.trip(r.code) &&   // una corsa che non c'e' la dice K-CTR-010
                             std::none_of(v.items.begin(), v.items.end(), [&](const ShiftItem& o) { return o.is_trip && o.trip.trip.code == r.code; }))
                             add(r.src, {versione, ref_param("corsa", Element::Trip, r.code)}, 3);
+            // K-049: una condizione parla di una corsa di linea che c'entra con questa versione. La corsa che il turno non fa si puo' nominare, se il turno ha un'altra versione o
+            // deviazione della stessa corsa di linea (src/api/turni_seguono.hpp, "non la fa").
+            for (const ShiftItem& i : v.items)
+                for (const auto* corse : {&i.activity.only_with, &i.activity.not_with})
+                    for (const Ref& r : i.is_trip ? std::vector<Ref>() : *corse) {
+                        if (!idx.trip(r.code)) continue;
+                        const LineTrip* linea = line_trip_of(p.line_register, r.code);
+                        const bool c_entra = linea && std::any_of(v.items.begin(), v.items.end(), [&](const ShiftItem& o) { return o.is_trip && line_trip_of(p.line_register, o.trip.trip.code) == linea; });
+                        if (!c_entra)
+                            out.push_back(Problem{Check::ShiftConditionInvalid, linea ? 0 : 1, r.src, {ref_param("turno", Element::Shift, s.code), versione, ref_param("corsa", Element::Trip, r.code)}, false, false});
+                    }
             if (v.born_from && (*v.born_from >= v.number || !s.version(*v.born_from))) add(v.src, {versione, number_param("madre", *v.born_from)}, 5);
         }
         // Un giorno con due versioni: per ogni coppia, tutti i giorni insieme. Una versione con lo stesso numero di un'altra e' gia' detta.

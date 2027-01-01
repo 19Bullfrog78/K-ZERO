@@ -814,6 +814,74 @@ DaFare da_fare(const Esito& e, const Lettura& nuova, Day oggi, const Visibilita&
     return out;
 }
 
+namespace {
+
+// Chi fa le corse di quelle linee, giorno per giorno: nel file, quindi anche con un calendario scritto a mano.
+class ChiLeFa {
+public:
+    ChiLeFa(const Lettura& l, const std::set<Code>& linee) : piano_(l.pacchetto) {
+        for (const LineTrip& t : l.pacchetto.line_register.trips) {
+            if (!linee.count(t.code)) continue;
+            for (const kzero::LineTripVersion& v : t.versions) corse_.push_back({t.code, piano_.index().trip(v.trip)});
+            for (const kzero::LineDeviation& d : t.deviations) corse_.push_back({t.code, piano_.index().trip(d.trip)});
+        }
+        corse_.erase(std::remove_if(corse_.begin(), corse_.end(), [](const auto& c) { return !c.second || c.second->passages.empty(); }), corse_.end());
+        for (const kzero::Shift& s : l.pacchetto.shifts)
+            if (std::any_of(corse_.begin(), corse_.end(), [&](const auto& c) { return kzero::shift_uses_trip(s, c.second->code); })) loro_.insert(&s);
+    }
+    // Le corse che quel giorno girano, e quelle che nessuno fa: nessun turno, o il turno scoperto o senza mezzo.
+    std::pair<std::vector<Giro>, std::set<Code>> il(Day d) const {
+        std::pair<std::vector<Giro>, std::set<Code>> out;
+        for (const auto& [linea, t] : corse_)
+            if (piano_.days().active(t->calendar.code, d)) {
+                const kzero::Passage& p = t->passages.front();
+                out.first.push_back({linea, t->code, d, p.departure.value_or(p.time)});
+            }
+        if (out.first.empty()) return out;
+        const std::vector<kzero::ShiftDay> piano = piano_.day(d, piano_.cancelled().none() ? &loro_ : nullptr);   // con delle annullate l'orario "dopo" guarda tutti gli altri turni
+        for (const Giro& g : out.first) {
+            bool qualcuno = false, manca = false;
+            for (const kzero::ShiftDay& sd : piano)
+                if (sd.shift->role == kzero::ShiftRole::Driver && std::any_of(sd.items.begin(), sd.items.end(), [&](const kzero::PlannedItem& i) { return i.trip && i.trip->code == g.elemento && i.real(); })) {
+                    qualcuno = true;
+                    manca = manca || (sd.person_verified && !sd.person) || (sd.vehicle_verified && !sd.vehicle);
+                }
+            if (!qualcuno || manca) out.second.insert(g.elemento);
+        }
+        return out;
+    }
+
+private:
+    kzero::Planner piano_;
+    std::vector<std::pair<Code, const kzero::Trip*>> corse_;
+    std::set<const kzero::Shift*> loro_;
+};
+
+}  // namespace
+
+DaFare nessuno_le_fa(const Lettura& prima, const Lettura& dopo, const std::set<Code>& linee, Day oggi, const Visibilita& vista) {
+    DaFare out;
+    if (linee.empty() || dopo.pacchetto.shifts.empty()) return out;
+    const ChiLeFa a(prima, linee), b(dopo, linee);
+    const kzero::DateRange periodo = dopo.pacchetto.manifest.period;
+    Esito e;
+    for (Day d = std::max(oggi, periodo.from); d <= periodo.to; ++d) {
+        const auto adesso = b.il(d);
+        if (adesso.second.empty()) continue;
+        const auto era = a.il(d);
+        for (const Giro& g : adesso.first) {
+            if (!adesso.second.count(g.elemento)) continue;
+            // Anche prima, quel giorno, la corsa girava e non la faceva nessuno: non l'ha fatto questo comando.
+            if (std::any_of(era.first.begin(), era.first.end(), [&](const Giro& x) { return x.corsa == g.corsa && era.second.count(x.elemento); })) continue;
+            e.tornate.push_back(g);
+        }
+    }
+    if (e.tornate.empty()) return out;
+    out = da_fare(e, dopo, oggi, vista);
+    out.per_un_cambio = true;
+    return out;
+}
+
 Json allarmi_json(const DaFare& d) {
     Json v = Json::array();
     for (const Allarme& a : d.allarmi)
@@ -838,7 +906,7 @@ std::string allarmi_testo(const DaFare& d) {
     for (const Allarme& a : d.allarmi) {
         t += "ATTENZIONE: " + corsa_testo(a) + " SI DEVE FARE e nessuno la fa, " + a.quando + ".\n";
         if (a.ferma) t += "  Resta ferma, DA RIORGANIZZARE" + (a.tornata ? ", " + a.ferma->quando : "") + ": " + perche(*a.ferma) + ".\n";
-        if (a.tornata) t += "  E' tornata, ma " + perche(*a.tornata) + ".\n";
+        if (a.tornata) t += (d.per_un_cambio ? "  Perche': " : "  E' tornata, ma ") + perche(*a.tornata) + ".\n";
     }
     if (!d.passi.empty()) t += "COME FARE, in ordine:\n";
     for (std::size_t k = 0; k < d.passi.size(); ++k) t += "  " + std::to_string(k + 1) + ". " + d.passi[k] + ".\n";

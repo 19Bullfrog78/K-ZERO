@@ -15,6 +15,7 @@
 
 #include "annullate.hpp"
 #include "controlli.hpp"
+#include "giorni_corse.hpp"
 #include "pacchetto.hpp"
 
 namespace kzero {
@@ -270,8 +271,8 @@ public:
     std::vector<ShiftDay> day(Day d, const std::set<const Shift*>* only = nullptr) const;
 
     // L'elemento del turno c'e' nel giorno d? Una corsa se vale il suo calendario (e il pezzo si trova nella corsa),
-    // un'attivita' se vale il suo calendario (o non ne ha), se e' uno dei suoi giorni e, se serve a delle corse, se ne gira almeno
-    // una (K-047). I giorni della versione del turno si guardano a parte.
+    // un'attivita' se vale il suo calendario (o non ne ha), se e' uno dei suoi giorni, se valgono le sue condizioni (K-049) e, se serve a delle corse,
+    // se ne gira almeno una (K-047). I giorni della versione del turno si guardano a parte.
     // Una corsa annullata non c'e' (K-048: item_cancelled).
     bool item_on(const ShiftItem& item, Day d) const;
     // Quel giorno e' annullata: una corsa di linea, o un'attivita' che serve solo a corse che non girano, almeno una annullata.
@@ -297,6 +298,7 @@ public:
     const UsesByKind& uses_of(const Service& s) const;
 
 private:
+    bool activity_day(const ShiftActivity& a, Day d) const;   // il calendario, i giorni della settimana e le condizioni: non "serve a"
     void resolve_person(ShiftDay& sd) const;
     void resolve_vehicle(ShiftDay& sd) const;
     void person_facts(ShiftDay& sd) const;
@@ -323,6 +325,7 @@ private:
     Index idx_;
     CalendarDays days_;
     CancelledTrips cancelled_;
+    LineTripDays line_days_;      // K-049: di quale corsa e' il giorno, per le corse nominate nelle condizioni
     std::unordered_map<const ShiftItem*, TripItem> trip_items_;
     std::unordered_map<const ShiftItem*, std::vector<const ShiftItem*>> serves_;   // K-047: le corse della stessa versione a cui serve un'attivita'
     std::set<Code> card_trips_;   // K-021: le corse fatte da una scheda (i km dei passaggi coprono tratti piu' lunghi)

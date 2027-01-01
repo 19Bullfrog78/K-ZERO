@@ -48,9 +48,10 @@ const std::vector<FileDati>& file_dati() {
          "versione 2 le scelte sugli orari, la chiave del rientro e le giornate prima del pacchetto."},
         {"assenze.json", "assenze", {1}, false, "Assenze programmate delle persone: periodo e tipo, mai la causa."},
         {"fermi.json", "fermi", {1}, false, "Fermi programmati dei mezzi (es. revisione)."},
-        {"turni.json", "turni", {1, 2}, false,
+        {"turni.json", "turni", {1, 2, 3}, false,
          "Turni del giorno: mezzo, corse intere o a pezzi, attivita' senza passeggeri, calendario, competenze; dalla versione 2 la storia di "
-         "ogni turno (le versioni con i loro periodi), la sua chiusura, i giorni della settimana e le corse a cui serve un'attivita'."},
+         "ogni turno (le versioni con i loro periodi), la sua chiusura, i giorni della settimana e le corse a cui serve un'attivita'; dalla "
+         "versione 3 le attivita' che valgono solo con certe corse di linea, o non con loro."},
         {"rotazioni.json", "rotazioni", {1}, false, "Rotazioni: cicli di passi (giorni o mesi) con i turni di ogni persona."},
         {"servizi_fissi.json", "servizi_fissi", {1}, false, "Servizi fissi: un turno sempre alla stessa persona, con i suoi giorni."},
         {"assegnazioni.json", "assegnazioni", {1}, false, "Assegnazioni del singolo giorno: persona, mezzo o tutti e due."},

@@ -1515,6 +1515,8 @@ struct ShiftActivity {
     std::optional<Ref> calendar;   // giorni in cui c'e' l'attivita' (dentro quelli del turno)
     std::optional<Weekdays> days;  // turni.json versione 2 (K-047): solo certi giorni della settimana, oltre al calendario
     std::vector<Ref> serves;       // versione 2: le corse a cui serve (nella stessa versione del turno): c'e' solo se ne gira almeno una
+    // Versione 3 (K-049): l'attivita' c'e' solo nei giorni di tutte quelle corse di linea, e in nessuno di quelle altre (giorni_corse.hpp: di chi e' il giorno, anche se e' annullata).
+    std::vector<Ref> only_with, not_with;
     std::string note;
 };
 

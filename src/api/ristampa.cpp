@@ -163,7 +163,7 @@ private:
         auto [i, nuovo] = elementi_.emplace(&x, "");
         if (nuovo) {
             JsonDati j = kzero::api::turni::elemento_json(x);
-            for (const char* c : {"calendario", "giorni", "serve_a"}) j.erase(c);
+            for (const char* c : {"calendario", "giorni", "serve_a", "vale_con", "non_vale_con"}) j.erase(c);
             i->second = j.dump();
         }
         return i->second;

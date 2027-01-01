@@ -343,7 +343,7 @@ std::vector<RequiredAuthorization> required_authorizations(const ShiftDay& sd, c
 
 // --- Il piano di un giorno ---------------------------------------------------------------------------------------
 
-Planner::Planner(const Package& p) : p_(p), idx_(p), days_(idx_, p.manifest.period), cancelled_(p, idx_, days_) {
+Planner::Planner(const Package& p) : p_(p), idx_(p), days_(idx_, p.manifest.period), cancelled_(p, idx_, days_), line_days_(p, idx_) {
     for (const Service& s : p.services) service_uses_.emplace(&s, allowed_uses_by_kind(s, idx_));
     // Rotazioni: turni di ogni passo e persona di ogni riga cercati una volta sola (un turno doppio vale il primo, come
     // nell'indice; un turno che non esiste si salta: K-CTR-010).
@@ -700,10 +700,16 @@ void Planner::aboard(ShiftDay& sd, const std::vector<ShiftDay>& day) const {
     else sd.person_verified = false;
 }
 
+bool Planner::activity_day(const ShiftActivity& a, Day d) const {
+    if ((a.calendar && !days_.active(a.calendar->code, d)) || (a.days && !a.days->has(weekday_of(d)))) return false;
+    return std::all_of(a.only_with.begin(), a.only_with.end(), [&](const Ref& t) { return line_days_.is_day_of(t.code, d); }) &&
+           std::none_of(a.not_with.begin(), a.not_with.end(), [&](const Ref& t) { return line_days_.is_day_of(t.code, d); });
+}
+
 bool Planner::item_on(const ShiftItem& item, Day d) const {
     if (!item.is_trip) {
         const ShiftActivity& a = item.activity;
-        if ((a.calendar && !days_.active(a.calendar->code, d)) || (a.days && !a.days->has(weekday_of(d)))) return false;
+        if (!activity_day(a, d)) return false;
         if (a.serves.empty()) return true;
         const auto it = serves_.find(&item);
         return it != serves_.end() && std::any_of(it->second.begin(), it->second.end(), [&](const ShiftItem* t) { return item_on(*t, d); });
@@ -726,7 +732,7 @@ const Cancellation* Planner::item_cancelled(const ShiftItem& item, Day d) const 
         return c && it != trip_items_.end() && it->second.trip && it->second.part.problem == PartProblem::None ? c : nullptr;
     }
     const ShiftActivity& a = item.activity;
-    if (a.serves.empty() || (a.calendar && !days_.active(a.calendar->code, d)) || (a.days && !a.days->has(weekday_of(d)))) return nullptr;
+    if (a.serves.empty() || !activity_day(a, d)) return nullptr;
     const auto it = serves_.find(&item);
     if (it == serves_.end()) return nullptr;
     // Se una delle sue corse gira l'attivita' si fa. Se no, tra le annullate conta la piu' prudente: senza conferma l'autista si presenta anche per lei.

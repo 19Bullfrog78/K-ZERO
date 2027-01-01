@@ -1,4 +1,4 @@
-// K-Zero API - i turni: turni.json versione 2 dal modello (vedi turni_scrittura.hpp).
+// K-Zero API - i turni: turni.json versione 3 dal modello (vedi turni_scrittura.hpp).
 #include "turni_scrittura.hpp"
 
 #include "tempo.hpp"
@@ -86,6 +86,8 @@ JsonDati elemento_json(const kzero::ShiftItem& i) {
     if (a.calendar) j["calendario"] = a.calendar->code;
     if (a.days) j["giorni"] = giorni_json(*a.days);
     if (!a.serves.empty()) j["serve_a"] = riferimenti(a.serves);
+    if (!a.only_with.empty()) j["vale_con"] = riferimenti(a.only_with);
+    if (!a.not_with.empty()) j["non_vale_con"] = riferimenti(a.not_with);
     if (!a.note.empty()) j["nota"] = a.note;
     return j;
 }

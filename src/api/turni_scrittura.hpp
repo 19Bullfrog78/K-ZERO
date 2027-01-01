@@ -1,5 +1,5 @@
 #pragma once
-// K-Zero API - i turni (K-047): turni.json come lo scrivono i comandi (sempre la versione 2), dal modello del nucleo. Un file della versione 1 passa alla 2 cosi': ogni
+// K-Zero API - i turni (K-047): turni.json come lo scrivono i comandi (sempre la versione 3), dal modello del nucleo. Un file della versione 1 passa alla 3 cosi': ogni
 // turno ha una versione sola, la 1, senza date. Quello che un turno e' in un giorno lo dice Planner::version_on (turni.hpp), mai questo file.
 
 #include "domain_models.hpp"
@@ -8,7 +8,7 @@
 namespace kzero::api::turni {
 
 inline constexpr const char* kFile = "turni.json";
-inline constexpr int kVersione = 2;
+inline constexpr int kVersione = 3;
 
 const char* nome_giorno(int g);   // 0 = lunedi
 JsonDati giorni_json(const kzero::Weekdays& w);

@@ -507,7 +507,8 @@ private:
                         ref(it.activity.place, Element::Place);
                         if (it.activity.to_place) ref(*it.activity.to_place, Element::Place);
                         if (it.activity.calendar) ref(*it.activity.calendar, Element::Calendar);
-                        for (const Ref& t : it.activity.serves) ref(t, Element::Trip);
+                        for (const auto* corse : {&it.activity.serves, &it.activity.only_with, &it.activity.not_with})
+                            for (const Ref& t : *corse) ref(t, Element::Trip);
                     }
                 }
                 for (const Ref& k : v.competences) ref_in(k, Element::Competence, s.company.code);

@@ -1308,8 +1308,8 @@ Il **turno del giorno** e' l'unita' di base del lavoro di una persona in un gior
 giorni in cui vale. Il turno non dice chi lo fa: lo dicono le rotazioni, i servizi fissi e le assegnazioni del
 singolo giorno (sotto). La **giornata della persona** (i turni che fa in un giorno) e la **giornata del mezzo** (i
 turni che lo usano) sono due viste degli stessi turni: non si scrivono due volte. Schema:
-[docs/schema/turni.v2.schema.json](schema/turni.v2.schema.json) (dal K-047; la [docs/schema/turni.v1.schema.json](schema/turni.v1.schema.json), senza storia, si legge ancora, e un
-comando scrive sempre la 2).
+[docs/schema/turni.v3.schema.json](schema/turni.v3.schema.json) (dal K-049); la [docs/schema/turni.v1.schema.json](schema/turni.v1.schema.json), senza storia, e la
+[docs/schema/turni.v2.schema.json](schema/turni.v2.schema.json), senza le condizioni `vale_con` e `non_vale_con`, si leggono ancora, e un comando scrive sempre la 3.
 
 **Il turno e le sue versioni** (versione 2, K-047). Il codice, il nome, l'azienda e il ruolo sono del **turno**, per tutta la sua vita: rotazioni, servizi fissi, assegnazioni ed
 `evita_turni` puntano al codice e non cambiano. Quello che il turno e' in certi giorni (mezzo, luoghi, corse, attivita', competenze) sta in una **versione**:
@@ -1368,7 +1368,19 @@ Un **elemento** e' una corsa oppure un'attivita':
 | `calendario` | no | Giorni in cui c'e' l'attivita' (dentro quelli del turno); assente = tutti i giorni del turno |
 | `giorni` | no | Versione 2: i giorni della settimana in cui c'e' l'attivita', oltre al calendario (senza creare un calendario nuovo) |
 | `serve_a` | no | Versione 2: le corse a cui serve l'attivita', tutte nella stessa versione del turno. L'attivita' c'e' solo nei giorni in cui gira **almeno una** di loro, oltre al suo calendario e ai suoi giorni |
+| `vale_con` | no | Versione 3 (K-049): corse di linea. L'attivita' c'e' solo nei giorni di **tutte** queste corse (sotto, "Di quale corsa e' il giorno") |
+| `non_vale_con` | no | Versione 3 (K-049): corse di linea. L'attivita' non c'e' nei giorni di **nessuna** di queste corse |
 | `nota` | no | Note |
+
+**Di quale corsa e' il giorno** (K-049). Una corsa di linea ha piu' corse in `corse.json`: le versioni e le deviazioni. Ogni giorno e' di una sola. Le condizioni `vale_con` e `non_vale_con` servono a
+un'attivita' che solo in certi giorni ha un altro orario: con l'orario nuovo dal 1 marzo la presa e' alle 05:38 "vale con" la corsa nuova, e quella di sempre alle 05:40 "non vale con" lei. Le date le
+tiene solo la linea: accorciata, riaperta o tolta la deviazione, il turno torna giusto da solo. La regola (src/nucleo/giorni_corse.hpp), nell'ordine:
+1. il giorno e' della corsa che quel giorno **gira nel file**, anche se un calendario e' scritto a mano (K-CTR-251): corsa, `serve_a` e condizioni dicono sempre la stessa cosa;
+2. se non ne gira nessuna, e' di quella che **girerebbe** per il registro senza guardare le interruzioni: annullata la corsa un giorno della deviazione, la presa resta quella della deviazione;
+3. un giorno in cui la corsa non e' prevista (un sabato, una festa) non e' di nessuna: il turno che quel giorno fa altro lavora con l'orario di sempre.
+
+Una condizione che non prende nessun giorno non e' un errore. Una condizione su una corsa che non e' di una linea, o di una corsa di linea che in quella versione del turno non c'e' per niente, si':
+K-CTR-261. Il turno puo' invece nominare una corsa che non fa, se fa un'altra versione o deviazione della stessa corsa di linea.
 
 **Inizio e fine del turno** non si scrivono: si ricavano dalla prima e dall'ultima corsa o attivita' di ogni giorno
 (in un giorno valgono solo le corse e le attivita' il cui calendario vale quel giorno). Un turno che finisce dopo
@@ -1429,14 +1441,14 @@ fine: L-RIMESSA-ALFA
 competenze: PEDANA, ELETTRICO    (o: nessuna)
 nota: ...                        (o: nessuna)
 corsa: C-LIN-549 / da F-PRADELLO / a F-VALFONDA-PIAZZA 17:04 / assistente azienda
-attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1 / calendario CAL-SCUOLA-LV / giorni martedi / serve a C-LIN-533 / nota ...
+attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1 / calendario CAL-SCUOLA-LV / giorni martedi / serve a C-LIN-533 / vale con C-CL-000001-V2 / non vale con C-CL-000001-D1 / nota ...
 ```
 
 Le righe `corsa` e `attivita` mettono gli elementi da capo. Per cambiarne solo alcuni (mai insieme alle prime): `aggiungi corsa: ...`, `aggiungi attivita: ...`, `togli: VUOTO 07:35`, `sostituisci
 VUOTO 07:35: attivita: ...`, `orario: VUOTO 07:35 / 07:40-07:50`. Tutte le righe parlano del turno **com'era**. Un'attivita' si indica con il tipo e l'ora d'inizio, una corsa con il codice; se
-non basta, con quello che la distingue (`luogo`, `verso`, `calendario` o `senza calendario`, `giorni` o `senza giorni`, `fine`, `numero`): il messaggio da' le scelte gia' pronte, e `kzero turni`
+non basta, con quello che la distingue (`luogo`, `verso`, `calendario` o `senza calendario`, `giorni` o `senza giorni`, `vale con` o `senza vale con`, `non vale con`, `fine`, `numero`): il messaggio da' le scelte gia' pronte, e `kzero turni`
 dice per ogni elemento come si indica. L'**ordine** lo mette il programma: ora d'inizio, poi di fine. Una corsa a cui serve un'attivita' non si toglie se la stessa scrittura non toglie o cambia
-anche l'attivita': il messaggio da' le due righe intere, da copiare.
+anche l'attivita': il messaggio da' le due righe intere, da copiare. Lo stesso per le attivita' che valgono, o non valgono, solo nei giorni di quella corsa (K-049): il messaggio da' tutte le righe.
 
 **Di chi sono i giorni.**
 1. `cambia-turno` prende giorni solo dalla versione da cui parte, che diventa la sua `nata_da`. Se nel periodo ne valgono piu' d'una si ferma, con il comando pronto per ognuna. Se `--al` va oltre la
@@ -1467,7 +1479,8 @@ ferma. Gli errori sugli orari di lavoro si dicono, non fermano.
 
 **L'uscita** ([docs/schema/turno.v2.schema.json](schema/turno.v2.schema.json); la [1](schema/turno.v1.schema.json) non si produce piu') dice le versioni che cambiano, le giornate vere che cambiano e quelle gia' passate, per ogni gruppo di giornate uguali
 inizio, fine, durata, km e mezzo prima e dopo, i giorni che restano senza turno, le corse che restano senza turno e i problemi nuovi. Le giornate si contano nel periodo del pacchetto. I km non
-scritti non sono mai 0: si conta quanti elementi non li hanno. L'elenco ha la sua uscita ([docs/schema/elenco_turni.v2.schema.json](schema/elenco_turni.v2.schema.json); la [1](schema/elenco_turni.v1.schema.json) non si produce piu').
+scritti non sono mai 0: si conta quanti elementi non li hanno. L'elenco ha la sua uscita ([docs/schema/elenco_turni.v3.schema.json](schema/elenco_turni.v3.schema.json); la [1](schema/elenco_turni.v1.schema.json) e la
+[2](schema/elenco_turni.v2.schema.json) non si producono piu').
 
 **La corsa annullata nel turno** (K-048). Una corsa di linea che un giorno girerebbe ma ha un'interruzione (linee.json) resta nei turni di quel giorno e **si vede sempre**: in ogni turno che la contiene, anche solo un
 pezzo, e per ogni ruolo. Il turno quel giorno c'e', anche se era la sua sola corsa. Nel turno non si scrive niente: e' un calcolo del giorno.
