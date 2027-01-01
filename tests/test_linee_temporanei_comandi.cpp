@@ -20,10 +20,11 @@ TEST(LineeTemporaneiComandi, DeviazioneNuova) {
     C_E(p.uscita, "Deviazione 1 della corsa CL-000001 (B-C delle 6.03), nuova: dal 2026-10-05 al 2026-10-16, dal contenuto della versione 1. Motivo: Lavori a Castelrovo.");
     C_E(p.uscita, "CL-000001 deviazione 1 (versione 1): nuova, dal 2026-10-05 al 2026-10-16; corsa C-CL-000001-D1.");
     C_E(p.uscita, "Giornate che cambiano: 10 giornate, dal 2026-10-05 al 2026-10-16.");
-    C_E(p.uscita, "nel turno T-LN aggiungi la corsa C-CL-000001-D1 (06:03) dopo la corsa C-CL-000001 (06:03), senza togliere C-CL-000001: serve agli altri giorni");
+    C_E(p.uscita, "  - turno T-LN, dal 2026-10-05 al 2026-10-16 (10 giornate): fa la corsa C-CL-000001-D1 al posto di C-CL-000001.");
     NON_C_E(p.uscita, "sostituisci");
     NON_C_E(p.uscita, "Non gira piu'");
-    EXPECT_EQ(documento(p.m, "turni.json"), documento(m, "turni.json"));   // il turno non cambia da solo
+    const auto corse_di = [](const PacchettoInMemoria& x) { return per_codice_json(documento(x, "turni.json")["turni"], "T-LN").at("versioni")[0].at("elementi"); };
+    EXPECT_EQ(corse_di(p.m), JsonDati::parse(R"([{"corsa":"C-CL-000001"},{"corsa":"C-CL-000001-D1"}])"));   // K-049: il turno segue, e tiene quella di sempre
     EXPECT_EQ(gira(p.m, "2026-10-02"), "C-CL-000001");
     EXPECT_EQ(gira(p.m, "2026-10-05"), "C-CL-000001-D1");
     EXPECT_EQ(gira(p.m, "2026-10-19"), "C-CL-000001");
@@ -35,13 +36,14 @@ TEST(LineeTemporaneiComandi, DeviazioneNuova) {
     // Il mercato: solo il giovedi', in un altro periodo; il numero va avanti.
     const Passo g = passo(p.m, "nuova-deviazione", dev("2027-02-01", "2027-03-31"), {"motivo: Mercato", "giorni: giovedi", "orario: F-STAZIONE 05:55"});
     C_E(g.uscita, "Deviazione 2 della corsa CL-000001 (B-C delle 6.03), nuova: dal 2027-02-01 al 2027-03-31, solo giovedi");
-    C_E(g.uscita, "aggiungi la corsa C-CL-000001-D2 (05:55) prima della corsa C-CL-000001 (06:03)");
+    C_E(g.uscita, "fa la corsa C-CL-000001-D2 al posto di C-CL-000001");
+    EXPECT_EQ(corse_di(g.m), JsonDati::parse(R"([{"corsa":"C-CL-000001-D2"},{"corsa":"C-CL-000001"},{"corsa":"C-CL-000001-D1"}])"));
     EXPECT_EQ(gira(g.m, "2027-02-04"), "C-CL-000001-D2");
     EXPECT_EQ(gira(g.m, "2027-02-05"), "C-CL-000001");
     a_posto(g.m, "giovedi'");
     // JSON.
     const JsonDati j = JsonDati::parse(passo(m, "nuova-deviazione", json(dev("2026-10-05", "")), kSalta).uscita);
-    EXPECT_EQ(j.at("schema_versione"), 3);
+    EXPECT_EQ(j.at("schema_versione"), 4);
     EXPECT_EQ(j.at("azione"), "deviazione_nuova");
     EXPECT_EQ(j.at("deviazione"), 1);
     EXPECT_EQ(j.at("versione"), 1);
@@ -122,12 +124,16 @@ TEST(LineeTemporaneiComandi, CorreggiEChiudi) {
     C_E(r.uscita, "riaperta (finiva il 2027-05-14)");
     EXPECT_EQ(gira(r.m, "2027-05-17"), "C-CL-000001-D1");
     // Correggere: il periodo, i giorni, il motivo e il contenuto; lo stesso codice della corsa.
-    const PacchettoInMemoria con_d1 = con_turno(c.m, "T-DEV", {"C-CL-000001-D1"});
-    const Passo q = passo(con_d1, "correggi-deviazione", quale(1), {"dal: 2027-05-04", "al: aperta", "giorni: martedi, giovedi", "motivo: Lavori in piazza", "orario: F-STAZIONE 06:00"});
+    const PacchettoInMemoria con_d1 = con_turno(passo(due(), "nuova-deviazione", dev("2027-05-03", "2027-05-14"), kSalta).m, "T-DEV", {"C-CL-000001-D1"}), nei_suoi_giorni = [&] {
+        PacchettoInMemoria x = con_d1;
+        cambia(x, "turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-DEV")["versioni"][0]["quando"] = JsonDati::parse(R"([{"dal":"2027-05-03","al":"2027-05-14"}])"); });
+        return x;
+    }();
+    const Passo q = passo(nei_suoi_giorni, "correggi-deviazione", quale(1), {"dal: 2027-05-04", "al: aperta", "giorni: martedi, giovedi", "motivo: Lavori in piazza", "orario: F-STAZIONE 06:00"});
     C_E(q.uscita, "Cosa cambia: dal, al, motivo, giorni, orari.");
     C_E(q.uscita, "(prima dal 2027-05-03 al 2027-05-14)");
-    C_E(q.uscita, "nel turno T-DEV c'e' la corsa C-CL-000001-D1: da adesso vale il suo contenuto nuovo");
-    C_E(q.uscita, "nel turno T-LN aggiungi la corsa C-CL-000001-D1 (06:00) prima della corsa C-CL-000001 (06:03)");
+    C_E(q.uscita, "turno T-DEV, il 2027-05-04, il 2027-05-06, il 2027-05-11, il 2027-05-13: fa la corsa C-CL-000001-D1 con gli orari e le fermate nuovi");
+    C_E(q.uscita, "fa la corsa C-CL-000001 al posto di C-CL-000001-D1");   // gli altri giorni della deviazione di prima: nessun altro turno ha la corsa
     EXPECT_EQ(gira(q.m, "2027-05-05"), "C-CL-000001");
     EXPECT_EQ(gira(q.m, "2027-05-06"), "C-CL-000001-D1");
     a_posto(q.m, "corretta");
@@ -148,7 +154,13 @@ TEST(LineeTemporaneiComandi, CorreggiEChiudi) {
 // Togliere: rifiutato se un turno, un blocco o modo_corse usa la sua corsa; il numero non si da' piu'.
 TEST(LineeTemporaneiComandi, TogliDeviazione) {
     const PacchettoInMemoria m = passo(due(), "nuova-deviazione", dev("2026-10-05", "2026-10-16"), kSalta).m;
-    C_E(errore(con_turno(m, "T-LN", {"C-CL-000001", "C-CL-000001-D1"}), "togli-deviazione", quale(1)), "la corsa C-CL-000001-D1 e' usata dal turno T-LN");
+    // K-049: la sua corsa se ne va dal turno (prima ci si rifiutava); un blocco, invece, ferma come prima.
+    PacchettoInMemoria nel_turno = con_turno(m, "T-LN", {"C-CL-000001", "C-CL-000001-D1"});
+    const Passo via = passo(nel_turno, "togli-deviazione", quale(1));
+    EXPECT_EQ(per_codice_json(documento(via.m, "turni.json")["turni"], "T-LN").at("versioni")[0].at("elementi"), JsonDati::parse(R"([{"corsa":"C-CL-000001"}])"));
+    a_posto(via.m, "tolta dal turno");
+    cambia(nel_turno, "blocchi.json", [](JsonDati& d) { d["blocchi"].push_back({{"codice", "B-LN"}, {"mezzo", "ALFA-05"}, {"corse", {"C-CL-000001-D1"}}, {"forza", "mezzo_fisso"}}); });
+    C_E(errore(nel_turno, "togli-deviazione", quale(1)), "la corsa C-CL-000001-D1 e' usata dal blocco B-LN");
     const Passo p = passo(m, "togli-deviazione", quale(1));
     C_E(p.uscita, "Quei giorni la corsa fa il percorso della versione 1; il numero 1 non si da' piu'.");
     EXPECT_EQ(gira(p.m, "2026-10-05"), "C-CL-000001");

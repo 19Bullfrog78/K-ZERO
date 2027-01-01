@@ -89,7 +89,7 @@ TEST(TurniComandi, NuovoTurno) {
     EXPECT_EQ(t.at("scritta").at("utente"), "TITOLARE");
     EXPECT_EQ(t.at("versioni")[0].at("scritta").at("data"), "2026-10-01");
     EXPECT_FALSE(t.at("versioni")[0].contains("quando"));
-    EXPECT_EQ(documento(p.m, "turni.json").at("schema_versione"), 2);
+    EXPECT_EQ(documento(p.m, "turni.json").at("schema_versione"), 3);
     EXPECT_FALSE(nella_giornata(p.m, "2026-10-15", "T-MATTINA").is_null());
     // Solo un periodo e certi giorni.
     const Passo q = passo_turno(con_corse(), "nuovo-turno", riga(std::string(kNuovo) + " --dal 2026-11-02 --al 2026-11-30 --giorni \"martedi', giovedi\""), kMattina);

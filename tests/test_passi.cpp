@@ -128,7 +128,6 @@ TEST(Passi, LaCorsaCambiaVersione) {
     };
     // Il turno ha solo quella corsa: non puo' restare vuoto (kzero lo rifiuta), quindi l'altra strada e' un altro mezzo.
     PacchettoInMemoria m = dal_4(con_un_altro_turno(mattina()), "CL-000003", "orario: F-STAZIONE 09:05");
-    m = passo_turno(m, "cambia-turno", riga("--turno T-SOLO --dal 2027-02-04"), {"togli: C-CL-000003", "aggiungi corsa: C-CL-000003-V2"}, "2027-02-01").m;
     m = occupa_a_lungo(ferma_corse(m, "CL-000003", "2027-02-02", kG2).m, "2027-02-02", kG2);
     const Righe quattro = {"2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05"};
     fino_in_fondo({"solo lei", m, "CL-000003", "2027-02-02", {{"CL-000003", quattro}}});
@@ -143,12 +142,6 @@ TEST(Passi, LaCorsaCambiaVersione) {
                            "cambia-turno --turno T-SOLO --dal 2027-02-04 --al 2027-02-05, con \"mezzo: ...\"");
     // Il turno ha anche altro, e tutte e due le versioni insieme: si da' la corsa, ogni giorno con il suo codice; il viaggio a vuoto che serve a tutte e due resta agli altri giorni.
     PacchettoInMemoria n = dal_4(con_un_altro_turno(mattina()), "CL-000002", "orario: F-STAZIONE 07:26");
-    n = nel_turno(n, "T-PROVA", [](JsonDati& t) {
-        JsonDati& e = versione(t, 1)["elementi"];
-        e.insert(e.begin() + 6, JsonDati{{"corsa", "C-CL-000002-V2"}});
-        for (JsonDati& x : e)
-            if (x.contains("serve_a") && x.at("serve_a") == JsonDati{"C-CL-000002"}) x["serve_a"] = {"C-CL-000002", "C-CL-000002-V2"};
-    });
     n = occupa_a_lungo(ferma_corse(n, "CL-000002", "2027-02-02", kG2).m, "2027-02-02", kG2, "ALFA-08", "T-ALTRO", "07:20-07:40");
     fino_in_fondo({"con altro", n, "CL-000002", "2027-02-02", {{"CL-000002", quattro}}});
     const Righe due = solo(passi_del_ritorno(n, "CL-000002", "2027-02-02"), "oppure");

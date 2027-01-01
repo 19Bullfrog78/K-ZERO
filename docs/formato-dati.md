@@ -2523,8 +2523,8 @@ una versione tutta dentro il periodo del pacchetto.
 **I comandi delle linee.** Scrivono solo in un pacchetto chiuso, con i permessi dei dati personali e particolari, come i comandi delle schede
 della ditta: `--riferimento "..."` (la mail, la lettera, la telefonata: senza nomi di persone), `--data AAAA-MM-GG` (oggi: il programma non usa
 l'orologio) e `--utente` obbligatori, i valori sull'ingresso standard dopo la password (`campo: valore`, una riga per valore, al massimo 200;
-scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea versione 3](schema/linea.v3.schema.json) (la
-[versione 1](schema/linea.v1.schema.json) e la [versione 2](schema/linea.v2.schema.json) non si producono piu').
+scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea versione 4](schema/linea.v4.schema.json) (le versioni
+[1](schema/linea.v1.schema.json), [2](schema/linea.v2.schema.json) e [3](schema/linea.v3.schema.json) non si producono piu').
 
 | Comando | Cosa fa |
 |---|---|
@@ -2546,7 +2546,7 @@ scritti male K-ERR-050) e l'anteprima senza `--scrivi`. Uscita JSON: [linea vers
 | `kzero nuova-deviazione <pacchetto> --corsa CL --dal X [--al Y]` | Una deviazione, dal contenuto della versione che vale X, con `motivo:`, se serve `giorni:`, e le modifiche a pezzi. Senza `--al` e' aperta. Si rifiuta se esce dalla versione, se non ha nessun giorno in cui la corsa gira, se un giorno e' gia' di un'altra deviazione, se non cambia niente |
 | `kzero correggi-deviazione <pacchetto> --corsa CL --deviazione N` | `dal:`, `al:` (o `al: aperta`), `giorni:` (o `giorni: della versione`), `motivo:` e il contenuto, con lo stesso codice della corsa |
 | `kzero chiudi-deviazione <pacchetto> --corsa CL --deviazione N (--al Y \| --riapri)` | L'ultimo giorno di una deviazione aperta, o di nuovo aperta. Dal giorno dopo la corsa torna da sola al percorso della versione |
-| `kzero togli-deviazione <pacchetto> --corsa CL --deviazione N` | Una deviazione scritta per errore. Si rifiuta se un turno, un blocco o il modo delle corse usa la sua corsa |
+| `kzero togli-deviazione <pacchetto> --corsa CL --deviazione N` | Una deviazione scritta per errore. La sua corsa se ne va anche dai turni, che tornano a quella di sempre (K-049); si rifiuta se un blocco o il modo delle corse usa la sua corsa |
 | `kzero interrompi-corse <pacchetto> (--corse "CL;CL" \| --linee "LN;LN" \| --lotto L) --dal X [--al Y] --decisa-da committente\|azienda\|causa_esterna` | I giorni in cui le corse non si fanno, con `motivo:` e la **conferma** (K-048): `confermata da:` e `confermata il: AAAA-MM-GG HH:MM`, non dopo `--data`. Senza, si rifiuta e propone il preavviso. Facoltative: `come si vede:`, `orario autista:`, `senza corse:` (con `dell'azienda` si toglie la scelta). O tutte o nessuna. Le corse che in quei giorni non girano, o sono gia' ferme, si saltano e si dicono |
 | `kzero correggi-interruzione <pacchetto> (...) --dal X` | Le interruzioni che cominciano il giorno X: `dal:`, `al:` (o `al: aperta`), `decisa da:`, `motivo:`, le tre scelte e la conferma. Un `dal` prima, un `al` piu' lontano o `aperta` annullano altri giorni: vogliono una **conferma nuova** |
 | `kzero chiudi-interruzione <pacchetto> (...) --dal X (--al Y \| --riapri)` | L'ultimo giorno di quelle aperte che cominciano il giorno X (chi finiva gia' prima resta com'era), o di nuovo aperte: `--riapri` vuole una conferma nuova |
@@ -2587,14 +2587,35 @@ sola rida' le fini**: togliendo una versione, quella che aveva accorciato ripren
 versioni tagliate; mai oltre la fine di una linea, mai sopra un'altra versione, mai se nel frattempo qualcuno l'ha cambiata (allora il comando si
 ferma e lo dice). Una versione che non fa piu' la linea che l'aveva tagliata non riprende niente: la sua fine e' quella scritta.
 
-*I turni non cambiano da soli.* Ogni versione e' una corsa con un codice suo: l'uscita dice in quale turno **aggiungere** la corsa nuova e dove
-(prima o dopo quella di prima, in ordine di orario), senza togliere quella di prima, che serve ai giorni passati. Se il turno ne fa un pezzo, l'ora
-e' quella del suo passaggio; in un anello con le fermate cambiate il passaggio puo' non riconoscersi con certezza: allora l'uscita lo dice, senza
-un'ora. Dice anche i blocchi, il modo
-delle corse e le assegnazioni del singolo giorno da guardare, e ricorda le attivita' vicine nel turno (es. il viaggio a vuoto). Anche la corsa di una
-**deviazione** si aggiunge, senza togliere quella della versione, che serve agli altri giorni. Se nel turno un'attivita' ha in `serve_a` solo la corsa di prima (es. il
-viaggio a vuoto), nei giorni della corsa nuova non c'e': l'uscita dice quale, e di scriverne una per la corsa nuova o di aggiungere la corsa a "serve a". Un'**interruzione** non tocca i turni: la corsa
-annullata ci resta, e l'uscita dice che cosa succede in ognuno (turni.json, "La corsa annullata nel turno"). Per una **data aggiunta** dice se il turno che ha la corsa quel giorno non c'e'.
+**I turni seguono le linee** (K-049, src/api/turni_seguono.hpp). Quando `cambia-corsa-linea`, `correggi-corsa-linea --versione`, `togli-corsa-linea --versione`, `nuova-deviazione`, `correggi-deviazione`,
+`chiudi-deviazione` o `togli-deviazione` cambiano quello che la corsa fa in certi giorni, **ogni turno che la faceva la fa ancora**, con la stessa persona e lo stesso mezzo di quel giorno: linea e turni
+insieme, o niente. L'anteprima mostra tutti e due ("I TURNI CHE SEGUONO", in JSON `turni_che_seguono`); si scrive solo con `--scrivi`. Le regole:
+- vale per ogni ruolo e per ogni versione del turno, anche nei giorni gia' passati (che non si ristampano) e in quelli annullati: NON SI FA resta nel turno, e quando la corsa torna il turno la fa;
+- la corsa nuova si aggiunge nella **stessa versione** del turno, senza togliere quella di prima, e il suo codice in `serve_a` e nelle condizioni dove c'era l'altra. Le date le tiene solo la linea:
+  accorciata, riaperta o tolta la deviazione, il turno torna giusto da solo. Tolta una corsa, se ne vanno dal turno lei, le attivita' che servivano solo a lei o valevano solo con lei;
+- si guarda chi faceva la corsa **quel giorno, prima del comando**: un turno che non la faceva non la prende. Dopo un periodo fermo la segue il turno che la faceva l'ultima volta, se la sua versione di
+  quei giorni ha ancora la corsa;
+- un turno scritto a mano che ha solo la corsa deviata, accorciando o togliendo la deviazione riceve quella di sempre, a meno che quel giorno l'abbia gia' un altro turno dello stesso ruolo. La corsa entra
+  in tutta la versione del turno: se cosi' finirebbe anche in giorni di un altro turno, o in cui quel turno non la faceva, il comando si ferma e da' la strada (`kzero cambia-turno` solo per i giorni che
+  restano senza nessuno, o una deviazione nuova per i giorni in piu');
+- una corsa divisa: ogni turno segue il suo pezzo. Il primo passaggio resta il primo e l'ultimo l'ultimo; gli altri si riconoscono solo se sono certi (gli stessi luoghi nello stesso ordine, o il luogo una
+  volta sola prima e dopo); l'ora scritta nel pezzo segue. Se il punto di cambio non c'e' piu' il comando si ferma (K-ERR-083).
+
+*Le righe dei turni*, insieme a quelle della corsa:
+
+| Riga | Cosa fa |
+|---|---|
+| `turno T-SOLO: non la fa` | La corsa nuova non entra in quel turno (`turno T-SOLO versione 2: ...` per una versione sola). La corsa di sempre resta per gli altri giorni, quindi anche un turno che ha solo lei non resta vuoto. Le attivita' senza `serve_a` si fanno lo stesso, e l'uscita le dice. Le prime righe dicono che la corsa si deve fare e nessuno la fa, con il comando per darla a un altro turno. Un comando dopo non gliela rida'. In una correzione della corsa di sempre non si puo': varrebbe anche per i giorni gia' fatti |
+| `turno T-UNO: pezzo: da F-STAZIONE / a F-NUOVA` | Chi fa quale pezzo, quando il punto di cambio non c'e' piu'. `pezzo: intera`: la corsa intera |
+
+*Quando un errore nasce dai turni* (D4, supervisore, 1/1/2027) il comando si ferma (K-ERR-078), con il perche' e la strada: lo sono tutti quelli dei controlli sui turni (K-CTR-054 ... 087 e dal 256), es.
+un accavallamento, la stessa persona o lo stesso mezzo in due posti, un'assegnazione del singolo giorno che non torna piu' (il messaggio dice quale, e in che file). L'orario del committente si riesce
+sempre a scrivere, con "non la fa". Un turno che alla nuova ora resta **scoperto** o senza mezzo non e' un errore: si scrive, e le prime righe dicono "SI DEVE FARE e nessuno la fa", con i giorni, il
+perche' (con le regole di `kzero giornata` sui dati personali) e i passi. Non si dice per i giorni in cui anche prima non la faceva nessuno.
+
+*Quello che resta da guardare a mano*: i blocchi, il modo delle corse e le assegnazioni del singolo giorno; l'uscita dice quali. Per la **fine di una linea** i turni non cambiano: la corsa resta scritta,
+serve ai giorni prima. Un'**interruzione** non tocca i turni: la corsa annullata ci resta, e l'uscita dice che cosa succede in ognuno (turni.json, "La corsa annullata nel turno"). Per una **data aggiunta**
+dice se il turno che ha la corsa quel giorno non c'e'.
 
 *Con dei cambi temporanei* gli altri comandi si comportano cosi'. "Cambia" da X si rifiuta se una deviazione della versione vale ancora da X in poi: il
 messaggio dice come chiuderla o toglierla. "Correggi" una versione si rifiuta se una deviazione resterebbe fuori dal periodo, senza giorni, con un giorno
@@ -2606,7 +2627,7 @@ versione corretta, una versione tolta che allunga quella di prima, la fine di un
 vale adesso. Tutte le giornate che i comandi contano sono quelle vere.
 
 *Gli errori nuovi.* Prima di scrivere ogni comando confronta gli errori di `kzero controlla` prima e dopo. Un errore nuovo **nei dati** ferma
-`kzero giornata`: i comandi che correggono e tolgono si fermano (K-ERR-078), gli altri lo dicono in evidenza. Un errore nuovo **del piano** (gli
+`kzero giornata`: i comandi che correggono e tolgono si fermano (K-ERR-078), gli altri lo dicono in evidenza, tranne quelli nati dai turni che seguono la corsa (K-049, sopra), che fermano sempre. Un errore nuovo **del piano** (gli
 orari di lavoro, `piano` nel catalogo dei controlli) si dice in evidenza e non ferma mai: l'orario lo decide il committente.
 
 *Che cosa si vede.* Gli errori nuovi e gli avvisi si mostrano con la regola di `kzero controlla` (src/api/problemi_mostrati.hpp): senza

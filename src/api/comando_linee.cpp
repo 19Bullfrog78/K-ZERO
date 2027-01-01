@@ -2303,7 +2303,9 @@ std::string valore(const kzero::Problem& p, const char* nome) {
     return std::string();
 }
 // La strada di un errore nato dai turni: l'assegnazione del singolo giorno, se viene da li'; se no il turno che non la fa. Solo quello che si puo' fare davvero.
-std::string strada_dei_turni(const std::vector<kzero::Problem>& errori, const Lettura& nuova, const seguono::Esito& e) {
+std::string strada_dei_turni(const std::vector<kzero::Problem>& tutti, const Lettura& nuova, const seguono::Esito& e, const Visibilita& vista) {
+    std::vector<kzero::Problem> errori;   // un errore riservato si conta soltanto: nemmeno la strada dice di quale turno e' (K-014)
+    for (const std::size_t i : problemi_mostrati(tutti, tutti_i_controlli(), nuova, vista).mostrati) errori.push_back(tutti[i]);
     std::map<Code, std::set<Day>> assegnazioni;
     std::set<Code> nominati;
     for (const kzero::Problem& p : errori) {
@@ -2517,7 +2519,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         if (!v.empty())
             throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "Linee e turni non scritti: con questo cambio nei turni " + std::string(v.size() == 1 ? "nascerebbe un errore" : "nascerebbero degli errori") +
                                                                   ", e kzero giornata si fermerebbe. " + problemi_di_un_rifiuto(v, out.nuova, accesso::classi_chieste(par)) +
-                                                                  strada_dei_turni(v, out.nuova, u.seguono) + " Niente e' cambiato.");
+                                                                  strada_dei_turni(v, out.nuova, u.seguono, accesso::classi_chieste(par)) + " Niente e' cambiato.");
     }
     if (const std::vector<kzero::Problem> v = u.errori_nei_dati(); si_ferma && !v.empty())
         throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "Linee non scritte: il pacchetto avrebbe " + std::string(v.size() == 1 ? "un errore nuovo" : "degli errori nuovi") +

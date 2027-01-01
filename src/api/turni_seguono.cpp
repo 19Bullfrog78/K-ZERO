@@ -388,11 +388,11 @@ private:
                 if (const Dove y{k, w}; k != x.turno && com_erano[k].role == s.role && ha(com_erano[k].versions[w], a.nuova) &&
                                         std::any_of(non_suoi.begin(), non_suoi.end(), [&](Day d) { return giorni(y).count(d) && visibile(y, d); }))
                     di_chi.insert(com_erano[k].code);
-        const std::string chi = di_chi.empty() ? "nessun turno" : "il turno " + elenco({di_chi.begin(), di_chi.end()}, " e il turno ");
+        const std::string chi = di_chi.empty() ? "non la fa nessuno" : "la fa il turno " + elenco({di_chi.begin(), di_chi.end()}, " e il turno ");
         const kzero::LineDeviation* deviata = nullptr;
         for (const kzero::LineDeviation& d : l.adesso->deviations)
             if (d.trip == a.nuova) deviata = &d;
-        const std::string inizio = "la corsa " + a.nuova + " " + giorni::testo(non_suoi, tutti, 0) + " la fa " + chi + ", e " + giorni::testo(a.servono, tutti, 0) + " tocca al " + nome_turno(s, v) +
+        const std::string inizio = "la corsa " + a.nuova + " " + giorni::testo(non_suoi, tutti, 0) + " " + chi + ", e " + giorni::testo(a.servono, tutti, 0) + " tocca al " + nome_turno(s, v) +
                                    ". Una corsa entra in tutta la versione del turno, quindi la farebbe anche nei giorni che non sono suoi";
         if (deviata)
             throw Ferma(false, inizio + ". Come fare: lasciare la deviazione " + std::to_string(deviata->number) + " com'era, e per i giorni in piu' (" + giorni::testo(a.servono, tutti, 0) +

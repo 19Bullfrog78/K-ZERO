@@ -1344,6 +1344,8 @@ std::vector<DefinizioneComando> comandi_linee() {
         return t;
     };
     const std::string anteprima = " Serve chi ha i dati personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.";
+    const std::string seguono = " I turni che facevano la corsa la seguono con lo stesso comando (K-049); se un turno non puo' farla si scrive \"turno T-...: non la fa\", e se il punto di cambio non c'e' piu' "
+                                "\"turno T-...: pezzo: da LUOGO / a LUOGO\". Un errore nato dai turni ferma il comando.";
     {
         auto p = scrittura("della linea nuova");
         p.push_back(contratto(true, "Il contratto della linea (contratti.json); poi non si cambia."));
@@ -1371,7 +1373,7 @@ std::vector<DefinizioneComando> comandi_linee() {
                      "Cambia una corsa di linea da una data: una versione nuova, dal contenuto di quella che vale quel giorno (che finisce il giorno prima), con "
                      "solo le cose che cambiano sull'ingresso (\"orario: LUOGO HH:MM\", \"togli fermata\", \"aggiungi fermata dopo LUOGO\", \"sposta fermata\", "
                      "\"km\", \"giorni\", \"linea\"...). I giorni prima della data non cambiano mai, e una versione che comincia dopo resta dov'e'. Senza \"al\" "
-                     "tiene la fine di prima. Dice i giorni che restano scoperti e cosa aggiungere nei turni, che non cambiano da soli." + anteprima,
+                     "tiene la fine di prima. Dice i giorni che restano scoperti." + seguono + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
     {
@@ -1381,7 +1383,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         c.push_back({"correggi-corsa-linea",
                      "Corregge una versione di una corsa di linea scritta male, senza farne un'altra e con lo stesso codice della corsa, anche nei giorni gia' "
                      "passati (l'uscita dice quali cambiano); la correzione resta scritta con la data, il riferimento e l'utente. Mai sopra un'altra versione. "
-                     "Se il pacchetto avrebbe un errore nuovo nei dati si ferma e lo dice; un errore nuovo sugli orari di lavoro lo dice e basta." + anteprima,
+                     "Se il pacchetto avrebbe un errore nuovo nei dati si ferma e lo dice; un errore nuovo sugli orari di lavoro lo dice e basta." + seguono + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
     {
@@ -1438,7 +1440,7 @@ std::vector<DefinizioneComando> comandi_linee() {
                      "Toglie una versione di una corsa di linea, o tutta la corsa, scritta per errore. La versione accorciata riprende la sua fine, se nessuno l'ha "
                      "cambiata dopo, mai oltre la fine di una linea e mai sopra un'altra versione. Con --versione si rifiuta se la versione ha delle deviazioni e, se e' l'unica, "
                      "anche se la corsa ha interruzioni o date aggiunte: prima si tolgono, oppure si toglie la corsa intera (senza --versione). Si rifiuta se un suo elemento e' "
-                     "usato da altro." + anteprima,
+                     "usato da altro (con --versione la corsa se ne va anche dai turni)." + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
     {
@@ -1509,7 +1511,7 @@ std::vector<DefinizioneComando> comandi_linee() {
                      "Scrive una deviazione: un cambio temporaneo del percorso o degli orari di una corsa di linea (lavori, una strada chiusa, il mercato). Parte dal contenuto della "
                      "versione, con le stesse righe a pezzi di kzero cambia-corsa-linea sull'ingresso (\"togli fermata\", \"aggiungi fermata dopo LUOGO\", \"orario: LUOGO HH:MM\", "
                      "\"km\"...), piu' \"motivo: ...\" e, se vale solo in alcuni giorni, \"giorni: giovedi\". La versione non si taglia e il codice della sua corsa non cambia: nasce una "
-                     "corsa in piu' (C-CL-000001-D1), da aggiungere nei turni senza togliere l'altra. Le linee e il calendario di base sono sempre quelli della versione." + anteprima,
+                     "corsa in piu' (C-CL-000001-D1). Le linee e il calendario di base sono sempre quelli della versione." + seguono + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
     {
@@ -1518,7 +1520,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         p.push_back(deviazione());
         c.push_back({"correggi-deviazione",
                      "Corregge una deviazione scritta male, con lo stesso codice della corsa: \"dal\", \"al\" (o \"al: aperta\"), \"giorni\" (o \"giorni: della versione\"), \"motivo\" e le righe "
-                     "del contenuto. La correzione resta scritta con la data, il riferimento e l'utente. Se il pacchetto avrebbe un errore nuovo nei dati si ferma e lo dice." + anteprima,
+                     "del contenuto. La correzione resta scritta con la data, il riferimento e l'utente. Se il pacchetto avrebbe un errore nuovo nei dati si ferma e lo dice." + seguono + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
     {
@@ -1527,7 +1529,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         p.push_back(deviazione());
         p.push_back(al("L'ultimo giorno di una deviazione aperta.", {"--riapri"}));
         p.push_back(riapri("Toglie la fine: la deviazione torna aperta."));
-        c.push_back({"chiudi-deviazione", "Scrive l'ultimo giorno di una deviazione aperta (--al), o la riapre (--riapri). Dal giorno dopo la corsa torna da sola al percorso della versione." + anteprima,
+        c.push_back({"chiudi-deviazione", "Scrive l'ultimo giorno di una deviazione aperta (--al), o la riapre (--riapri). Dal giorno dopo la corsa torna da sola al percorso della versione, e i turni con lei." + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
     {
@@ -1535,7 +1537,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         p.push_back(corsa());
         p.push_back(deviazione());
         c.push_back({"togli-deviazione",
-                     "Toglie una deviazione scritta per errore (una finita si lascia: dice com'era). Si rifiuta se la sua corsa e' usata da un turno, da un blocco o dal modo delle corse. Il numero "
+                     "Toglie una deviazione scritta per errore (una finita si lascia: dice com'era). La sua corsa se ne va anche dai turni, che tornano a quella di sempre. Si rifiuta se e' usata da un blocco o dal modo delle corse. Il numero "
                      "non si da' piu'." + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
