@@ -14,7 +14,7 @@ using kzero::text_from_day;
 using kzero::text_from_minutes;
 
 std::optional<kzero::TripSign> segno(const kzero::PlannedItem& i, const kzero::ShiftDay& sd, const kzero::TripSigns& segni, const kzero::Index& idx) {
-    if (!i.trip || (i.cancelled && i.choices.view == kzero::CancelledView::Removed)) return std::nullopt;
+    if (!i.trip) return std::nullopt;
     const kzero::CompanySettings* az = idx.settings(sd.shift->company.code);
     // I pezzi che lo stesso turno fa delle altre corse; se della corsa ne fa piu' d'uno, quello con lo stesso numero.
     const auto numero = [&](const kzero::ShiftItem& x) {

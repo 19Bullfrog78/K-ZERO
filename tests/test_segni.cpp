@@ -217,10 +217,12 @@ TEST(Segni, LOrdine) {
     ASSERT_NE(s.in_cima.find("SENZA CONFERMA"), std::string::npos) << s.turno;
     EXPECT_LT(s.in_cima.find("SENZA CONFERMA"), s.in_cima.find("DEVIATA"));
     for (const char* x : {"avvisat", "sapere"}) NON_C_E(s.in_cima, x);
-    // Una corsa annullata tolta dall'elenco non ha un segno: lo dice la riga NON SI FA.
+    // Una corsa annullata tolta dall'elenco non ha un segno: lo dice la riga NON SI FA. L'ora del turno resta detta (sabotaggio: con la corsa tolta sparisce anche TURNO CAMBIATO).
     PacchettoInMemoria tolta = m;
     cambia(tolta, "aziende.json", [](JsonDati& d) { d["schema_versione"] = 9; d["aziende"][0]["corse_annullate"] = {{"come_si_vede", "tolta"}}; });
-    NON_C_E(visto(tolta, "2027-02-11").turno, "DEVIATA");
+    const Visto via = visto(tolta, "2027-02-11");
+    NON_C_E(via.turno, "DEVIATA");
+    C_E(via.in_cima, "TURNO CAMBIATO: comincia alle 05:38, di solito alle 05:40.");
 }
 
 // Un pacchetto con le linee ma senza cambi: nessun campo nuovo. Un file della versione 3 si legge ancora, e "fermate_di_prima" li' non c'e'.
