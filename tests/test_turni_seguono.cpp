@@ -85,6 +85,10 @@ TEST(Seguono, UnaDeviazione) {
     come(via, "tolta", {s, s, s, s, s, s});
     EXPECT_EQ(elementi(via, "T-PROVA"), elementi(mandato(), "T-PROVA"));
     EXPECT_EQ(uscite(via, kGiorni), uscite(mandato(), kGiorni));
+    // Un'attivita' scritta a mano che serve solo alla corsa deviata se ne va con lei: lasciata senza "serve a" ci sarebbe tutti i giorni (S5).
+    const PacchettoInMemoria in_piu = del_turno(p.m, "correggi-turno", "--turno T-PROVA --versione 1", {"aggiungi attivita: PULIZIA / F-PRADELLO / 06:27-06:30 / serve a C-CL-000001-D1"}).m;
+    C_E(cosa_fa(in_piu, "2027-02-10", "T-PROVA"), "PULIZIA 06:27-06:30");
+    EXPECT_EQ(elementi(comando(in_piu, "togli-deviazione", di_linea("CL-000001", "", "", 1)).m, "T-PROVA"), elementi(mandato(), "T-PROVA"));
     // Due corse deviate, in giorni che si incrociano, accorciate e tolte una alla volta. Sabotaggio: la seconda deviazione cambia i giorni della prima.
     PacchettoInMemoria due = comando(p.m, "nuova-deviazione", di_linea("CL-000002", "2027-02-15", "2027-02-26"), {"motivo: Fiera", "orario: F-STAZIONE 07:26"}).m;
     const auto corse = [&](const char* quando) {
@@ -201,24 +205,31 @@ TEST(Seguono, LaCorsaDivisa) {
     C_E(p.uscita, "turno T-DUE, dal 2027-02-10 al 2027-02-19 (8 giornate): fa la corsa C-CL-000004-D1 al posto di C-CL-000004, da F-CASTELROVO-ALTO a F-PRADELLO.");
     senza_errori(p.m, "due pezzi");
     // La prima fermata cambia: il pezzo di chi comincia resta quello di chi comincia.
-    EXPECT_EQ(cosa_fa(dev4({"aggiungi fermata prima F-STAZIONE: 09:55 / F-LAGOBELLO"}).m, "2027-02-10", "T-UNO"), "C-CL-000004-D1 09:55-10:20");
+    EXPECT_EQ(cosa_fa(dev4({"aggiungi fermata prima F-STAZIONE: 09:55 / F-LAGOBELLO", "turno T-UNO: aggiungi attivita: VUOTO / F-STAZIONE / verso F-LAGOBELLO / 09:45-09:55 / km vuoti 3"}).m, "2027-02-10", "T-UNO"), "VUOTO 09:45-09:55; C-CL-000004-D1 09:55-10:20");
     const Cambia quella = di_linea("CL-000004", "2027-02-10", "2027-02-19");
+    C_E(no(mandato(), "nuova-deviazione", quella, {"motivo: Lavori", "aggiungi fermata prima F-STAZIONE: 09:55 / F-LAGOBELLO"}), "(\"turno T-UNO: aggiungi attivita: TIPO / F-STAZIONE / verso F-LAGOBELLO / HH:MM-HH:MM / km vuoti KM\")");
     const std::string e = no(mandato(), "nuova-deviazione", quella, kSalta);
     C_E(e, "K-ERR-083: Linee e turni non scritti: ");
     C_E(e, "\"turno T-UNO: pezzo: da LUOGO / a LUOGO\"; \"turno T-DUE: pezzo: da LUOGO / a LUOGO\". I passaggi sono: F-STAZIONE 10:00, F-PRADELLO 10:27.");
     C_E(e, "Niente e' cambiato.");
     const Righe altra = {"togli fermata: F-CASTELROVO-ALTO", "aggiungi fermata dopo F-STAZIONE: 10:18 / F-CASTELROVO"};
-    const Passo nuovo = dev4(con(altra, {"turno T-UNO: pezzo: da F-STAZIONE / a F-CASTELROVO", "turno T-DUE: pezzo: da F-CASTELROVO / a F-PRADELLO"}));
-    EXPECT_EQ(cosa_fa(nuovo.m, "2027-02-10", "T-UNO"), "C-CL-000004-D1 10:00-10:18");
-    EXPECT_EQ(cosa_fa(nuovo.m, "2027-02-10", "T-DUE"), "C-CL-000004-D1 10:18-10:27");
+    // Con due mezzi diversi il punto di cambio nuovo vuole anche il viaggio di ognuno: il mezzo di T-DUE aspetta a Castelrovo alto. Con un mezzo solo cambia solo chi guida, e basta il pezzo.
+    const Righe pezzi = {"turno T-UNO: pezzo: da F-STAZIONE / a F-CASTELROVO", "turno T-DUE: pezzo: da F-CASTELROVO / a F-PRADELLO"};
+    C_E(no(mandato(), "nuova-deviazione", quella, con({"motivo: Lavori"}, con(altra, pezzi))), "\"turno T-DUE: aggiungi attivita: TIPO / F-CASTELROVO-ALTO / verso F-CASTELROVO / HH:MM-HH:MM / km vuoti KM\"");
+    const PacchettoInMemoria un_mezzo = del_turno(mandato(), "correggi-turno", "--turno T-DUE --versione 1", {"mezzo: ALFA-10"}).m;
+    EXPECT_EQ(no(un_mezzo, "nuova-deviazione", quella, con({"motivo: Lavori"}, con(altra, pezzi))), "");
+    const Passo nuovo = dev4(con(altra, con(pezzi, {"turno T-UNO: aggiungi attivita: VUOTO / F-CASTELROVO / verso F-CASTELROVO-ALTO / 10:18-10:21 / km vuoti 1",
+                                                    "turno T-DUE: aggiungi attivita: VUOTO / F-CASTELROVO-ALTO / verso F-CASTELROVO / 10:14-10:17 / km vuoti 1"})));
+    EXPECT_EQ(cosa_fa(nuovo.m, "2027-02-10", "T-UNO"), "C-CL-000004-D1 10:00-10:18; VUOTO 10:18-10:21");
+    EXPECT_EQ(cosa_fa(nuovo.m, "2027-02-10", "T-DUE"), "VUOTO 10:14-10:17; C-CL-000004-D1 10:18-10:27");
     EXPECT_EQ(cosa_fa(nuovo.m, "2027-02-22", "T-UNO"), "C-CL-000004 10:00-10:20");
-    const Passo uno = dev4(con(altra, {"turno T-UNO: pezzo: intera", "turno T-DUE: non la fa"}));
-    EXPECT_EQ(cosa_fa(uno.m, "2027-02-10", "T-UNO"), "C-CL-000004-D1 10:00-10:27");
+    const Passo uno = dev4(con(altra, {"turno T-UNO: pezzo: intera", "turno T-DUE: non la fa", "turno T-UNO: aggiungi attivita: VUOTO / F-PRADELLO / verso F-CASTELROVO-ALTO / 10:27-10:37 / km vuoti 5"}));
+    EXPECT_EQ(cosa_fa(uno.m, "2027-02-10", "T-UNO"), "C-CL-000004-D1 10:00-10:27; VUOTO 10:27-10:37");
     EXPECT_EQ(cosa_fa(uno.m, "2027-02-10", "T-DUE"), "il turno non c'e'");
     NON_C_E(uno.uscita, "SI DEVE FARE");
     // P8: corretta la deviazione in un punto che al pezzo non importa, nel turno non si scrive niente.
-    const PacchettoInMemoria corretta = comando(nuovo.m, "correggi-deviazione", di_linea("CL-000004", "", "", 1), {"orario: F-CASTELROVO 10:19"}).m;
-    EXPECT_EQ(cosa_fa(corretta, "2027-02-10", "T-DUE"), "C-CL-000004-D1 10:19-10:27");
+    const PacchettoInMemoria corretta = comando(nuovo.m, "correggi-deviazione", di_linea("CL-000004", "", "", 1), {"orario: F-CASTELROVO 10:17"}).m;
+    EXPECT_EQ(cosa_fa(corretta, "2027-02-10", "T-DUE"), "VUOTO 10:14-10:17; C-CL-000004-D1 10:17-10:27");
     EXPECT_EQ(documento(corretta, "turni.json"), documento(nuovo.m, "turni.json"));
     // Un tratto senza nessuno, o di due: un errore nato dai turni ferma.
     for (const auto& [due, codice] : std::map<std::string, std::string>{{"turno T-DUE: non la fa", "K-CTR-061"}, {"turno T-DUE: pezzo: intera", "K-CTR-062"}}) {
@@ -282,8 +293,8 @@ TEST(Seguono, GliErroriNatiDaiTurni) {
     // La corsa finisce dentro il viaggio a vuoto dopo.
     const Cambia da_marzo = di_linea("CL-000002", "2027-03-01");
     std::string e = no(mandato(), "cambia-corsa-linea", da_marzo, {"orario: F-PRADELLO 08:00"});
-    C_E(e, "K-ERR-078: Linee e turni non scritti: con questo cambio nei turni nascerebbe un errore, e kzero giornata si fermerebbe. K-CTR-055: Nel turno T-PROVA");
-    C_E(e, "lo stesso comando con in piu' la riga \"turno T-PROVA: non la fa\"");
+    C_E(e, "K-ERR-083: Linee e turni non scritti");   // gli orari attorno alla corsa: test_orari_attorno.cpp
+    C_E(e, "Se il turno non puo' farla: \"turno T-PROVA: non la fa\".");
     EXPECT_EQ(no(mandato(), "cambia-corsa-linea", da_marzo, {"orario: F-PRADELLO 08:00", "turno T-PROVA: non la fa"}), "") << "l'orario si riesce sempre a scrivere";
     // Un'assegnazione del singolo giorno a una persona che a quell'ora non c'e': quale, e in che file.
     PacchettoInMemoria m = mandato();
@@ -291,7 +302,8 @@ TEST(Seguono, GliErroriNatiDaiTurni) {
     m = assegna(m, "2027-03-02", "T-SOLO", "P-Z");
     const Cambia da_marzo_3 = di_linea("CL-000003", "2027-03-01");
     e = no(m, "cambia-corsa-linea", da_marzo_3, {"orario: F-STAZIONE 08:55"});
-    C_E(e, "K-CTR-067");
+    C_E(e, "K-ERR-078: Linee e turni non scritti: con questo cambio nei turni nascerebbe un errore, e kzero giornata si fermerebbe. K-CTR-067");
+    C_E(e, "lo stesso comando con in piu' la riga \"turno T-SOLO: non la fa\"");
     C_E(e, "il turno T-SOLO ha un'assegnazione del singolo giorno, il 2027-03-02: prima cambiarla o toglierla (assegnazioni.json: kzero esporta, la modifica, kzero richiudi), poi ripetere questo comando");
     // Con "non la fa" quel giorno il turno non c'e', e l'assegnazione resta appesa (K-CTR-058): lo stesso rifiuto, con quale e dove. Tolta, si scrive.
     e = no(m, "cambia-corsa-linea", da_marzo_3, {"orario: F-STAZIONE 08:55", "turno T-SOLO: non la fa"});

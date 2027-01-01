@@ -55,7 +55,7 @@ std::size_t giorni_di(const Problem& p) {
 }
 PacchettoInMemoria metri(PacchettoInMemoria m, std::optional<int> alfa, std::optional<int> beta = std::nullopt) {
     cambia(m, "aziende.json", [&](JsonDati& d) {
-        d["schema_versione"] = 7;
+        d["schema_versione"] = 9;
         for (JsonDati& a : d["aziende"])
             if (const auto& x = a.at("azienda") == "ALFA" ? alfa : beta) a["stesso_posto_metri"] = *x;
     });

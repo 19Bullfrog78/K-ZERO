@@ -287,6 +287,8 @@ public:
     bool what_it_does(const Shift& s, Day d, ShiftDay& sd) const;
     // Il turno c'e' il giorno d: ha una versione, con almeno una corsa o un'attivita', anche annullata.
     bool shift_on(const Shift& s, Day d) const;
+    // K-049: quando comincerebbe e finirebbe il turno quel giorno, all'ora solita, se ogni corsa (la chiave) fosse quella di prima (il valore). Vuoto: nel turno quella di prima non c'e'.
+    std::optional<Span> hours_with(const ShiftDay& sd, const std::map<Code, Code>& before) const;
     // In quanti giorni del periodo del pacchetto c'e' il turno, con tutte le sue versioni.
     int shift_days(const Shift& s) const;
 

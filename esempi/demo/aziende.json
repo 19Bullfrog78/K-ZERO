@@ -1,6 +1,6 @@
 {
   "schema": "aziende",
-  "schema_versione": 3,
+  "schema_versione": 9,
   "aziende": [
     {
       "azienda": "ALFA",
@@ -17,7 +17,7 @@
         { "codice": "PULIZIA", "nome": "Pulizia del mezzo", "usa_il_mezzo": true, "tempo": "altre_mansioni" },
         { "codice": "RIFORNIMENTO", "nome": "Rifornimento", "usa_il_mezzo": true, "tempo": "altre_mansioni" },
         { "codice": "RICARICA", "nome": "Ricarica del mezzo elettrico", "usa_il_mezzo": true, "tempo": "disponibilita", "nota": "Il conducente resta con il mezzo in carica, pronto a ripartire: disponibilita' (lavoro effettivo per la L. 138, non orario di lavoro per il D.Lgs. 234)." },
-        { "codice": "ATTESA", "nome": "Attesa con il mezzo", "usa_il_mezzo": true, "tempo": "disponibilita", "nota": "Attesa con il mezzo, pronto a partire (es. la gita): disponibilita'. Se il conducente e' libero di andarsene, si scrive PAUSA." },
+        { "codice": "ATTESA", "nome": "Attesa con il mezzo", "usa_il_mezzo": true, "tempo": "disponibilita", "si_adatta_alla_corsa": true, "nota": "Attesa con il mezzo, pronto a partire (es. la gita): disponibilita'. Se il conducente e' libero di andarsene, si scrive PAUSA." },
         { "codice": "PAUSA", "nome": "Pausa", "usa_il_mezzo": false, "tempo": "interruzione" },
         { "codice": "VUOTO", "nome": "Trasferimento a vuoto", "usa_il_mezzo": true, "tempo": "guida" },
         { "codice": "RISERVA", "nome": "Riserva a disposizione in rimessa", "usa_il_mezzo": false, "tempo": "disponibilita", "nota": "In rimessa, comandato a disposizione (L. 138 art. 6): disponibilita'." },
@@ -63,7 +63,7 @@
       "attivita": [
         { "codice": "PRESA-SERVIZIO", "nome": "Uscita dalla rimessa e controllo", "usa_il_mezzo": true, "tempo": "altre_mansioni" },
         { "codice": "RIENTRO", "nome": "Rientro in rimessa", "usa_il_mezzo": true, "tempo": "guida" },
-        { "codice": "SOSTA", "nome": "Sosta al capolinea", "usa_il_mezzo": true, "tempo": "disponibilita", "nota": "Sosta con il mezzo al capolinea, pronto a ripartire: disponibilita'. Una sosta in cui il conducente e' libero si scrive come pausa o resta non scritta (oltre 15 minuti e' interruzione)." }
+        { "codice": "SOSTA", "nome": "Sosta al capolinea", "usa_il_mezzo": true, "tempo": "disponibilita", "si_adatta_alla_corsa": true, "nota": "Sosta con il mezzo al capolinea, pronto a ripartire: disponibilita'. Una sosta in cui il conducente e' libero si scrive come pausa o resta non scritta (oltre 15 minuti e' interruzione)." }
       ],
       "tipi_assenza": [{ "codice": "FERIE", "nome": "Ferie" }],
       "tipi_fermo": [{ "codice": "OFFICINA", "nome": "In officina" }],

@@ -545,6 +545,12 @@ std::vector<std::string> legate_alle_tolte(const std::vector<ShiftItem>& dopo, c
 
 }  // namespace
 
+std::size_t trova_uno(const std::vector<ShiftItem>& elementi, const Pezzo& p, const kzero::Index& idx) {
+    return trova(elementi, p, p.cosa == Pezzo::Cosa::Togli ? "togli: " : p.cosa == Pezzo::Cosa::Orario ? "orario: " : "sostituisci ", idx);
+}
+bool ce_n_e(const std::vector<ShiftItem>& elementi, const Riferimento& r, const kzero::Index& idx) { return !quali(elementi, r, idx).empty(); }
+void ci_sono_i_codici(const ShiftItem& i, const kzero::Shift& s, const kzero::Index& idx) { ci_sono(i, s, idx); }
+
 void applica(kzero::ShiftVersion& v, const RigheDelTurno& r, const kzero::Shift& s, const kzero::Index& idx, std::vector<std::string>& cosa) {
     const kzero::ShiftVersion prima = v;
     const JsonDati era = contenuto_json(v);

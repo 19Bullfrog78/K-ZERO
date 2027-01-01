@@ -60,9 +60,16 @@ PacchettoInMemoria con_regolamento(const PacchettoInMemoria& m, const std::strin
 }
 // aziende.json alla versione 6, BETA prima di ALFA (l'azienda dei contratti CT-SCU non e' la prima), con i due limiti della ditta (nullopt:
 // senza il campo).
+// Una versione di prima della 9 (K-049): senza le attivita' che si adattano alla corsa, che il pacchetto demo ha.
+void alla_versione(JsonDati& d, int n) {
+    d["schema_versione"] = n;
+    for (JsonDati& a : d.at("aziende"))
+        if (a.contains("attivita"))
+            for (JsonDati& t : a["attivita"]) t.erase("si_adatta_alla_corsa");
+}
 PacchettoInMemoria limiti_della_ditta(const PacchettoInMemoria& m, std::optional<int> alfa, std::optional<int> beta) {
     return cambia(m, "aziende.json", [&](JsonDati& d) {
-        d["schema_versione"] = 6;
+        alla_versione(d, 6);
         JsonDati& v = d.at("aziende");
         std::stable_sort(v.begin(), v.end(), [](const JsonDati& a, const JsonDati& b) { return a.at("azienda") == "BETA" && b.at("azienda") != "BETA"; });
         for (JsonDati& a : v) {
@@ -239,11 +246,11 @@ TEST(AttesaTrasbordo, IlLimiteDellaDittaInAziende) {
     EXPECT_FALSE(lettura(limiti_della_ditta(base(), -1, std::nullopt)).forma_valida());
     EXPECT_TRUE(lettura(limiti_della_ditta(base(), 1440, std::nullopt)).forma_valida());
     // In una versione di prima (la 5): fermato; senza il campo la 5 si legge come oggi.
-    const PacchettoInMemoria v5 = cambia(limiti_della_ditta(base(), 10, std::nullopt), "aziende.json", [](JsonDati& d) { d["schema_versione"] = 5; });
+    const PacchettoInMemoria v5 = cambia(limiti_della_ditta(base(), 10, std::nullopt), "aziende.json", [](JsonDati& d) { alla_versione(d, 5); });
     const Lettura l5 = lettura(v5);
     EXPECT_FALSE(l5.forma_valida());
     EXPECT_FALSE(problema_sul_campo(l5, "/aziende/1").empty());
-    EXPECT_TRUE(lettura(cambia(base(), "aziende.json", [](JsonDati& d) { d["schema_versione"] = 5; })).forma_valida());
+    EXPECT_TRUE(lettura(cambia(base(), "aziende.json", [](JsonDati& d) { alla_versione(d, 5); })).forma_valida());
 }
 
 // I semi nuovi del fuzzing (tests/fuzz/semi/pacchetto-regolamenti.json/seme-regolamenti-v7.json e

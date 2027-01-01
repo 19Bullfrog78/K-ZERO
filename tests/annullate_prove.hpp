@@ -47,7 +47,7 @@ inline Passo rimetti(const PacchettoInMemoria& m, const std::string& quali, cons
 // Le scelte dell'azienda ALFA (vuote: tolte).
 inline PacchettoInMemoria azienda(PacchettoInMemoria m, const JsonDati& scelte, const std::string& quale = "ALFA") {
     cambia(m, "aziende.json", [&](JsonDati& d) {
-        d["schema_versione"] = 8;
+        d["schema_versione"] = 9;
         for (JsonDati& a : d["aziende"])
             if (a.at("azienda") == quale) a["corse_annullate"] = scelte;
     });

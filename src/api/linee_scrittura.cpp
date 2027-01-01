@@ -195,6 +195,12 @@ void con_scelte(JsonDati& j, const kzero::CancelledChoices& c) {
     if (c.hours) j["orario_autista"] = *c.hours == kzero::CancelledHours::Later ? "dopo" : "solito";
     if (c.no_trips) j["senza_corse"] = *c.no_trips == kzero::NoTripsDay::StaysHome ? "non_viene" : "viene";
 }
+JsonDati fermata(const kzero::LineStop& s) {
+    JsonDati x = {{"orario", kzero::text_from_minutes(s.time)}, {"luogo", s.place}};
+    if (s.departure) x["partenza"] = kzero::text_from_minutes(*s.departure);
+    if (s.transit) x["transito"] = true;
+    return x;
+}
 void con_correzioni(JsonDati& j, const std::vector<kzero::LineEdit>& v) {
     if (v.empty()) return;
     JsonDati a = JsonDati::array();
@@ -202,6 +208,7 @@ void con_correzioni(JsonDati& j, const std::vector<kzero::LineEdit>& v) {
         JsonDati x = segno(e.mark);
         x["cosa"] = e.what;
         if (e.previous_confirmation) x["conferma_di_prima"] = conferma(*e.previous_confirmation);
+        for (const kzero::LineStop& s : e.previous_stops) x["fermate_di_prima"].push_back(fermata(s));
         a.push_back(x);
     }
     j["correzioni"] = a;
@@ -226,9 +233,7 @@ void con_contenuto(JsonDati& j, const kzero::LineTripBody& v) {
     j["linee"] = linee;
     JsonDati fermate = JsonDati::array();
     for (const kzero::LineStop& s : v.stops) {
-        JsonDati x = {{"orario", kzero::text_from_minutes(s.time)}, {"luogo", s.place}};
-        if (s.departure) x["partenza"] = kzero::text_from_minutes(*s.departure);
-        if (s.transit) x["transito"] = true;
+        JsonDati x = fermata(s);
         if (s.loaded_km) x["km_pieni"] = km(*s.loaded_km);
         if (s.empty_km) x["km_vuoti"] = km(*s.empty_km);
         fermate.push_back(x);

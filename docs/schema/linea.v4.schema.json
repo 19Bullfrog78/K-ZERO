@@ -628,7 +628,8 @@
           "non_la_fa",
           "pezzi",
           "restano",
-          "giornate"
+          "giornate",
+          "orari"
         ],
         "properties": {
           "turno": {
@@ -699,6 +700,270 @@
                     },
                     "al": {
                       "$ref": "#/definitions/data"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "orari": {
+            "description": "Gli orari attorno alla corsa (K-049, punto 2), un elemento per ogni modo diverso in cui vanno le giornate (di solito uno). Vuoto con non_la_fa, o se in quei giorni la corsa e' annullata.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "giornate",
+                "di_solito",
+                "adesso",
+                "partenze",
+                "attese",
+                "spostate"
+              ],
+              "properties": {
+                "giornate": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quante",
+                    "periodi"
+                  ],
+                  "properties": {
+                    "quante": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "periodi": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "dal",
+                          "al"
+                        ],
+                        "properties": {
+                          "dal": {
+                            "$ref": "#/definitions/data"
+                          },
+                          "al": {
+                            "$ref": "#/definitions/data"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "di_solito": {
+                  "description": "Quando cominciava e finiva il turno in quei giorni; null: quel giorno prima non c'era.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": false,
+                  "required": [
+                    "dalle",
+                    "alle"
+                  ],
+                  "properties": {
+                    "dalle": {
+                      "type": "string",
+                      "pattern": "^[0-9]{2}:[0-9]{2}$",
+                      "description": "Orario HH:MM, anche oltre le 24:00."
+                    },
+                    "alle": {
+                      "type": "string",
+                      "pattern": "^[0-9]{2}:[0-9]{2}$",
+                      "description": "Orario HH:MM, anche oltre le 24:00."
+                    }
+                  }
+                },
+                "adesso": {
+                  "description": "Quando comincia e finisce adesso.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": false,
+                  "required": [
+                    "dalle",
+                    "alle"
+                  ],
+                  "properties": {
+                    "dalle": {
+                      "type": "string",
+                      "pattern": "^[0-9]{2}:[0-9]{2}$",
+                      "description": "Orario HH:MM, anche oltre le 24:00."
+                    },
+                    "alle": {
+                      "type": "string",
+                      "pattern": "^[0-9]{2}:[0-9]{2}$",
+                      "description": "Orario HH:MM, anche oltre le 24:00."
+                    }
+                  }
+                },
+                "partenze": {
+                  "description": "I minuti che restano prima della partenza: della corsa che cambia, e delle altre corse del turno se i loro minuti cambiano.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "corsa",
+                      "luogo",
+                      "ora",
+                      "minuti_prima",
+                      "minuti"
+                    ],
+                    "properties": {
+                      "corsa": {
+                        "type": "string"
+                      },
+                      "luogo": {
+                        "type": "string"
+                      },
+                      "ora": {
+                        "type": "string",
+                        "pattern": "^[0-9]{2}:[0-9]{2}$",
+                        "description": "Orario HH:MM, anche oltre le 24:00."
+                      },
+                      "minuti_prima": {
+                        "description": "Com'erano; null: prima non c'era niente da confrontare.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "minuti": {
+                        "description": "Quanti ne restano adesso, anche zero o meno di zero.",
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "attese": {
+                  "description": "Dove il turno aspetta piu' di prima, prima della partenza o dopo l'arrivo.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "quando",
+                      "luogo",
+                      "ora",
+                      "minuti_prima",
+                      "minuti",
+                      "riga",
+                      "righe_correggi_turno"
+                    ],
+                    "properties": {
+                      "quando": {
+                        "enum": [
+                          "prima",
+                          "dopo"
+                        ],
+                        "description": "Prima della partenza, o dopo l'arrivo."
+                      },
+                      "luogo": {
+                        "type": "string"
+                      },
+                      "ora": {
+                        "type": "string",
+                        "pattern": "^[0-9]{2}:[0-9]{2}$",
+                        "description": "Orario HH:MM, anche oltre le 24:00."
+                      },
+                      "minuti_prima": {
+                        "description": "Quanti erano.",
+                        "type": "integer"
+                      },
+                      "minuti": {
+                        "description": "Quanti sono.",
+                        "type": "integer"
+                      },
+                      "riga": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Nell'anteprima: la riga da aggiungere allo stesso comando per cominciare dopo (o ripartire prima); null se non si puo' spostare niente."
+                      },
+                      "righe_correggi_turno": {
+                        "description": "Dopo --scrivi: le righe di kzero correggi-turno che fanno lo stesso.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "spostate": {
+                  "description": "Le attivita' che solo in quei giorni hanno altre ore.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "attivita",
+                      "luogo",
+                      "di_solito",
+                      "adesso"
+                    ],
+                    "properties": {
+                      "attivita": {
+                        "type": "string"
+                      },
+                      "luogo": {
+                        "type": "string"
+                      },
+                      "di_solito": {
+                        "description": "null: di solito non c'e'.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "additionalProperties": false,
+                        "required": [
+                          "dalle",
+                          "alle"
+                        ],
+                        "properties": {
+                          "dalle": {
+                            "type": "string",
+                            "pattern": "^[0-9]{2}:[0-9]{2}$",
+                            "description": "Orario HH:MM, anche oltre le 24:00."
+                          },
+                          "alle": {
+                            "type": "string",
+                            "pattern": "^[0-9]{2}:[0-9]{2}$",
+                            "description": "Orario HH:MM, anche oltre le 24:00."
+                          }
+                        }
+                      },
+                      "adesso": {
+                        "description": "null: quei giorni non c'e'.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "additionalProperties": false,
+                        "required": [
+                          "dalle",
+                          "alle"
+                        ],
+                        "properties": {
+                          "dalle": {
+                            "type": "string",
+                            "pattern": "^[0-9]{2}:[0-9]{2}$",
+                            "description": "Orario HH:MM, anche oltre le 24:00."
+                          },
+                          "alle": {
+                            "type": "string",
+                            "pattern": "^[0-9]{2}:[0-9]{2}$",
+                            "description": "Orario HH:MM, anche oltre le 24:00."
+                          }
+                        }
+                      }
                     }
                   }
                 }

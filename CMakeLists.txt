@@ -273,6 +273,7 @@ add_library(kzero_nucleo STATIC
   src/nucleo/elenco.cpp
   src/nucleo/finestre.cpp
   src/nucleo/giorni_corse.cpp
+  src/nucleo/segni_corse.cpp
   src/nucleo/legami_persona.cpp
   src/nucleo/orari.cpp
   src/nucleo/orari_regole.cpp
@@ -365,6 +366,8 @@ add_library(kzero_api STATIC
   src/api/turni_righe.cpp
   src/api/turni_scrittura.cpp
   src/api/turni_seguono.cpp
+  src/api/orari_attorno.cpp
+  src/api/segni_testi.cpp
   src/api/unicode.cpp
   src/api/uscita.cpp
   src/api/validazione.cpp

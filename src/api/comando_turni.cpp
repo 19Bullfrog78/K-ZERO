@@ -29,6 +29,7 @@
 #include "preavvisi_testi.hpp"
 #include "problemi_mostrati.hpp"
 #include "problemi_nuovi.hpp"
+#include "segni_testi.hpp"
 #include "rifiuti.hpp"
 #include "ristampa.hpp"
 #include "ritorni.hpp"
@@ -1353,6 +1354,7 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
     // K-048: con --data, il turno com'e' davvero quel giorno: le corse annullate, l'orario spostato, "non viene".
     const std::vector<kzero::ShiftDay> del_piano = par.data ? piano.day(*par.data) : std::vector<kzero::ShiftDay>();
     const kzero::TripNotices preavvisi_(p, idx);
+    const kzero::TripSigns segni_(p, idx);
     Json elenco = Json::array();
     for (const Shift& s : p.shifts) {
         const auto quel = std::find_if(del_piano.begin(), del_piano.end(), [&](const kzero::ShiftDay& x) { return x.shift == &s && x.has_cancelled; });
@@ -1402,10 +1404,11 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
                       {"nota", v.note.empty() ? Json(nullptr) : Json(v.note)}};
             x["scritta"] = v.mark ? Json{{"data", data(v.mark->mark.date)}, {"riferimento", v.mark->mark.reference}, {"utente", v.mark->user}} : Json(nullptr);
             if (sd) x["annullate"] = annullate::turno_json(*sd, vista.visibilita().personali);
-            if (par.data && !preavvisi_.none())
-                for (const kzero::ShiftDay& g : del_piano)
-                    if (g.shift == &s)
-                        if (Json n = preavvisi::del_turno(g, preavvisi_); !n.empty()) x["preavvisi"] = std::move(n);
+            const auto oggi = std::find_if(del_piano.begin(), del_piano.end(), [&](const kzero::ShiftDay& g) { return g.shift == &s; });
+            if (oggi != del_piano.end()) {
+                if (Json c = segni::del_turno(*oggi, piano, segni_, luogo); !c.is_null()) x["cambi"] = std::move(c);   // K-049
+                if (Json n = preavvisi::del_turno(*oggi, preavvisi_); !n.empty()) x["preavvisi"] = std::move(n);
+            }
             Json elementi = Json::array();
             for (std::size_t k = 0; k < v.items.size(); ++k) {
                 const kzero::ShiftItem& i = v.items[k];
@@ -1468,6 +1471,10 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
                 if (!i.is_trip)   // K-049: solo quando ci sono
                     for (const auto& [campo, corse] : {std::make_pair("vale_con", &i.activity.only_with), std::make_pair("non_vale_con", &i.activity.not_with)})
                         for (const kzero::Ref& c : *corse) e[campo].push_back(c.code);
+                if (oggi != del_piano.end())
+                    for (const kzero::PlannedItem& y : oggi->items)
+                        if (y.item == &i)
+                            if (Json c = segni::della_corsa(y, *oggi, segni_, idx, luogo); !c.is_null()) e["cambio"] = std::move(c);
                 if (!annullate[k].empty()) {
                     Json a = Json::array();
                     for (const auto& [stato, g] : annullate[k]) {
@@ -1540,6 +1547,8 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
             if (v.contains("annullate"))
                 for (const std::string& r : annullate::turno_testo(v.at("annullate"), annullate::chi_lo_fa(s.at("ruolo") == "assistente" ? kzero::ShiftRole::Escort : kzero::ShiftRole::Driver)))
                     t += "    " + r + "\n";
+            if (v.contains("cambi"))
+                for (const std::string& r : segni::del_turno_testo(v.at("cambi"))) t += "    " + r + ".\n";
             if (v.contains("preavvisi"))
                 for (const std::string& r : preavvisi::del_turno_testo(v.at("preavvisi"))) t += "    " + r + "\n";
             for (const Json& e : v.at("elementi")) {
@@ -1559,6 +1568,7 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
                 if (!e.at("assistente").is_null()) t += "; assistente: " + e.at("assistente").get<std::string>();
                 if (!par.data && e.at("giornate_nel_periodo") != v.at("giornate_nel_periodo")) t += "; " + giornate(e.at("giornate_nel_periodo").get<std::size_t>());
                 if (!e.at("nota").is_null()) t += "; nota: " + e.at("nota").get<std::string>();
+                if (e.contains("cambio")) t += "; " + segni::della_corsa_testo(e.at("cambio"));   // K-049
                 if (e.contains("annullata"))   // K-048
                     for (const Json& a : e.at("annullata")) {
                         std::set<Day> g;

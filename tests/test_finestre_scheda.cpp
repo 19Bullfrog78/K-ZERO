@@ -273,7 +273,7 @@ TEST(FinestreScheda, NessunaDerogaAmmetteLOrarioFuoriDalCentro) {
 // sarebbe fuori. Sabotaggio: il bordo della ditta sull'ora della scheda.
 TEST(FinestreScheda, IlBordoDellaDittaNonValeSullOraDellaScheda) {
     const PacchettoInMemoria m = cambia(legato(), "aziende.json", [](JsonDati& d) {
-        d["schema_versione"] = 5;
+        d["schema_versione"] = 9;
         for (JsonDati& z : d.at("aziende"))
             if (z.at("azienda") == "ALFA")
                 z["finestre_centri"] = JsonDati::array(

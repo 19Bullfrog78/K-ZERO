@@ -458,6 +458,9 @@ private:
         dette_no(l, x, corsa, corsa, giorni);
     }
     void dette_no(const Linea& l, const Dove& x, const Code& nuova, const Code& prima, const std::set<Day>& giorni) {
+        Cambio c{x.turno, x.versione, nuova, true, {}};
+        for (Day d : giorni) c.prima[d] = prima;
+        e_.cambi.push_back(std::move(c));
         Voce y = voce(x, nuova, prima);
         y.giorni = mostrati(x, giorni);
         y.non_la_fa = true;
@@ -490,8 +493,16 @@ private:
     void chi_segue(const Linea& l) {
         ogni_versione([&](const Dove& x) {
             std::map<std::pair<Code, Code>, std::set<Day>> come;
+            std::map<Code, Cambio> cambi;
             const ShiftVersion& era = np_.shifts[x.turno].versions[x.versione];
+            Code ultima;   // l'ultima che faceva, prima di quel giorno
+            auto fino_a = l.prima.begin();
+            const auto quale = [&](const std::set<Code>& corse) {
+                for (const Code& c : corse)
+                    if (ha(era, c)) ultima = c;
+            };
             for (Day d : giorni(x)) {
+                for (; fino_a != l.prima.end() && fino_a->first < d; ++fino_a) quale(fino_a->second);
                 const auto n = l.dopo.find(d), p = l.prima.find(d);
                 if (n == l.dopo.end()) continue;
                 Code adesso, prima;
@@ -500,8 +511,12 @@ private:
                 if (p != l.prima.end())
                     for (const Code& c : p->second)
                         if (ha(era, c)) prima = c;
-                if (!adesso.empty() && (adesso != prima || l.corretti.count(adesso))) come[{adesso, prima}].insert(d);
+                if (adesso.empty() || (adesso == prima && !l.corretti.count(adesso))) continue;
+                come[{adesso, prima}].insert(d);
+                Cambio& c = cambi.try_emplace(adesso, Cambio{x.turno, x.versione, adesso, false, {}}).first->second;
+                c.prima[d] = p != l.prima.end() ? prima : ultima;
             }
+            for (auto& c : cambi) e_.cambi.push_back(std::move(c.second));
             for (const auto& [quali, g] : come) {
                 Voce y = voce(x, quali.first, quali.second);
                 y.giorni = mostrati(x, g);
@@ -598,6 +613,14 @@ Divise dividi(const std::vector<std::string>& righe) {
         const auto male = [&](const std::string& perche) { throw turni::RigaSbagliata(numero, perche); };
         const std::size_t due = righe[k].find(':');
         const std::vector<std::string> campo = righe_ns::parole(righe_ns::minuscolo(righe[k].substr(0, due)));
+        if (due != std::string::npos && campo.size() == 1 && (campo[0] == "turni" || campo[0] == "margine")) {
+            int& dove = campo[0] == "turni" ? out.come_proposto : out.margine;
+            const std::string vuole = campo[0] == "turni" ? "come proposto" : "accettato";
+            if (righe_ns::minuscolo(righe_ns::pulito(righe[k].substr(due + 1))) != vuole) male("si scrive \"" + campo[0] + ": " + vuole + "\"");
+            if (dove) male("\"" + campo[0] + "\" e' scritto due volte");
+            dove = numero;
+            continue;
+        }
         if (due == std::string::npos || campo.empty() || campo[0] != "turno") {
             out.linea.push_back(righe[k]);
             out.numeri.push_back(numero);
@@ -618,8 +641,20 @@ Divise dividi(const std::vector<std::string>& righe) {
             r.cosa = Riga::Cosa::Pezzo;
             const std::string p = righe_ns::pulito(cosa.substr(q + 1));
             if (righe_ns::minuscolo(p) != "intera") r.pezzo = turni::pezzo_di(p, numero);
+        } else if (const std::string inizio = righe_ns::parole(piccolo.substr(0, piccolo.find(':'))).empty() ? std::string() : righe_ns::parole(piccolo.substr(0, piccolo.find(':')))[0];
+                   inizio == "orario" || inizio == "togli" || inizio == "aggiungi" || inizio == "sostituisci") {
+            turni::RigheDelTurno una;
+            try {
+                una = turni::leggi_righe({cosa}, turni::Righe::Versione);
+            } catch (const turni::RigaSbagliata& e) {
+                male(e.what());
+            }
+            una.pezzi.front().riga = numero;
+            out.attivita.push_back({r.turno, r.versione, una.pezzi.front()});
+            continue;
         } else {
-            male("dopo \"turno " + r.turno + ":\" si scrive \"non la fa\", \"pezzo: da LUOGO / a LUOGO\" o \"pezzo: intera\"");
+            male("dopo \"turno " + r.turno + ":\" si scrive \"non la fa\", \"pezzo: da LUOGO / a LUOGO\", \"pezzo: intera\", \"orario: ATTIVITA 05:50 / 05:45-05:53\", \"togli: ...\", \"sostituisci ...: attivita: ...\" o "
+                 "\"aggiungi attivita: ...\"");
         }
         for (const Riga& x : out.turni)
             if (x.turno == r.turno && x.versione == r.versione && (x.cosa == Riga::Cosa::NonLaFa || r.cosa == Riga::Cosa::NonLaFa))
@@ -633,26 +668,39 @@ Esito segui(const Lettura& vecchia, const Lettura& nuova, const std::vector<Riga
 
 // --- L'uscita ------------------------------------------------------------------------------------------------------------------------
 
-Json voci_json(const Esito& e) {
+namespace {
+// I giorni che cambiano in quel turno: un periodo non passa sopra a quelli di un'altra voce.
+std::set<Day> del_turno(const Esito& e, const Code& turno) {
+    std::set<Day> tutti;
+    for (const Voce& y : e.voci)
+        if (y.turno == turno) tutti.insert(y.giorni.begin(), y.giorni.end());
+    return tutti;
+}
+}  // namespace
+Json voci_json(const Esito& e, const std::vector<Json>& orari) {
     Json v = Json::array();
-    for (const Voce& x : e.voci)
+    for (std::size_t k = 0; k < e.voci.size(); ++k) {
+        const Voce& x = e.voci[k];
         v.push_back({{"turno", x.turno}, {"versione", x.versione}, {"corsa", x.corsa}, {"al_posto_di", x.al_posto_di == x.corsa || x.al_posto_di.empty() ? Json(nullptr) : Json(x.al_posto_di)}, {"corretta", x.al_posto_di == x.corsa}, {"non_la_fa", x.non_la_fa},
-                     {"pezzi", x.pezzi}, {"restano", x.restano}, {"giornate", giorni::json(x.giorni, x.giorni)}});
+                     {"pezzi", x.pezzi}, {"restano", x.restano}, {"giornate", giorni::json(x.giorni, del_turno(e, x.turno))}, {"orari", k < orari.size() ? orari[k] : Json::array()}});
+    }
     return v;
 }
-std::string voci_testo(const Esito& e) {
+std::string voci_testo(const Esito& e, const std::vector<std::string>& orari) {
     if (e.voci.empty()) return "";
     std::string t = "I TURNI CHE SEGUONO (con lo stesso comando):\n";
-    for (const Voce& x : e.voci) {
+    for (std::size_t k = 0; k < e.voci.size(); ++k) {
+        const Voce& x = e.voci[k];
+        const std::set<Day> tutti = del_turno(e, x.turno);
         t += "  - turno " + x.turno + (x.una_sola ? "" : " (versione " + std::to_string(x.versione) + ")") + ", " +
-             (x.giorni.empty() ? std::string("nessuna giornata nel periodo del pacchetto") : giorni::testo(x.giorni, x.giorni, 5)) + ": ";
+             (x.giorni.empty() ? std::string("nessuna giornata nel periodo del pacchetto") : giorni::testo(x.giorni, tutti, 5)) + ": ";
         if (x.non_la_fa) {
             t += "NON FA la corsa " + x.corsa + ", come scritto" + (x.restano.empty() ? "" : ". In quei giorni si fanno lo stesso: " + elenco(x.restano));
         } else {
             t += "fa la corsa " + x.corsa + (x.corsa == x.al_posto_di ? " con gli orari e le fermate nuovi" : x.al_posto_di.empty() ? "" : " al posto di " + x.al_posto_di);
             if (!x.pezzi.empty()) t += ", " + elenco(x.pezzi, " e ");
         }
-        t += ".\n";
+        t += ".\n" + (k < orari.size() ? orari[k] : std::string());
     }
     return t;
 }

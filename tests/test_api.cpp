@@ -295,10 +295,10 @@ TEST(Api, pacchetto_demo_letto) {
     for (const char* f : {"calendari.json", "luoghi.json", "persone.json", "committenti.json"}) EXPECT_EQ(l.versioni.at(f), 2) << f;
     // K-012: il tipo di servizio ncc e i servizi occasionali tipo per tipo.
     for (const char* f : {"servizi.json", "mezzi.json"}) EXPECT_EQ(l.versioni.at(f), 3) << f;
-    // K-032: la regola delle finestre dei centri in R-TN (regolamenti 5); aziende.json resta alla 3 (il bordo della ditta e' facoltativo).
+    // K-032: la regola delle finestre dei centri in R-TN (regolamenti 5); aziende.json alla 9 (K-049; il bordo della ditta e' facoltativo).
     // K-033: la regola della salita fuori casa in R-TN (regolamenti 6); luoghi.json resta alla 2 (nessuna casa scritta a campi).
     EXPECT_EQ(l.versioni.at("regolamenti.json"), 6);
-    EXPECT_EQ(l.versioni.at("aziende.json"), 3);
+    EXPECT_EQ(l.versioni.at("aziende.json"), 9);
     // K-018: le parole sulla salute del paese (norme 4) e i falsi allarmi (manifesto 3).
     EXPECT_EQ(l.versioni.at("norme.json"), 4);
     EXPECT_EQ(l.versioni.at("pacchetto.json"), 3);

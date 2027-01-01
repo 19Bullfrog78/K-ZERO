@@ -87,6 +87,12 @@ std::string riga_dell_attivita(const kzero::ShiftActivity& a);
 // La corsa, o il suo pezzo, senza la nota: "corsa: C-LIN-549 / da F-PRADELLO / a F-VALFONDA-PIAZZA 17:04 / assistente azienda".
 std::string riga_della_corsa(const kzero::ShiftTrip& c);
 
+// Quale elemento dice la riga, tra quelli (K-049: le righe dei turni nei comandi delle linee); nessuno o piu' di uno: RigaNonAmmessa, con le scelte pronte.
+std::size_t trova_uno(const std::vector<kzero::ShiftItem>& elementi, const Pezzo& p, const kzero::Index& idx);
+bool ce_n_e(const std::vector<kzero::ShiftItem>& elementi, const Riferimento& r, const kzero::Index& idx);   // almeno uno
+// I codici di un elemento nuovo ci sono; se no RigaNonAmmessa.
+void ci_sono_i_codici(const kzero::ShiftItem& i, const kzero::Shift& s, const kzero::Index& idx);
+
 // "da F-STAZIONE / a F-NUOVA 10:20": un pezzo di corsa senza il codice della corsa (K-049, le righe dei turni nei comandi delle linee).
 kzero::ShiftTrip pezzo_di(const std::string& testo, int riga);
 

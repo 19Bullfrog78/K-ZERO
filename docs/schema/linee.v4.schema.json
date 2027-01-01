@@ -1,0 +1,1644 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - file di dati linee.json, versione 4",
+  "description": "Registro delle linee (K-045): i lotti, le linee affidate dal committente e le corse di linea con le loro versioni nel tempo. Dalla versione 2 (K-046) i cambi temporanei di una corsa: deviazioni, interruzioni e date aggiunte; dalla versione 3 (K-048) la conferma scritta di un'interruzione, le sue scelte e i giorni da riorganizzare. Lo scrivono i comandi (kzero nuova-linea, cambia-corsa-linea, nuova-deviazione, interrompi-corse...), che da qui fanno servizi, gruppi, corse e calendari; un comando scrive sempre la versione 4, le versioni 1, 2 e 3 si leggono ancora. Tutto comune: che un servizio sia una linea e' pubblico (orari esposti) e non dice niente sulla salute (docs/sicurezza.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "ultimo_numero_linea",
+    "ultimo_numero_corsa",
+    "linee",
+    "corse"
+  ],
+  "properties": {
+    "schema": {
+      "const": "linee",
+      "x-kzero-classe": "comune"
+    },
+    "schema_versione": {
+      "const": 4,
+      "x-kzero-classe": "comune"
+    },
+    "ultimo_numero_linea": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999,
+      "description": "Il numero dell'ultimo codice di linea dato (LN-000001 = 1): i codici non si riusano mai.",
+      "x-kzero-classe": "comune"
+    },
+    "ultimo_numero_corsa": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999,
+      "description": "Il numero dell'ultimo codice di corsa di linea dato (CL-000001 = 1).",
+      "x-kzero-classe": "comune"
+    },
+    "lotti": {
+      "type": "array",
+      "description": "I lotti (gruppi di linee affidate insieme): la fonte del nome e della nota, anche quando nessuna linea del lotto ha una corsa.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "contratto",
+          "scritta"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice",
+            "description": "Il codice del lotto, lo stesso del gruppo in gruppi_servizi.json.",
+            "x-kzero-classe": "comune"
+          },
+          "nome": {
+            "$ref": "#/definitions/testo",
+            "x-kzero-classe": "comune"
+          },
+          "contratto": {
+            "$ref": "#/definitions/codice",
+            "description": "Obbligatorio, e non si cambia.",
+            "x-kzero-classe": "comune"
+          },
+          "nota": {
+            "$ref": "#/definitions/nota",
+            "description": "Facoltativa.",
+            "x-kzero-classe": "comune"
+          },
+          "scritta": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Quando, con quale riferimento e da chi e' stato scritto.",
+            "required": [
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/definitions/data",
+                "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                "x-kzero-classe": "comune"
+              },
+              "riferimento": {
+                "$ref": "#/definitions/testo",
+                "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                "x-kzero-classe": "comune"
+              },
+              "utente": {
+                "$ref": "#/definitions/codice",
+                "description": "L'utente di K-Zero che l'ha scritto.",
+                "x-kzero-classe": "comune"
+              }
+            }
+          },
+          "correzioni": {
+            "type": "array",
+            "description": "Le correzioni, in ordine: ognuna resta scritta.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "data",
+                "riferimento",
+                "utente",
+                "cosa"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                  "x-kzero-classe": "comune"
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                  "x-kzero-classe": "comune"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto.",
+                  "x-kzero-classe": "comune"
+                },
+                "cosa": {
+                  "type": "array",
+                  "description": "Quali cose sono cambiate (mai i valori).",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "nome",
+                      "codici_esterni",
+                      "lotto",
+                      "nota",
+                      "dal",
+                      "al",
+                      "linee",
+                      "calendario",
+                      "giorni",
+                      "fermate",
+                      "orari",
+                      "transiti",
+                      "km",
+                      "km_totali",
+                      "coincidenze",
+                      "testo_esposto"
+                    ]
+                  },
+                  "x-kzero-classe": "comune"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "linee": {
+      "type": "array",
+      "description": "Le linee affidate.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "nome",
+          "contratto",
+          "scritta"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice",
+            "description": "Dato dal programma (LN-000001), mai riusato.",
+            "x-kzero-classe": "comune"
+          },
+          "nome": {
+            "$ref": "#/definitions/testo",
+            "description": "Es. 'La linea delle 6.03'.",
+            "x-kzero-classe": "comune"
+          },
+          "contratto": {
+            "$ref": "#/definitions/codice",
+            "description": "Il contratto (contratti.json): non si cambia.",
+            "x-kzero-classe": "comune"
+          },
+          "lotto": {
+            "$ref": "#/definitions/codice",
+            "description": "Il lotto, se la linea e' stata affidata con altre.",
+            "x-kzero-classe": "comune"
+          },
+          "codici_esterni": {
+            "$ref": "#/definitions/codici_esterni",
+            "description": "I codici del committente (linea, corsa, turno...).",
+            "x-kzero-classe": "comune"
+          },
+          "scritta": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Quando, con quale riferimento e da chi e' stato scritto.",
+            "required": [
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/definitions/data",
+                "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                "x-kzero-classe": "comune"
+              },
+              "riferimento": {
+                "$ref": "#/definitions/testo",
+                "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                "x-kzero-classe": "comune"
+              },
+              "utente": {
+                "$ref": "#/definitions/codice",
+                "description": "L'utente di K-Zero che l'ha scritto.",
+                "x-kzero-classe": "comune"
+              }
+            }
+          },
+          "correzioni": {
+            "type": "array",
+            "description": "Le correzioni, in ordine: ognuna resta scritta.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "data",
+                "riferimento",
+                "utente",
+                "cosa"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                  "x-kzero-classe": "comune"
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                  "x-kzero-classe": "comune"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto.",
+                  "x-kzero-classe": "comune"
+                },
+                "cosa": {
+                  "type": "array",
+                  "description": "Quali cose sono cambiate (mai i valori).",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "nome",
+                      "codici_esterni",
+                      "lotto",
+                      "nota",
+                      "dal",
+                      "al",
+                      "linee",
+                      "calendario",
+                      "giorni",
+                      "fermate",
+                      "orari",
+                      "transiti",
+                      "km",
+                      "km_totali",
+                      "coincidenze",
+                      "testo_esposto"
+                    ]
+                  },
+                  "x-kzero-classe": "comune"
+                }
+              }
+            }
+          },
+          "fine": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "La fine della linea.",
+            "required": [
+              "dal",
+              "decisa_da",
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "properties": {
+              "dal": {
+                "$ref": "#/definitions/data",
+                "description": "Il primo giorno in cui la linea non si fa piu'.",
+                "x-kzero-classe": "comune"
+              },
+              "decisa_da": {
+                "enum": [
+                  "azienda",
+                  "committente"
+                ],
+                "description": "Chi l'ha decisa: qui e' solo scritto.",
+                "x-kzero-classe": "comune"
+              },
+              "data": {
+                "$ref": "#/definitions/data",
+                "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                "x-kzero-classe": "comune"
+              },
+              "riferimento": {
+                "$ref": "#/definitions/testo",
+                "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                "x-kzero-classe": "comune"
+              },
+              "utente": {
+                "$ref": "#/definitions/codice",
+                "description": "L'utente di K-Zero che l'ha scritto.",
+                "x-kzero-classe": "comune"
+              }
+            }
+          },
+          "elementi": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Gli elementi della linea, gli stessi per tutta la sua vita: ci sono solo quando almeno una versione di corsa la fa.",
+            "required": [
+              "servizio",
+              "gruppo",
+              "calendario"
+            ],
+            "properties": {
+              "servizio": {
+                "$ref": "#/definitions/codice",
+                "description": "In servizi.json.",
+                "x-kzero-classe": "comune"
+              },
+              "gruppo": {
+                "$ref": "#/definitions/codice",
+                "description": "Il gruppo della sua domanda.",
+                "x-kzero-classe": "comune"
+              },
+              "calendario": {
+                "$ref": "#/definitions/codice",
+                "description": "Il calendario del servizio: aggiunge quelli di tutte le versioni che fanno la linea.",
+                "x-kzero-classe": "comune"
+              }
+            }
+          }
+        }
+      }
+    },
+    "corse": {
+      "type": "array",
+      "description": "Le corse di linea.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "nome",
+          "scritta",
+          "versioni"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice",
+            "description": "Dato dal programma (CL-000001), mai riusato.",
+            "x-kzero-classe": "comune"
+          },
+          "nome": {
+            "$ref": "#/definitions/testo",
+            "description": "Es. 'B-C delle 6.03': vale per tutte le versioni.",
+            "x-kzero-classe": "comune"
+          },
+          "codici_esterni": {
+            "$ref": "#/definitions/codici_esterni",
+            "description": "I codici del committente per questa corsa (es. il numero della corsa).",
+            "x-kzero-classe": "comune"
+          },
+          "scritta": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Quando, con quale riferimento e da chi e' stato scritto.",
+            "required": [
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/definitions/data",
+                "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                "x-kzero-classe": "comune"
+              },
+              "riferimento": {
+                "$ref": "#/definitions/testo",
+                "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                "x-kzero-classe": "comune"
+              },
+              "utente": {
+                "$ref": "#/definitions/codice",
+                "description": "L'utente di K-Zero che l'ha scritto.",
+                "x-kzero-classe": "comune"
+              }
+            }
+          },
+          "correzioni": {
+            "type": "array",
+            "description": "Le correzioni, in ordine: ognuna resta scritta.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "data",
+                "riferimento",
+                "utente",
+                "cosa"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                  "x-kzero-classe": "comune"
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                  "x-kzero-classe": "comune"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto.",
+                  "x-kzero-classe": "comune"
+                },
+                "cosa": {
+                  "type": "array",
+                  "description": "Quali cose sono cambiate (mai i valori).",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "nome",
+                      "codici_esterni",
+                      "lotto",
+                      "nota",
+                      "dal",
+                      "al",
+                      "linee",
+                      "calendario",
+                      "giorni",
+                      "fermate",
+                      "orari",
+                      "transiti",
+                      "km",
+                      "km_totali",
+                      "coincidenze",
+                      "testo_esposto"
+                    ]
+                  },
+                  "x-kzero-classe": "comune"
+                }
+              }
+            }
+          },
+          "versioni": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Una versione: da quando a quando la corsa si fa cosi'.",
+              "required": [
+                "numero",
+                "dal",
+                "al",
+                "scritta",
+                "linee",
+                "calendario_base",
+                "giorni",
+                "fermate",
+                "elementi"
+              ],
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Dato dal programma, mai riusato. Le versioni si ordinano per 'dal', non per numero.",
+                  "x-kzero-classe": "comune"
+                },
+                "dal": {
+                  "$ref": "#/definitions/data",
+                  "description": "Il primo giorno, scritto dall'utente.",
+                  "x-kzero-classe": "comune"
+                },
+                "al": {
+                  "$ref": "#/definitions/data",
+                  "description": "L'ultimo giorno, scritto dall'utente: il programma non inventa una fine.",
+                  "x-kzero-classe": "comune"
+                },
+                "scritta": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Quando, con quale riferimento e da chi e' stato scritto.",
+                  "required": [
+                    "data",
+                    "riferimento",
+                    "utente"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/data",
+                      "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                      "x-kzero-classe": "comune"
+                    },
+                    "riferimento": {
+                      "$ref": "#/definitions/testo",
+                      "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "utente": {
+                      "$ref": "#/definitions/codice",
+                      "description": "L'utente di K-Zero che l'ha scritto.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                },
+                "correzioni": {
+                  "type": "array",
+                  "description": "Le correzioni, in ordine: ognuna resta scritta.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "data",
+                      "riferimento",
+                      "utente",
+                      "cosa"
+                    ],
+                    "properties": {
+                      "data": {
+                        "$ref": "#/definitions/data",
+                        "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                        "x-kzero-classe": "comune"
+                      },
+                      "riferimento": {
+                        "$ref": "#/definitions/testo",
+                        "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "utente": {
+                        "$ref": "#/definitions/codice",
+                        "description": "L'utente di K-Zero che l'ha scritto.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "cosa": {
+                        "type": "array",
+                        "description": "Quali cose sono cambiate (mai i valori).",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "nome",
+                            "codici_esterni",
+                            "lotto",
+                            "nota",
+                            "dal",
+                            "al",
+                            "linee",
+                            "calendario",
+                            "giorni",
+                            "fermate",
+                            "orari",
+                            "transiti",
+                            "km",
+                            "km_totali",
+                            "coincidenze",
+                            "testo_esposto"
+                          ]
+                        },
+                        "x-kzero-classe": "comune"
+                      },
+                      "fermate_di_prima": {
+                        "description": "Versione 4 (K-049): le fermate che la versione faceva l'ultimo giorno in cui la corsa ha girato prima di questa correzione, se per chi guida cambia qualcosa. Da qui kzero giornata scrive \"ORARIO NUOVO: 05:59, prima 06:03\". Solo nelle versioni.",
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "orario",
+                            "luogo"
+                          ],
+                          "properties": {
+                            "orario": {
+                              "$ref": "#/definitions/orario",
+                              "description": "Arrivo nel luogo.",
+                              "x-kzero-classe": "comune"
+                            },
+                            "luogo": {
+                              "$ref": "#/definitions/codice",
+                              "description": "Un luogo pubblico (luoghi.json).",
+                              "x-kzero-classe": "comune"
+                            },
+                            "partenza": {
+                              "$ref": "#/definitions/orario",
+                              "description": "Partenza, se il mezzo aspetta.",
+                              "x-kzero-classe": "comune"
+                            },
+                            "transito": {
+                              "type": "boolean",
+                              "description": "true = il mezzo passa senza fermarsi.",
+                              "x-kzero-classe": "comune"
+                            }
+                          }
+                        },
+                        "x-kzero-classe": "comune"
+                      }
+                    }
+                  }
+                },
+                "accorcia": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "La versione che questa ha accorciato: togliendo questa, riprende la sua fine.",
+                  "required": [
+                    "versione",
+                    "al_prima",
+                    "al"
+                  ],
+                  "properties": {
+                    "versione": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000,
+                      "description": "La versione accorciata al giorno prima quando questa e' nata (kzero cambia-corsa-linea).",
+                      "x-kzero-classe": "comune"
+                    },
+                    "al_prima": {
+                      "$ref": "#/definitions/data",
+                      "description": "La fine che aveva.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "al": {
+                      "$ref": "#/definitions/data",
+                      "description": "La fine messa dal comando: si rida' solo se e' ancora questa.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "fine_annullabile": {
+                      "$ref": "#/definitions/data",
+                      "description": "Se la fine di prima era gia' tagliata dalla fine di una linea: la fine ancora prima, che --togli della fine ridara'.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                },
+                "al_prima_della_fine": {
+                  "$ref": "#/definitions/data",
+                  "description": "Solo se la fine di una linea (kzero fine-linee) ha accorciato questa versione: la fine che aveva. Annullando la fine la riprende. Vale solo finche' la versione fa quella linea.",
+                  "x-kzero-classe": "comune"
+                },
+                "linee": {
+                  "type": "array",
+                  "description": "Le linee che la corsa fa, ognuna con il suo pezzo ('da' e 'a' insieme); senza pezzo = tutta la corsa. Ogni tratto della corsa sta in un pezzo, e in uno solo.",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "linea"
+                    ],
+                    "properties": {
+                      "linea": {
+                        "$ref": "#/definitions/codice",
+                        "description": "La linea affidata.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "da": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Un passaggio di questa versione.",
+                        "required": [
+                          "luogo"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "$ref": "#/definitions/codice",
+                            "description": "Il luogo del passaggio, in questa versione.",
+                            "x-kzero-classe": "comune"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "La volta (da 1), solo se la corsa ci passa piu' volte.",
+                            "x-kzero-classe": "comune"
+                          }
+                        }
+                      },
+                      "a": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Un passaggio di questa versione.",
+                        "required": [
+                          "luogo"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "$ref": "#/definitions/codice",
+                            "description": "Il luogo del passaggio, in questa versione.",
+                            "x-kzero-classe": "comune"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "La volta (da 1), solo se la corsa ci passa piu' volte.",
+                            "x-kzero-classe": "comune"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "calendario_base": {
+                  "$ref": "#/definitions/codice",
+                  "description": "Il calendario di base (calendari.json), mai uno fatto dal registro delle linee.",
+                  "x-kzero-classe": "comune"
+                },
+                "giorni": {
+                  "type": "array",
+                  "description": "I giorni della settimana, dentro il calendario di base.",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "lunedi",
+                      "martedi",
+                      "mercoledi",
+                      "giovedi",
+                      "venerdi",
+                      "sabato",
+                      "domenica"
+                    ]
+                  },
+                  "x-kzero-classe": "comune"
+                },
+                "fermate": {
+                  "type": "array",
+                  "description": "In ordine.",
+                  "minItems": 2,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "orario",
+                      "luogo"
+                    ],
+                    "properties": {
+                      "orario": {
+                        "$ref": "#/definitions/orario",
+                        "description": "Arrivo nel luogo.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "luogo": {
+                        "$ref": "#/definitions/codice",
+                        "description": "Un luogo pubblico (luoghi.json).",
+                        "x-kzero-classe": "comune"
+                      },
+                      "partenza": {
+                        "$ref": "#/definitions/orario",
+                        "description": "Partenza, se il mezzo aspetta.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "transito": {
+                        "type": "boolean",
+                        "description": "true = il mezzo passa senza fermarsi.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "km_pieni": {
+                        "$ref": "#/definitions/km",
+                        "description": "Km pieni dalla fermata prima, come li scrive il committente; assente = non scritti.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "km_vuoti": {
+                        "$ref": "#/definitions/km",
+                        "description": "Km vuoti dalla fermata prima; assenti su una riga con i soli pieni: il tratto e' tutto a pieno.",
+                        "x-kzero-classe": "comune"
+                      }
+                    }
+                  }
+                },
+                "km_totali": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "I totali del committente, facoltativi: quello che manca e' 'non scritto', mai 0 e mai ricavato.",
+                  "properties": {
+                    "pieni": {
+                      "$ref": "#/definitions/km",
+                      "description": "Totale dei km pieni come lo scrive il committente.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "vuoti": {
+                      "$ref": "#/definitions/km",
+                      "description": "Totale dei km vuoti.",
+                      "x-kzero-classe": "comune"
+                    }
+                  },
+                  "minProperties": 1
+                },
+                "coincidenze": {
+                  "type": "array",
+                  "description": "Come in corse.json.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "luogo",
+                      "servizio_esterno",
+                      "orario",
+                      "tipo"
+                    ],
+                    "properties": {
+                      "luogo": {
+                        "$ref": "#/definitions/codice",
+                        "x-kzero-classe": "comune"
+                      },
+                      "servizio_esterno": {
+                        "$ref": "#/definitions/testo",
+                        "description": "Es. 'treno n. 3'.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "orario": {
+                        "$ref": "#/definitions/orario",
+                        "description": "Arrivo o partenza del servizio esterno.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "tipo": {
+                        "enum": [
+                          "aspettare_arrivo",
+                          "garantire_partenza"
+                        ],
+                        "x-kzero-classe": "comune"
+                      }
+                    }
+                  }
+                },
+                "testo_esposto": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Testo da esporre sul mezzo.",
+                  "x-kzero-classe": "comune"
+                },
+                "nota": {
+                  "$ref": "#/definitions/nota",
+                  "description": "Es. quanto aspettare una coincidenza: solo una nota, nessun conto.",
+                  "x-kzero-classe": "comune"
+                },
+                "elementi": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Gli elementi fatti da questa versione.",
+                  "required": [
+                    "corsa",
+                    "calendario"
+                  ],
+                  "properties": {
+                    "corsa": {
+                      "$ref": "#/definitions/codice",
+                      "description": "La corsa in corse.json.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "calendario": {
+                      "$ref": "#/definitions/codice",
+                      "description": "Il suo calendario in calendari.json.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "deviazioni": {
+            "type": "array",
+            "description": "I cambi temporanei del percorso o degli orari (K-046): ognuna e' di UNA versione, che non si taglia e non cambia codice.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "numero",
+                "versione",
+                "dal",
+                "motivo",
+                "scritta",
+                "linee",
+                "fermate",
+                "elementi"
+              ],
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "Dato dal programma, mai riusato dentro la corsa.",
+                  "x-kzero-classe": "comune"
+                },
+                "versione": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "description": "La versione di cui e': le linee e il calendario di base sono i suoi, sempre.",
+                  "x-kzero-classe": "comune"
+                },
+                "dal": {
+                  "$ref": "#/definitions/data",
+                  "description": "Il primo giorno, dentro la versione.",
+                  "x-kzero-classe": "comune"
+                },
+                "al": {
+                  "$ref": "#/definitions/data",
+                  "description": "L'ultimo giorno; se manca la deviazione e' aperta e vale fino alla fine della versione. I giorni veri sono sempre quelli dentro il periodo della versione: si ricavano, non si riscrivono.",
+                  "x-kzero-classe": "comune"
+                },
+                "giorni": {
+                  "type": "array",
+                  "description": "Solo se la deviazione vale in alcuni giorni della settimana (es. il mercato del giovedi'), tra quelli della versione; se mancano, tutti quelli della versione.",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "lunedi",
+                      "martedi",
+                      "mercoledi",
+                      "giovedi",
+                      "venerdi",
+                      "sabato",
+                      "domenica"
+                    ]
+                  },
+                  "x-kzero-classe": "comune"
+                },
+                "motivo": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Il motivo (es. lavori in via Roma), senza nomi di persone.",
+                  "x-kzero-classe": "comune"
+                },
+                "scritta": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Quando, con quale riferimento e da chi e' stato scritto.",
+                  "required": [
+                    "data",
+                    "riferimento",
+                    "utente"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/data",
+                      "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                      "x-kzero-classe": "comune"
+                    },
+                    "riferimento": {
+                      "$ref": "#/definitions/testo",
+                      "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "utente": {
+                      "$ref": "#/definitions/codice",
+                      "description": "L'utente di K-Zero che l'ha scritto.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                },
+                "correzioni": {
+                  "type": "array",
+                  "description": "Le correzioni, in ordine: ognuna resta scritta.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "data",
+                      "riferimento",
+                      "utente",
+                      "cosa"
+                    ],
+                    "properties": {
+                      "data": {
+                        "$ref": "#/definitions/data",
+                        "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                        "x-kzero-classe": "comune"
+                      },
+                      "riferimento": {
+                        "$ref": "#/definitions/testo",
+                        "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "utente": {
+                        "$ref": "#/definitions/codice",
+                        "description": "L'utente di K-Zero che l'ha scritto.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "cosa": {
+                        "type": "array",
+                        "description": "Quali cose sono cambiate (mai i valori).",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "dal",
+                            "al",
+                            "giorni",
+                            "motivo",
+                            "linee",
+                            "fermate",
+                            "orari",
+                            "transiti",
+                            "km",
+                            "km_totali",
+                            "coincidenze",
+                            "testo_esposto",
+                            "nota"
+                          ]
+                        },
+                        "x-kzero-classe": "comune"
+                      }
+                    }
+                  }
+                },
+                "linee": {
+                  "type": "array",
+                  "description": "Le linee della versione, le stesse, ognuna con il suo pezzo in questa deviazione.",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "linea"
+                    ],
+                    "properties": {
+                      "linea": {
+                        "$ref": "#/definitions/codice",
+                        "description": "La linea affidata.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "da": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Un passaggio di questa deviazione.",
+                        "required": [
+                          "luogo"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "$ref": "#/definitions/codice",
+                            "description": "Il luogo del passaggio, in questa deviazione.",
+                            "x-kzero-classe": "comune"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "La volta (da 1), solo se la corsa ci passa piu' volte.",
+                            "x-kzero-classe": "comune"
+                          }
+                        }
+                      },
+                      "a": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Un passaggio di questa deviazione.",
+                        "required": [
+                          "luogo"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "$ref": "#/definitions/codice",
+                            "description": "Il luogo del passaggio, in questa deviazione.",
+                            "x-kzero-classe": "comune"
+                          },
+                          "volta": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "description": "La volta (da 1), solo se la corsa ci passa piu' volte.",
+                            "x-kzero-classe": "comune"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "fermate": {
+                  "type": "array",
+                  "description": "Tutte le fermate di questa deviazione, in ordine.",
+                  "minItems": 2,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "orario",
+                      "luogo"
+                    ],
+                    "properties": {
+                      "orario": {
+                        "$ref": "#/definitions/orario",
+                        "description": "Arrivo nel luogo.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "luogo": {
+                        "$ref": "#/definitions/codice",
+                        "description": "Un luogo pubblico (luoghi.json).",
+                        "x-kzero-classe": "comune"
+                      },
+                      "partenza": {
+                        "$ref": "#/definitions/orario",
+                        "description": "Partenza, se il mezzo aspetta.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "transito": {
+                        "type": "boolean",
+                        "description": "true = il mezzo passa senza fermarsi.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "km_pieni": {
+                        "$ref": "#/definitions/km",
+                        "description": "Km pieni dalla fermata prima, come li scrive il committente; assente = non scritti.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "km_vuoti": {
+                        "$ref": "#/definitions/km",
+                        "description": "Km vuoti dalla fermata prima; assenti su una riga con i soli pieni: il tratto e' tutto a pieno.",
+                        "x-kzero-classe": "comune"
+                      }
+                    }
+                  }
+                },
+                "km_totali": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "I totali del committente, facoltativi: quello che manca e' 'non scritto', mai 0 e mai ricavato.",
+                  "properties": {
+                    "pieni": {
+                      "$ref": "#/definitions/km",
+                      "description": "Totale dei km pieni come lo scrive il committente.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "vuoti": {
+                      "$ref": "#/definitions/km",
+                      "description": "Totale dei km vuoti.",
+                      "x-kzero-classe": "comune"
+                    }
+                  },
+                  "minProperties": 1
+                },
+                "coincidenze": {
+                  "type": "array",
+                  "description": "Come in corse.json.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "luogo",
+                      "servizio_esterno",
+                      "orario",
+                      "tipo"
+                    ],
+                    "properties": {
+                      "luogo": {
+                        "$ref": "#/definitions/codice",
+                        "x-kzero-classe": "comune"
+                      },
+                      "servizio_esterno": {
+                        "$ref": "#/definitions/testo",
+                        "description": "Es. 'treno n. 3'.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "orario": {
+                        "$ref": "#/definitions/orario",
+                        "description": "Arrivo o partenza del servizio esterno.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "tipo": {
+                        "enum": [
+                          "aspettare_arrivo",
+                          "garantire_partenza"
+                        ],
+                        "x-kzero-classe": "comune"
+                      }
+                    }
+                  }
+                },
+                "testo_esposto": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Testo da esporre sul mezzo.",
+                  "x-kzero-classe": "comune"
+                },
+                "nota": {
+                  "$ref": "#/definitions/nota",
+                  "description": "Es. quanto aspettare una coincidenza: solo una nota, nessun conto.",
+                  "x-kzero-classe": "comune"
+                },
+                "elementi": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Gli elementi fatti da questa deviazione (es. C-CL-000001-D1).",
+                  "required": [
+                    "corsa",
+                    "calendario"
+                  ],
+                  "properties": {
+                    "corsa": {
+                      "$ref": "#/definitions/codice",
+                      "description": "La corsa in corse.json.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "calendario": {
+                      "$ref": "#/definitions/codice",
+                      "description": "Il suo calendario in calendari.json.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "interruzioni": {
+            "type": "array",
+            "description": "I giorni in cui la corsa non si fa (K-046): valgono per tutte le versioni e le deviazioni, anche per quelle scritte dopo. Due della stessa corsa non si sovrappongono.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dal",
+                "decisa_da",
+                "motivo",
+                "scritta"
+              ],
+              "properties": {
+                "dal": {
+                  "$ref": "#/definitions/data",
+                  "description": "Il primo giorno: la riconosce.",
+                  "x-kzero-classe": "comune"
+                },
+                "al": {
+                  "$ref": "#/definitions/data",
+                  "description": "L'ultimo giorno; se manca l'interruzione e' aperta.",
+                  "x-kzero-classe": "comune"
+                },
+                "decisa_da": {
+                  "enum": [
+                    "committente",
+                    "azienda",
+                    "causa_esterna"
+                  ],
+                  "description": "Chi l'ha deciso: il committente, l'azienda o una causa esterna (es. la neve, uno sciopero).",
+                  "x-kzero-classe": "comune"
+                },
+                "motivo": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Il motivo (es. neve), senza nomi di persone.",
+                  "x-kzero-classe": "comune"
+                },
+                "conferma": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "da",
+                    "data",
+                    "ora"
+                  ],
+                  "properties": {
+                    "da": {
+                      "$ref": "#/definitions/testo",
+                      "description": "Con che cosa e' confermata (es. mail del committente), senza nomi di persone.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "data": {
+                      "$ref": "#/definitions/data",
+                      "description": "Il giorno della conferma.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "ora": {
+                      "$ref": "#/definitions/ora_del_giorno",
+                      "description": "L'ora della conferma.",
+                      "x-kzero-classe": "comune"
+                    }
+                  },
+                  "description": "Versione 3 (K-048): la conferma scritta che la corsa non si fa. Senza (un'interruzione di prima, o scritta a mano) l'autista si presenta comunque: avviso K-CTR-258."
+                },
+                "come_si_vede": {
+                  "enum": [
+                    "resta",
+                    "tolta"
+                  ],
+                  "description": "Come si vede una corsa annullata nel turno di quel giorno: resta al suo posto con scritto NON SI FA, oppure tolta dall'elenco, con una riga in testa al turno. Senza: la scelta dell'azienda del turno.",
+                  "x-kzero-classe": "comune"
+                },
+                "orario_autista": {
+                  "enum": [
+                    "solito",
+                    "dopo"
+                  ],
+                  "description": "L'orario di chi fa il turno: quello solito, oppure dopo (comincia in tempo per la prima cosa che si fa davvero, o finisce prima). Senza: la scelta dell'azienda del turno.",
+                  "x-kzero-classe": "comune"
+                },
+                "senza_corse": {
+                  "enum": [
+                    "viene",
+                    "non_viene"
+                  ],
+                  "description": "Quando quel giorno nel turno non resta nessuna corsa: chi lo fa viene lo stesso, all'ora solita e a disposizione, oppure non viene. Senza: la scelta dell'azienda del turno.",
+                  "x-kzero-classe": "comune"
+                },
+                "da_riorganizzare": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "data",
+                    "riferimento"
+                  ],
+                  "description": "Versione 3 (K-048): la corsa si deve fare, ma in questi giorni rimetterla darebbe un errore (chi la faceva, o il suo mezzo, e' occupato): resta ferma finche' una persona non riorganizza. Avviso K-CTR-260.",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/data",
+                      "description": "Il giorno del comando che la rimetteva (scritto dall'utente).",
+                      "x-kzero-classe": "comune"
+                    },
+                    "riferimento": {
+                      "$ref": "#/definitions/testo",
+                      "description": "Il riferimento di quel comando, senza nomi di persone.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                },
+                "scritta": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Quando, con quale riferimento e da chi e' stato scritto.",
+                  "required": [
+                    "data",
+                    "riferimento",
+                    "utente"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/data",
+                      "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                      "x-kzero-classe": "comune"
+                    },
+                    "riferimento": {
+                      "$ref": "#/definitions/testo",
+                      "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "utente": {
+                      "$ref": "#/definitions/codice",
+                      "description": "L'utente di K-Zero che l'ha scritto.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                },
+                "correzioni": {
+                  "type": "array",
+                  "description": "Le correzioni, in ordine: ognuna resta scritta.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "data",
+                      "riferimento",
+                      "utente",
+                      "cosa"
+                    ],
+                    "properties": {
+                      "data": {
+                        "$ref": "#/definitions/data",
+                        "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                        "x-kzero-classe": "comune"
+                      },
+                      "riferimento": {
+                        "$ref": "#/definitions/testo",
+                        "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "utente": {
+                        "$ref": "#/definitions/codice",
+                        "description": "L'utente di K-Zero che l'ha scritto.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "cosa": {
+                        "type": "array",
+                        "description": "Quali cose sono cambiate (mai i valori).",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "dal",
+                            "al",
+                            "decisa_da",
+                            "motivo",
+                            "conferma",
+                            "come_si_vede",
+                            "orario_autista",
+                            "senza_corse",
+                            "da_riorganizzare"
+                          ]
+                        },
+                        "x-kzero-classe": "comune"
+                      },
+                      "conferma_di_prima": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "da",
+                          "data",
+                          "ora"
+                        ],
+                        "properties": {
+                          "da": {
+                            "$ref": "#/definitions/testo",
+                            "description": "Con che cosa e' confermata (es. mail del committente), senza nomi di persone.",
+                            "x-kzero-classe": "comune"
+                          },
+                          "data": {
+                            "$ref": "#/definitions/data",
+                            "description": "Il giorno della conferma.",
+                            "x-kzero-classe": "comune"
+                          },
+                          "ora": {
+                            "$ref": "#/definitions/ora_del_giorno",
+                            "description": "L'ora della conferma.",
+                            "x-kzero-classe": "comune"
+                          }
+                        },
+                        "description": "La conferma che c'era prima di questa correzione."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "date_aggiunte": {
+            "type": "array",
+            "description": "I giorni in cui la corsa si fa anche se non sarebbe uno dei suoi (K-046), con il contenuto della deviazione che prende quel giorno o, se non c'e', della versione.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "data",
+                "motivo",
+                "scritta"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Il giorno.",
+                  "x-kzero-classe": "comune"
+                },
+                "motivo": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Il motivo (es. la fiera), senza nomi di persone.",
+                  "x-kzero-classe": "comune"
+                },
+                "scritta": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Quando, con quale riferimento e da chi e' stato scritto.",
+                  "required": [
+                    "data",
+                    "riferimento",
+                    "utente"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/data",
+                      "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                      "x-kzero-classe": "comune"
+                    },
+                    "riferimento": {
+                      "$ref": "#/definitions/testo",
+                      "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "utente": {
+                      "$ref": "#/definitions/codice",
+                      "description": "L'utente di K-Zero che l'ha scritto.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tolte": {
+      "type": "array",
+      "description": "Quello che e' stato tolto perche' scritto per errore.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "elemento",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "elemento": {
+            "$ref": "#/definitions/codice",
+            "description": "La linea, la corsa o il lotto.",
+            "x-kzero-classe": "comune"
+          },
+          "versioni": {
+            "type": "array",
+            "description": "Le versioni della corsa tolte: i loro numeri non si danno piu'.",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "x-kzero-classe": "comune"
+          },
+          "deviazioni": {
+            "type": "array",
+            "description": "I numeri delle deviazioni tolte: non si danno piu'.",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "x-kzero-classe": "comune"
+          },
+          "interruzioni": {
+            "type": "array",
+            "description": "Il primo giorno delle interruzioni tolte.",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/definitions/data"
+            },
+            "x-kzero-classe": "comune"
+          },
+          "date_aggiunte": {
+            "type": "array",
+            "description": "Le date aggiunte tolte.",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/definitions/data"
+            },
+            "x-kzero-classe": "comune"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+            "x-kzero-classe": "comune"
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo",
+            "description": "Il riferimento (es. la mail, la riunione), senza nomi di persone.",
+            "x-kzero-classe": "comune"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto.",
+            "x-kzero-classe": "comune"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "codice": {
+      "description": "Codice K-Zero: scelto da chi scrive i dati, unico per tipo di elemento. Lettere senza accenti, cifre, '-', '_' e '.'; inizia con una lettera o una cifra; al massimo 64 caratteri.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "testo": {
+      "description": "Testo di una riga, non vuoto (al massimo 300 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S"
+    },
+    "nota": {
+      "description": "Testo libero, non vuoto (al massimo 2000 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "\\S"
+    },
+    "data": {
+      "description": "Data AAAA-MM-GG che esiste nel calendario (es. 2026-09-14; il 29 febbraio solo negli anni bisestili).",
+      "type": "string",
+      "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$"
+    },
+    "orario": {
+      "description": "Orario HH:MM, ora locale del fuso del pacchetto. Dopo mezzanotte si continua a contare come in GTFS: 24:15 = 00:15 del giorno dopo; al massimo 47:59.",
+      "type": "string",
+      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+    },
+    "codici_esterni": {
+      "description": "Codici dello stesso elemento in altri sistemi (committenti, orari pubblici, piattaforme).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sistema",
+          "tipo",
+          "codice"
+        ],
+        "properties": {
+          "sistema": {
+            "$ref": "#/definitions/testo"
+          },
+          "tipo": {
+            "$ref": "#/definitions/testo"
+          },
+          "codice": {
+            "$ref": "#/definitions/testo"
+          }
+        }
+      }
+    },
+    "km": {
+      "description": "Km, come li scrive il committente (al massimo 10.000).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "ora_del_giorno": {
+      "description": "Un'ora del giorno HH:MM, dalle 00:00 alle 23:59.",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+    }
+  }
+}

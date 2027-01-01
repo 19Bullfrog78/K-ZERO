@@ -17,6 +17,7 @@
 
 #include "lettore.hpp"
 #include "linee.hpp"
+#include "turni_righe.hpp"
 #include "vista.hpp"
 
 namespace kzero::api::seguono {
@@ -30,10 +31,18 @@ struct Riga {
     kzero::ShiftTrip pezzo;      // Pezzo: da e a (vuoti: la corsa intera)
     int numero = 0;              // la riga dell'ingresso
 };
+// "turno T-MATT: orario: VUOTO 05:50 / 05:45-05:53", "turno T-MATT versione 2: togli: PRESA 05:40": gli orari attorno alla corsa (orari_attorno.hpp).
+struct RigaDellAttivita {
+    kzero::Code turno;
+    int versione = 0;
+    turni::Pezzo pezzo;          // con il numero della riga dell'ingresso
+};
 struct Divise {
     std::vector<std::string> linea;   // le righe della linea
     std::vector<int> numeri;          // e dove stavano nell'ingresso
     std::vector<Riga> turni;
+    std::vector<RigaDellAttivita> attivita;
+    int come_proposto = 0, margine = 0;   // "turni: come proposto", "margine: accettato": la riga dell'ingresso (0: non c'e')
 };
 // Una riga scritta male: turni::RigaSbagliata (K-ERR-050).
 Divise dividi(const std::vector<std::string>& righe);
@@ -51,9 +60,18 @@ struct Voce {
     std::vector<std::string> restano;   // con non_la_fa: le attivita' che si fanno lo stesso
     std::set<kzero::Day> giorni;        // nel periodo del pacchetto
 };
+// Lo stesso per chi guarda gli orari: la versione del turno (i posti in Package::shifts), la corsa, e per ogni giorno cambiato quella che faceva prima (dopo un periodo fermo l'ultima;
+// vuota: nessuna). Anche fuori dal periodo del pacchetto.
+struct Cambio {
+    std::size_t turno = 0, versione = 0;
+    kzero::Code corsa;
+    bool non_la_fa = false;
+    std::map<kzero::Day, kzero::Code> prima;
+};
 struct Esito {
     std::optional<JsonDati> documento;  // turni.json nuovo; vuoto: nessun turno cambia
     std::vector<Voce> voci;
+    std::vector<Cambio> cambi;
     std::set<kzero::Code> linee;        // le corse di linea che cambiano (CL-000001)
 };
 // Il comando si ferma: il messaggio dice perche' e la strada.
@@ -64,7 +82,8 @@ struct Ferma : std::runtime_error {
 // vecchia: prima del comando; nuova: con le linee gia' cambiate e i turni ancora com'erano.
 Esito segui(const Lettura& vecchia, const Lettura& nuova, const std::vector<Riga>& righe, const kzero::LineMark& segno);
 
-Json voci_json(const Esito& e);
-std::string voci_testo(const Esito& e);
+// orari: quello che cambia attorno alla corsa, per ogni voce (orari_attorno.hpp).
+Json voci_json(const Esito& e, const std::vector<Json>& orari);
+std::string voci_testo(const Esito& e, const std::vector<std::string>& orari);
 
 }  // namespace kzero::api::seguono

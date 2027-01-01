@@ -765,6 +765,39 @@ bool Planner::shift_on(const Shift& s, Day d) const {
     return v && std::any_of(v->items.begin(), v->items.end(), [&](const ShiftItem& it) { return item_on(it, d) || item_cancelled(it, d); });
 }
 
+std::optional<Span> Planner::hours_with(const ShiftDay& sd, const std::map<Code, Code>& before) const {
+    std::set<Code> di_prima;
+    for (const auto& x : before) {
+        if (!version_uses_trip(*sd.version, x.second)) return std::nullopt;
+        di_prima.insert(x.second);
+    }
+    const auto suo = [&](const Code& c) { return !before.count(c) && (di_prima.count(c) || line_days_.is_day_of(c, sd.day)); };
+    const auto corsa = [&](const ShiftItem& i) {
+        const Code& c = i.trip.trip.code;
+        if (di_prima.count(c)) return trip_items_.at(&i).part.problem == PartProblem::None;
+        return !before.count(c) && (item_on(i, sd.day) || item_cancelled(i, sd.day));
+    };
+    std::optional<Span> out;
+    for (const ShiftItem& i : sd.version->items) {
+        Span s{i.activity.start, i.activity.end};
+        if (i.is_trip) {
+            if (!corsa(i)) continue;
+            const TripItem& t = trip_items_.at(&i);
+            s = {t.trip->passages[t.part.from].time, t.trip->passages[t.part.to].time};
+        } else {
+            const ShiftActivity& a = i.activity;
+            if ((a.calendar && !days_.active(a.calendar->code, sd.day)) || (a.days && !a.days->has(weekday_of(sd.day)))) continue;
+            if (!std::all_of(a.only_with.begin(), a.only_with.end(), [&](const Ref& t) { return suo(t.code); }) || std::any_of(a.not_with.begin(), a.not_with.end(), [&](const Ref& t) { return suo(t.code); })) continue;
+            if (!a.serves.empty()) {
+                const auto it = serves_.find(&i);
+                if (it == serves_.end() || std::none_of(it->second.begin(), it->second.end(), [&](const ShiftItem* t) { return corsa(*t); })) continue;
+            }
+        }
+        out = out ? Span{std::min(out->start, s.start), std::max(out->end, s.end)} : s;
+    }
+    return out;
+}
+
 int Planner::shift_days(const Shift& s) const {
     int n = 0;
     const DateRange& period = days_.period();

@@ -14,7 +14,7 @@
 namespace kzero::api::linee {
 
 inline constexpr const char* kFile = "linee.json";
-inline constexpr int kVersione = 3;   // un comando scrive sempre questa; la 1 (prima dei cambi temporanei) e la 2 (prima della conferma, K-048) si leggono ancora
+inline constexpr int kVersione = 4;   // un comando scrive sempre questa; la 1 (prima dei cambi temporanei), la 2 (prima della conferma, K-048) e la 3 (prima delle fermate di prima, K-049) si leggono ancora
 
 // Gli elementi che il registro da', nell'ordine del registro (codice, elemento). Una linea senza versioni di corsa non ha elementi.
 struct Elementi {

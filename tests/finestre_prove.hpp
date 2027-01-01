@@ -3,7 +3,7 @@
 // (persone_prove.hpp) con le aggiunte di tests/esempi/k032-finestre/aggiunte.json (il centro socio-educativo SC-SOCIO 09:00-16:30 con il
 // calendario CAL-SOCIO, chiuso a Natale e aperto a Carnevale; il centro di terapie SC-TERAPIE senza orari; il calendario CAL-SCUOLA della
 // scuola media; il bordo della ditta ALFA: 20 e 20 minuti sul SC-SOCIO, anticipo 5 sul SC-TERAPIE), scuole.json alla versione 2 e
-// aziende.json alla 5, e le schede di tests/esempi/k032-finestre/schede.tsv (presa in carico 2026-09-10, dal 2026-09-14 al 2027-06-30).
+// aziende.json alla 9 (il bordo della ditta c'e' dalla 5), e le schede di tests/esempi/k032-finestre/schede.tsv (presa in carico 2026-09-10, dal 2026-09-14 al 2027-06-30).
 // Lo stesso pacchetto sul disco lo prepara tests/programma/prepara_k032.cmake. Dati inventati.
 //
 // Le schede (in ordine, SP-000001 ... SP-000007): 2001 andata e 2002 ritorno di "Neri, Paolo" (PT-000001) al SC-SOCIO dal lunedi' al
@@ -41,7 +41,7 @@ inline PacchettoInMemoria con_le_aggiunte(PacchettoInMemoria m) {
     for (const JsonDati& x : a.at("calendari")) calendari.at("calendari").push_back(x);
     m.file["calendari.json"] = calendari.dump(2);
     JsonDati aziende = JsonDati::parse(m.file.at("aziende.json"));
-    aziende["schema_versione"] = 5;
+    aziende["schema_versione"] = 9;
     for (JsonDati& z : aziende.at("aziende")) {
         const std::string c = z.at("azienda").get<std::string>();
         if (a.at("finestre_centri").contains(c)) z["finestre_centri"] = a.at("finestre_centri").at(c);

@@ -1344,8 +1344,17 @@ std::vector<DefinizioneComando> comandi_linee() {
         return t;
     };
     const std::string anteprima = " Serve chi ha i dati personali e particolari; senza --scrivi mostra soltanto cosa cambierebbe.";
+    const auto righe_dei_turni = [] {
+        DefinizioneParametro x;
+        x.nome = "--righe";
+        x.tipo = TipoParametro::Interruttore;
+        x.descrizione = "Legge dall'ingresso le righe dei turni che seguono (K-049), es. \"turni: come proposto\", \"turno T-1: non la fa\", \"margine: accettato\". Senza, il comando non legge niente.";
+        x.applica = [](Parametri& par, const std::string&) { par.righe_dei_turni = true; };
+        return x;
+    };
     const std::string seguono = " I turni che facevano la corsa la seguono con lo stesso comando (K-049); se un turno non puo' farla si scrive \"turno T-...: non la fa\", e se il punto di cambio non c'e' piu' "
-                                "\"turno T-...: pezzo: da LUOGO / a LUOGO\". Un errore nato dai turni ferma il comando.";
+                                "\"turno T-...: pezzo: da LUOGO / a LUOGO\". Un errore nato dai turni ferma il comando. Ci si ferma anche se gli orari attorno alla corsa non tornano piu', con una "
+                                "proposta quando si puo': si conferma con \"turni: come proposto\", o si scrivono le ore (\"turno T-...: orario: VUOTO 05:50 / 05:45-05:53\").";
     {
         auto p = scrittura("della linea nuova");
         p.push_back(contratto(true, "Il contratto della linea (contratti.json); poi non si cambia."));
@@ -1436,6 +1445,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         auto p = scrittura("del togliere");
         p.push_back(corsa());
         p.push_back(versione("La versione da togliere: quella che aveva accorciato riprende la sua fine. Senza, tutta la corsa, con i suoi cambi temporanei."));
+        p.push_back(righe_dei_turni());
         c.push_back({"togli-corsa-linea",
                      "Toglie una versione di una corsa di linea, o tutta la corsa, scritta per errore. La versione accorciata riprende la sua fine, se nessuno l'ha "
                      "cambiata dopo, mai oltre la fine di una linea e mai sopra un'altra versione. Con --versione si rifiuta se la versione ha delle deviazioni e, se e' l'unica, "
@@ -1529,6 +1539,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         p.push_back(deviazione());
         p.push_back(al("L'ultimo giorno di una deviazione aperta.", {"--riapri"}));
         p.push_back(riapri("Toglie la fine: la deviazione torna aperta."));
+        p.push_back(righe_dei_turni());
         c.push_back({"chiudi-deviazione", "Scrive l'ultimo giorno di una deviazione aperta (--al), o la riapre (--riapri). Dal giorno dopo la corsa torna da sola al percorso della versione, e i turni con lei." + anteprima,
                      cartella, p, uscita, esegui_linea});
     }
@@ -1536,6 +1547,7 @@ std::vector<DefinizioneComando> comandi_linee() {
         auto p = scrittura("del togliere");
         p.push_back(corsa());
         p.push_back(deviazione());
+        p.push_back(righe_dei_turni());
         c.push_back({"togli-deviazione",
                      "Toglie una deviazione scritta per errore (una finita si lascia: dice com'era). La sua corsa se ne va anche dai turni, che tornano a quella di sempre. Si rifiuta se e' usata da un blocco o dal modo delle corse. Il numero "
                      "non si da' piu'." + anteprima,
@@ -2108,7 +2120,7 @@ std::vector<DefinizioneComando> crea_comandi() {
          {{"cartella", "Cartella del pacchetto dati, con il manifesto pacchetto.json."}},
          {parametro_formato(), parametro_dati_personali(), parametro_dati_particolari(), parametro_data(), parametro_persona(),
           parametro_mezzo(), parametro_utente(false), parametro_password_da_ingresso()},
-         {"giornata", 7},
+         {"giornata", 8},
          esegui_giornata},
         {"ore",
          "Mostra gli orari di lavoro delle persone, giorno per giorno, in un giorno (--data) o in un periodo (--dal e --al): "
@@ -2199,7 +2211,7 @@ const std::vector<Schema>& schemi_ritirati() {
         {"posti_liberi", 3},  {"decisione_giro", 1}, {"scheda_ditta", 1},   // K-043: i problemi sui dati particolari, il numero dei disabili
         {"linea", 1},         {"elenco_linee", 1},              // K-046: i cambi temporanei delle linee
         {"giornata", 6}, {"ore", 3}, {"turno", 1}, {"elenco_turni", 1}, {"linea", 2}, {"elenco_linee", 2},   // K-048: le corse annullate
-        {"elenco_turni", 2}, {"linea", 3}};   // K-049: i turni seguono le linee
+        {"elenco_turni", 2}, {"linea", 3}, {"giornata", 7}};   // K-049: i turni seguono le linee
     return s;
 }
 
