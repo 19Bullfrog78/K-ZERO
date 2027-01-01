@@ -208,6 +208,7 @@ TEST(OrariAttorno, NienteProposta) {
     EXPECT_EQ(sopra.find("Turno T-PROVA"), sopra.rfind("Turno T-PROVA")) << sopra;
     // Il turno comincerebbe il giorno prima.
     C_E(no_ora(azienda(mandato(), -1), "00:10"), "Nessuna proposta: il turno comincerebbe il giorno prima.");
+    C_E(no_ora(con_({togli}), "00:10"), "Nessuna proposta: il turno comincerebbe il giorno prima.");   // anche se prima c'e' solo il viaggio
     // La proposta toccherebbe un altro turno della stessa persona.
     const PacchettoInMemoria altro = azienda(del_turno(mandato(), "nuovo-turno", "--turno T-ALBA --azienda ALFA --ruolo autista --dal 2026-09-14 --al 2027-06-10",
                                                        {"calendario: CAL-LV-FER", "mezzo: ALFA-10", "inizio: L-RIMESSA-ALFA", "fine: L-RIMESSA-ALFA", "attivita: PULIZIA / L-RIMESSA-ALFA / 04:30-05:35"}).m, -1);

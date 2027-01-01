@@ -39,7 +39,7 @@ TEST(Conferma, SenzaNonSiAnnulla) {
     const JsonDati i = interruzione_scritta(ferma_corse(mattina(), "CL-000001", kG, kG).m);
     EXPECT_EQ(i.at("conferma"), JsonDati::parse(R"({"da":"mail del committente","data":"2027-02-01","ora":"17:40"})"));
     EXPECT_EQ(i.at("decisa_da"), "committente");
-    EXPECT_EQ(documento(ferma_corse(mattina(), "CL-000001", kG, kG).m, "linee.json").at("schema_versione"), 3);
+    EXPECT_EQ(documento(ferma_corse(mattina(), "CL-000001", kG, kG).m, "linee.json").at("schema_versione"), 4);
 }
 
 // Ogni giorno annullato in piu' vuole una conferma nuova (un "al" piu' lontano, un "dal" prima, "aperta", --riapri); quella di prima resta tra le correzioni.
@@ -106,7 +106,7 @@ TEST(Conferma, LeVersioniDiPrima) {
     C_E(problemi(c), "kzero correggi-interruzione --corse CL-000001 --dal 2027-02-03, con le righe");
     C_E(elenco(m), "SENZA CONFERMA scritta: chi la fa si presenta comunque");
     const PacchettoInMemoria scritta = passo(m, "correggi-interruzione", periodo("CL-000001", kG), kConfermaNuova, kOggi).m;
-    EXPECT_EQ(documento(scritta, "linee.json").at("schema_versione"), 3);
+    EXPECT_EQ(documento(scritta, "linee.json").at("schema_versione"), 4);
     EXPECT_EQ(controlla(scritta).quanti("K-CTR-258"), 0);
     C_E(elenco(scritta), "confermata da: telefonata del committente, il 2027-02-01 alle 18:00");
     PacchettoInMemoria uno = mattina();
