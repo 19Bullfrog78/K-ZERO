@@ -1054,5 +1054,9 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::LineTemporaryOpen).codice, "K-CTR-255");
     EXPECT_EQ(api::definizione_controllo(Check::ShiftVehicleJump).codice, "K-CTR-256");
     EXPECT_EQ(api::definizione_controllo(Check::ShiftVersionsInvalid).codice, "K-CTR-257");
-    EXPECT_EQ(api::catalogo_controlli().size(), 257u);
+    // K-048: le corse annullate (le prove stanno in test_annullate).
+    EXPECT_EQ(api::definizione_controllo(Check::LineUnconfirmed).codice, "K-CTR-258");
+    EXPECT_EQ(api::definizione_controllo(Check::CancelledOverlap).codice, "K-CTR-259");
+    EXPECT_EQ(api::definizione_controllo(Check::LineToReorganize).codice, "K-CTR-260");
+    EXPECT_EQ(api::catalogo_controlli().size(), 260u);
 }

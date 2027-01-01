@@ -263,6 +263,8 @@ add_custom_command(
 # --- Piano 1: nucleo (modello dati, regole, calcolo) -------------------------------
 # Nessuna stampa, nessuna riga di comando, nessuna libreria esterna (lo controlla una prova).
 add_library(kzero_nucleo STATIC
+  src/nucleo/annullate.cpp
+  src/nucleo/preavvisi.cpp
   src/nucleo/controlli.cpp
   src/nucleo/controlli_orari.cpp
   src/nucleo/case_persona.cpp
@@ -333,6 +335,12 @@ add_library(kzero_api STATIC
   src/api/problemi_mostrati.cpp
   src/api/disco.cpp
   src/api/accesso.cpp
+  src/api/annullate_testi.cpp
+  src/api/motivi_turni.cpp
+  src/api/ritorni.cpp
+  src/api/ristampa.cpp
+  src/api/preavvisi_testi.cpp
+  src/api/comando_preavvisi.cpp
   src/api/cassaforte.cpp
   src/api/cassaforte_formato.cpp
   src/api/chiusura.cpp

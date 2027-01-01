@@ -30,6 +30,6 @@ passo(mercato RIGHE "motivo: Mercato" "giorni: giovedi" "orario: F-STAZIONE 05:5
       ARGOMENTI nuova-deviazione "${P}" --corsa CL-000001 --dal 2027-02-01 --al 2027-03-31)
 passo(ponte RIGHE "motivo: Ponte chiuso" "testo esposto: DEVIATA" "orario: F-STAZIONE 05:50"
       ARGOMENTI nuova-deviazione "${P}" --corsa CL-000001 --dal 2027-05-03)
-passo(sciopero RIGHE "motivo: Sciopero" ARGOMENTI interrompi-corse "${P}" --corse CL-000001__E__CL-000002 --dal 2026-11-13 --al 2026-11-14 --decisa-da causa_esterna)
-passo(frana RIGHE "motivo: Frana" ARGOMENTI interrompi-corse "${P}" --corse CL-000002 --dal 2027-05-24 --decisa-da azienda)
+passo(sciopero RIGHE "motivo: Sciopero" "confermata da: mail del committente" "confermata il: 2026-09-03 08:00" ARGOMENTI interrompi-corse "${P}" --corse CL-000001__E__CL-000002 --dal 2026-11-13 --al 2026-11-14 --decisa-da causa_esterna)
+passo(frana RIGHE "motivo: Frana" "confermata da: mail del committente" "confermata il: 2026-09-03 08:00" ARGOMENTI interrompi-corse "${P}" --corse CL-000002 --dal 2027-05-24 --decisa-da azienda)
 passo(fiera RIGHE "motivo: Fiera" ARGOMENTI aggiungi-date-corsa "${P}" --corsa CL-000001 --date 2026-10-11__E__2026-09-27)

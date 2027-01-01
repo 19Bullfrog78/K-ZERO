@@ -247,6 +247,35 @@ Orari orari_di(const ShiftItem& i, const kzero::Index& idx) {
     return {t->passages[p.from].time, t->passages[p.to].time};
 }
 
+std::string riga_dell_attivita(const kzero::ShiftActivity& a) {
+    std::string t = "attivita: " + a.type.code + " / " + a.place.code;
+    if (a.to_place) t += " / verso " + a.to_place->code;
+    t += " / " + kzero::text_from_minutes(a.start) + "-" + kzero::text_from_minutes(a.end);
+    if (a.empty_km) {
+        std::string km = JsonDati(*a.empty_km).dump();
+        if (km.size() > 2 && km.compare(km.size() - 2, 2, ".0") == 0) km.erase(km.size() - 2);
+        std::replace(km.begin(), km.end(), '.', ',');
+        t += " / km vuoti " + km;
+    }
+    if (a.calendar) t += " / calendario " + a.calendar->code;
+    if (a.days) t += " / giorni " + giorni_scritti(*a.days);
+    for (std::size_t k = 0; k < a.serves.size(); ++k) t += (k ? ", " : " / serve a ") + a.serves[k].code;
+    if (!a.note.empty()) {   // in fondo: puo' avere delle barre
+        t += " / nota " + a.note;
+        std::replace(t.begin(), t.end(), '\n', ' ');   // una nota scritta a mano nel file puo' andare a capo, una riga dell'ingresso no
+    }
+    return t;
+}
+std::string riga_della_corsa(const kzero::ShiftTrip& c) {
+    std::string t = "corsa: " + c.trip.code;
+    const auto punto = [&](const char* quale, const std::optional<kzero::TripPoint>& p) {
+        if (p) t += std::string(" / ") + quale + " " + p->place.code + (p->time ? " " + kzero::text_from_minutes(*p->time) : "");
+    };
+    punto("da", c.from);
+    punto("a", c.to);
+    if (c.escort) t += std::string(" / assistente ") + (*c.escort == kzero::EscortProvider::Company ? "azienda" : "committente");
+    return t;
+}
 std::string come_si_indica(const std::vector<ShiftItem>& elementi, std::size_t k, const kzero::Index& idx) {
     const ShiftItem& i = elementi[k];
     const Orari o = orari_di(i, idx);
@@ -442,26 +471,6 @@ std::size_t trova(const std::vector<ShiftItem>& elementi, const Pezzo& p, const 
     no("\"" + p.quale.codice + (p.quale.ora ? " " + kzero::text_from_minutes(*p.quale.ora) : "") + "\" indica piu' di un elemento" + riga + ": scrivere uno di questi: " + t);
 }
 
-// L'attivita' com'e', scritta come la si scrive sull'ingresso.
-std::string riga_dell_attivita(const kzero::ShiftActivity& a) {
-    std::string t = "attivita: " + a.type.code + " / " + a.place.code;
-    if (a.to_place) t += " / verso " + a.to_place->code;
-    t += " / " + kzero::text_from_minutes(a.start) + "-" + kzero::text_from_minutes(a.end);
-    if (a.empty_km) {
-        std::string km = JsonDati(*a.empty_km).dump();
-        if (km.size() > 2 && km.compare(km.size() - 2, 2, ".0") == 0) km.erase(km.size() - 2);
-        std::replace(km.begin(), km.end(), '.', ',');
-        t += " / km vuoti " + km;
-    }
-    if (a.calendar) t += " / calendario " + a.calendar->code;
-    if (a.days) t += " / giorni " + giorni_scritti(*a.days);
-    for (std::size_t k = 0; k < a.serves.size(); ++k) t += (k ? ", " : " / serve a ") + a.serves[k].code;
-    if (!a.note.empty()) {   // in fondo: puo' avere delle barre
-        t += " / nota " + a.note;
-        std::replace(t.begin(), t.end(), '\n', ' ');   // una nota scritta a mano nel file puo' andare a capo, una riga dell'ingresso no
-    }
-    return t;
-}
 // Una corsa tolta a cui serve l'attivita' a: le righe da scrivere, intere, con le sole corse che restano (ci_sono). quale: come si indica l'attivita' com'era nel turno (vuoto: e' una riga di
 // questa scrittura); riga: quella del comando che la cambia gia' (0: nessuna); a_pezzi: il comando cambia il turno a pezzi, e un elemento nuovo si scrive "aggiungi ...".
 std::string senza_la_corsa(kzero::ShiftActivity a, const std::set<Code>& ci_sono, const std::string& quale, int riga, bool a_pezzi) {

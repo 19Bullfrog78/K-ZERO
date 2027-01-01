@@ -184,10 +184,16 @@ JsonDati calendario_comune(const JsonDati& c) {
 
 // --- Il registro come documento ------------------------------------------------------------------------------------------------
 
-namespace {
-
 JsonDati segno(const kzero::LineMark& m) {
     return {{"data", kzero::text_from_day(m.mark.date)}, {"riferimento", m.mark.reference}, {"utente", m.user}};
+}
+JsonDati conferma(const kzero::LineConfirmation& c) {
+    return {{"da", c.from}, {"data", kzero::text_from_day(c.date)}, {"ora", kzero::text_from_minutes(c.time)}};
+}
+void con_scelte(JsonDati& j, const kzero::CancelledChoices& c) {
+    if (c.view) j["come_si_vede"] = *c.view == kzero::CancelledView::Removed ? "tolta" : "resta";
+    if (c.hours) j["orario_autista"] = *c.hours == kzero::CancelledHours::Later ? "dopo" : "solito";
+    if (c.no_trips) j["senza_corse"] = *c.no_trips == kzero::NoTripsDay::StaysHome ? "non_viene" : "viene";
 }
 void con_correzioni(JsonDati& j, const std::vector<kzero::LineEdit>& v) {
     if (v.empty()) return;
@@ -195,10 +201,14 @@ void con_correzioni(JsonDati& j, const std::vector<kzero::LineEdit>& v) {
     for (const kzero::LineEdit& e : v) {
         JsonDati x = segno(e.mark);
         x["cosa"] = e.what;
+        if (e.previous_confirmation) x["conferma_di_prima"] = conferma(*e.previous_confirmation);
         a.push_back(x);
     }
     j["correzioni"] = a;
 }
+
+namespace {
+
 JsonDati passaggio(const kzero::LinePoint& p) {
     JsonDati x = {{"luogo", p.place}};
     if (p.occurrence) x["volta"] = p.occurrence;
@@ -272,6 +282,9 @@ void con_i_cambi_temporanei(JsonDati& j, const kzero::LineTrip& t) {
         if (i->to) x["al"] = kzero::text_from_day(*i->to);
         x["decisa_da"] = decisa_da(i->by);
         x["motivo"] = i->reason;
+        if (i->confirmation) x["conferma"] = conferma(*i->confirmation);
+        con_scelte(x, i->choices);
+        if (i->to_reorganize) x["da_riorganizzare"] = {{"data", kzero::text_from_day(i->to_reorganize->date)}, {"riferimento", i->to_reorganize->reference}};
         x["scritta"] = segno(i->mark);
         con_correzioni(x, i->edits);
         interruzioni.push_back(x);

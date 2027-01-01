@@ -178,6 +178,9 @@ enum class Check {
     LineRegisterInvalid,          // il registro cambiato a mano: versioni, pezzi, linee, lotti, fine, codici; dal K-046 i cambi temporanei (K-CTR-254)
     LineTemporaryOpen,            // una deviazione o un'interruzione senza la fine (K-CTR-255, K-046)
     ShiftVehicleJump,             // il mezzo non e' dove comincia l'elemento dopo, o il turno dopo (K-CTR-256, K-047)
+    CancelledOverlap,             // mentre una corsa e' annullata il suo posto e' occupato: se torna, chi la fa (o il mezzo) non c'e' (K-CTR-259, K-048)
+    LineUnconfirmed,              // un'interruzione senza la conferma scritta (K-CTR-258, K-048)
+    LineToReorganize,             // la corsa si deve fare, ma rimetterla in quei giorni darebbe un errore (K-CTR-260, K-048)
     ShiftVersionsInvalid,         // la storia di un turno cambiata a mano: giorni di due versioni, periodi, numeri, serve_a (K-CTR-257, K-047)
     // Turni (K-008): errori.
     ShiftPartInvalid,
@@ -318,6 +321,8 @@ enum class Element {
     CardTypeRule,
     // K-045
     Line, LineTrip, LineLot,
+    // K-048
+    Notice, NoticeTrip,
 };
 
 // Un valore da mettere nel messaggio, al posto di {nome}.

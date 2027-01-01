@@ -8,6 +8,9 @@
 
 namespace kzero::api {
 
+// Lo stesso problema in due pacchetti ha la stessa chiave: il controllo e gli elementi, non la posizione ne' i giorni.
+std::string chiave_di(const kzero::Problem& p);
+
 // Quelli che ci sono dopo e non prima. Un problema e' lo stesso di prima se ha lo stesso controllo e gli stessi elementi, non la stessa posizione (togliendo un elemento le
 // posizioni scorrono). Uno che c'era gia' in altri giorni e' nuovo per i giorni in piu'. avvisi: anche gli avvisi, non solo gli errori.
 std::vector<kzero::Problem> problemi_nuovi(const Lettura& prima, const Lettura& dopo, bool avvisi);

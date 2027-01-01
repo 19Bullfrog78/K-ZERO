@@ -12,6 +12,8 @@ namespace kzero::api {
 
 namespace {
 
+}  // namespace
+
 std::string chiave_di(const kzero::Problem& p) {
     std::string k = std::to_string(static_cast<int>(p.check)) + "|" + std::to_string(p.variant);
     for (const kzero::Param& x : p.params) {
@@ -20,8 +22,6 @@ std::string chiave_di(const kzero::Problem& p) {
     }
     return k;
 }
-
-}  // namespace
 
 std::vector<kzero::Problem> problemi_nuovi(const Lettura& prima, const Lettura& dopo, bool avvisi) {
     struct Visti {

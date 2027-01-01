@@ -174,6 +174,19 @@ Le regole sono divise in due parti:
 
   Altre aziende cambiano turno ogni giorno, ogni settimana, ogni mese, oppure mai per tutto l'anno scolastico.
 
+## La corsa che non si fa (K-048)
+- **Nel dubbio la corsa si fa** (supervisore, vale piu' di ogni altra riga): "e' meglio presentarsi per niente che non presentarsi affatto quando serve". L'errore grave e' la corsa segnata "non si fa" che poi
+  si fa: minori lasciati alla fermata, richiami, multe. Quindi: per annullare una corsa serve una **conferma scritta** (chi, quando); per rimetterla non serve niente. Senza conferma l'autista si presenta.
+- **Il foglio stampato e' fermo a quando e' stato stampato** (supervisore): i turni possono essere stampati e lasciati sul mezzo, e una piccola azienda puo' non avere altro. Il programma non avvisa nessuno:
+  dice quali fogli non valgono piu' e chi fa quei turni, e nessun testo deve dire o far credere che qualcuno e' stato avvisato.
+- Una corsa annullata resta nel turno, visibile; come trattarla (se si vede al suo posto o in testa, se l'autista comincia dopo, se viene quando non resta nessuna corsa) lo sceglie l'azienda, anche per una
+  singola interruzione. Chi non ha scelto: la corsa si vede, l'orario e' quello solito, l'autista viene.
+- Una riserva o una reperibilita' ha il suo orario: una corsa annullata non la sposta mai.
+- Una corsa che torna si fa subito dove il posto e' libero; dove chi la faceva o il suo mezzo sono occupati la riorganizza una persona, e il programma lo ricorda finche' non e' fatto. Libera non vuol dire coperta.
+- Un giorno gia' passato in cui la corsa era davvero annullata non diventa "da riorganizzare": se non puo' tornare resta annullato com'era.
+- **"Potrebbe non farsi"** (neve annunciata, sciopero, un servizio privato in attesa di conferma): e' un preavviso, mai un annullamento. Non cambia niente e l'autista si presenta comunque.
+- Se il tempo di una corsa annullata e' pagato non lo dice il programma: per gli orari di lavoro e' tempo a disposizione, mai guida.
+
 ## Servizi fissi
 - Alcuni servizi restano sempre allo stesso autista, fuori dalla rotazione, per ridurre km a vuoto e ore di lavoro.
   Hanno i loro giorni (es. solo il mercoledi'); gli altri giorni il turno segue la rotazione.

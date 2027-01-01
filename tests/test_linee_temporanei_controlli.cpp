@@ -22,7 +22,7 @@ const PacchettoInMemoria& pieno() {
         const auto dev = [](const char* dal, const char* al) { return [=](auto& p) { p.corsa = "CL-000001"; p.dal = giorno(dal); p.al = giorno(al); }; };
         PacchettoInMemoria x = passo(con_due_linee(pacchetto_demo()), "nuova-deviazione", dev("2026-10-05", "2026-10-16"), {"motivo: Lavori", "togli fermata: F-CASTELROVO-ALTO"}).m;
         x = passo(x, "nuova-deviazione", dev("2027-02-01", "2027-03-31"), {"motivo: Mercato", "giorni: giovedi", "orario: F-STAZIONE 05:55"}).m;
-        x = passo(x, "interrompi-corse", [](auto& p) { p.corse = "CL-000001"; p.dal = giorno("2027-01-11"); p.al = giorno("2027-01-15"); p.decisa_da = "causa_esterna"; }, {"motivo: Neve"}).m;
+        x = passo(x, "interrompi-corse", [](auto& p) { p.corse = "CL-000001"; p.dal = giorno("2027-01-11"); p.al = giorno("2027-01-15"); p.decisa_da = "causa_esterna"; }, con_conferma("Neve")).m;
         return passo(x, "aggiungi-date-corsa", [](auto& p) { p.corsa = "CL-000001"; p.date = "2026-10-11"; }, {"motivo: Fiera"}).m;
     }();
     return m;
@@ -57,7 +57,7 @@ TEST(LineeTemporaneiControlli, QuelloCheEApertoSiDice) {
                    "programma non usa l'orologio: resta finche' non la si chiude (kzero chiudi-deviazione).");
     EXPECT_EQ(c.errori_nei_dati, 0);
     const auto neve = [](const char* dal) { return [dal](auto& p) { p.corse = "CL-000001"; p.dal = giorno(dal); p.decisa_da = "azienda"; }; };
-    m = passo(m, "interrompi-corse", neve("2027-06-07"), {"motivo: Neve"}).m;
+    m = passo(m, "interrompi-corse", neve("2027-06-07"), con_conferma("Neve")).m;
     c = controlla(m);
     EXPECT_EQ(delle_linee(c), "K-CTR-255 v0 x1, K-CTR-255 v1 x1") << c.testo();
     C_E(c.testo(), "l'interruzione che comincia il 2027-06-07 e' aperta: adesso ferma la corsa fino al 2027-06-10");
@@ -68,7 +68,7 @@ TEST(LineeTemporaneiControlli, QuelloCheEApertoSiDice) {
     // Variante 2: la linea finisce prima; l'interruzione aperta adesso non ferma nessun giorno, e la deviazione aperta di un sabato non ha giorni (S3).
     PacchettoInMemoria f = passo(pieno(), "togli-corsa-linea", [](auto& p) { p.corsa = "CL-000002"; }).m;
     f = passo(f, "nuova-deviazione", [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-05-08"); }, {"motivo: Ponte", "orario: F-STAZIONE 05:50"}).m;
-    f = passo(f, "interrompi-corse", neve("2027-06-07"), {"motivo: Neve"}).m;
+    f = passo(f, "interrompi-corse", neve("2027-06-07"), con_conferma("Neve")).m;
     f = passo(f, "fine-linee", [](auto& p) { p.linee = "LN-000001"; p.dal = giorno("2027-05-10"); p.decisa_da = "committente"; }).m;
     c = controlla(f);
     EXPECT_EQ(delle_linee(c), "K-CTR-255 v0 x1, K-CTR-255 v2 x1") << c.testo();
@@ -138,7 +138,7 @@ TEST(LineeTemporaneiControlli, QuelloCheNonEUnErrore) {
     EXPECT_EQ(delle_linee(controlla(gia)), "") << controlla(gia).testo();
     // K-CTR-252 guarda i giorni scritti nella versione: tutta interrotta, non e' una versione senza giorni.
     const PacchettoInMemoria ferma = passo(con_due_linee(pacchetto_demo()), "interrompi-corse",
-                                           [](auto& p) { p.corse = "CL-000001"; p.dal = giorno("2026-09-14"); p.al = giorno("2027-06-10"); p.decisa_da = "azienda"; }, {"motivo: Frana"}).m;
+                                           [](auto& p) { p.corse = "CL-000001"; p.dal = giorno("2026-09-14"); p.al = giorno("2027-06-10"); p.decisa_da = "azienda"; }, con_conferma("Frana")).m;
     EXPECT_EQ(delle_linee(controlla(ferma)), "") << controlla(ferma).testo();
     EXPECT_EQ(controlla(ferma).errori_nei_dati, 0) << controlla(ferma).testo();   // K-CTR-015 non guarda i calendari del registro
 }
@@ -213,7 +213,7 @@ TEST(LineeTemporaneiControlli, NessunComandoRovinaIlRegistro) {
                 case 3: comando = "chiudi-deviazione"; f = [&](auto& p) { p.corsa = corsa; p.deviazione = numero; if (caso(2)) p.al = al; else p.riapri = true; }; break;
                 case 4: comando = "togli-deviazione"; f = [&](auto& p) { p.corsa = corsa; p.deviazione = numero; }; break;
                 case 5:
-                case 6: comando = "interrompi-corse"; f = [&](auto& p) { p.corse = caso(2) ? corsa : "CL-000001;CL-000002"; p.dal = dal; if (caso(5)) p.al = dal + caso(8); p.decisa_da = "azienda"; }; righe = {"motivo: Neve"}; break;
+                case 6: comando = "interrompi-corse"; f = [&](auto& p) { p.corse = caso(2) ? corsa : "CL-000001;CL-000002"; p.dal = dal; if (caso(5)) p.al = dal + caso(8); p.decisa_da = "azienda"; }; righe = con_conferma("Neve"); break;
                 case 7:
                 case 8: {
                     const JsonDati d = documento(m, "linee.json");

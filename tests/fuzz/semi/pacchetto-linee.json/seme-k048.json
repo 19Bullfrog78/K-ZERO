@@ -1,0 +1,422 @@
+{
+  "corse": [
+    {
+      "codice": "CL-000001",
+      "date_aggiunte": [
+        {
+          "data": "2026-09-27",
+          "motivo": "Fiera",
+          "scritta": {
+            "data": "2026-09-04",
+            "riferimento": "mail del committente del 2/9",
+            "utente": "TITOLARE"
+          }
+        },
+        {
+          "data": "2026-10-11",
+          "motivo": "Fiera",
+          "scritta": {
+            "data": "2026-09-04",
+            "riferimento": "mail del committente del 2/9",
+            "utente": "TITOLARE"
+          }
+        }
+      ],
+      "deviazioni": [
+        {
+          "al": "2026-10-16",
+          "dal": "2026-10-05",
+          "elementi": {
+            "calendario": "CAL-CL-000001-D1",
+            "corsa": "C-CL-000001-D1"
+          },
+          "fermate": [
+            {
+              "luogo": "F-STAZIONE",
+              "orario": "06:03"
+            },
+            {
+              "luogo": "F-VALFONDA-PIAZZA",
+              "orario": "06:08",
+              "transito": true
+            },
+            {
+              "km_pieni": 12.0,
+              "luogo": "F-PRADELLO",
+              "orario": "06:27"
+            }
+          ],
+          "km_totali": {
+            "pieni": 13.5,
+            "vuoti": 0.0
+          },
+          "linee": [
+            {
+              "linea": "LN-000001"
+            }
+          ],
+          "motivo": "Lavori a Castelrovo",
+          "numero": 1,
+          "scritta": {
+            "data": "2026-09-04",
+            "riferimento": "mail del committente del 2/9",
+            "utente": "TITOLARE"
+          },
+          "versione": 1
+        },
+        {
+          "al": "2027-03-31",
+          "dal": "2027-02-01",
+          "elementi": {
+            "calendario": "CAL-CL-000001-D2",
+            "corsa": "C-CL-000001-D2"
+          },
+          "fermate": [
+            {
+              "luogo": "F-STAZIONE",
+              "orario": "05:55"
+            },
+            {
+              "luogo": "F-VALFONDA-PIAZZA",
+              "orario": "06:08",
+              "transito": true
+            },
+            {
+              "km_pieni": 8.4,
+              "luogo": "F-CASTELROVO-ALTO",
+              "orario": "06:20"
+            },
+            {
+              "km_pieni": 5.1,
+              "luogo": "F-PRADELLO",
+              "orario": "06:27"
+            }
+          ],
+          "giorni": [
+            "giovedi"
+          ],
+          "km_totali": {
+            "pieni": 13.5,
+            "vuoti": 0.0
+          },
+          "linee": [
+            {
+              "linea": "LN-000001"
+            }
+          ],
+          "motivo": "Mercato",
+          "numero": 2,
+          "scritta": {
+            "data": "2026-09-04",
+            "riferimento": "mail del committente del 2/9",
+            "utente": "TITOLARE"
+          },
+          "versione": 1
+        },
+        {
+          "dal": "2027-05-03",
+          "elementi": {
+            "calendario": "CAL-CL-000001-D3",
+            "corsa": "C-CL-000001-D3"
+          },
+          "fermate": [
+            {
+              "luogo": "F-STAZIONE",
+              "orario": "05:50"
+            },
+            {
+              "luogo": "F-VALFONDA-PIAZZA",
+              "orario": "06:08",
+              "transito": true
+            },
+            {
+              "km_pieni": 8.4,
+              "luogo": "F-CASTELROVO-ALTO",
+              "orario": "06:20"
+            },
+            {
+              "km_pieni": 5.1,
+              "luogo": "F-PRADELLO",
+              "orario": "06:27"
+            }
+          ],
+          "km_totali": {
+            "pieni": 13.5,
+            "vuoti": 0.0
+          },
+          "linee": [
+            {
+              "linea": "LN-000001"
+            }
+          ],
+          "motivo": "Ponte chiuso",
+          "numero": 3,
+          "scritta": {
+            "data": "2026-09-04",
+            "riferimento": "mail del committente del 2/9",
+            "utente": "TITOLARE"
+          },
+          "testo_esposto": "DEVIATA",
+          "versione": 1
+        }
+      ],
+      "interruzioni": [
+        {
+          "al": "2026-11-14",
+          "dal": "2026-11-13",
+          "decisa_da": "causa_esterna",
+          "motivo": "Sciopero",
+          "scritta": {
+            "data": "2026-09-04",
+            "riferimento": "mail del committente del 2/9",
+            "utente": "TITOLARE"
+          }
+        }
+      ],
+      "nome": "B-C delle 6.03",
+      "scritta": {
+        "data": "2026-09-03",
+        "riferimento": "mail del committente del 1/9",
+        "utente": "TITOLARE"
+      },
+      "versioni": [
+        {
+          "al": "2027-06-10",
+          "calendario_base": "CAL-FERIALI",
+          "dal": "2026-09-14",
+          "elementi": {
+            "calendario": "CAL-CL-000001",
+            "corsa": "C-CL-000001"
+          },
+          "fermate": [
+            {
+              "luogo": "F-STAZIONE",
+              "orario": "06:03"
+            },
+            {
+              "luogo": "F-VALFONDA-PIAZZA",
+              "orario": "06:08",
+              "transito": true
+            },
+            {
+              "km_pieni": 8.4,
+              "luogo": "F-CASTELROVO-ALTO",
+              "orario": "06:20"
+            },
+            {
+              "km_pieni": 5.1,
+              "luogo": "F-PRADELLO",
+              "orario": "06:27"
+            }
+          ],
+          "giorni": [
+            "lunedi",
+            "martedi",
+            "mercoledi",
+            "giovedi",
+            "venerdi"
+          ],
+          "km_totali": {
+            "pieni": 13.5,
+            "vuoti": 0.0
+          },
+          "linee": [
+            {
+              "linea": "LN-000001"
+            }
+          ],
+          "numero": 1,
+          "scritta": {
+            "data": "2026-09-03",
+            "riferimento": "mail del committente del 1/9",
+            "utente": "TITOLARE"
+          }
+        }
+      ]
+    },
+    {
+      "codice": "CL-000002",
+      "interruzioni": [
+        {
+          "al": "2026-11-14",
+          "dal": "2026-11-13",
+          "decisa_da": "causa_esterna",
+          "motivo": "Sciopero",
+          "scritta": {
+            "data": "2026-09-04",
+            "riferimento": "mail del committente del 2/9",
+            "utente": "TITOLARE"
+          },
+          "conferma": {
+            "da": "mail del committente",
+            "data": "2026-09-04",
+            "ora": "17:40"
+          },
+          "come_si_vede": "tolta",
+          "orario_autista": "dopo",
+          "senza_corse": "non_viene",
+          "correzioni": [
+            {
+              "data": "2026-09-05",
+              "riferimento": "telefonata",
+              "utente": "TITOLARE",
+              "cosa": [
+                "conferma",
+                "come_si_vede"
+              ],
+              "conferma_di_prima": {
+                "da": "telefonata",
+                "data": "2026-09-03",
+                "ora": "08:00"
+              }
+            }
+          ]
+        },
+        {
+          "dal": "2027-05-24",
+          "decisa_da": "azienda",
+          "motivo": "Frana",
+          "scritta": {
+            "data": "2026-09-04",
+            "riferimento": "mail del committente del 2/9",
+            "utente": "TITOLARE"
+          },
+          "al": "2027-05-25",
+          "conferma": {
+            "da": "mail del committente",
+            "data": "2026-09-04",
+            "ora": "17:40"
+          },
+          "da_riorganizzare": {
+            "data": "2026-09-05",
+            "riferimento": "telefonata"
+          }
+        }
+      ],
+      "nome": "A-B-C del sabato",
+      "scritta": {
+        "data": "2026-09-03",
+        "riferimento": "mail del committente del 1/9",
+        "utente": "TITOLARE"
+      },
+      "versioni": [
+        {
+          "al": "2027-06-05",
+          "calendario_base": "CAL-FERIALI",
+          "dal": "2026-09-19",
+          "elementi": {
+            "calendario": "CAL-CL-000002",
+            "corsa": "C-CL-000002"
+          },
+          "fermate": [
+            {
+              "luogo": "F-LAGOBELLO",
+              "orario": "05:50"
+            },
+            {
+              "km_pieni": 7.0,
+              "luogo": "F-STAZIONE",
+              "orario": "06:05"
+            },
+            {
+              "km_pieni": 8.4,
+              "luogo": "F-CASTELROVO-ALTO",
+              "orario": "06:22"
+            },
+            {
+              "km_pieni": 5.1,
+              "luogo": "F-PRADELLO",
+              "orario": "06:29"
+            }
+          ],
+          "giorni": [
+            "sabato"
+          ],
+          "linee": [
+            {
+              "a": {
+                "luogo": "F-STAZIONE"
+              },
+              "da": {
+                "luogo": "F-LAGOBELLO"
+              },
+              "linea": "LN-000002"
+            },
+            {
+              "a": {
+                "luogo": "F-PRADELLO"
+              },
+              "da": {
+                "luogo": "F-STAZIONE"
+              },
+              "linea": "LN-000001"
+            }
+          ],
+          "numero": 1,
+          "scritta": {
+            "data": "2026-09-03",
+            "riferimento": "mail del committente del 1/9",
+            "utente": "TITOLARE"
+          }
+        }
+      ]
+    }
+  ],
+  "linee": [
+    {
+      "codice": "LN-000001",
+      "codici_esterni": [
+        {
+          "codice": "B12",
+          "sistema": "Trasporti di prova",
+          "tipo": "linea"
+        }
+      ],
+      "contratto": "CT-LIN",
+      "elementi": {
+        "calendario": "CAL-LN-000001",
+        "gruppo": "G-LN-000001",
+        "servizio": "S-LN-000001"
+      },
+      "lotto": "LOTTO-A",
+      "nome": "La linea delle 6.03",
+      "scritta": {
+        "data": "2026-09-03",
+        "riferimento": "mail del committente del 1/9",
+        "utente": "TITOLARE"
+      }
+    },
+    {
+      "codice": "LN-000002",
+      "contratto": "CT-LIN",
+      "elementi": {
+        "calendario": "CAL-LN-000002",
+        "gruppo": "G-LN-000002",
+        "servizio": "S-LN-000002"
+      },
+      "nome": "Pezzo Lagobello - Stazione del sabato",
+      "scritta": {
+        "data": "2026-09-03",
+        "riferimento": "mail del committente del 1/9",
+        "utente": "TITOLARE"
+      }
+    }
+  ],
+  "lotti": [
+    {
+      "codice": "LOTTO-A",
+      "contratto": "CT-LIN",
+      "nome": "Lotto A",
+      "nota": "Affidato a settembre.",
+      "scritta": {
+        "data": "2026-09-03",
+        "riferimento": "mail del committente del 1/9",
+        "utente": "TITOLARE"
+      }
+    }
+  ],
+  "schema": "linee",
+  "schema_versione": 3,
+  "ultimo_numero_corsa": 2,
+  "ultimo_numero_linea": 2
+}

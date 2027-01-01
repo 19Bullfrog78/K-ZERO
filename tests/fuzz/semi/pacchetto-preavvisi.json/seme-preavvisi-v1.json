@@ -1,0 +1,65 @@
+{
+  "schema": "preavvisi",
+  "schema_versione": 1,
+  "ultimo_numero": 5,
+  "preavvisi": [
+    {
+      "numero": 1,
+      "azienda": "ALFA",
+      "dal": "2027-02-03",
+      "al": "2027-02-03",
+      "motivo": "Domani neve",
+      "scritta": {
+        "data": "2027-02-02",
+        "riferimento": "bollettino",
+        "utente": "TITOLARE"
+      }
+    },
+    {
+      "numero": 3,
+      "corse": [
+        "C-AM-1",
+        "C-LIN-533"
+      ],
+      "dal": "2027-02-03",
+      "al": "2027-02-05",
+      "motivo": "Sciopero",
+      "scritta": {
+        "data": "2027-02-02",
+        "riferimento": "bollettino",
+        "utente": "TITOLARE"
+      },
+      "correzioni": [
+        {
+          "data": "2027-02-02",
+          "riferimento": "bollettino",
+          "utente": "TITOLARE",
+          "cosa": [
+            "al",
+            "motivo"
+          ]
+        }
+      ]
+    },
+    {
+      "numero": 4,
+      "lotto": "LOTTO-2",
+      "dal": "2026-10-01",
+      "al": "2026-10-31",
+      "motivo": "Lavori",
+      "scritta": {
+        "data": "2027-02-02",
+        "riferimento": "bollettino",
+        "utente": "TITOLARE"
+      }
+    }
+  ],
+  "tolti": [
+    {
+      "numero": 2,
+      "data": "2027-02-02",
+      "riferimento": "bollettino",
+      "utente": "TITOLARE"
+    }
+  ]
+}

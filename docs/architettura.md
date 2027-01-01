@@ -89,6 +89,8 @@ Il programma e' diviso in tre piani, uno sopra l'altro:
 | `linee_scrittura.cpp`, `comando_linee.cpp` | (K-045) Le linee: gli elementi (servizi, corse, calendari, lotti) fatti dal registro linee.json, scritti solo dove cambiano, e K-CTR-251; i comandi, dal K-046 anche i cambi temporanei, e l'elenco. Le regole (pezzi, versioni, km, righe dell'ingresso, controlli) stanno nel nucleo, `src/nucleo/linee.cpp`. |
 | `linee_a_mano.cpp` | (K-047) Quello che e' scritto a mano nei calendari del registro delle linee: resta, l'ha deciso il comando, o ci si ferma con i passi. |
 | `turni_righe.cpp`, `turni_scrittura.cpp`, `comando_turni.cpp` | (K-047) I turni: le righe sull'ingresso e come si applicano a una versione, turni.json versione 2, i comandi e l'elenco. |
+| `annullate_testi.cpp`, `ritorni.cpp`, `ristampa.cpp`, `motivi_turni.cpp` | (K-048) La corsa annullata: come si dice, che cosa succede quando torna (i giorni liberi subito, quelli occupati "da riorganizzare" con i passi), quali fogli dei turni non valgono piu' e chi li fa; perche' un turno e' scoperto o senza mezzo (lo stesso testo per `kzero giornata`). Che cosa e' annullato e come cambia la giornata sta nel nucleo, `src/nucleo/annullate.cpp` e `turni.cpp`. |
+| `preavvisi_testi.cpp`, `comando_preavvisi.cpp` | (K-048) I preavvisi: preavvisi.json, i comandi e l'elenco. Quali corse comprende ognuno lo dice il nucleo, `src/nucleo/preavvisi.cpp`. |
 | `problemi_nuovi.cpp` | (K-047) I problemi che un comando farebbe nascere, e come si dicono in un rifiuto: in comune tra le linee e i turni. |
 
 - **I file incorporati**: gli schemi di `docs/schema` e il pacchetto dimostrativo `esempi/demo` entrano

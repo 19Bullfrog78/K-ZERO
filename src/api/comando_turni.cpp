@@ -11,11 +11,13 @@
 #include <string>
 #include <vector>
 
-#if defined(KZERO_ISATTY)
+#if defined(__unix__) || defined(__APPLE__)
 #include <unistd.h>
+#define KZERO_ISATTY 1
 #endif
 
 #include "accesso.hpp"
+#include "annullate_testi.hpp"
 #include "campi_ingresso.hpp"
 #include "chiusura.hpp"
 #include "controlli_catalogo.hpp"
@@ -24,9 +26,12 @@
 #include "errori.hpp"
 #include "esecutori.hpp"
 #include "orari.hpp"
+#include "preavvisi_testi.hpp"
 #include "problemi_mostrati.hpp"
 #include "problemi_nuovi.hpp"
 #include "rifiuti.hpp"
+#include "ristampa.hpp"
+#include "ritorni.hpp"
 #include "righe_campi.hpp"
 #include "salti_mezzo.hpp"
 #include "schede_scrittura.hpp"
@@ -200,6 +205,7 @@ std::string cosa_fa(const kzero::ShiftDay& sd) {
     for (const kzero::PlannedItem& i : sd.items) {
         JsonDati e = turni::elemento_json(*i.item);
         for (const char* campo : {"calendario", "giorni", "serve_a"}) e.erase(campo);
+        if (i.cancelled) e["annullata"] = annullate::stato(i.cancelled->state);
         j["elementi"].push_back(e);
     }
     return j.dump();
@@ -232,6 +238,7 @@ struct Uscita {
     std::vector<CorsaScoperta> scoperte;
     std::vector<std::string> informazioni, da_fare;
     std::vector<kzero::Problem> problemi;   // i problemi nuovi, errori e avvisi, com'escono dal nucleo
+    ristampa::Esito ristampa;               // K-048: i fogli che non valgono piu' e chi fa quei turni
 };
 struct Calcolo {
     Lettura nuova;
@@ -1051,6 +1058,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
     giorno_per_giorno(vecchia, out.nuova, par.turno, oggi(par), u);
     versioni_toccate(vecchia, out.nuova, par.turno, u);
     u.problemi = problemi_nuovi(vecchia, out.nuova, true);
+    u.ristampa = ristampa::cosa_cambia(vecchia, out.nuova, oggi(par));
 
     // Gli errori: dentro il turno, un'assegnazione in un giorno senza turno (sempre rifiutati), gli altri errori nei dati (solo con --accetta-errori).
     std::vector<kzero::Problem> dentro, altri;
@@ -1091,6 +1099,17 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         if (!suoi.empty() && std::none_of(suoi.begin(), suoi.end(), [&](Day d) { return piano.shift_on(s, d); }))
             u.informazioni.push_back("Attenzione: la versione " + std::to_string(v.number) + " vale in " + giornate(suoi.size()) + ", ma in quei giorni non gira nessuna delle sue corse e non c'e' nessuna "
                                      "attivita': il turno non c'e'. Controllare il calendario (" + v.calendar.code + ").");
+    }
+
+    // K-048: una corsa da riorganizzare che adesso si puo' rimettere. Non torna da sola: si dice, con il comando.
+    {
+        std::map<std::pair<Code, Day>, std::set<Day>> si_puo;
+        for (const ritorni::Giro& g : ritorni::liberate(vecchia, out.nuova))
+            for (const kzero::LineInterruption& i : pk.line_register.trip(g.corsa)->interruptions)
+                if (i.covers(g.giorno)) si_puo[{g.corsa, i.from}].insert(g.giorno);
+        for (const auto& [quale, g] : si_puo)
+            u.informazioni.push_back("La corsa " + quale.first + ", che era da riorganizzare, adesso si puo' rimettere " + ritorni::giorni_testo(g) + ": kzero togli-interruzione --corse " + quale.first +
+                                     " --dal " + data(quale.second) + ". Finche' non lo si fa resta ferma, e nessuno la fa.");
     }
 
     if (azione == Azione::TogliTurno && !u.passate.giorni.empty())
@@ -1180,6 +1199,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
         Json av = Json::array();
         for (const accesso::AvvisoMostrato& a : avvisi) av.push_back({{"codice", a.codice.empty() ? Json(nullptr) : Json(a.codice)}, {"messaggio", a.messaggio}});
         j["avvisi"] = av;
+        ristampa::nel_json(j, u.ristampa, vista);
         j["cassaforte"] = {{"id", r.id}, {"generazione", r.generazione}, {"voci_registro", voci}};
         return {testo_json(j), 0};
     }
@@ -1224,6 +1244,7 @@ Risultato uscita(const DefinizioneComando& comando, const Parametri& par, const 
     for (const Mostrato& m : altri) t += "Avviso nuovo " + m.d->codice + ": " + m.messaggio + "\n";
     t += riga_problemi_riservati(0, f.avvisi_riservati);
     t += righe_non_verificati(f.non_verificati, false);
+    t += ristampa::in_fondo(u.ristampa, vista);
     t += "Cassaforte " + r.id + ", chiusura numero " + std::to_string(r.generazione) + "; registro degli accessi: " + std::to_string(voci) + (voci == 1 ? " voce.\n" : " voci.\n");
     for (const accesso::AvvisoMostrato& a : avvisi) t += "Avviso" + (a.codice.empty() ? "" : " " + a.codice) + ": " + a.messaggio + "\n";
     return {t, 0};
@@ -1328,8 +1349,13 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
         }
         for (const kzero::VehicleJump& j : tutti_i_salti) salti[j.version].push_back(&j);
     }
+    // K-048: con --data, il turno com'e' davvero quel giorno: le corse annullate, l'orario spostato, "non viene".
+    const std::vector<kzero::ShiftDay> del_piano = par.data ? piano.day(*par.data) : std::vector<kzero::ShiftDay>();
+    const kzero::TripNotices preavvisi_(p, idx);
     Json elenco = Json::array();
     for (const Shift& s : p.shifts) {
+        const auto quel = std::find_if(del_piano.begin(), del_piano.end(), [&](const kzero::ShiftDay& x) { return x.shift == &s && x.has_cancelled; });
+        const kzero::ShiftDay* sd = quel == del_piano.end() ? nullptr : &*quel;
         if ((!par.turno.empty() && s.code != par.turno) || (!par.azienda.empty() && s.company.code != par.azienda)) continue;
         const ShiftVersion* del_giorno = par.data ? piano.version_on(s, *par.data) : nullptr;
         if (par.data && (!del_giorno || !piano.shift_on(s, *par.data))) continue;
@@ -1342,12 +1368,19 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
             // Le giornate vere di questa versione, e di ogni suo elemento.
             std::set<Day> giorni;
             std::vector<std::size_t> quante(v.items.size(), 0);
+            std::vector<std::map<std::string, std::set<Day>>> annullate(v.items.size());   // K-048: per ogni stato, i giorni
+            std::vector<std::map<const kzero::TripNotice*, std::set<Day>>> forse(v.items.size());   // i preavvisi, con i giorni in cui la corsa gira
             for (Day d : kzero::shift_version_days(s, v, idx)) {
                 if (d < pk.from || d > pk.to || piano.version_on(s, d) != &v) continue;
                 bool uno = false;
                 for (std::size_t k = 0; k < v.items.size(); ++k)
                     if (piano.item_on(v.items[k], d)) {
                         ++quante[k];
+                        uno = true;
+                        if (v.items[k].is_trip && !preavvisi_.none())
+                            for (const kzero::TripNotice* n : preavvisi_.on(v.items[k].trip.trip.code, d)) forse[k][n].insert(d);
+                    } else if (const kzero::Cancellation* c = piano.item_cancelled(v.items[k], d)) {
+                        annullate[k][annullate::stato(c->state)].insert(d);
                         uno = true;
                     }
                 if (uno) giorni.insert(d);
@@ -1367,11 +1400,23 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
                       {"competenze_richieste", v.competences.empty() ? competenze : vista.campo(v.src, "competenze_richieste", competenze, s.code)},
                       {"nota", v.note.empty() ? Json(nullptr) : Json(v.note)}};
             x["scritta"] = v.mark ? Json{{"data", data(v.mark->mark.date)}, {"riferimento", v.mark->mark.reference}, {"utente", v.mark->user}} : Json(nullptr);
+            if (sd) x["annullate"] = annullate::turno_json(*sd, vista.visibilita().personali);
+            if (par.data && !preavvisi_.none())
+                for (const kzero::ShiftDay& g : del_piano)
+                    if (g.shift == &s)
+                        if (Json n = preavvisi::del_turno(g, preavvisi_); !n.empty()) x["preavvisi"] = std::move(n);
             Json elementi = Json::array();
             for (std::size_t k = 0; k < v.items.size(); ++k) {
                 const kzero::ShiftItem& i = v.items[k];
-                if (del_giorno && !piano.item_on(i, *par.data)) continue;
-                const turni::Orari o = turni::orari_di(i, idx);
+                turni::Orari o = turni::orari_di(i, idx);
+                if (sd) {
+                    const auto quello = std::find_if(sd->items.begin(), sd->items.end(), [&](const kzero::PlannedItem& y) { return y.item == &i; });
+                    if (quello == sd->items.end() || quello->skipped || (sd->stays_home && !quello->trip) || (quello->cancelled && quello->choices.view == kzero::CancelledView::Removed)) continue;
+                    o.inizio = quello->start;
+                    o.fine = quello->end;
+                } else if (del_giorno && !piano.item_on(i, *par.data)) {
+                    continue;
+                }
                 Json e = {{"tipo", i.is_trip ? "corsa" : "attivita"}, {"codice", i.is_trip ? i.trip.trip.code : i.activity.type.code}, {"come_si_indica", turni::come_si_indica(v.items, k, idx)},
                           {"dalle", o.inizio ? Json(ora_testo(*o.inizio)) : Json(nullptr)}, {"alle", o.fine ? Json(ora_testo(*o.fine)) : Json(nullptr)}, {"giornate_nel_periodo", quante[k]}};
                 Json da = nullptr, a = nullptr, nome = nullptr, pieni = nullptr, vuoti = nullptr;
@@ -1409,14 +1454,36 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
                 e["da"] = da;
                 e["a"] = a;
                 e["intera"] = intera;
-                e["km_pieni"] = pieni;
-                e["km_vuoti"] = vuoti;
+                const bool annullata = par.data && std::any_of(annullate[k].begin(), annullate[k].end(), [&](const auto& x) { return x.second.count(*par.data) > 0; });
+                // K-048: quel giorno i suoi km sono zero, non "non scritti".
+                e["km_pieni"] = annullata ? Json(0.0) : pieni;
+                e["km_vuoti"] = annullata ? Json(0.0) : vuoti;
                 e["calendario"] = !i.is_trip && i.activity.calendar ? Json(i.activity.calendar->code) : Json(nullptr);
                 e["giorni"] = !i.is_trip && i.activity.days ? Json(turni::giorni_json(*i.activity.days)) : Json(nullptr);
                 Json serve = Json::array();
                 if (!i.is_trip)
                     for (const kzero::Ref& c : i.activity.serves) serve.push_back(c.code);
                 e["serve_a"] = serve;
+                if (!annullate[k].empty()) {
+                    Json a = Json::array();
+                    for (const auto& [stato, g] : annullate[k]) {
+                        Json giorni_a = Json::array();
+                        for (Day d : g)
+                            if (!par.data || d == *par.data) giorni_a.push_back(data(d));
+                        if (!giorni_a.empty()) a.push_back({{"stato", stato}, {"giorni", giorni_a}});
+                    }
+                    if (!a.empty()) e["annullata"] = a;
+                }
+                Json n = Json::array();
+                for (const auto& [chi, g] : forse[k]) {
+                    if (par.data && !g.count(*par.data)) continue;
+                    Json giorni_n = Json::array();
+                    for (Day d : g)
+                        if (!par.data || d == *par.data) giorni_n.push_back(data(d));
+                    n.push_back({{"numero", chi->number}, {"motivo", chi->reason}, {"giorni", giorni_n}});
+                }
+                std::sort(n.begin(), n.end(), [](const Json& a, const Json& b) { return a.at("numero").get<int>() < b.at("numero").get<int>(); });
+                if (!n.empty()) e["preavvisi"] = n;
                 elementi.push_back(e);
             }
             x["elementi"] = elementi;
@@ -1466,13 +1533,19 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
             if (comp.is_string()) t += "    Competenze richieste: " + comp.get<std::string>() + "\n";
             else if (!comp.empty()) t += "    Competenze richieste: " + elenco_di(comp.get<std::vector<std::string>>()) + "\n";
             if (!v.at("nota").is_null()) t += "    Nota: " + v.at("nota").get<std::string>() + "\n";
+            if (v.contains("annullate"))
+                for (const std::string& r : annullate::turno_testo(v.at("annullate"), annullate::chi_lo_fa(s.at("ruolo") == "assistente" ? kzero::ShiftRole::Escort : kzero::ShiftRole::Driver)))
+                    t += "    " + r + "\n";
+            if (v.contains("preavvisi"))
+                for (const std::string& r : preavvisi::del_turno_testo(v.at("preavvisi"))) t += "    " + r + "\n";
             for (const Json& e : v.at("elementi")) {
                 t += "    " + (e.at("dalle").is_null() ? std::string("  ?  ") : e.at("dalle").get<std::string>()) + "-" + (e.at("alle").is_null() ? std::string("  ?  ") : e.at("alle").get<std::string>()) + "  " +
                      (e.at("tipo") == "corsa" ? "corsa " : "") + e.at("codice").get<std::string>() + (e.at("nome").is_null() ? "" : " \"" + e.at("nome").get<std::string>() + "\"");
                 if (!e.at("intera").get<bool>()) t += " (un pezzo)";
                 if (!e.at("da").is_null()) t += ", " + std::string(e.at("a").is_null() ? "a " : "da ") + nome_luogo(e.at("da"));
                 if (!e.at("a").is_null()) t += " a " + nome_luogo(e.at("a"));
-                if (e.at("tipo") == "corsa") t += "; km a pieno " + km(e.at("km_pieni")) + ", a vuoto " + km(e.at("km_vuoti"));
+                if (e.contains("annullata") && par.data) t += "; km 0 (annullata)";
+                else if (e.at("tipo") == "corsa") t += "; km a pieno " + km(e.at("km_pieni")) + ", a vuoto " + km(e.at("km_vuoti"));
                 else if (e.at("km_vuoti").is_null() || e.at("km_vuoti") != 0) t += "; km a vuoto " + km(e.at("km_vuoti"));
                 if (!e.at("calendario").is_null()) t += "; calendario " + e.at("calendario").get<std::string>();
                 if (!e.at("giorni").is_null()) t += "; solo " + elenco_di(e.at("giorni").get<std::vector<std::string>>());
@@ -1480,6 +1553,20 @@ Risultato turni_su(const DefinizioneComando& comando, const Parametri& par, acce
                 if (!e.at("assistente").is_null()) t += "; assistente: " + e.at("assistente").get<std::string>();
                 if (!par.data && e.at("giornate_nel_periodo") != v.at("giornate_nel_periodo")) t += "; " + giornate(e.at("giornate_nel_periodo").get<std::size_t>());
                 if (!e.at("nota").is_null()) t += "; nota: " + e.at("nota").get<std::string>();
+                if (e.contains("annullata"))   // K-048
+                    for (const Json& a : e.at("annullata")) {
+                        std::set<Day> g;
+                        for (const Json& d : a.at("giorni")) g.insert(*kzero::day_from_text(d.get<std::string>()));
+                        const std::string stato = a.at("stato").get<std::string>();
+                        t += std::string("; ") + (stato == "non_si_fa" ? "NON SI FA" : stato == "da_riorganizzare" ? "DA RIORGANIZZARE" : "SENZA CONFERMA, presentarsi comunque") +
+                             (par.data ? "" : ": " + giornate(g.size()) + " (" + ritorni::giorni_testo(g) + ")");
+                    }
+                if (e.contains("preavvisi"))
+                    for (const Json& a : e.at("preavvisi")) {
+                        std::set<Day> g;
+                        for (const Json& d : a.at("giorni")) g.insert(*kzero::day_from_text(d.get<std::string>()));
+                        t += "; POTREBBE NON FARSI (" + a.at("motivo").get<std::string>() + "): presentarsi comunque" + (par.data ? "" : ", " + giornate(g.size()) + " (" + ritorni::giorni_testo(g) + ")");
+                    }
                 t += "\n";
             }
             for (const Json& k : v.at("salti_del_mezzo").is_null() ? Json::array() : v.at("salti_del_mezzo")) {

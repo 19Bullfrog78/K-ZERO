@@ -20,6 +20,7 @@
 #include "pacchetto.hpp"
 #include "punti.hpp"
 #include "posti.hpp"
+#include "preavvisi.hpp"
 #include "ricerca.hpp"
 
 namespace kzero {
@@ -313,6 +314,8 @@ private:
             case Element::Line: return p_.line_register.line(c) != nullptr;
             case Element::LineTrip: return p_.line_register.trip(c) != nullptr;
             case Element::LineLot: return p_.line_register.lot(c) != nullptr;
+            case Element::Notice:
+            case Element::NoticeTrip: return true;   // K-048: controllati in check_notices (preavvisi.cpp)
         }
         return false;
     }
@@ -1429,6 +1432,7 @@ std::vector<Problem> check_package(const Package& p, const HoursRequest* request
     check_disabled_count(p, idx, out);   // K-043: il numero dei disabili contro le schede utente legate (fuori da check_seats)
     check_access_limits(p, idx, out);    // K-044: i mezzi delle schede servizio contro i limiti dei luoghi (fuori da check_seats)
     check_lines(p, idx, out);          // K-045: il registro delle linee
+    check_notices(p, idx, out);        // K-048: i preavvisi
     check_person_cards(p, idx, out);   // K-031: schede persona
     check_center_windows(p, idx, out);   // K-032: finestre dei centri e calendario delle schede persona
     check_person_homes(p, idx, out);     // K-033: la casa e il punto della persona

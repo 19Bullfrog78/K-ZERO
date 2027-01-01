@@ -1,0 +1,376 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - uscita dei comandi che scrivono i preavvisi (kzero nuovo-preavviso, correggi-preavviso, togli-preavviso), versione 1",
+  "description": "Preavvisi (K-048): corse che potrebbero non farsi. Non cambiano niente: chi le fa si presenta comunque.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "comando",
+    "utente",
+    "azione",
+    "scritto",
+    "riferimento",
+    "data",
+    "preavvisi",
+    "cosa_cambia",
+    "da_ristampare",
+    "da_avvisare",
+    "avvisi",
+    "cassaforte"
+  ],
+  "properties": {
+    "schema": {
+      "const": "preavviso"
+    },
+    "schema_versione": {
+      "const": 1
+    },
+    "comando": {
+      "enum": [
+        "nuovo-preavviso",
+        "correggi-preavviso",
+        "togli-preavviso"
+      ]
+    },
+    "utente": {
+      "type": "string"
+    },
+    "azione": {
+      "enum": [
+        "nuovo",
+        "corretto",
+        "tolto"
+      ]
+    },
+    "scritto": {
+      "type": "boolean",
+      "description": "false: anteprima, niente e' stato scritto."
+    },
+    "riferimento": {
+      "type": "string"
+    },
+    "data": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "preavvisi": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Quelli scritti, corretti o tolti (com'erano).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "numero",
+          "corse",
+          "linee",
+          "lotto",
+          "azienda",
+          "dal",
+          "al",
+          "motivo",
+          "prende"
+        ],
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "corse": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "description": "Le corse una per una (codice CL, della scheda, o della corsa). Uno solo tra corse, linee, lotto e azienda non e' null."
+          },
+          "linee": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "lotto": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "azienda": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dal": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "al": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "prende": {
+            "type": "array",
+            "description": "Le corse che comprende e che girano (o girerebbero, se annullate) in quei giorni, dentro il periodo del pacchetto.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "corsa",
+                "ora",
+                "nome",
+                "giornate"
+              ],
+              "properties": {
+                "corsa": {
+                  "type": "string"
+                },
+                "ora": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                },
+                "nome": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "giornate": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "quante",
+                    "periodi"
+                  ],
+                  "properties": {
+                    "quante": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "periodi": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "dal",
+                          "al"
+                        ],
+                        "properties": {
+                          "dal": {
+                            "type": "string",
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                          },
+                          "al": {
+                            "type": "string",
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cosa_cambia": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "dal",
+          "al",
+          "motivo"
+        ]
+      }
+    },
+    "da_ristampare": {
+      "type": "array",
+      "description": "I turni che dal giorno del comando in poi sono diversi (K-048): un foglio gia' stampato non vale piu'.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "turno",
+          "giornate",
+          "non_c_e_piu"
+        ],
+        "properties": {
+          "turno": {
+            "type": "string"
+          },
+          "giornate": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "quante",
+              "periodi"
+            ],
+            "properties": {
+              "quante": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "periodi": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "dal",
+                    "al"
+                  ],
+                  "properties": {
+                    "dal": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "al": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "non_c_e_piu": {
+            "type": "boolean",
+            "description": "true: in quei giorni il turno non c'e' piu', e il foglio va tolto."
+          }
+        }
+      }
+    },
+    "da_avvisare": {
+      "type": "array",
+      "description": "Chi fa quei turni (K-048). Il programma non avvisa nessuno. La persona solo con --includi-dati-personali.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "turno",
+          "chi",
+          "persona",
+          "nome",
+          "giornate"
+        ],
+        "properties": {
+          "turno": {
+            "type": "string"
+          },
+          "chi": {
+            "type": "string"
+          },
+          "persona": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "giornate": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "quante",
+              "periodi"
+            ],
+            "properties": {
+              "quante": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "periodi": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "dal",
+                    "al"
+                  ],
+                  "properties": {
+                    "dal": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "al": {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "avvisi": {
+      "type": "array",
+      "description": "Gli avvisi dell'apertura della cassaforte.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "messaggio"
+        ],
+        "properties": {
+          "codice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "K-CTR-nnn, o null se e' un'indicazione del comando."
+          },
+          "messaggio": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cassaforte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "generazione",
+        "voci_registro"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "generazione": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "voci_registro": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

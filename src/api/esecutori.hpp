@@ -80,7 +80,7 @@ struct LineaSu {
     Lettura nuova;
     Risultato uscita;
 };
-LineaSu linea_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe);
+LineaSu linea_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe, bool scritto = true);   // scritto: falso = l'anteprima
 Risultato linee_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 // K-047: i turni (comando_turni.cpp): i comandi che scrivono turni.json, e l'elenco; su un pacchetto gia' letto per le prove interne.
 Risultato esegui_turno(const DefinizioneComando& c, const Parametri& p);
@@ -91,6 +91,15 @@ struct TurnoSu {
 };
 TurnoSu turno_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe);
 Risultato turni_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
+// K-048: i preavvisi (comando_preavvisi.cpp): i comandi che scrivono preavvisi.json, e l'elenco; su un pacchetto gia' letto per le prove interne.
+Risultato esegui_preavviso(const DefinizioneComando& c, const Parametri& p);
+Risultato esegui_preavvisi(const DefinizioneComando& c, const Parametri& p);
+struct PreavvisoSu {
+    Lettura nuova;
+    Risultato uscita;
+};
+PreavvisoSu preavviso_su(const DefinizioneComando& comando, const Parametri& parametri, const Lettura& vecchia, const std::vector<std::string>& righe);
+Risultato preavvisi_su(const DefinizioneComando& comando, const Parametri& parametri, accesso::LetturaPerComando lc);
 // K-031: le schede persona (comando_schede_persona.cpp).
 Risultato esegui_leggi_schede_persona(const DefinizioneComando& c, const Parametri& p);
 Risultato esegui_scheda_persona(const DefinizioneComando& c, const Parametri& p);   // i comandi a mano che scrivono schede_persona.json

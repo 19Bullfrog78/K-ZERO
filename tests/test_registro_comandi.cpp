@@ -105,6 +105,18 @@ std::vector<Caso> casi() {
                  con_rif({"@P", "--turno", "T-MATTINA", "--versione", "2", "--accetta-errori"}), {}, {}});
     v.push_back({"fine-turno", [con_errore] { return turni::passo_turno(con_errore(), "fine-turno", turni::riga("--turno T-MATTINA --dal 2027-02-01")).m; },
                  con_rif({"@P", "--turno", "T-MATTINA", "--togli", "--accetta-errori"}), {}, {}});
+    // I preavvisi (K-048): "da avvisare" dice il nome di chi fa il turno solo con i dati personali.
+    const Righe quale = {"@P", "--corse", "C-LIN-533", "--dal", "2027-02-01", "--al", "2027-02-05"};
+    const auto uno = [] {
+        kzero::api::Parametri p = linee::par("2027-01-20");
+        p.corse = "C-LIN-533";
+        p.dal = day_from_text("2027-02-01");
+        p.al = day_from_text("2027-02-05");
+        return linee::da_lettura(kzero::api::preavviso_su(*kzero::api::trova_comando("nuovo-preavviso"), p, linee::lettura(linee::pacchetto_demo()), {"motivo: Neve"}).nuova);
+    };
+    v.push_back({"nuovo-preavviso", [] { return linee::pacchetto_demo(); }, con_rif(quale), {"motivo: Neve"}, {}});
+    v.push_back({"correggi-preavviso", uno, con_rif({"@P", "--numero", "1"}), {"motivo: Sciopero"}, {}});
+    v.push_back({"togli-preavviso", uno, con_rif({"@P", "--numeri", "1"}), {}, {}});
     // L'elenco utenti (K-019, K-020) e i punti (K-027).
     v.push_back({"leggi-elenco", [] { return elenco_a_mano::pacchetto_di_prova(); },
                  {"@F", "@P", "--profilo", "PR-CVA", "--anno-scolastico", "2026-2027", "--elenco", "completo"}, {}, file_elenco});
@@ -262,7 +274,7 @@ std::vector<Rifiuto> rifiuti() {
         {"correggi-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1"}), {"motivo: Lavori"}, "K-ERR-077", {}},
         {"chiudi-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1", "--al", "2027-02-01"}), {}, "K-ERR-077", {}},
         {"togli-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1"}), {}, "K-ERR-077", {}},
-        {"interrompi-corse", linee_due, con({"--linee", "LN-000002", "--dal", "2027-02-01", "--decisa-da", "azienda"}), {"motivo: Neve"}, "K-ERR-076", {}},
+        {"interrompi-corse", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01", "--decisa-da", "committente"}), {"motivo: Neve"}, "K-ERR-076", {}},   // K-048: senza la conferma
         {"correggi-interruzione", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01"}), {"motivo: Neve"}, "K-ERR-077", {}},
         {"chiudi-interruzione", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01", "--riapri"}), {}, "K-ERR-077", {}},
         {"togli-interruzione", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01"}), {}, "K-ERR-077", {}},
@@ -273,6 +285,9 @@ std::vector<Rifiuto> rifiuti() {
         {"correggi-turno", linee_due, con({"--turno", "T-NESSUNO"}), {"nome: Primo"}, "K-ERR-080", {}},
         {"fine-turno", linee_due, con({"--turno", "T-SCUOLA-1", "--dal", "2026-10-20"}), {}, "K-ERR-079", {}},
         {"togli-turno", linee_due, con({"--turno", "T-PRIMO"}), {}, "K-ERR-079", {}},
+        {"nuovo-preavviso", linee_due, con({"--corse", "C-CL-000001", "--dal", "2027-02-01", "--al", "2027-02-01"}), {"motivo: Neve"}, "K-ERR-081", {}},
+        {"correggi-preavviso", linee_due, con({"--numero", "1"}), {"motivo: Neve"}, "K-ERR-082", {}},
+        {"togli-preavviso", linee_due, con({"--numeri", "1"}), {}, "K-ERR-082", {}},
     };
     return v;
 }

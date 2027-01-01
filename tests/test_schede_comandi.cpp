@@ -10,6 +10,7 @@
 
 #include "cassaforte_prove.hpp"
 #include "errori.hpp"
+#include "esecutori.hpp"
 #include "schede_prove.hpp"
 
 using namespace kzero;
@@ -93,6 +94,46 @@ TEST(SchedeComandi, UsciteDelResoconto) {
     EXPECT_NE(tre.uscita.find("2 nuove, 0 versioni nuove, 0 uguali (niente da fare), 1 ferma"), std::string::npos) << tre.uscita;
     EXPECT_NE(ver.uscita.find("versione nuova 2 della scheda SCH-4000123-3"), std::string::npos) << ver.uscita;
     EXPECT_NE(ver.uscita.find("La versione 1 vale fino al 2026-11-22"), std::string::npos) << ver.uscita;
+}
+
+// K-048 (P9): una scheda nominata da un preavviso non si toglie; il codice della sua corsa non si accetta, e il rifiuto dice la scheda. Tolto il preavviso, si'.
+TEST(SchedeComandi, NominataDaUnPreavviso) {
+    const auto preavviso = [](const PacchettoInMemoria& m, const char* comando, const std::string& corse, const std::string& numeri, const std::vector<std::string>& righe) {
+        Parametri p;
+        p.riferimento = "bollettino";
+        p.data_sblocco = kzero::day_from_text("2026-11-17");
+        p.utente = "A";
+        p.corse = corse;
+        p.numeri = numeri;
+        p.dal = kzero::day_from_text("2026-11-23");
+        p.al = kzero::day_from_text("2026-11-27");
+        const PreavvisoSu x = preavviso_su(*trova_comando(comando), p, leggi_pacchetto(m), righe);
+        PacchettoInMemoria dopo;
+        for (const auto& [f, d] : x.nuova.documenti) dopo.file[f] = chiusura::testo_file(d);
+        return std::make_pair(dopo, x.uscita.uscita);
+    };
+    const auto messaggio = [](const std::function<void()>& f) {
+        try {
+            f();
+        } catch (const ErroreKZero& e) {
+            return e.messaggio();
+        }
+        return std::string("nessun errore");
+    };
+    const PacchettoInMemoria m = pacchetto_con_schede();
+    std::string corsa;
+    for (const kzero::ServiceCard& s : leggi_pacchetto(m).pacchetto.service_cards)
+        if (s.code == "SCH-4000123-3") corsa = s.versions.front().trip;
+    ASSERT_FALSE(corsa.empty());
+    const std::string sbagliato = messaggio([&] { preavviso(m, "nuovo-preavviso", corsa, "", {"motivo: Domani neve"}); });
+    EXPECT_NE(sbagliato.find("usare --corse SCH-4000123-3"), std::string::npos) << sbagliato;
+    const auto [nominata, uscita] = preavviso(m, "nuovo-preavviso", "SCH-4000123-3", "", {"motivo: Domani neve"});
+    EXPECT_NE(uscita.find("  - " + corsa + " delle "), std::string::npos) << uscita;
+    Prova p(nominata);
+    const std::string no = messaggio([&] { p.togli("SCH-4000123-3", {"--tutte"}); });
+    EXPECT_NE(no.find("La scheda SCH-4000123-3 e' nel preavviso 1 (corse che potrebbero non farsi): prima kzero togli-preavviso --numeri \"1\""), std::string::npos) << no;
+    Prova q(preavviso(nominata, "togli-preavviso", "", "1", {}).first);
+    EXPECT_EQ(errore_di([&] { q.togli("SCH-4000123-3", {"--tutte"}); }), "nessuno");
 }
 
 // Permessi (B ha solo i dati personali: K-ERR-023), contratto di un altro committente o che non c'e' (K-ERR-052), scelta della data
@@ -341,7 +382,7 @@ TEST(SchedeComandi, GiornataConIPezziConIKmNonNoti) {
                                                                 {"F-CASTELROVO", "07:40", "", ""}});
     const Risultato rj = comando({"giornata", c.string(), "--data", "2026-11-24", "--formato", "json"});
     const JsonDati g = JsonDati::parse(rj.uscita);
-    EXPECT_EQ(g.at("schema_versione"), 6);
+    EXPECT_EQ(g.at("schema_versione"), 7);
     for (const char* t : {"T-PEZZO-1", "T-PEZZO-2", "T-PEZZO-3"}) {
         const JsonDati x = turno(g, t);
         const JsonDati& e = x.at("elementi").at(0);

@@ -8,6 +8,7 @@
 // raggruppano (group_by_days).
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <set>
 #include <tuple>
 
@@ -32,14 +33,23 @@ struct Interval {
     const Source* where = nullptr;   // punto dei dati dell'assegnazione (resta valido: e' nel pacchetto)
     bool unverified = false;         // K-017: la persona o il mezzo del turno non sono verificati
 };
+struct HoleInterval {   // K-048: quando, per una cosa annullata, il turno non occupa piu' la persona o il mezzo
+    long long a = 0, b = 0;
+    Day day = 0;
+    const Shift* shift = nullptr;
+    const Source* where = nullptr;
+    bool unverified = false;
+    std::string words;   // "la corsa C-CL-000001 (06:03)"
+};
 
 // Pezzi delle corse di un giorno: per ogni corsa del pacchetto (stessa posizione), i turni da autista che la fanno.
 using Pieces = std::vector<std::vector<std::pair<const PlannedItem*, const ShiftDay*>>>;
 
 class ShiftChecker {
 public:
-    ShiftChecker(const Package& p, std::vector<Problem>& out, PlanCollector* collector)
-        : p_(p), out_(out), collector_(collector), plan_(p), idx_(plan_.index()), pieces_(p.trips.size()), escorts_(p.trips.size()) {
+    // piano: quello di chi chiama (check_shift_days); se no il suo.
+    ShiftChecker(const Package& p, std::vector<Problem>& out, PlanCollector* collector, const Planner* piano = nullptr)
+        : p_(p), out_(out), collector_(collector), own_(piano ? nullptr : new Planner(p)), plan_(piano ? *piano : *own_), idx_(plan_.index()), pieces_(p.trips.size()), escorts_(p.trips.size()) {
         // Cose che non cambiano da un giorno all'altro, preparate una volta sola.
         for (const Trip& t : p.trips) {
             trip_days_.push_back(plan_.days().days_of(t.calendar.code));
@@ -47,6 +57,14 @@ public:
             for (const Passage& ps : t.passages) aboard = aboard || ps.assistant != AssistantMove::None;
             assistant_aboard_.push_back(aboard ? 1 : 0);
         }
+    }
+
+    // Solo i controlli del giorno, da un giorno a un altro (K-048).
+    void days(Day from, Day to) {
+        for (Day d = from; d <= to; ++d)
+            if (plan_.days().in_period(d)) one_day(d);
+        overlaps(persons_, Check::PersonOverlap, Element::Person);
+        overlaps(vehicles_, Check::VehicleOverlap, Element::Vehicle);
     }
 
     void run() {
@@ -64,6 +82,8 @@ public:
         for (Day d = period.from; d <= period.to; ++d) one_day(d);
         overlaps(persons_, Check::PersonOverlap, Element::Person);
         overlaps(vehicles_, Check::VehicleOverlap, Element::Vehicle);
+        holes(person_holes_, persons_, 1, Element::Person);
+        holes(vehicle_holes_, vehicles_, 2, Element::Vehicle);
         jumps();
         if (!p_.shifts.empty()) never_used();
     }
@@ -207,7 +227,7 @@ private:
             person(sd);
             vehicle(sd);
             for (const PlannedItem& it : sd.items)
-                if (it.trip) {
+                if (it.trip && it.real()) {
                     const std::size_t i = trip_index(it.trip);
                     if (sd.shift->role == ShiftRole::Driver) pieces_[i].push_back({&it, &sd});
                     if (sd.shift->role == ShiftRole::Escort) escorts_[i].push_back(&sd);
@@ -239,10 +259,22 @@ private:
     // Elementi del turno che si sovrappongono quel giorno.
     void items(const ShiftDay& sd) {
         const auto days = [&] { return days_param("giorni", sd.day); };   // solo se serve
-        for (std::size_t i = 1; i < sd.items.size(); ++i)
-            if (sd.items[i].start < sd.items[i - 1].end && sd.items[i].start >= sd.items[i - 1].start)
-                add(Check::ShiftItemsOrder, sd.items[i].item->src,
-                    {shift_param(*sd.shift), time_param("orario", sd.items[i].start), time_param("fine", sd.items[i - 1].end), days()}, 1);
+        // K-048: due cose vere accavallate sono un errore anche con una annullata in mezzo; una vera e una annullata un avviso, all'ora solita.
+        const PlannedItem* prima = nullptr;
+        for (const PlannedItem& i : sd.items) {
+            if (!i.real()) continue;
+            if (prima && i.start < prima->end && i.start >= prima->start)
+                add(Check::ShiftItemsOrder, i.item->src, {shift_param(*sd.shift), time_param("orario", i.start), time_param("fine", prima->end), days()}, 1);
+            prima = &i;
+        }
+        if (!sd.has_cancelled) return;
+        for (const PlannedItem& a : sd.items) {
+            if (!a.cancelled || a.cancelled->state == CancelState::ToReorganize) continue;
+            for (const PlannedItem& b : sd.items)
+                if (b.real() && b.usual_start < a.usual_end && a.usual_start < b.usual_end)
+                    add(Check::CancelledOverlap, a.item->src,
+                        {shift_param(*sd.shift), text_param("cosa", item_words(*a.item, a.usual_start)), text_param("altra", item_words(*b.item, b.usual_start)), days()}, 0);
+        }
     }
 
     // Chi fa il turno: candidati, ruolo, prestito, competenze, abilitazioni, fatti, preferenze, abbinamento.
@@ -263,8 +295,9 @@ private:
         for (std::size_t i = 1; i < sd.day_candidates.size(); ++i)
             add(Check::TwoAssignmentsSameShift, sd.day_candidates[i]->src, {shift_param(s), date_param("data", sd.day)}, 1);
 
+        const bool vero = sd.any_real();   // K-048: un turno con sole cose annullate non e' scoperto, e non chiede niente a chi lo fa
         if (!sd.planned) {
-            if (sd.person_source == PersonSource::None) add(Check::ShiftUncovered, s.src, {shift_param(s), days()});
+            if (sd.person_source == PersonSource::None && vero) add(Check::ShiftUncovered, s.src, {shift_param(s), days()});
             return;
         }
         const Person& p = *sd.planned;
@@ -282,8 +315,19 @@ private:
         if (!sd.person) return;
         // K-017: se non e' verificato che la persona faccia il turno, non lo sono nemmeno i problemi che nascono da lei.
         const bool pu = !sd.person_verified;
-        persons_[&p].push_back({absolute(sd.day, sd.start), absolute(sd.day, sd.end), sd.day, &s, &sd.person_position(), pu});
+        for (const Span& x : real_spans(sd, false)) persons_[&p].push_back({absolute(sd.day, x.start), absolute(sd.day, x.end), sd.day, &s, &sd.person_position(), pu});
+        for (const Hole& x : cancelled_holes(sd, false))
+            person_holes_[&p].push_back({absolute(sd.day, x.span.start), absolute(sd.day, x.span.end), sd.day, &s, &x.item->item->src, pu, item_words(*x.item->item, x.item->usual_start)});
         (pu ? maybe_persons_ : used_persons_).insert(p.code);
+        if (sd.absence_if_back || sd.unavailable_if_back)
+            for (const Hole& x : cancelled_holes(sd, false)) {
+                add(Check::CancelledOverlap, x.item->item->src,
+                    {shift_param(s), text_param("cosa", item_words(*x.item->item, x.item->usual_start)), person_param(p),
+                     personal(text_param("perche", sd.absence_if_back ? "e' assente (" + sd.absence_if_back->type.code + ")" : "non e' disponibile in quegli orari")), days()},
+                    3, false, pu);
+                break;
+            }
+        if (!vero) return;
         const Source& where = sd.person_position();
 
         const bool driver = s.role == ShiftRole::Driver || s.role == ShiftRole::SecondDriver;
@@ -298,7 +342,7 @@ private:
         for (const Ref& k : sd.version->competences) required.insert(k.code);
         if (s.role == ShiftRole::Driver)
             for (const PlannedItem& it : sd.items)
-                if (it.trip)
+                if (it.trip && it.real())
                     for (const Ref& sr : it.trip->services)
                         if (const Service* sv = idx_.service(sr.code))
                             for (const Ref& k : sv->competences) required.insert(k.code);
@@ -370,13 +414,15 @@ private:
             bool violated = false;
             switch (f.kind) {
                 case PreferenceKind::FreeDays: violated = f.days.has(weekday_of(sd.day)); break;
-                case PreferenceKind::TimeWindow: violated = sd.start < f.start || sd.end > f.end; break;
+                case PreferenceKind::TimeWindow:
+                    for (const Span& x : real_spans(sd, false)) violated = violated || x.start < f.start || x.end > f.end;
+                    break;
                 case PreferenceKind::AvoidShifts:
                     violated = std::any_of(f.shifts.begin(), f.shifts.end(), [&sd](const Ref& r) { return r.code == sd.shift->code; });
                     break;
                 case PreferenceKind::MaxBreak:
-                    for (std::size_t i = 1; i < sd.items.size(); ++i)
-                        violated = violated || sd.items[i].start - sd.items[i - 1].end > f.max_break_min;
+                    for (std::size_t i = 1; i < sd.items.size(); ++i)   // K-048: tra due cose vere, senza niente di annullato in mezzo
+                        violated = violated || (sd.items[i].real() && sd.items[i - 1].real() && sd.items[i].start - sd.items[i - 1].end > f.max_break_min);
                     break;
                 case PreferenceKind::Other: break;
             }
@@ -413,6 +459,21 @@ private:
         const Shift& s = *sd.shift;
         if (s.role != ShiftRole::Driver) return;
         const auto days = [&] { return days_param("giorni", sd.day); };   // solo se serve
+        if (const Vehicle* v = sd.vehicle; v && sd.stop_if_back)   // K-048
+            for (const Hole& x : cancelled_holes(sd, true)) {
+                add(Check::CancelledOverlap, x.item->item->src,
+                    {shift_param(s), text_param("cosa", item_words(*x.item->item, x.item->usual_start)), vehicle_param(*v), text_param("tipo", sd.stop_if_back->type.code), days()}, 4, false,
+                    !sd.vehicle_verified);
+                break;
+            }
+        if (sd.vehicle)
+            for (const Hole& x : cancelled_holes(sd, true))
+                vehicle_holes_[sd.vehicle].push_back({absolute(sd.day, x.span.start), absolute(sd.day, x.span.end), sd.day, &s, &x.item->item->src, !sd.vehicle_verified,
+                                                      item_words(*x.item->item, x.item->usual_start)});
+        if (!sd.any_real()) {   // il mezzo resta a disposizione: non e' "mai usato"
+            if (sd.vehicle) (sd.vehicle_verified ? used_vehicles_ : maybe_vehicles_).insert(sd.vehicle->code);
+            return;
+        }
         if (sd.version->vehicle_mode == ShiftVehicleMode::ToAssign && sd.vehicle_source == VehicleSource::None)
             add(Check::ShiftVehicleToAssign, sd.version->vehicle_src, {shift_param(s), days()});
         if (sd.version->vehicle_mode == ShiftVehicleMode::Usual && sd.vehicle_source == VehicleSource::Usual && sd.person && !sd.person->usual_vehicle)
@@ -455,8 +516,7 @@ private:
         const bool vu = !sd.vehicle_verified;
         (vu ? maybe_vehicles_ : used_vehicles_).insert(v.code);
         const Source& where = sd.vehicle_position();
-        vehicles_[&v].push_back({absolute(sd.day, sd.vehicle_start.value_or(sd.start)), absolute(sd.day, sd.vehicle_end.value_or(sd.end)),
-                                 sd.day, &s, &where, vu});
+        for (const Span& x : real_spans(sd, true)) vehicles_[&v].push_back({absolute(sd.day, x.start), absolute(sd.day, x.end), sd.day, &s, &where, vu});
         if (v.company.code != s.company.code &&
             std::none_of(v.loans.begin(), v.loans.end(), [&s](const Loan& l) { return l.company.code == s.company.code; }))
             add(Check::OtherCompanyWithoutLoan, where, {shift_param(s), vehicle_param(v), ref_param("azienda", Element::Company, s.company.code), days()},
@@ -464,7 +524,7 @@ private:
         const bool constrained = v.constraint && (!v.constraint->until || sd.day <= *v.constraint->until);
         std::set<Code> reported;
         for (const PlannedItem& it : sd.items) {
-            if (!it.trip) continue;
+            if (!it.trip || !it.real()) continue;
             for (const Ref& sr : it.trip->services) {
                 const Service* sv = idx_.service(sr.code);
                 if (!sv || !reported.insert(sv->code).second) continue;
@@ -567,7 +627,7 @@ private:
             if (sd.shift->role != ShiftRole::Driver) continue;
             const auto days = [&] { return days_param("giorni", sd.day); };   // solo se serve
             for (const PlannedItem& it : sd.items) {
-                if (!it.trip || it.trip->services.empty()) continue;
+                if (!it.trip || !it.real() || it.trip->services.empty()) continue;
                 const Service* sv = idx_.service(it.trip->services.front().code);
                 const Contract* c = sv ? idx_.contract(sv->contract.code) : nullptr;
                 if (!c) continue;
@@ -630,7 +690,13 @@ private:
                 const Interval* longest = nullptr;
                 for (const Interval& x : v) {
                     if (only_certain && x.unverified) continue;
-                    if (longest && x.a < longest->b) out.push_back({&x, longest});
+                    const Interval* l = longest;
+                    if (l && l->shift == x.shift && l->day == x.day) {   // K-048: un altro pezzo dello stesso turno: si guarda il piu' lungo degli altri
+                        l = nullptr;
+                        for (const Interval& y : v)
+                            if (&y < &x && !(only_certain && y.unverified) && (y.shift != x.shift || y.day != x.day) && (!l || y.b > l->b)) l = &y;
+                    }
+                    if (l && x.a < l->b) out.push_back({&x, l});
                     if (!longest || x.b > longest->b) longest = &x;
                 }
                 return out;
@@ -651,6 +717,31 @@ private:
         }
     }
 
+    // K-048, K-CTR-259: mentre la corsa e' annullata la persona (o il mezzo) e' in un altro turno, vero o annullato anche lui: se la corsa torna e' occupata. Un avviso solo per ogni
+    // coppia di turni, per giorno.
+    template <class T>
+    void holes(const std::map<const T*, std::vector<HoleInterval>>& holes, const std::map<const T*, std::vector<Interval>>& all, int variant, Element e) {
+        for (const auto& uno_ : holes) {
+            const T* x = uno_.first;
+            const std::vector<HoleInterval>& v = uno_.second;
+            const auto veri = all.find(x);
+            std::set<std::tuple<const Shift*, const Shift*, Day>> dette;
+            const auto uno = [&](const HoleInterval& h, long long a, long long b, const Shift* altro, Day d, bool unverified) {
+                if (altro == h.shift && d == h.day) return;
+                if (!(h.a < b && a < h.b) || dette.count({altro, h.shift, h.day}) || !dette.insert({h.shift, altro, h.day}).second) return;
+                add(Check::CancelledOverlap, *h.where,
+                    {shift_param(*h.shift), text_param("cosa", h.words), ref_param(e == Element::Person ? "persona" : "mezzo", e, x->code), ref_param("altro", Element::Shift, altro->code),
+                     days_param("giorni", h.day)},
+                    variant, false, h.unverified || unverified);
+            };
+            for (const HoleInterval& h : v) {
+                if (veri != all.end())
+                    for (const Interval& i : veri->second) uno(h, i.a, i.b, i.shift, i.day, i.unverified);
+                for (const HoleInterval& i : v) uno(h, i.a, i.b, i.shift, i.day, i.unverified);
+            }
+        }
+    }
+
     // Persone senza turni e mezzi mai usati (in un pacchetto che ha turni). Le persone e i mezzi ipotetici e i mezzi
     // di scorta non contano.
     // K-017: con un turno non verificato e nessuno certo, non e' verificato nemmeno che la persona o il mezzo non lavorino.
@@ -668,7 +759,8 @@ private:
     const Package& p_;
     std::vector<Problem>& out_;
     PlanCollector* collector_ = nullptr;
-    Planner plan_;
+    std::unique_ptr<Planner> own_;
+    const Planner& plan_;
     const Index& idx_;
     VehicleJumps jumps_{idx_};
     Pieces pieces_;
@@ -676,6 +768,8 @@ private:
     std::vector<std::size_t> touched_;
     std::vector<const std::vector<char>*> trip_days_;
     std::vector<char> assistant_aboard_;
+    std::map<const Person*, std::vector<HoleInterval>> person_holes_;   // K-048
+    std::map<const Vehicle*, std::vector<HoleInterval>> vehicle_holes_;
     std::map<const Person*, std::vector<Interval>> persons_;
     std::map<const Vehicle*, std::vector<Interval>> vehicles_;
     std::set<Code> used_persons_, used_vehicles_;     // in un turno certo
@@ -685,5 +779,6 @@ private:
 }  // namespace
 
 void check_shifts(const Package& p, std::vector<Problem>& out, PlanCollector* collector) { ShiftChecker(p, out, collector).run(); }
+void check_shift_days(const Planner& plan, Day from, Day to, std::vector<Problem>& out) { ShiftChecker(plan.package(), out, nullptr, &plan).days(from, to); }
 
 }  // namespace kzero

@@ -41,7 +41,7 @@ TEST(LineeTemporaneiComandi, DeviazioneNuova) {
     a_posto(g.m, "giovedi'");
     // JSON.
     const JsonDati j = JsonDati::parse(passo(m, "nuova-deviazione", json(dev("2026-10-05", "")), kSalta).uscita);
-    EXPECT_EQ(j.at("schema_versione"), 2);
+    EXPECT_EQ(j.at("schema_versione"), 3);
     EXPECT_EQ(j.at("azione"), "deviazione_nuova");
     EXPECT_EQ(j.at("deviazione"), 1);
     EXPECT_EQ(j.at("versione"), 1);
@@ -166,32 +166,32 @@ TEST(LineeTemporaneiComandi, InterruzioneDiUnGruppo) {
     const auto linee_ = [](const char* l, const char* dal, const char* al) { return [=](auto& p) { p.linee = l; p.dal = giorno(dal); p.al = giorno(al); p.decisa_da = "causa_esterna"; }; };
     // Un lunedi': la corsa del sabato (che fa anche la linea 2) quel giorno non gira.
     const PacchettoInMemoria m = con_turno(due(), "T-LN", {"C-CL-000001"});
-    const Passo p = passo(m, "interrompi-corse", lotto("2026-11-16", "2026-11-16"), {"motivo: Sciopero"});
+    const Passo p = passo(m, "interrompi-corse", lotto("2026-11-16", "2026-11-16"), con_conferma("Sciopero"));
     C_E(p.uscita, "Interruzione dal 2026-11-16 al 2026-11-16, decisa dall'azienda: si ferma la corsa CL-000001. Motivo: Sciopero.");
     C_E(p.uscita, "In quei giorni non girano, quindi non cambiano: CL-000002.");
-    C_E(p.uscita, "nel turno T-LN la corsa C-CL-000001 non c'e' il 2026-11-16: il turno non si cambia");
+    C_E(p.uscita, "il 2026-11-16: nel turno T-LN la corsa C-CL-000001 delle 06:03 NON SI FA: resta nel turno, al suo posto, con l'orario solito");
     EXPECT_EQ(documento(p.m, "turni.json"), documento(m, "turni.json"));
     EXPECT_EQ(gira(p.m, "2026-11-16"), "");
     EXPECT_FALSE(corsa_json(p.m, "CL-000002").contains("interruzioni"));
     EXPECT_EQ(corsa_json(p.m).at("interruzioni").at(0).at("decisa_da"), "azienda");
     a_posto(p.m, "sciopero");
     // Un sabato compreso: quella corsa fa anche la linea 2, che non e' nel lotto. Niente si scrive.
-    std::string e = errore(due(), "interrompi-corse", lotto("2026-11-13", "2026-11-14"), {"motivo: Sciopero"});
+    std::string e = errore(due(), "interrompi-corse", lotto("2026-11-13", "2026-11-14"), con_conferma("Sciopero"));
     C_E(e, "la corsa CL-000002 fa anche LN-000002");
     C_E(e, "--corse \"CL-...;CL-...\"");
-    const Passo t = passo(due(), "interrompi-corse", linee_("LN-000001;LN-000002", "2026-11-13", "2026-11-14"), {"motivo: Sciopero"});
+    const Passo t = passo(due(), "interrompi-corse", linee_("LN-000001;LN-000002", "2026-11-13", "2026-11-14"), con_conferma("Sciopero"));
     C_E(t.uscita, "si fermano 2 corse, CL-000001, CL-000002");
     EXPECT_EQ(gira(t.m, "2026-11-13"), "");
     EXPECT_EQ(gira(t.m, "2026-11-14", "CL-000002"), "");
     a_posto(t.m, "tutte e due");
     // Nessuna gira: rifiuto. Una sola corsa che non gira: rifiuto.
-    C_E(errore(due(), "interrompi-corse", lotto("2026-11-15", "2026-11-15"), {"motivo: Sciopero"}), "nessuna delle corse gira");
-    C_E(errore(due(), "interrompi-corse", ferma("CL-000002", "2026-11-16", "2026-11-20"), {"motivo: Neve"}), "la corsa CL-000002 non gira mai");
-    C_E(errore(due(), "interrompi-corse", ferma("CL-000001", "2026-11-16", "", "sindaco"), {"motivo: Neve"}), "--decisa-da e' uno di questi: azienda, causa_esterna, committente.");
-    C_E(errore(due(), "interrompi-corse", [](auto& q) { q.dal = giorno("2026-11-16"); q.decisa_da = "azienda"; }, {"motivo: Neve"}), "Serve uno solo tra --corse");
+    C_E(errore(due(), "interrompi-corse", lotto("2026-11-15", "2026-11-15"), con_conferma("Sciopero")), "nessuna delle corse gira");
+    C_E(errore(due(), "interrompi-corse", ferma("CL-000002", "2026-11-16", "2026-11-20"), con_conferma("Neve")), "la corsa CL-000002 non gira mai");
+    C_E(errore(due(), "interrompi-corse", ferma("CL-000001", "2026-11-16", "", "sindaco"), con_conferma("Neve")), "--decisa-da e' uno di questi: azienda, causa_esterna, committente.");
+    C_E(errore(due(), "interrompi-corse", [](auto& q) { q.dal = giorno("2026-11-16"); q.decisa_da = "azienda"; }, con_conferma("Neve")), "Serve uno solo tra --corse");
     C_E(errore(due(), "interrompi-corse", ferma("CL-000001", "2026-11-16"), {}), "serve anche \"motivo: ...\"");
     // JSON.
-    const JsonDati j = JsonDati::parse(passo(due(), "interrompi-corse", json(lotto("2026-11-16", "2026-11-16")), {"motivo: Sciopero"}).uscita);
+    const JsonDati j = JsonDati::parse(passo(due(), "interrompi-corse", json(lotto("2026-11-16", "2026-11-16")), con_conferma("Sciopero")).uscita);
     EXPECT_EQ(j.at("interruzioni"), JsonDati::parse(R"([{"corsa":"CL-000001","stato":"nuova","prima":null,"dopo":{"dal":"2026-11-16","al":"2026-11-16"},"decisa_da":"azienda","motivo":"Sciopero"}])"));
     EXPECT_EQ(j.at("corse_saltate"), JsonDati::parse(R"([{"corsa":"CL-000002","perche":"non_gira","interruzione":null}])"));
     EXPECT_EQ(j.at("giornate_tolte").at("quante"), 1);
@@ -199,8 +199,8 @@ TEST(LineeTemporaneiComandi, InterruzioneDiUnGruppo) {
 
 // S5: una corsa gia' ferma in tutti quei giorni si salta e si dice cosa fare; ferma solo in alcuni, rifiuto per tutte.
 TEST(LineeTemporaneiComandi, UnGruppoConUnaCorsaGiaFerma) {
-    const Righe sciopero = {"motivo: Sciopero"};
-    const PacchettoInMemoria m = passo(due(), "interrompi-corse", ferma("CL-000001", "2026-11-09", "2026-11-13", "committente"), {"motivo: Strada chiusa"}).m;
+    const Righe sciopero = con_conferma("Sciopero");
+    const PacchettoInMemoria m = passo(due(), "interrompi-corse", ferma("CL-000001", "2026-11-09", "2026-11-13", "committente"), con_conferma("Strada chiusa")).m;
     const Passo p = passo(m, "interrompi-corse", ferma("CL-000001;CL-000002", "2026-11-11", "2026-11-15", "azienda"), sciopero);   // da mercoledi' a domenica
     C_E(p.uscita, "La corsa CL-000001 in quei giorni e' gia' ferma per l'interruzione dal 2026-11-09 al 2026-11-13 (decisa dal committente, Strada chiusa): non ne ha un'altra. Se quella "
                   "finisce prima o si toglie, questa va scritta anche per lei (kzero interrompi-corse --corse CL-000001).");
@@ -215,10 +215,10 @@ TEST(LineeTemporaneiComandi, UnGruppoConUnaCorsaGiaFerma) {
 // Aperta per la neve, poi chiusa, riaperta, corretta, tolta; vale anche per la deviazione e per una versione scritta dopo.
 TEST(LineeTemporaneiComandi, UnaInterruzioneAperta) {
     PacchettoInMemoria m = passo(due(), "nuova-deviazione", dev("2027-01-11", "2027-02-26"), kSalta).m;
-    const Passo a = passo(con_turno(m, "T-LN", {"C-CL-000001", "C-CL-000001-D1"}), "interrompi-corse", ferma("CL-000001", "2027-02-01"), {"motivo: Neve sul passo"});
+    const Passo a = passo(con_turno(m, "T-LN", {"C-CL-000001", "C-CL-000001-D1"}), "interrompi-corse", ferma("CL-000001", "2027-02-01"), con_conferma("Neve sul passo"));
     C_E(a.uscita, "Interruzione dal 2027-02-01, aperta, decisa da una causa esterna: si ferma la corsa CL-000001.");
     C_E(a.uscita, "L'interruzione e' APERTA: resta finche' non la si chiude (kzero chiudi-interruzione --corse \"CL-000001\" --dal 2027-02-01 --al ...).");
-    C_E(a.uscita, "nel turno T-LN la corsa C-CL-000001-D1 non c'e' dal 2027-02-01 al 2027-02-26, 20 giornate");
+    C_E(a.uscita, "dal 2027-02-01 al 2027-02-26, 20 giornate: nel turno T-LN la corsa C-CL-000001-D1 delle 06:03 NON SI FA");
     EXPECT_EQ(gira(a.m, "2027-02-01"), "");
     EXPECT_EQ(gira(a.m, "2027-06-10"), "");
     const auto gruppo = [](const char* dal, const char* al = "", bool riapri = false) {
@@ -231,14 +231,14 @@ TEST(LineeTemporaneiComandi, UnaInterruzioneAperta) {
     };
     const Passo c = passo(a.m, "chiudi-interruzione", gruppo("2027-02-01", "2027-02-05"));
     C_E(c.uscita, "Interruzione chiusa, l'ultimo giorno e' il 2027-02-05: CL-000001.");
-    C_E(c.uscita, "nel turno T-LN la corsa C-CL-000001-D1 c'e' di nuovo dal 2027-02-08 al 2027-02-26, 15 giornate");
+    C_E(c.uscita, "LA CORSA TORNA: la corsa C-CL-000001-D1 delle 06:03 si fa di nuovo, dal 2027-02-08 al 2027-02-26 (15 giornate).\n  turno T-LN: l'autista ha un foglio che dice NON SI FA.\n");
     EXPECT_EQ(gira(c.m, "2027-02-05"), "");
     EXPECT_EQ(gira(c.m, "2027-02-08"), "C-CL-000001-D1");
     a_posto(c.m, "chiusa");
     C_E(errore(c.m, "chiudi-interruzione", gruppo("2027-02-01", "2027-02-10")), "ha gia' la fine");
     C_E(errore(c.m, "chiudi-interruzione", gruppo("2027-02-02", "2027-02-10")), "Nessuna interruzione che comincia il 2027-02-02 per CL-000001");
     C_E(errore(a.m, "chiudi-interruzione", gruppo("2027-02-01", "2027-01-31")), "prima di cominciare");
-    EXPECT_EQ(gira(passo(c.m, "chiudi-interruzione", gruppo("2027-02-01", "", true)).m, "2027-02-08"), "");
+    EXPECT_EQ(gira(passo(c.m, "chiudi-interruzione", gruppo("2027-02-01", "", true), {"confermata da: mail", "confermata il: 2026-09-03 09:00"}).m, "2027-02-08"), "");
     const Passo q = passo(c.m, "correggi-interruzione", gruppo("2027-02-01"), {"dal: 2027-02-02", "al: 2027-02-04", "decisa da: committente", "motivo: Neve"});
     C_E(q.uscita, "Cosa cambia: dal, al, decisa da, motivo.");
     EXPECT_EQ(gira(q.m, "2027-02-01"), "C-CL-000001-D1");
@@ -247,7 +247,7 @@ TEST(LineeTemporaneiComandi, UnaInterruzioneAperta) {
     EXPECT_EQ(i.at("decisa_da"), "committente");
     EXPECT_EQ(i.at("correzioni").size(), 2u);
     C_E(errore(c.m, "correggi-interruzione", gruppo("2027-02-01"), {"motivo: Neve sul passo"}), "nessun valore cambia");
-    C_E(errore(c.m, "correggi-interruzione", gruppo("2027-02-01"), {"dal: 2027-02-06", "al: 2027-02-07"}), "non gira mai");
+    C_E(errore(c.m, "correggi-interruzione", gruppo("2027-02-01"), {"dal: 2027-02-06", "al: 2027-02-07", "confermata da: mail", "confermata il: 2026-09-03 09:00"}), "non gira mai");
     // Una versione nuova dal 4/2: il 4 e' ancora ferma.
     const Righe righe = {"orario: F-STAZIONE 06:01"};
     PacchettoInMemoria senza = passo(q.m, "correggi-deviazione", quale(1), {"al: 2027-02-03"}).m;
@@ -262,20 +262,22 @@ TEST(LineeTemporaneiComandi, UnaInterruzioneAperta) {
     a_posto(t.m, "tolta");
 }
 
-// P5: correggere, chiudere o togliere su un gruppo di interruzioni che cominciano lo stesso giorno ma non sono uguali: rifiuto con l'elenco.
+// P5: correggere o riaprire un gruppo di interruzioni che cominciano lo stesso giorno ma non sono uguali: rifiuto con l'elenco. Toglierle si puo' (K-048, D8).
 TEST(LineeTemporaneiComandi, UnGruppoDiInterruzioniDiverse) {
-    PacchettoInMemoria m = passo(due(), "interrompi-corse", ferma("CL-000001", "2026-11-09", "2026-11-13"), {"motivo: Neve"}).m;
-    m = passo(m, "interrompi-corse", ferma("CL-000002", "2026-11-09", "2026-11-14", "azienda"), {"motivo: Neve"}).m;
+    PacchettoInMemoria m = passo(due(), "interrompi-corse", ferma("CL-000001", "2026-11-09", "2026-11-13"), con_conferma("Neve")).m;
+    m = passo(m, "interrompi-corse", ferma("CL-000002", "2026-11-09", "2026-11-14", "azienda"), con_conferma("Neve")).m;
     const auto tutte = [](auto& p) { p.corse = "CL-000001;CL-000002"; p.dal = giorno("2026-11-09"); };
-    for (const auto& [comando, righe] : std::vector<std::pair<std::string, Righe>>{{"correggi-interruzione", {"motivo: Frana"}}, {"togli-interruzione", {}}}) {
+    for (const auto& [comando, righe] : std::vector<std::pair<std::string, Righe>>{{"correggi-interruzione", {"motivo: Frana"}}}) {
         const std::string e = errore(m, comando, tutte, righe);
         C_E(e, "non sono tutte uguali: CL-000001, l'interruzione dal 2026-11-09 al 2026-11-13 (decisa da una causa esterna, Neve); CL-000002, l'interruzione dal 2026-11-09 al 2026-11-14 (decisa "
                "dall'azienda, Neve)");
         C_E(e, "Indicare le corse");
     }
     C_E(errore(m, "chiudi-interruzione", [&](auto& p) { tutte(p); p.riapri = true; }), "non sono tutte uguali");
+    const PacchettoInMemoria via = passo(m, "togli-interruzione", tutte).m;
+    for (const char* c : {"CL-000001", "CL-000002"}) EXPECT_FALSE(corsa_json(via, c).contains("interruzioni"));
     // Uguali: insieme.
-    PacchettoInMemoria u = passo(due(), "interrompi-corse", ferma("CL-000001;CL-000002", "2026-11-09", "2026-11-14"), {"motivo: Neve"}).m;
+    PacchettoInMemoria u = passo(due(), "interrompi-corse", ferma("CL-000001;CL-000002", "2026-11-09", "2026-11-14"), con_conferma("Neve")).m;
     u = passo(u, "correggi-interruzione", tutte, {"motivo: Frana"}).m;
     for (const char* c : {"CL-000001", "CL-000002"}) EXPECT_EQ(corsa_json(u, c).at("interruzioni").at(0).at("motivo"), "Frana");
     // Con il lotto: la corsa del sabato fa anche la linea 2.
@@ -283,25 +285,30 @@ TEST(LineeTemporaneiComandi, UnGruppoDiInterruzioniDiverse) {
     EXPECT_FALSE(corsa_json(passo(u, "togli-interruzione", tutte).m).contains("interruzioni"));
 }
 
-// Correzioni del K-046, M1: diverse per una cosa sola. Ognuna basta per il rifiuto, in tutti e tre i comandi: "togli" le toglierebbe tutte e due, "correggi" e
-// "chiudi" scriverebbero in tutte e due i valori della prima.
+// Correzioni del K-046, M1: diverse per una cosa sola. Ognuna basta per il rifiuto di "correggi" e "chiudi --riapri", che scriverebbero in tutte e due i valori della prima. Dal
+// K-048 (D8) "togli" e "chiudi --al" le accettano: ridanno giorni e basta, non c'e' niente da scegliere.
 struct UnaInterruzione {
     const char* al;    // "" = aperta
     const char* chi;
     const char* motivo;
 };
 void gruppo_rifiutato(const UnaInterruzione& a, const UnaInterruzione& b, const char* chiudi_al) {
-    PacchettoInMemoria m = passo(due(), "interrompi-corse", ferma("CL-000001", "2026-11-09", a.al, a.chi), {std::string("motivo: ") + a.motivo}).m;
-    m = passo(m, "interrompi-corse", ferma("CL-000002", "2026-11-09", b.al, b.chi), {std::string("motivo: ") + b.motivo}).m;
+    PacchettoInMemoria m = passo(due(), "interrompi-corse", ferma("CL-000001", "2026-11-09", a.al, a.chi), con_conferma(a.motivo)).m;
+    m = passo(m, "interrompi-corse", ferma("CL-000002", "2026-11-09", b.al, b.chi), con_conferma(b.motivo)).m;
     const auto tutte = [](auto& p) { p.corse = "CL-000001;CL-000002"; p.dal = giorno("2026-11-09"); };
     const auto chiudi = [&](auto& p) {
         tutte(p);
         if (*chiudi_al) p.al = giorno(chiudi_al);
         else p.riapri = true;
     };
+    const Righe conferma = {"confermata da: mail del committente", "confermata il: 2026-09-03 09:00"};
     for (const auto& [comando, f, righe] : std::vector<std::tuple<std::string, Cambia, Righe>>{
-             {"correggi-interruzione", tutte, {"motivo: Strada chiusa"}}, {"chiudi-interruzione", chiudi, {}}, {"togli-interruzione", tutte, {}}}) {
+             {"correggi-interruzione", tutte, {"motivo: Strada chiusa"}}, {"chiudi-interruzione", chiudi, *chiudi_al ? Righe{} : conferma}, {"togli-interruzione", tutte, {}}}) {
         const std::string e = errore(m, comando, f, righe);
+        if (comando == "togli-interruzione" || (comando == "chiudi-interruzione" && *chiudi_al)) {
+            EXPECT_EQ(e, "") << comando;
+            continue;
+        }
         C_E(e, "K-ERR-076") << comando;
         C_E(e, "le interruzioni che cominciano il 2026-11-09 non sono tutte uguali: CL-000001, l'interruzione dal 2026-11-09") << comando;
         C_E(e, "Indicare le corse, quelle uguali insieme (--corse)") << comando;
@@ -326,7 +333,7 @@ TEST(LineeTemporaneiComandi, UnGruppoDiverseSoloPerIlMotivo) {
 TEST(LineeTemporaneiComandi, DateAggiunte) {
     PacchettoInMemoria m = passo(due(), "nuova-deviazione", dev("2026-10-05", "2026-10-16"), kSalta).m;
     m = passo(m, "nuova-deviazione", dev("2027-02-01", "2027-03-31"), {"motivo: Mercato", "giorni: giovedi", "orario: F-STAZIONE 05:55"}).m;
-    m = passo(m, "interrompi-corse", ferma("CL-000001", "2026-11-09", "2026-11-15"), {"motivo: Neve"}).m;
+    m = passo(m, "interrompi-corse", ferma("CL-000001", "2026-11-09", "2026-11-15"), con_conferma("Neve")).m;
     m = con_turno(m, "T-LN", {"C-CL-000001"});
     const Righe fiera = {"motivo: Fiera"};
     const Passo p = passo(m, "aggiungi-date-corsa", date("2026-10-11;2026-09-27;2027-02-07"), fiera);
@@ -347,7 +354,7 @@ TEST(LineeTemporaneiComandi, DateAggiunte) {
     C_E(errore(m, "aggiungi-date-corsa", date("2026-10-32"), fiera), "K-ERR-014");
     C_E(errore(m, "aggiungi-date-corsa", date("2026-10-11"), {}), "serve anche \"motivo: ...\"");
     // Un'interruzione sopra una data aggiunta: rifiutata, anche se le altre corse del gruppo potrebbero.
-    C_E(errore(p.m, "interrompi-corse", ferma("CL-000001;CL-000002", "2026-10-09", "2026-10-12"), {"motivo: Neve"}),
+    C_E(errore(p.m, "interrompi-corse", ferma("CL-000001;CL-000002", "2026-10-09", "2026-10-12"), con_conferma("Neve")),
         "la corsa CL-000001 ha in quei giorni una data aggiunta (2026-10-11): prima si toglie una delle due (kzero togli-date-corsa --corsa CL-000001 --date \"2026-10-11\")");
     const Passo t = passo(p.m, "togli-date-corsa", date("2026-10-11;2026-09-27"));
     C_E(t.uscita, "tolte le date aggiunte 2026-09-27, 2026-10-11.");
@@ -371,7 +378,7 @@ TEST(LineeTemporaneiComandi, LaSospensioneAManoEntraNelRegistro) {
     const auto cambia_ = [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-03-11"); };
     const Righe righe = {"orario: F-STAZIONE 06:01"};
     C_E(errore(m, "cambia-corsa-linea", cambia_, righe), "kzero interrompi-corse --corse CL-000001 --dal 2027-03-10 --al 2027-03-12");
-    const Passo i = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-12"), {"motivo: Neve"});   // "gira" si decide con la regola, non con il file
+    const Passo i = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-12"), con_conferma("Neve"));   // "gira" si decide con la regola, non con il file
     C_E(i.uscita, "sospensione dal 2027-03-10 al 2027-03-12 (motivo: Neve sul passo). Adesso vale quello del registro delle linee");
     C_E(i.uscita, "(anche il motivo) non c'e' piu'");
     const Passo p = passo(i.m, "cambia-corsa-linea", cambia_, righe);
@@ -571,7 +578,7 @@ TEST(LineeTemporaneiComandi, NelFileGiravaDueVolte) {
     // Un giorno solo della versione, fatto anche dalla deviazione: adesso fa la versione.
     const auto due_volte = campo("date_aggiunte", {"2027-03-24"});
     const PacchettoInMemoria uno = a_mano(a_mano(marzo(), "CAL-CL-000001-D1", due_volte), "CAL-CL-000001", due_volte);
-    const Passo q = passo(uno, "interrompi-corse", ferma("CL-000001", "2027-03-05", "2027-03-05"), {"motivo: Neve"});
+    const Passo q = passo(uno, "interrompi-corse", ferma("CL-000001", "2027-03-05", "2027-03-05"), con_conferma("Neve"));
     C_E(q.uscita, "Nel file la corsa CL-000001 girava due volte il 2027-03-24: adesso una volta sola, e fa il percorso della versione.");
     a_posto(q.m, "la versione");
     // Tre insieme il 10 marzo, che e' della deviazione 1: la versione e la deviazione 2 a mano. Il comando riscrive solo il calendario della versione: restano in due.
@@ -583,18 +590,18 @@ TEST(LineeTemporaneiComandi, NelFileGiravaDueVolte) {
 // E2 b): le giornate contate seguono il registro; se nel file la corsa era gia' ferma, o girava gia', per chi viaggia non cambia niente, e l'uscita lo dice.
 TEST(LineeTemporaneiComandi, NelFileEraGiaFerma) {
     const PacchettoInMemoria m = a_mano(due(), "CAL-CL-000001", campo("sospensioni", JsonDati::array({{{"dal", "2027-03-10"}, {"al", "2027-03-12"}, {"motivo", "Neve sul passo"}}})));
-    const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-12"), {"motivo: Neve"});
+    const Passo p = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-10", "2027-03-12"), con_conferma("Neve"));
     C_E(p.uscita, "Non gira piu': 3 giornate, dal 2027-03-10 al 2027-03-12.");
     C_E(p.uscita, "Nel file la corsa CL-000001 era gia' ferma il 2027-03-10, 2027-03-11, 2027-03-12: le giornate contate seguono il registro, ma per chi viaggia in quei giorni non cambia niente.");
     NON_C_E(p.uscita, "fa lo stesso di prima");
     // Un giorno in piu' di quelli scritti a mano: la riga dice solo quelli.
-    const Passo q = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-09", "2027-03-12"), {"motivo: Neve"});
+    const Passo q = passo(m, "interrompi-corse", ferma("CL-000001", "2027-03-09", "2027-03-12"), con_conferma("Neve"));
     C_E(q.uscita, "Non gira piu': 4 giornate");
     C_E(q.uscita, "era gia' ferma il 2027-03-10, 2027-03-11, 2027-03-12:");
     // Insieme a un giorno a mano in cui non cambia niente: il 16 marzo, che resta scritto nel calendario della deviazione.
     PacchettoInMemoria due_cose = a_mano(marzo(), "CAL-CL-000001", campo("date_tolte", {"2027-04-07"}));
     due_cose = a_mano(due_cose, "CAL-CL-000001-D1", campo("date_tolte", {"2027-03-16"}));
-    const Passo r = passo(due_cose, "interrompi-corse", ferma("CL-000001", "2027-04-07", "2027-04-07"), {"motivo: Neve"});
+    const Passo r = passo(due_cose, "interrompi-corse", ferma("CL-000001", "2027-04-07", "2027-04-07"), con_conferma("Neve"));
     C_E(r.uscita, "era gia' ferma il 2027-04-07: le giornate contate seguono il registro, ma per chi viaggia in quei giorni non cambia niente. Negli altri giorni scritti a mano fa lo stesso di prima.");
     EXPECT_EQ(gira(r.m, "2027-03-16"), "C-CL-000001");
 }
@@ -615,18 +622,18 @@ TEST(LineeTemporaneiComandi, NelFileGiravaGia) {
 TEST(LineeTemporaneiComandi, LElenco) {
     PacchettoInMemoria m = passo(due(), "nuova-deviazione", dev("2026-10-05", "2026-10-16"), kSalta).m;
     m = passo(m, "nuova-deviazione", dev("2027-05-03"), {"motivo: Ponte chiuso", "orario: F-STAZIONE 05:55"}).m;
-    m = passo(m, "interrompi-corse", ferma("CL-000001", "2026-10-14", "2026-10-20"), {"motivo: Neve"}).m;
-    m = passo(m, "interrompi-corse", ferma("CL-000001", "2027-06-07", "", "azienda"), {"motivo: Sciopero"}).m;
+    m = passo(m, "interrompi-corse", ferma("CL-000001", "2026-10-14", "2026-10-20"), con_conferma("Neve")).m;
+    m = passo(m, "interrompi-corse", ferma("CL-000001", "2027-06-07", "", "azienda"), con_conferma("Sciopero")).m;
     m = passo(m, "aggiungi-date-corsa", date("2026-10-11;2026-09-27"), {"motivo: Fiera"}).m;
     const std::string t = elenco(m);
     C_E(t, "    Deviazione 1, dal 2026-10-05 al 2026-10-16 (Lavori a Castelrovo): 06:03 F-STAZIONE - 06:27 F-PRADELLO; km pieni 13,5, km vuoti 0; 8 giornate, piu' 3 interrotte; corsa C-CL-000001-D1.");
     C_E(t, "    Deviazione 2, dal 2027-05-03 APERTA, adesso vale fino al 2027-06-10 (Ponte chiuso)");
-    C_E(t, "    Interruzione dal 2026-10-14 al 2026-10-20, decisa da una causa esterna (Neve): 5 giornate nel periodo del pacchetto.");
+    C_E(t, "    Interruzione dal 2026-10-14 al 2026-10-20, decisa da una causa esterna (Neve): 5 giornate nel periodo del pacchetto; confermata da: mail del committente, il 2026-09-03 alle 08:00.");
     C_E(t, "    Interruzione dal 2027-06-07 APERTA, adesso vale fino al 2027-06-10, decisa dall'azienda (Sciopero): 4 giornate");
     C_E(t, "    Data aggiunta 2026-10-11 (Fiera): fa la deviazione 1.");
     C_E(t, "    Data aggiunta 2026-09-27 (Fiera): fa il percorso della versione 1.");
     const JsonDati j = JsonDati::parse(elenco(m, {}, true));
-    EXPECT_EQ(j.at("schema_versione"), 2);
+    EXPECT_EQ(j.at("schema_versione"), 3);
     const JsonDati& v = j.at("linee").at(0).at("corse").at(0);
     const int senza = JsonDati::parse(elenco(due(), {}, true)).at("linee").at(0).at("corse").at(0).at("giornate_nel_periodo").get<int>();
     EXPECT_EQ(v.at("giornate_nel_periodo"), senza + 2 - 9);   // le due domeniche in piu', i nove giorni interrotti in meno
@@ -637,7 +644,7 @@ TEST(LineeTemporaneiComandi, LElenco) {
     EXPECT_EQ(j.at("linee").at(0).at("interruzioni").at(1).at("decisa_da"), "azienda");
     EXPECT_EQ(j.at("linee").at(0).at("date_aggiunte").at(1).at("come"), "deviazione");
     // Una linea che gira solo in giorni tutti interrotti non "gira nel periodo".
-    const PacchettoInMemoria ferma_tutto = passo(due(), "interrompi-corse", ferma("CL-000001;CL-000002", "2026-09-14"), {"motivo: Frana"}).m;
+    const PacchettoInMemoria ferma_tutto = passo(due(), "interrompi-corse", ferma("CL-000001;CL-000002", "2026-09-14"), con_conferma("Frana")).m;
     EXPECT_EQ(JsonDati::parse(elenco(ferma_tutto, {}, true)).at("linee").at(0).at("stato"), "non_gira_nel_periodo");
 }
 
@@ -650,6 +657,9 @@ TEST(LineeTemporaneiComandi, GliAltriCheLaUsano) {
     });
     const Passo p = passo(m, "nuova-deviazione", dev("2026-10-05", "2026-10-16"), kSalta);
     C_E(p.uscita, "il turno T-LN ha assegnazioni del singolo giorno in cui la corsa fa la deviazione 1 (2026-10-07): controllare persona e mezzo");
-    const Passo i = passo(m, "interrompi-corse", ferma("CL-000001", "2026-10-19", "2026-10-23"), {"motivo: Neve"});
-    C_E(i.uscita, "il turno T-LN ha assegnazioni del singolo giorno in cui la corsa C-CL-000001 non c'e' (2026-10-21): controllare che il turno ci sia ancora");
+    const Passo i = passo(m, "interrompi-corse", ferma("CL-000001", "2026-10-19", "2026-10-23"), con_conferma("Neve"));
+    // K-048: il turno quel giorno c'e' ancora, con la corsa annullata: dell'assegnazione non c'e' niente da guardare.
+    C_E(i.uscita, "dal 2026-10-19 al 2026-10-23, 5 giornate: nel turno T-LN la corsa C-CL-000001 delle 06:03 NON SI FA");
+    NON_C_E(i.uscita, "assegnazioni del singolo giorno");
+    EXPECT_EQ(controlla(i.m).quanti("K-CTR-058"), 0);
 }

@@ -262,6 +262,10 @@ inline Passo passo(const PacchettoInMemoria& m, const std::string& comando, cons
     const kzero::api::LineaSu x = kzero::api::linea_su(*kzero::api::trova_comando(comando), p, lettura(m), righe);
     return {da_lettura(x.nuova), x.uscita.uscita};
 }
+// Le righe di interrompi-corse: il motivo e la conferma, che serve sempre (K-048).
+inline std::vector<std::string> con_conferma(const std::string& motivo, const char* quando = "2026-09-03 08:00") {
+    return {"motivo: " + motivo, "confermata da: mail del committente", std::string("confermata il: ") + quando};
+}
 // "K-ERR-076: ..." (vuoto se il comando e' andato).
 inline std::string errore(const std::function<void()>& f) {
     try {

@@ -2138,7 +2138,47 @@
   che servono solo alla corsa di prima. **M3.** Un turno che nei suoi giorni non ha niente da fare: una riga. **M4.** Le due righe intere quando si toglie una corsa a cui serve un'attivita'.
   **T1-T4.** Le quattro prove che mancavano. Tredici prove nuove (da 2483 a 2496). Sabotaggi su copie separate, tutti presi; l'elenco caso -> prova e' nel resoconto per l'arbitro.
 
+- **2026-12-31 - K-048 - La corsa che non si fa (o che forse non si fara')** (proposta "K-048: la corsa che non si fa"). Prima del codice le domande e le proposte per l'arbitro
+  (K-048-domande-per-l-arbitro.md: D1-D8, P1-P12, S1-S9, I1), poi le risposte (versione 2).
+  **Punto 0, due cose del K-047.** Dal terminale i comandi dei turni mostrano l'esempio delle righe da scrivere, come gli altri (in comando_turni.cpp mancava la definizione di KZERO_ISATTY): la prova
+  lancia il programma da un terminale finto (tests/test_terminale.cpp). La prova che mancava: il consiglio di K-CTR-064 a cavallo della mezzanotte, con il mezzo da un'assegnazione del giorno prima.
+  **Punto 1, la corsa annullata nel turno** (src/nucleo/annullate.hpp, turni.cpp). Una corsa di linea che quel giorno girerebbe e ha un'interruzione resta in ogni turno che la contiene, e si vede; il turno c'e'
+  anche se era la sua sola corsa (niente piu' K-CTR-058, e `kzero giornata` non si ferma). `serve_a`: annullata solo se nessuna delle sue corse gira. Le tre scelte dell'azienda (aziende.json versione 8:
+  `come_si_vede`, `orario_autista`, `senza_corse`) e della singola interruzione. Km zero, detto "annullata"; il tempo e' disponibilita', mai guida. Una cosa annullata non ne blocca una vera: K-CTR-259 al
+  posto di 055, 063, 064, 067; un turno occupa la persona e il mezzo per pezzi, e anche K-CTR-256 segue il mezzo per pezzi veri. Senza una conferma scritta (K-CTR-258), o fermata a mano nel calendario: "SENZA
+  CONFERMA ... Presentarsi comunque". `kzero interrompi-corse` dice turno per turno che cosa succede, i viaggi a vuoto che si farebbero per niente e i comandi pronti.
+  **Quando la corsa torna** (src/api/ritorni.hpp): togli, chiudi e correggi-interruzione rimettono subito tutto quello che e' libero; un giorno con il posto occupato resta fermo, scritto nel registro
+  `da_riorganizzare` (K-CTR-260), e il comando dice per prima cosa "SI DEVE FARE e nessuno la fa", chi la tiene ferma e i passi. Lo stesso se torna ma nessuno la fa. Un comando dei turni che libera il posto lo dice.
+  I passi e i comandi pronti valgono per tutti i giorni, detti per periodo (src/api/turno_giorni.hpp): all'inizio erano uno per giorno, o solo per il primo; trovato rileggendo un'uscita con piu' giorni occupati.
+  **Punto 2, la conferma** (linee.json versione 3; la 1 e la 2 si leggono ancora): per annullare serve sempre, e una nuova per ogni giorno annullato in piu' (quella di prima resta tra le correzioni); per ridare
+  giorni alla corsa non serve niente. `togli-interruzione` e `chiudi-interruzione --al` accettano anche interruzioni diverse, e non allungano mai.
+  **Punto 3, il preavviso "potrebbe non farsi"** (preavvisi.json; `kzero nuovo-preavviso`, `correggi-preavviso`, `togli-preavviso`, `preavvisi`): per tutte le corse, per corse, linee, lotto o azienda ("domani
+  neve"). Non cambia nessun numero; si vede accanto alla corsa e in testa al turno, con "presentarsi comunque". Una corsa annullata non ne ha. Una corsa, una scheda, una linea o un lotto nominati non si tolgono.
+  **Punto 4, cosa ristampare e chi avvisare** (src/api/ristampa.hpp), in fondo a ogni comando che scrive linee, turni o preavvisi; la corsa che torna per prima cosa, con quello che dice il foglio di prima.
+  **Punto 5**: schemi, descrivi, testi comuni, fuzzing (preavvisi.json, linee.json versione 3, aziende.json versione 8, la conferma, le scelte, `preavvisi-campi`), REGOLE.md, CLAUDE.md, DECISIONI.md.
+  **Le correzioni dopo il controllo dell'arbitro** (C1-C4, T1-T2, M1-M5). "Dopo" non sposta una riserva o una reperibilita'. Un giorno gia' passato che non puo' tornare resta annullato com'era, senza allarme, e
+  l'anteprima di `togli-interruzione` dice come lasciare annullati i giorni passati. Il motivo di un turno che non si puo' fare segue la regola di `kzero giornata` (src/api/motivi_turni.hpp): i soli dati personali non
+  bastano. I passi sono una lista sola, e arrivano in fondo: in piu' dei casi dell'arbitro, le prove a caso hanno trovato un turno che ha solo quella corsa (toglierla si rifiuta), uno che ha altro prima e dopo
+  (toglierla non basta), un pezzo di corsa, un viaggio a vuoto che serve anche a un'altra corsa, un turno cambiato che ha anche il mezzo occupato. Nel turno di un assistente si dice "chi fa il turno". K-CTR-260 parla
+  di quando si e' provato a rimetterla. DA RISTAMPARE guarda quello che si legge sul foglio.
+  Prove: tests/test_annullate.cpp, test_ritorni.cpp, test_conferma.cpp, test_preavvisi.cpp, test_ristampa.cpp, test_passi.cpp (i passi eseguiti come sono scritti, anche a caso), test_annullate_caso.cpp (comandi a caso, semi fissi). Per differenza con il programma di prima: 408 uscite (testo e JSON, 7 pacchetti di prova senza interruzioni) identiche, tolto il numero di
+  versione dello schema.
+
 ## Bug e limiti noti
+- (K-048) La corsa che non si fa: i limiti che restano.
+  - L'orario "dopo" non sa i tempi di strada: se la corsa che resta parte dalla stazione e la presa e' in rimessa, vale l'ora solita e `kzero interrompi-corse` da' il comando con il viaggio a vuoto da
+    riempire. Quando ci saranno i tempi di strada lo calcolera' da solo (scelta del supervisore: 05:40 per la 06:03 diventa 06:45 per essere alla corsa delle 07:10).
+  - Chi non puo' aprire i dati personali non vede le assenze: per lui "dopo" non vale mai, e l'uscita dice perche'. Il foglio lo stampa chi li puo' aprire.
+  - Lo stesso controllo del luogo vale anche quando prima delle corse annullate non resta niente di vero: se il turno comincia in rimessa e la prima cosa vera e' alla stazione, vale l'ora solita.
+  - Un giorno tolto dal calendario di **base** e' un giorno in cui la corsa non e' prevista, non una corsa annullata: non si vede.
+  - Una corsa tornata senza nessun turno la dicono il comando che la rimette e `kzero controlla` (K-CTR-080), non `kzero giornata`.
+  - Le corse di scuola e per disabili non si annullano: per loro c'e' solo il preavviso.
+  - **Un allarme su un giorno passato** (K-CTR-260: era scritto prima, e il giorno e' passato) si chiude cosi': se qualcuno la corsa l'ha fatta, si scrive nei turni di quel giorno e si rimette
+    (`kzero togli-interruzione`); se il committente conferma che non si doveva fare, `kzero correggi-interruzione` con la conferma nuova; se no resta, perche' e' vero.
+  - Una rete di sicurezza senza prova: se rimettendo una corsa nascesse un errore che non si lega a una corsa e a un giorno, il comando rifiuta e non scrive niente ("ANCORA ANNULLATE", K-ERR-078). Nessun comando
+    conosciuto ci arriva.
+  - Due corse di turni diversi date allo stesso altro turno, negli stessi giorni, con due comandi: il secondo e' rifiutato (toglierebbe tutti i giorni alla versione appena nata) e dice il comando giusto. Il
+    programma non sa quale turno si sceglie.
 - (K-045) Le linee: i limiti che restano.
   - Una fermata nuova si scrive a mano in luoghi.json (`esporta`, la modifica, `richiudi`): nessun comando la crea.
   - Ogni versione e' una corsa con un codice nuovo: i turni, i blocchi e il modo delle corse si aggiornano a mano (l'uscita dice dove), e un turno che
@@ -2164,10 +2204,9 @@
   - K-CTR-256 si ferma alla giornata: non guarda **dove il mezzo ha passato la notte**. Un mezzo lasciato la sera in un posto e preso la mattina dopo in un altro non da' nessun avviso.
   - Un mezzo che resta fermo tra due turni e che qualcuno sposta senza un turno (es. l'officina) da' l'avviso: lo spostamento va scritto in un turno.
   - Un luogo privato non e' mai "lo stesso posto" di un altro, anche con i metri dell'azienda: spegnere l'avviso direbbe che la casa e' li' vicino.
-  - Le rotazioni, i servizi fissi e le assegnazioni del giorno si scrivono ancora a mano. Lo stesso per i turni quando una linea cambia: lo dicono i comandi delle linee (K-048).
+  - Le rotazioni, i servizi fissi e le assegnazioni del giorno si scrivono ancora a mano. Lo stesso per i turni quando una linea cambia: lo dicono i comandi delle linee (un mandato dopo).
   - Un turno scritto e tolto a mano dal file tra due comandi non lascia traccia: il suo codice si potrebbe riusare.
   - Togliendo una versione, gli stessi giorni possono tornare nel file con un confine diverso ("fino al 23" e "dal 24" invece di "fino al 24" e "dal 25"): cambia solo come sono scritti.
-  - Dal terminale i comandi dei turni non mostrano l'esempio delle righe da scrivere (gli altri comandi si'): in src/api/comando_turni.cpp manca la definizione di KZERO_ISATTY.
 - (K-044) I limiti di accesso dei luoghi e K-CTR-250: i limiti che restano.
   - Si guardano solo le schede servizio: le corse, i turni e i tratti di strada (i limiti di tratti.json) non sono controllati.
   - Nessun comando scrive i limiti: si scrivono a mano nel JSON (per i luoghi privati con `esporta`, la modifica e `richiudi`).

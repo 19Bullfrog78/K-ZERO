@@ -121,7 +121,7 @@ inline PacchettoInMemoria esegui(const PacchettoInMemoria& m, const std::string&
         return passo(m, "nuova-deviazione", dev(x.str(2).c_str(), x.str(3).c_str(), x.str(1).c_str()), righe).m;
     }
     if (std::regex_match(comando, x, std::regex("kzero interrompi-corse --corse (\\S+) --dal (\\S+) --al (\\S+)")))
-        return passo(m, "interrompi-corse", ferma(x.str(1).c_str(), x.str(2).c_str(), x.str(3).c_str()), {"motivo: Neve"}).m;
+        return passo(m, "interrompi-corse", ferma(x.str(1).c_str(), x.str(2).c_str(), x.str(3).c_str()), con_conferma("Neve")).m;
     if (std::regex_match(comando, x, std::regex("kzero aggiungi-date-corsa --corsa (\\S+) --date \"([^\"]+)\"")))
         return passo(m, "aggiungi-date-corsa", date(x.str(2).c_str(), x.str(1).c_str()), {"motivo: Fiera"}).m;
     ADD_FAILURE() << "comando non riconosciuto: " << comando;

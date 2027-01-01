@@ -81,6 +81,11 @@ std::string come_si_indica(const std::vector<kzero::ShiftItem>& elementi, std::s
 // L'elemento in parole, per i messaggi: "la corsa C-LIN-549 (16:40)", "l'attivita' VUOTO delle 07:35".
 std::string in_parole(const kzero::ShiftItem& i, const kzero::Index& idx);
 
+// L'attivita' com'e', scritta come la si scrive sull'ingresso: "attivita: VUOTO / L-RIMESSA / verso F-STAZIONE / 07:35-07:45 / km vuoti 1".
+std::string riga_dell_attivita(const kzero::ShiftActivity& a);
+// La corsa, o il suo pezzo, senza la nota: "corsa: C-LIN-549 / da F-PRADELLO / a F-VALFONDA-PIAZZA 17:04 / assistente azienda".
+std::string riga_della_corsa(const kzero::ShiftTrip& c);
+
 // Applica le righe alla versione v del turno s: i codici che non ci sono, un elemento ambiguo, una corsa tolta a cui serve ancora un'attivita' si rifiutano. cosa: quali campi
 // cambiano davvero (i nomi dello schema, "correzioni[].cosa").
 void applica(kzero::ShiftVersion& v, const RigheDelTurno& r, const kzero::Shift& s, const kzero::Index& idx, std::vector<std::string>& cosa);

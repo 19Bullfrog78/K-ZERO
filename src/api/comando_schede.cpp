@@ -20,6 +20,7 @@
 #include "errori.hpp"
 #include "esecutori.hpp"
 #include "excel.hpp"
+#include "preavvisi_testi.hpp"
 #include "riservatezza.hpp"
 #include "schede.hpp"
 #include "schede_scrittura.hpp"
@@ -669,6 +670,8 @@ Togli calcola_togli(const Lettura& vecchia, const Parametri& par, const std::str
                                                                 t.esito.user + " (un turno o un blocco): prima toglierla da li'. Niente e' "
                                                                 "cambiato.");
     }
+    if (std::none_of(schede.begin(), schede.end(), [&](const kzero::ServiceCard& s) { return s.code == codice; }))   // K-048
+        if (const std::string n = preavvisi::chi_nomina(vecchia.pacchetto, {codice}); !n.empty()) throw ErroreKZero(Errore::ToglimentoNonAmmesso, "La scheda " + n + ". Niente e' cambiato.");
     std::vector<kzero::CardsMerge::Cut> fini;
     if (t.esito.restored) fini.push_back(*t.esito.restored);
     // K-029: le sospensioni dei conti (sostituita da una scheda della ditta) rifatte sul pacchetto nuovo.

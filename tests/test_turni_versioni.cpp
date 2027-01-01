@@ -297,6 +297,13 @@ TEST(TurniVersioni, UnaSchedaDellaDittaUsataSoloInUnaVersioneNonSiToglie) {
     const auto togli = [&](const PacchettoInMemoria& x) { return ditta::errore([&] { ditta::passo(x, "togli-scheda-ditta", p); }); };
     const PacchettoInMemoria due = due_versioni(m, "T-RISERVA", fino("2027-01-31"), da("2027-02-01"), [](JsonDati&) {});
     EXPECT_EQ(togli(due), "");
+    // K-048 (P9): nominata da un preavviso, nemmeno.
+    kzero::api::Parametri q = par("2026-11-26");
+    q.corse = "SD-000001";
+    q.dal = giorno("2026-11-30");
+    q.al = giorno("2026-12-04");
+    const PacchettoInMemoria nominata = da_lettura(kzero::api::preavviso_su(*kzero::api::trova_comando("nuovo-preavviso"), q, lettura(due), {"motivo: Neve"}).nuova);
+    C_E(togli(nominata), "la scheda SD-000001 e' nel preavviso 1 (corse che potrebbero non farsi): prima kzero togli-preavviso --numeri \"1\"");
     for (const int quale : {1, 2})
         C_E(togli(nel_turno(due, "T-RISERVA", [&](JsonDati& t) { versione(t, quale)["elementi"].push_back({{"corsa", corsa}}); })), "la corsa " + corsa);
 }
@@ -424,10 +431,10 @@ TEST(TurniVersioni, IlConsiglioDelleLineeGuardaLaVersioneGiusta) {
     const PacchettoInMemoria senza = nel_turno(m, "T-LN", [](JsonDati& t) { versione(t, 2)["elementi"][0]["corsa"] = "C-LIN-533"; });
     const auto deviazione = [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-03-01"); p.al = giorno("2027-03-05"); };
     const auto ferma = [](auto& p) { p.corse = "CL-000001"; p.dal = giorno("2027-03-01"); p.al = giorno("2027-03-05"); p.decisa_da = "causa_esterna"; };
-    const std::vector<std::string> righe = {"motivo: Lavori", "orario: F-STAZIONE 05:58"}, neve = {"motivo: Neve"};
+    const std::vector<std::string> righe = {"motivo: Lavori", "orario: F-STAZIONE 05:58"}, neve = con_conferma("Neve");
     C_E(passo(m, "nuova-deviazione", deviazione, righe).uscita, "nel turno T-LN (versione 2) aggiungi la corsa C-CL-000001-D1");
     NON_C_E(passo(senza, "nuova-deviazione", deviazione, righe).uscita, "T-LN");
-    C_E(passo(m, "interrompi-corse", ferma, neve).uscita, "nel turno T-LN la corsa C-CL-000001 non c'e'");
+    C_E(passo(m, "interrompi-corse", ferma, neve).uscita, "nel turno T-LN la corsa C-CL-000001 delle 06:03 NON SI FA");
     NON_C_E(passo(senza, "interrompi-corse", ferma, neve).uscita, "T-LN");
     // Una domenica in piu': il turno quel giorno non c'e', o fa una versione che non ha la corsa.
     const auto data_in_piu = [](auto& p) { p.corsa = "CL-000001"; p.date = "2027-03-07"; };

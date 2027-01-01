@@ -669,6 +669,19 @@ TEST(TurniComandi, IlMezzoDiUnAssegnazioneDiQuestoTurno) {
     EXPECT_EQ(errori(passo_turno(senza_assegnazioni(m, "T-SCUOLA-1"), "cambia-turno", riga("--turno T-SCUOLA-1 --dal 2026-10-01"), righe).m), 0);
 }
 
+// K-048, 0b: a cavallo della mezzanotte l'altro turno e' del giorno prima, e la sua assegnazione anche. Sabotaggio: cercata nel giorno di questo turno (d - (p.variant ? 1 : 0) -> d).
+TEST(TurniComandi, IlMezzoDiUnAssegnazioneDelGiornoPrima) {
+    PacchettoInMemoria m = passo_turno(demo_2(), "nuovo-turno", riga("--turno T-SERA --azienda ALFA --ruolo autista"), pulizia("da assegnare", "23:30-24:30")).m;
+    cambia(m, "assegnazioni.json", [](JsonDati& d) { d["assegnazioni"].push_back({{"data", "2026-10-21"}, {"turno", "T-SERA"}, {"mezzo", "ALFA-X30"}}); });
+    ASSERT_EQ(errori(m), 0);
+    const R righe = pulizia("ALFA-X30", "00:05-00:20");
+    const std::string e = errore_turno(m, "nuovo-turno", riga(kXNuovo), righe);
+    C_E(e, "del giorno prima");
+    C_E(e, "Come fare: il turno T-SERA ha ALFA-X30 per un'assegnazione del singolo giorno (2026-10-21): si cambia li' (assegnazioni.json).");
+    NON_C_E(e, "si scambiano");
+    EXPECT_EQ(errori(passo_turno(senza_assegnazioni(m, "T-SERA"), "nuovo-turno", riga(kXNuovo), righe).m), 0);
+}
+
 // Spostare il punto di cambio di una corsa divisa tra due turni (C-LIN-549, T-PRIMO e T-SECONDO): non c'e' un ordine senza errori, serve l'opzione, e alla fine e' tutto a posto.
 TEST(TurniComandi, SpostareIlPuntoDiCambio) {
     PacchettoInMemoria m = demo_2();

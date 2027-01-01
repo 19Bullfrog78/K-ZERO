@@ -6,14 +6,19 @@
 // errore K-ERR-018, che rimanda a kzero controlla. Gli avvisi non bloccano.
 #include <algorithm>
 #include <filesystem>
+#include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "accesso.hpp"
+#include "annullate_testi.hpp"
+#include "preavvisi_testi.hpp"
 #include "controllo.hpp"
 #include "errori.hpp"
 #include "esecutori.hpp"
+#include "motivi_turni.hpp"
 #include "turni.hpp"
 #include "orari.hpp"
 #include "vista.hpp"
@@ -70,8 +75,7 @@ const char* modo_mezzo(kzero::VehicleSource s) {
 
 // --- Il documento JSON ------------------------------------------------------------------------------------------
 
-// K-014: il perche' di un turno scoperto o senza mezzo per un fatto con le date (riservatezza.hpp).
-enum class Motivo { Visibile, Riservato, NonVerificato };
+using motivi::Motivo;   // K-014: il perche' di un turno scoperto o senza mezzo per un fatto con le date (motivi_turni.hpp)
 
 // K-017: perche' un risultato del turno non e' verificato.
 constexpr const char* kDipendeDalTipo = "dipende dal tipo di servizio (dato particolare)";
@@ -79,7 +83,7 @@ constexpr const char* kDipendeDalTipo = "dipende dal tipo di servizio (dato part
 class Giornata {
 public:
     Giornata(const kzero::Planner& piano, const Vista& vista, kzero::Day giorno, Motivo motivo)
-        : piano_(piano), idx_(piano.index()), vista_(vista), giorno_(giorno), motivo_(motivo) {}
+        : piano_(piano), idx_(piano.index()), vista_(vista), preavvisi_(piano.package(), idx_), giorno_(giorno), motivo_(motivo) {}
 
     // Dove e' scritta un'assegnazione, filtrata come le posizioni dei problemi (riservatezza.hpp): di base non entra mai
     // in un dato personale o particolare; null se non si puo' mostrare.
@@ -134,80 +138,14 @@ public:
         return j;
     }
 
-    // "P-A", oppure "P-A (Rossi Mario)" con i dati personali.
-    std::string rif_persona(const kzero::Person& x) const {
-        if (x.name.empty() || !vista_.visibilita().personali) return x.code;
-        return x.code + " (" + x.name + ")";
-    }
-    static std::string rif_mezzo(const kzero::Vehicle& v) { return v.code + " (" + v.plate + ")"; }
-
-    // Perche' la persona prevista non fa il turno quel giorno. I fatti sulle persone (assenze, disponibilita',
-    // abilitazioni, autorizzazioni) sono dati personali: di base il motivo non si dice.
-    // Senza i dati particolari, il motivo di un fatto con le date non si dice (K-014): lo stesso testo per tutti.
-    std::string senza_motivo() const {
-        return motivo_ == Motivo::NonVerificato
-                   ? " non puo' farlo; il motivo non e' verificato (servono i dati particolari, che l'utente non puo' aprire)."
-                   : " non puo' farlo; il motivo e' riservato, perche' puo' dipendere dal tipo di servizio (dato particolare; "
-                     "--includi-dati-particolari).";
-    }
-
+    // Perche' la persona prevista non fa il turno quel giorno, e perche' un turno da autista che impegna un mezzo non ne ha uno (motivi_turni.hpp), con il rimedio.
     std::string motivo_persona(const kzero::ShiftDay& sd) const {
-        if (!sd.planned) return "nessuna rotazione, servizio fisso o assegnazione del singolo giorno lo assegna a una persona.";
-        const std::string chi = "la persona prevista " + rif_persona(*sd.planned);
-        if (motivo_ != Motivo::Visibile && sd.person_impediment != kzero::PersonImpediment::None)
-            return chi + senza_motivo() + " Rimedio: un'assegnazione del singolo giorno.";
-        const bool personali = vista_.visibilita().personali;
-        switch (sd.person_impediment) {
-            case kzero::PersonImpediment::LoanNotValid:
-                return "il prestito della persona prevista " + rif_persona(*sd.planned) + " all'azienda " + sd.shift->company.code +
-                       " non vale quel giorno. Rimedio: un'assegnazione del singolo giorno.";
-            case kzero::PersonImpediment::Absent:
-                if (personali) return chi + " e' assente (" + sd.absence->type.code + "). Rimedio: un'assegnazione del singolo giorno.";
-                break;
-            case kzero::PersonImpediment::OutsideAvailability:
-                if (personali) return chi + " non e' disponibile in quegli orari. Rimedio: un'assegnazione del singolo giorno.";
-                break;
-            case kzero::PersonImpediment::LicenceExpired:
-                if (personali)
-                    return "l'abilitazione " + sd.licence->type.code + " della persona prevista " + rif_persona(*sd.planned) +
-                           " e' scaduta. Rimedio: un'assegnazione del singolo giorno.";
-                break;
-            case kzero::PersonImpediment::AuthorizationExpired:
-                if (personali)
-                    return "l'autorizzazione del committente " + sd.authorization->client.code + " della persona prevista " +
-                           rif_persona(*sd.planned) + " e' scaduta. Rimedio: un'assegnazione del singolo giorno.";
-                break;
-            case kzero::PersonImpediment::None: return chi + " non fa il turno.";
-        }
-        return chi + " non puo' farlo (dati personali: riservati). Rimedio: un'assegnazione del singolo giorno.";
+        return motivi::perche_scoperto(sd, motivo_, vista_.visibilita().personali) + "." +
+               (sd.planned && sd.person_impediment != kzero::PersonImpediment::None ? " Rimedio: un'assegnazione del singolo giorno." : "");
     }
-
-    // Perche' un turno da autista che impegna un mezzo quel giorno non ne ha uno.
     std::string motivo_mezzo(const kzero::ShiftDay& sd) const {
-        const kzero::Vehicle* v = sd.planned_vehicle;
-        const std::string rimedio = " Rimedio: un'assegnazione del singolo giorno con un altro mezzo.";
-        if (motivo_ != Motivo::Visibile && sd.vehicle_impediment != kzero::VehicleImpediment::None)
-            return "il mezzo previsto " + rif_mezzo(*v) + senza_motivo() + rimedio;
-        switch (sd.vehicle_impediment) {
-            case kzero::VehicleImpediment::Stopped:
-                return "il mezzo " + rif_mezzo(*v) + " e' in fermo (" + sd.stop->type.code + ")." + rimedio;
-            case kzero::VehicleImpediment::UseNotAuthorized:
-                return "l'autorizzazione del mezzo " + rif_mezzo(*v) + " all'uso " + sd.use_authorization->use.code +
-                       " (distrazione) non vale quel giorno." + rimedio;
-            case kzero::VehicleImpediment::LoanNotValid:
-                return "il prestito del mezzo " + rif_mezzo(*v) + " all'azienda " + sd.shift->company.code + " non vale quel giorno." +
-                       rimedio;
-            case kzero::VehicleImpediment::None: break;
-        }
-        switch (sd.version->vehicle_mode) {
-            case kzero::ShiftVehicleMode::ToAssign:
-                return "il mezzo e' da assegnare e nessuna assegnazione del singolo giorno gliene da' uno.";
-            case kzero::ShiftVehicleMode::Usual:
-                if (!sd.person) return "il turno usa il mezzo abituale di chi lo fa, ma e' scoperto.";
-                return "il turno usa il mezzo abituale di chi lo fa, ma " + rif_persona(*sd.person) + " non ne ha uno.";
-            default: break;
-        }
-        return "nessun mezzo.";
+        return motivi::perche_senza_mezzo(sd, motivo_, vista_.visibilita().personali) + "." +
+               (sd.vehicle_impediment != kzero::VehicleImpediment::None ? " Rimedio: un'assegnazione del singolo giorno con un altro mezzo." : "");
     }
 
     Json elemento(const kzero::PlannedItem& it, kzero::Minutes fermo_prima, const kzero::Shift& s) const {
@@ -228,6 +166,8 @@ public:
             j["km_vuoti"] = arrotonda(it.empty_km, 3);
             j["usa_il_mezzo"] = it.uses_vehicle;
             j["nota"] = a.note.empty() ? Json(nullptr) : Json(a.note);
+            if (it.cancelled) j["annullata"] = annullate::stato(it.cancelled->state);
+            if (it.moved()) j["ora_solita"] = orario(it.usual_start);
             return j;
         }
         const kzero::Trip& t = *it.trip;
@@ -291,8 +231,8 @@ public:
             y["scendono"] = scendono;
             // I km di un passaggio sono quelli dal passaggio precedente: al primo passaggio del pezzo non contano. K-022: in un pezzo
             // con i km non noti, null (sulla scheda i km di una riga possono venire da prima del pezzo).
-            y["km_pieni"] = !it.km_known ? Json(nullptr) : k == it.from ? Json(0.0) : Json(arrotonda(ps.loaded_km.value_or(0.0), 3));
-            y["km_vuoti"] = !it.km_known ? Json(nullptr) : k == it.from ? Json(0.0) : Json(arrotonda(ps.empty_km.value_or(0.0), 3));
+            y["km_pieni"] = !it.km_known ? Json(nullptr) : k == it.from || it.cancelled ? Json(0.0) : Json(arrotonda(ps.loaded_km.value_or(0.0), 3));
+            y["km_vuoti"] = !it.km_known ? Json(nullptr) : k == it.from || it.cancelled ? Json(0.0) : Json(arrotonda(ps.empty_km.value_or(0.0), 3));
             y["assistente"] = ps.assistant == kzero::AssistantMove::Boards    ? Json("sale")
                               : ps.assistant == kzero::AssistantMove::Alights ? Json("scende")
                                                                               : Json(nullptr);
@@ -306,6 +246,8 @@ public:
             passaggi.push_back(y);
         }
         j["passaggi"] = passaggi;
+        if (it.cancelled) j["annullata"] = annullate::stato(it.cancelled->state);   // K-048: solo quando c'e'
+        else if (Json p = preavvisi::della_corsa(preavvisi_.on(t.code, giorno_)); !p.empty()) j["preavvisi"] = std::move(p);
         return j;
     }
 
@@ -319,9 +261,11 @@ public:
         j["ruolo"] = nome_ruolo(s.role);
         j["calendario"] = calendario(v.calendar.code);
         j["giorni_nel_periodo"] = piano_.shift_days(s);
-        j["inizio"] = orario(sd.start);
-        j["fine"] = orario(sd.end);
-        j["durata_minuti"] = sd.end - sd.start;
+        j["inizio"] = sd.stays_home ? Json(nullptr) : Json(orario(sd.start));   // K-048: "non viene": nessuna ora
+        j["fine"] = sd.stays_home ? Json(nullptr) : Json(orario(sd.end));
+        j["durata_minuti"] = sd.stays_home ? 0 : sd.end - sd.start;
+        if (Json a = annullate::turno_json(sd, vista_.visibilita().personali); !a.is_null()) j["annullate"] = std::move(a);
+        if (Json p = preavvisi::del_turno(sd, preavvisi_); !p.empty()) j["preavvisi"] = std::move(p);
         j["luogo_inizio"] = luogo(v.start_place.code);
         j["luogo_fine"] = luogo(v.end_place.code);
 
@@ -341,8 +285,9 @@ public:
         assegnazione["posizione"] = sd.person_source == kzero::PersonSource::None ? Json(nullptr) : posizione(sd.person_position());
         j["assegnazione"] = assegnazione;
         j["persona_prevista"] = sd.planned && (sd.planned != sd.person || !sd.person_verified) ? persona(*sd.planned) : Json(nullptr);
-        j["scoperto"] = sd.person_verified ? Json(sd.uncovered()) : Json(nullptr);
-        j["motivo_scoperto"] = sd.person_verified && sd.uncovered() ? Json(motivo_persona(sd)) : Json(nullptr);
+        const bool scoperto = sd.uncovered() && sd.any_real();   // K-048: con sole cose annullate non c'e' niente da coprire
+        j["scoperto"] = sd.person_verified ? Json(scoperto) : Json(nullptr);
+        j["motivo_scoperto"] = sd.person_verified && scoperto ? Json(motivo_persona(sd)) : Json(nullptr);
 
         const bool impegna_il_mezzo = s.role == kzero::ShiftRole::Driver && v.vehicle_mode != kzero::ShiftVehicleMode::None &&
                                       sd.vehicle_start.has_value();
@@ -367,9 +312,22 @@ public:
         j["nota"] = v.note.empty() ? Json(nullptr) : Json(v.note);
 
         Json elementi = Json::array();
-        for (std::size_t i = 0; i < sd.items.size(); ++i) {
+        for (std::size_t i = 0; i < sd.items.size() && !sd.has_cancelled; ++i) {
             const kzero::Minutes fermo = i == 0 ? 0 : std::max<kzero::Minutes>(0, sd.items[i].start - sd.items[i - 1].end);
             elementi.push_back(elemento(sd.items[i], fermo, s));
+        }
+        // K-048: le cose annullate restano al loro posto, o si tolgono (e i minuti fermi intorno passano a quella dopo); quelle saltate e quelle di un turno che non si fa non si elencano.
+        std::optional<kzero::Minutes> finito;
+        kzero::Minutes fermo = 0;
+        for (const kzero::PlannedItem& i : sd.items) {
+            if (!sd.has_cancelled || i.skipped || (sd.stays_home && !i.trip)) continue;
+            if (!sd.stays_home && !i.outside) {
+                if (finito) fermo += std::max<kzero::Minutes>(0, i.start - *finito);
+                finito = std::max(finito.value_or(i.end), i.end);
+            }
+            if (i.cancelled && i.choices.view == kzero::CancelledView::Removed) continue;
+            elementi.push_back(elemento(i, i.outside ? 0 : fermo, s));
+            if (!i.outside) fermo = 0;
         }
         j["elementi"] = elementi;
         Json totali = Json::object();
@@ -385,6 +343,7 @@ private:
     const kzero::Planner& piano_;
     const kzero::Index& idx_;
     const Vista& vista_;
+    kzero::TripNotices preavvisi_;   // K-048
     kzero::Day giorno_;
     Motivo motivo_ = Motivo::Visibile;
 };
@@ -422,9 +381,7 @@ Json in_json(const DefinizioneComando& comando, const Resoconto& r, const Parame
     const kzero::Planner piano(p);
     const kzero::Index& idx = piano.index();
     const kzero::Day d = *par.data;
-    const Motivo motivo = !motivo_dei_turni_riservato(p, vista.visibilita()) ? Motivo::Visibile
-                          : r.lettura.leggibili.particolari                    ? Motivo::Riservato
-                                                                               : Motivo::NonVerificato;
+    const Motivo motivo = motivi::motivo_dei_turni(r.lettura, vista.visibilita());
     const Giornata g(piano, vista, d, motivo);
 
     Json j = documento(comando.schema);
@@ -463,6 +420,12 @@ Json in_json(const DefinizioneComando& comando, const Resoconto& r, const Parame
             if (f.day == d)
                 festivita.push_back({{"calendario", h.code}, {"nome", f.name}, {"da_confermare", f.to_confirm}});
     j["festivita"] = festivita;
+    // K-048: le corse da riorganizzare di quel giorno, tutte e sempre, qualunque sia il filtro.
+    Json allarmi = Json::array();
+    for (const kzero::Trip& t : p.trips)
+        if (const kzero::Cancellation* c = piano.cancelled().on(t.code, d); c && c->state == kzero::CancelState::ToReorganize && !t.passages.empty())
+            allarmi.push_back(annullate::corsa_json(*c, t, t.passages.front().time, t.passages.back().time, d));
+    if (!allarmi.empty()) j["da_riorganizzare"] = allarmi;
 
     const kzero::Person* sola_persona = par.persona.empty() ? nullptr : idx.person(par.persona);
     const kzero::Vehicle* solo_mezzo = par.mezzo.empty() ? nullptr : idx.vehicle(par.mezzo);
@@ -615,24 +578,34 @@ std::string pezzi_non_noti_testo(const Json& tot) {
     return n == 0 ? std::string() : std::to_string(n) + (n == 1 ? " pezzo con i km non noti" : " pezzi con i km non noti");
 }
 
-void elemento_testo(std::string& t, const Json& e) {
+// non_si_fa: per ogni corsa annullata, il motivo e chi l'ha confermata.
+void elemento_testo(std::string& t, const Json& e, const std::map<std::string, std::string>& non_si_fa) {
     const long long fermo = e.at("fermo_prima_minuti").get<long long>();
     if (fermo > 0) t += "                (fermo " + durata(fermo) + ")\n";
     const std::string orari = "   " + e.at("inizio").get<std::string>() + "-" + e.at("fine").get<std::string>() + "  ";
+    // K-048: una corsa che non si fa e' una riga sola; senza conferma, o da riorganizzare, resta intera: chi la fa si presenta.
+    const std::string annullata = e.contains("annullata") ? e.at("annullata").get<std::string>() : std::string();
+    const std::string segno = annullata.empty() ? "" : annullata == "non_si_fa" ? "NON SI FA: " : annullata == "da_riorganizzare" ? "DA RIORGANIZZARE: " : "SENZA CONFERMA, presentarsi comunque: ";
     if (e.at("tipo") == "attivita") {
-        t += orari + (e.at("nome").is_null() ? std::string("attivita'") : e.at("nome").get<std::string>()) + " (" +
+        t += orari + segno + (e.at("nome").is_null() ? std::string("attivita'") : e.at("nome").get<std::string>()) + " (" +
              e.at("attivita").get<std::string>() + ")";
         if (e.at("verso").is_null()) t += ", a " + luogo_testo(e.at("luogo"));
         else t += ", da " + luogo_testo(e.at("luogo")) + " a " + luogo_testo(e.at("verso"));
         if (e.at("km_vuoti").get<double>() > 0) t += ", km a vuoto " + testo(e.at("km_vuoti"));
         if (!e.at("usa_il_mezzo").get<bool>()) t += ", senza il mezzo";
+        if (e.contains("ora_solita")) t += " (di solito alle " + e.at("ora_solita").get<std::string>() + ")";
         if (!e.at("nota").is_null()) t += ". Nota: " + e.at("nota").get<std::string>();
         t += "\n";
         return;
     }
-    t += orari + "corsa " + e.at("corsa").get<std::string>();
+    t += orari + segno + "corsa " + e.at("corsa").get<std::string>();
     if (!e.at("nome").is_null()) t += " \"" + e.at("nome").get<std::string>() + "\"";
     if (!e.at("intera").get<bool>()) t += ", solo un pezzo (cambio dell'autista)";
+    if (e.contains("preavvisi")) t += "; " + preavvisi::della_corsa_testo(e.at("preavvisi"));   // K-048
+    if (annullata == "non_si_fa") {
+        t += "; km 0 (annullata)" + (non_si_fa.count(e.at("corsa").get<std::string>()) ? ". " + non_si_fa.at(e.at("corsa").get<std::string>()) : std::string()) + "\n";
+        return;
+    }
     t += "\n";
     std::string servizi;
     for (const auto& s : e.at("servizi")) {
@@ -643,7 +616,7 @@ void elemento_testo(std::string& t, const Json& e) {
     t += "                servizi " + servizi + "\n";
     if (!e.at("modo").is_null()) t += "                modo " + testo_modo_corsa(e.at("modo")) + "\n";
     t += "                calendario " + calendario_testo(cal) + ", " + testo(cal.at("giorni_nel_periodo")) + " giorni nel periodo; " +
-         km_testo(e.at("km_pieni"), e.at("km_vuoti"));
+         (annullata.empty() ? km_testo(e.at("km_pieni"), e.at("km_vuoti")) : std::string("km 0 (annullata)"));
     if (!e.at("assistente").is_null()) t += "; assistente fornito da" + std::string(e.at("assistente") == "azienda" ? "ll'azienda" : "l committente");
     t += "\n";
     for (const auto& ps : e.at("passaggi")) {
@@ -675,9 +648,20 @@ std::string assegnazione_testo(const Json& a) {
 void turno_testo(std::string& t, const Json& x) {
     t += "\n" + x.at("codice").get<std::string>();
     if (!x.at("nome").is_null()) t += " \"" + x.at("nome").get<std::string>() + "\"";
-    t += "  " + x.at("inizio").get<std::string>() + "-" + x.at("fine").get<std::string>() + " (" +
-         durata(x.at("durata_minuti").get<long long>()) + ")  azienda " + x.at("azienda").get<std::string>() + ", " +
+    t += (x.at("inizio").is_null() ? std::string("  non si fa") : "  " + x.at("inizio").get<std::string>() + "-" + x.at("fine").get<std::string>() + " (" +
+         durata(x.at("durata_minuti").get<long long>()) + ")") + "  azienda " + x.at("azienda").get<std::string>() + ", " +
          testo(x.at("ruolo")) + "\n";
+    std::map<std::string, std::string> non_si_fa;
+    if (x.contains("annullate")) {   // K-048: in testa al turno
+        for (const std::string& r : annullate::turno_testo(x.at("annullate"), annullate::chi_lo_fa(x.at("ruolo") == "assistente" ? kzero::ShiftRole::Escort : kzero::ShiftRole::Driver)))
+            t += "   " + r + "\n";
+        for (const Json& c : x.at("annullate").at("corse"))
+            if (c.at("stato") == "non_si_fa")
+                non_si_fa[c.at("corsa").get<std::string>()] = "Motivo: " + c.at("motivo").get<std::string>() + ". Confermata da: " + c.at("conferma").at("da").get<std::string>() + ", il " +
+                                                              c.at("conferma").at("data").get<std::string>() + " alle " + c.at("conferma").at("ora").get<std::string>();
+    }
+    if (x.contains("preavvisi"))
+        for (const std::string& r : preavvisi::del_turno_testo(x.at("preavvisi"))) t += "   " + r + "\n";
     // K-017: i risultati non verificati (dipendono dal tipo di servizio) con la persona e il mezzo previsti.
     const Json& nv = x.at("non_verificato");
     if (!nv.is_null()) {
@@ -696,6 +680,8 @@ void turno_testo(std::string& t, const Json& x) {
         t += "   Persona: nessuna - TURNO SCOPERTO: " + x.at("motivo_scoperto").get<std::string>() + "\n";
         if (!x.at("persona_prevista").is_null())
             t += "   Prevista: " + persona_testo(x.at("persona_prevista")) + ", " + assegnazione_testo(x.at("assegnazione")) + "\n";
+    } else if (x.at("persona").is_null()) {   // K-048: nessuno, e niente da fare
+        t += "   Persona: nessuna\n";
     } else {
         t += "   Persona: " + persona_testo(x.at("persona")) + ", " + assegnazione_testo(x.at("assegnazione")) + "\n";
     }
@@ -735,7 +721,8 @@ void turno_testo(std::string& t, const Json& x) {
     }
     t += "   Comincia a " + luogo_testo(x.at("luogo_inizio")) + ", finisce a " + luogo_testo(x.at("luogo_fine")) + "\n";
     if (!x.at("nota").is_null()) t += "   Nota: " + x.at("nota").get<std::string>() + "\n";
-    for (const auto& e : x.at("elementi")) elemento_testo(t, e);
+    if (!x.at("inizio").is_null())   // "non viene": le corse sono gia' in testa
+        for (const auto& e : x.at("elementi")) elemento_testo(t, e, non_si_fa);
     const Json& tot = x.at("totali");
     const std::string pezzi = pezzi_non_noti_testo(tot);
     t += "   Totale del turno: " + km_totali_testo(tot) + (pezzi.empty() ? std::string() : " (" + pezzi + ")") + "; fermo " +
@@ -750,6 +737,8 @@ std::string in_testo(const Json& j) {
     t += "Giornata del " + j.at("data").get<std::string>() + ", " + giorno + apostrofo + " - pacchetto " +
          pk.at("codice").get<std::string>() + " \"" + pk.at("nome").get<std::string>() + "\"" +
          (j.at("dati_inventati").get<bool>() ? " (dati inventati)" : "") + "\n";
+    if (j.contains("da_riorganizzare"))   // K-048: prima di tutto
+        for (const Json& c : j.at("da_riorganizzare")) t += annullate::corsa_testo(c) + "\n";
     if (!j.at("cassaforte").is_null()) {
         const Json& c = j.at("cassaforte");
         std::string permessi;

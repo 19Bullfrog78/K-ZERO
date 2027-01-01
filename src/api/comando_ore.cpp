@@ -539,6 +539,11 @@ private:
         j["minuti_categoria_presunta"] = dh.assumed;
         j["soste_non_scritte_minuti"] = dh.unwritten;
         j["cambio_ora"] = dh.clock_change;
+        // K-048: le corse annullate di quel giorno: tempo a disposizione, mai guida. Solo quando ci sono.
+        Json annullate = Json::array();
+        for (const kzero::WorkItem& i : pd.items)
+            if (i.cancelled && i.trip) annullate.push_back({{"corsa", i.trip->code}, {"turno", i.shift->code}, {"dalle", orario(i.start)}, {"alle", orario(i.end)}});
+        if (!annullate.empty()) j["corse_annullate"] = annullate;
         Json riposo = Json::object();
         riposo["minuti"] = dh.rest_before.minutes;
         riposo["noto"] = dh.rest_before.known;
@@ -865,6 +870,12 @@ void giornata_testo(std::string& t, const Json& g) {
         t += ")";
     }
     t += ".\n";
+    if (g.contains("corse_annullate")) {
+        std::string x;
+        for (const auto& c : g.at("corse_annullate"))
+            x += (x.empty() ? "" : ", ") + c.at("corsa").get<std::string>() + " (" + c.at("dalle").get<std::string>() + "-" + c.at("alle").get<std::string>() + ", turno " + c.at("turno").get<std::string>() + ")";
+        t += "    Corse annullate: " + x + ". Tempo a disposizione, non di guida.\n";
+    }
     if (g.at("cambio_ora").get<bool>()) t += "    Cambio dell'ora: un turno lo attraversa, le durate vanno controllate a mano.\n";
     if (g.at("regimi").is_null()) {
         t += "    Leggi, lavoro e rientri: non verificati (servono insieme i dati personali e quelli particolari).\n";

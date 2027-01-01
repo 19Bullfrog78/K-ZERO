@@ -1455,9 +1455,30 @@ struct LineMark {            // quando, con quale riferimento e da chi (linee, K
     ManualMark mark;
     Code user;
 };
+// La conferma scritta che una corsa non si fa (K-048): con che cosa, e quando.
+struct LineConfirmation {
+    std::string from;        // dato comune (entra nell'avviso sui nomi liberi)
+    Day date = 0;
+    Minutes time = 0;
+    bool operator==(const LineConfirmation& o) const { return from == o.from && date == o.date && time == o.time; }
+    bool operator!=(const LineConfirmation& o) const { return !(*this == o); }
+};
 struct LineEdit {            // una correzione: quali cose (mai i valori)
     LineMark mark;
     std::vector<std::string> what;
+    std::optional<LineConfirmation> previous_confirmation = {};   // K-048: solo la conferma di prima resta scritta
+};
+
+// Che cosa fa l'azienda del turno con una corsa di linea annullata (K-048, aziende.json versione 8). Vuoto: non ha scelto. Le stesse scelte per una singola interruzione vincono.
+enum class CancelledView { Stays, Removed };        // resta al suo posto con NON SI FA; tolta dall'elenco, con una riga in testa
+enum class CancelledHours { Usual, Later };         // l'orario solito; comincia dopo, o finisce prima
+enum class NoTripsDay { Comes, StaysHome };         // nel turno non resta nessuna corsa: viene lo stesso; non viene
+struct CancelledChoices {
+    std::optional<CancelledView> view;
+    std::optional<CancelledHours> hours;
+    std::optional<NoTripsDay> no_trips;
+    bool empty() const { return !view && !hours && !no_trips; }
+    bool operator==(const CancelledChoices& o) const { return view == o.view && hours == o.hours && no_trips == o.no_trips; }
 };
 
 // --- Turni del giorno, rotazioni, servizi fissi, assegnazioni del singolo giorno, blocchi -----------------
@@ -1735,6 +1756,7 @@ struct CompanySettings {
     std::vector<std::string> health_words;     // versione 4 (K-018): parole sulla salute dell'azienda, in piu' delle norme
     std::vector<CompanyCenterWindow> center_windows;   // versione 5 (K-032): il bordo della ditta sulle finestre dei centri
     std::optional<int> same_place_m;                   // versione 7 (K-047): sotto questi metri, in linea d'aria, per il mezzo e' lo stesso posto (K-CTR-256)
+    CancelledChoices cancelled;                        // versione 8 (K-048): le corse annullate
     std::optional<int> max_transfer_wait_min;          // versione 6 (K-041): l'attesa massima della ditta al trasbordo della catena
     std::string note;
     Source src;
@@ -2794,6 +2816,10 @@ struct LineInterruption {                  // la corsa non si fa: vale per tutte
     std::string reason;
     LineMark mark;
     std::vector<LineEdit> edits;
+    // Versione 3 (K-048).
+    std::optional<LineConfirmation> confirmation;   // vuota: nessuno ha scritto chi l'ha confermata, e l'autista si presenta
+    CancelledChoices choices;                       // le scelte solo per questa
+    std::optional<ManualMark> to_reorganize;        // la corsa si deve fare, ma rimetterla in questi giorni darebbe un errore
     Source src;
     bool covers(Day d) const { return from <= d && (!to || d <= *to); }
 };
@@ -2874,9 +2900,35 @@ struct LineRegister {
     }
 };
 
+// Un preavviso (K-048, preavvisi.json): delle corse che potrebbero non farsi. Non cambia niente: chi le fa si presenta comunque. Resta la scelta com'e' stata fatta (uno solo dei
+// quattro modi), e ogni giorno si guarda quali corse comprende: vale anche per quelle scritte dopo.
+struct TripNotice {
+    int number = 0;                        // mai riusato
+    std::vector<Ref> trips;                // codici CL, codici di schede (servizio o della ditta), corse che non sono ne' di linea ne' da una scheda
+    std::vector<Ref> lines;
+    std::optional<Ref> lot, company;
+    DateRange valid;
+    std::string reason;
+    LineMark mark;
+    std::vector<LineEdit> edits;
+    Source src;
+};
+struct RemovedNotice {
+    int number = 0;
+    LineMark mark;
+};
+struct NoticeRegister {
+    bool present = false;                  // preavvisi.json c'e'
+    int last = 0;
+    std::vector<TripNotice> notices;
+    std::vector<RemovedNotice> removed;
+};
+
 // Tutti i dati di un pacchetto. I luoghi privati (case) stanno insieme ai pubblici, segnati da is_private.
 struct Package {
     Manifest manifest;
+    // K-048: falso se chi legge non puo' aprire i dati personali (cassaforte): assenze e orari delle persone mancano, e non vuol dire che non ci sono.
+    bool personal_known = true;
     std::vector<CompanySettings> company_settings;
     std::vector<Norms> norms;
     std::vector<Place> places;
@@ -2943,6 +2995,7 @@ struct Package {
     // RememberedPlaces).
     std::vector<Code> remembered_places;
     // K-045: il registro delle linee (linee.json).
+    NoticeRegister notices;   // K-048
     LineRegister line_register;
 };
 
