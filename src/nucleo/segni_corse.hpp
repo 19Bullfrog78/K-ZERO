@@ -35,7 +35,9 @@ struct StopsChange {
     bool route() const { return !skipped.empty() || !added.empty() || !no_longer_stops.empty() || !now_stops.empty() || order; }
     bool any() const { return route() || !times.empty(); }
 };
-StopsChange stops_change(const std::vector<LineStop>& before, const std::vector<LineStop>& now, std::size_t from, std::size_t to);
+// part_before: il pezzo che lo stesso turno fa della corsa di prima; senza, gli stessi capi cercati per luogo e volta.
+using Part = std::pair<std::size_t, std::size_t>;
+StopsChange stops_change(const std::vector<LineStop>& before, const std::vector<LineStop>& now, std::size_t from, std::size_t to, const std::optional<Part>& part_before = std::nullopt);
 
 struct TripSign {
     bool deviated = false;              // se no un orario o un percorso nuovo
@@ -49,8 +51,9 @@ struct TripSign {
 class TripSigns {
 public:
     TripSigns(const Package& p, const Index& idx);
-    // Il segno di quella corsa, quel giorno, per chi ne fa i passaggi da from a to. days: per quanti giorni si segna un orario nuovo (0: mai).
-    std::optional<TripSign> on(const Code& trip, Day d, std::size_t from, std::size_t to, int days) const;
+    // Il segno di quella corsa, quel giorno, per chi ne fa i passaggi da from a to. days: per quanti giorni si segna un orario nuovo (0: mai). parts: i pezzi che lo stesso turno fa delle
+    // altre corse, per dire "prima" del pezzo suo anche quando il punto di cambio non c'e' piu'.
+    std::optional<TripSign> on(const Code& trip, Day d, std::size_t from, std::size_t to, int days, const std::map<Code, Part>& parts = {}) const;
 
 private:
     struct Change {                     // un cambio di contenuto di una versione, dal piu' vecchio

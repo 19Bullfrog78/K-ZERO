@@ -203,6 +203,9 @@ TEST(OrariAttorno, NienteProposta) {
     const std::string e = no(attaccate, "cambia-corsa-linea", di_linea("CL-000002", "2027-03-01"), {"orario: F-STAZIONE 07:20"});
     C_E(e, "restano 53 minuti, prima 58; il minimo dell'azienda e' 60.\n  Nessuna proposta: prima c'e' un'altra corsa (C-CL-000001 06:03-06:27): i minuti si possono solo accettare.\n  Per lasciare le ore di prima: \"margine: accettato\".");
     C_E(no(con_({"togli: VUOTO 06:30"}), "cambia-corsa-linea", di_linea("CL-000002", "2027-03-01"), {"orario: F-STAZIONE 06:25"}), "Nessuna proposta: andrebbe spostata un'altra corsa (C-CL-000001 06:03-06:27).");
+    // Una corsa sopra un'altra: detto una volta sola.
+    const std::string sopra = no(con_({"togli: VUOTO 06:30"}), "cambia-corsa-linea", di_linea("CL-000002", "2027-03-01"), {"orario: F-STAZIONE 06:25"});
+    EXPECT_EQ(sopra.find("Turno T-PROVA"), sopra.rfind("Turno T-PROVA")) << sopra;
     // Il turno comincerebbe il giorno prima.
     C_E(no_ora(azienda(mandato(), -1), "00:10"), "Nessuna proposta: il turno comincerebbe il giorno prima.");
     // La proposta toccherebbe un altro turno della stessa persona.

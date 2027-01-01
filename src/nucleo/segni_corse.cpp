@@ -26,11 +26,12 @@ std::optional<std::size_t> same_passage(const std::vector<LineStop>& now, std::s
 
 bool same_stops(const std::vector<LineStop>& a, const std::vector<LineStop>& b) { return std::equal(a.begin(), a.end(), b.begin(), b.end(), same_stop); }
 
-StopsChange stops_change(const std::vector<LineStop>& before, const std::vector<LineStop>& now, std::size_t from, std::size_t to) {
+StopsChange stops_change(const std::vector<LineStop>& before, const std::vector<LineStop>& now, std::size_t from, std::size_t to, const std::optional<Part>& part_before) {
     StopsChange c;
     if (before.empty() || now.empty() || to >= now.size() || from > to) return c;
-    const std::size_t a = same_passage(now, from, before).value_or(0);
-    const std::size_t b = std::max(a, same_passage(now, to, before).value_or(before.size() - 1));
+    const bool suo = part_before && part_before->first <= part_before->second && part_before->second < before.size();
+    const std::size_t a = suo ? part_before->first : same_passage(now, from, before).value_or(0);
+    const std::size_t b = suo ? part_before->second : std::max(a, same_passage(now, to, before).value_or(before.size() - 1));
     const std::vector<LineStop> era(before.begin() + static_cast<std::ptrdiff_t>(a), before.begin() + static_cast<std::ptrdiff_t>(b) + 1),
         adesso(now.begin() + static_cast<std::ptrdiff_t>(from), now.begin() + static_cast<std::ptrdiff_t>(to) + 1);
     // Lo stesso passaggio: lo stesso luogo, la stessa volta nel pezzo.
@@ -86,23 +87,27 @@ TripSigns::TripSigns(const Package& p, const Index& idx) {
     }
 }
 
-std::optional<TripSign> TripSigns::on(const Code& trip, Day d, std::size_t from, std::size_t to, int days) const {
+std::optional<TripSign> TripSigns::on(const Code& trip, Day d, std::size_t from, std::size_t to, int days, const std::map<Code, Part>& parts) const {
     const auto i = trips_.find(trip);
     if (i == trips_.end() || !i->second.version) return std::nullopt;
     const Of& o = i->second;
     TripSign s;
+    const auto pezzo = [&](const Code& c) -> std::optional<Part> {
+        const auto x = parts.find(c);
+        return x == parts.end() ? std::nullopt : std::optional<Part>(x->second);
+    };
     if (o.deviation) {
         s.deviated = true;
         s.since = o.deviation->from;
         if (o.deviation->to) s.until = line_deviation_range(*o.version, *o.deviation).to;
         s.reason = o.deviation->reason;
-        s.change = stops_change(o.version->stops, o.deviation->stops, from, to);
+        s.change = stops_change(o.version->stops, o.deviation->stops, from, to, pezzo(o.version->trip));
         s.before_trip = o.version->trip;
         return s;
     }
     for (auto c = o.changes.rbegin(); c != o.changes.rend(); ++c) {   // dal piu' nuovo: corretta due volte vale l'ultima
         if (d < c->since || d < c->first || d >= c->first + days) continue;
-        s.change = stops_change(c->before, o.version->stops, from, to);
+        s.change = stops_change(c->before, o.version->stops, from, to, pezzo(c->before_trip));
         if (!s.change.any()) continue;
         s.since = c->since;
         s.before_trip = c->before_trip;

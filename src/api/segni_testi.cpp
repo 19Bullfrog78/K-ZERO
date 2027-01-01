@@ -16,7 +16,22 @@ using kzero::text_from_minutes;
 std::optional<kzero::TripSign> segno(const kzero::PlannedItem& i, const kzero::ShiftDay& sd, const kzero::TripSigns& segni, const kzero::Index& idx) {
     if (!i.trip || (i.cancelled && i.choices.view == kzero::CancelledView::Removed)) return std::nullopt;
     const kzero::CompanySettings* az = idx.settings(sd.shift->company.code);
-    return segni.on(i.trip->code, sd.day, i.from, i.to, az ? az->sign_days.value_or(kGiorni) : kGiorni);
+    // I pezzi che lo stesso turno fa delle altre corse; se della corsa ne fa piu' d'uno, quello con lo stesso numero.
+    const auto numero = [&](const kzero::ShiftItem& x) {
+        std::size_t n = 0;
+        for (const kzero::ShiftItem& y : sd.version->items) {
+            if (&y == &x) break;
+            n += y.is_trip && y.trip.trip.code == x.trip.trip.code;
+        }
+        return n;
+    };
+    std::map<Code, kzero::Part> pezzi;
+    for (const kzero::ShiftItem& x : sd.version->items) {
+        const kzero::Trip* t = x.is_trip && x.trip.trip.code != i.trip->code && numero(x) == numero(*i.item) ? idx.trip(x.trip.trip.code) : nullptr;
+        if (!t) continue;
+        if (const kzero::PartResolution r = kzero::resolve_part(x.trip, *t); r.problem == kzero::PartProblem::None) pezzi[t->code] = {r.from, r.to};
+    }
+    return segni.on(i.trip->code, sd.day, i.from, i.to, az ? az->sign_days.value_or(kGiorni) : kGiorni, pezzi);
 }
 Json scrivi(const kzero::TripSign& s, const Luogo& luogo) {
     const auto luoghi = [&](const std::vector<Code>& v) {

@@ -134,6 +134,19 @@ TEST(Segni, IlPezzo) {
     C_E(visto(d, "2027-02-10", "T-DUE", "C-CL-000004").in_cima, "DEVIATA fino al 2027-02-19 (Lavori): ");
 }
 
+// Il punto di cambio spostato: ognuno legge solo le fermate del suo pezzo, di prima e di adesso. Sabotaggio: il pezzo di prima cercato solo per luogo (T-UNO leggerebbe "non passa da Pradello").
+TEST(Segni, IlPezzoConUnAltroPuntoDiCambio) {
+    const PacchettoInMemoria m = del_turno(mandato(), "correggi-turno", "--turno T-DUE --versione 1", {"mezzo: ALFA-10"}).m;
+    const PacchettoInMemoria d = comando(m, "nuova-deviazione", di_linea("CL-000004", "2027-02-10", "2027-02-19"),
+                                         {"motivo: Lavori", "togli fermata: F-CASTELROVO-ALTO", "aggiungi fermata dopo F-STAZIONE: 10:18 / F-CASTELROVO", "turno T-UNO: pezzo: da F-STAZIONE / a F-CASTELROVO",
+                                          "turno T-DUE: pezzo: da F-CASTELROVO / a F-PRADELLO"}).m;
+    for (const char* t : {"T-UNO", "T-DUE"}) {
+        const Visto v = visto(d, "2027-02-10", t, "C-CL-000004");
+        C_E(v.in_cima, "DEVIATA fino al 2027-02-19 (Lavori): non passa da " + kAlto + "; passa da ");
+        for (const char* x : {"F-PRADELLO", "F-STAZIONE"}) NON_C_E(v.in_cima, x);
+    }
+}
+
 // D7: si conta dal primo giorno, dalla data scritta in poi, in cui la corsa gira davvero con quell'orario. Sabotaggi: contato dalla data della versione quando la lettera e' arrivata tardi;
 // contato dal primo giorno anche se era deviata o annullata.
 TEST(Segni, DaQuandoSiConta) {

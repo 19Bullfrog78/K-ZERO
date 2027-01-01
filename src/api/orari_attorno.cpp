@@ -525,7 +525,7 @@ private:
                 const std::string io = suo ? "la corsa (" + dalle_alle(v[t].ore()) + ")" : v[t].parole();
                 for (const Cosa* y : qui.si_accavalla) {
                     const bool gia = era.c_e && std::any_of(era.attorno.si_accavalla.begin(), era.attorno.si_accavalla.end(), [&](const Cosa* z) { return z->codice() == y->codice() && z->ore() == y->ore(); });
-                    if (gia) continue;
+                    if (gia || (!suo && y->corsa && di(cambi_.at(x), y->codice()))) continue;   // due corse: lo dice gia' quella che cambia
                     p.accavalla = true;
                     dico(io + " si accavalla con " + y->parole());
                 }
