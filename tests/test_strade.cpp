@@ -133,3 +133,46 @@ TEST(Strade, TogliNonDiceUnDatoRiservato) {
     p.params[1].days = {giorno("2027-02-11")};
     EXPECT_EQ(api::strade::dei_turni({p}, l, e, {true, true}), "");
 }
+
+namespace {
+
+// T-PROVA, minimo 3, la deviazione 10-19 febbraio "come proposto": PRESA e VUOTO hanno le ore della deviazione e quelle di sempre.
+const PacchettoInMemoria& deviata() {
+    static const PacchettoInMemoria m = comando(azienda(mandato(), 3), "nuova-deviazione", di_linea("CL-000001", "2027-02-10", "2027-02-19"), {"motivo: Lavori", "orario: F-STAZIONE 05:59", "turni: come proposto"}).m;
+    return m;
+}
+
+const Cambia kTolta = [](auto& p) {
+    di_linea("CL-000001", "", "", 1)(p);
+    p.righe_dei_turni = true;
+};
+
+}  // namespace
+
+// C1 c: la riga a mano cambierebbe anche gli altri giorni. Il rifiuto da' il comando intero, con le date e le righe, anche per la presa che segue attaccata; poi lo stesso comando senza la riga.
+// Sabotaggio: la presa manca nelle righe.
+TEST(Strade, LeOreScrittePrimaNelTurno) {
+    const std::string e = no(deviata(), "togli-deviazione", kTolta, {"turno T-PROVA: orario: VUOTO 05:50 / 05:45-05:53"});
+    C_E(e, "K-ERR-076");
+    C_E(e, " giorni il turno T-PROVA fa la stessa corsa C-CL-000001, e la riga cambierebbe anche quelli: prima cambiare il turno solo per questi giorni (kzero cambia-turno --turno T-PROVA --dal 2027-02-10 --al "
+           "2027-02-19, con \"orario: PRESA 05:40 / 05:35-05:45\" e \"orario: VUOTO 05:50 / 05:45-05:53\"), poi ripetere questo comando senza la riga 1. Niente e' cambiato.");
+    const PacchettoInMemoria dopo = comando(segui_la_strada(deviata(), e), "togli-deviazione", di_linea("CL-000001", "", "", 1)).m;
+    senza_errori(dopo, e);
+    for (const char* x : {"PRESA 05:35-05:45", "VUOTO 05:45-05:53", "C-CL-000001 06:03"}) EXPECT_TRUE(contiene(cosa_fa(dopo, "2027-02-10", "T-PROVA"), x)) << x << " in " << cosa_fa(dopo, "2027-02-10", "T-PROVA");
+    EXPECT_EQ(cosa_fa(dopo, "2027-02-22", "T-PROVA"), cosa_fa(deviata(), "2027-02-22", "T-PROVA"));
+}
+
+// Lo stesso quando le ore le proporrebbe il programma: tolta la deviazione la corsa riparte prima, con meno minuti del minimo, ma spostare il viaggio cambierebbe anche gli altri giorni.
+TEST(Strade, LaPropostaCheCambierebbeGliAltriGiorni) {
+    const PacchettoInMemoria m = comando(azienda(mandato(), 10), "nuova-deviazione", di_linea("CL-000001", "2027-02-10", "2027-02-19"), {"motivo: Lavori", "orario: F-STAZIONE 06:13"}).m;
+    const std::string strada = "prima cambiare il turno solo per questi giorni (kzero cambia-turno --turno T-PROVA --dal 2027-02-10 --al 2027-02-19, con \"orario: PRESA 05:40 / 05:35-05:45\" e \"orario: VUOTO 05:50 / "
+                               "05:45-05:53\"), poi ripetere questo comando ";
+    const std::string e = no(m, "togli-deviazione", kTolta);
+    C_E(e, "K-ERR-083");
+    C_E(e, " giorni il turno fa la stessa corsa con quelle ore, e cambierebbero anche li': " + strada + "com'e'.");
+    senza_errori(comando(segui_la_strada(m, e), "togli-deviazione", kTolta).m, e);
+    // Con "turni: come proposto" la riga non serve piu', e il messaggio lo dice.
+    const std::string f = no(m, "togli-deviazione", kTolta, {"turni: come proposto"});
+    C_E(f, strada + "senza la riga 1.");
+    senza_errori(comando(segui_la_strada(m, f), "togli-deviazione", kTolta).m, f);
+}

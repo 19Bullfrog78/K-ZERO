@@ -69,6 +69,7 @@ struct Situazione {
     std::vector<Spostata> proposta;     // vuota: nessuna
     std::vector<std::string> orari;     // le stesse ore, scritte a mano: "orario: VUOTO 05:50 / 05:48-05:56"
     std::string perche_no;              // perche' non c'e' una proposta
+    bool prima_il_turno = false;        // le ore si scrivono prima nel turno (perche_no da' il comando), poi si ripete questo
     std::vector<std::string> a_mano;    // le righe da completare (un altro luogo: la durata non si inventa)
     bool puo_non_farla = true;
 };

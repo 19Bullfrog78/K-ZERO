@@ -10,10 +10,12 @@
 #include "giorni_corse.hpp"
 #include "pacchetto.hpp"
 #include "salti_mezzo.hpp"
+#include "strade_turni.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
 #include "turni_scrittura.hpp"
 #include "turni_storia.hpp"
+#include "turno_giorni.hpp"
 
 namespace kzero::api::attorno {
 
@@ -224,6 +226,9 @@ public:
             for (const Cambio* c : suoi) candidati_[{x, c->corsa}] = candidati(x, *c);
         righe_scritte();
         for (const auto& c : cambi_) un_turno(c.first);
+        for (Situazione& s : situazioni_)   // scritte le ore nel turno non c'e' piu' niente da proporre: "turni: come proposto" resta solo se serve a un altro turno
+            if (s.prima_il_turno)
+                s.perche_no += ", poi ripetere questo comando " + strade::come_si_ripete(righe_, {s.turno}, righe_.come_proposto && !proposta_usata_ ? std::set<int>{righe_.come_proposto} : std::set<int>());
         if (!situazioni_.empty()) throw Ferma(std::move(situazioni_), turni::documento(np_));
         if (righe_.margine && !margine_usato_) inutile(righe_.margine, "\"margine: accettato\" non serve: i minuti prima della partenza bastano");
         if (righe_.come_proposto && !proposta_usata_) inutile(righe_.come_proposto, "\"turni: come proposto\" non serve: non c'e' niente da proporre");
@@ -413,6 +418,43 @@ private:
         }
         return s;
     }
+    // Lo stesso elemento della versione nel pacchetto di prima. Questo comando puo' avergli tolto dalle condizioni una corsa che non c'e' piu' (una deviazione tolta).
+    std::optional<std::size_t> com_era_scritto(const Dove& x, const ShiftItem& i) {
+        const auto senza = [](ShiftItem y, const kzero::Index& idx) {
+            for (std::vector<kzero::Ref>* r : {&y.activity.serves, &y.activity.only_with, &y.activity.not_with})
+                r->erase(std::remove_if(r->begin(), r->end(), [&](const kzero::Ref& c) { return !idx.trip(c.code); }), r->end());
+            return y;
+        };
+        const JsonDati y = turni::elemento_json(senza(i, era_.index()));
+        const std::vector<ShiftItem>& v = vp_.shifts[x.turno].versions[x.versione].items;
+        for (std::size_t k = 0; k < v.size(); ++k) {
+            if (v[k].is_trip) continue;
+            const ShiftItem z = senza(v[k], piano_->index());
+            if (v[k].activity.only_with.empty() == z.activity.only_with.empty() && turni::elemento_json(z) == y) return k;   // se no era solo della corsa tolta
+        }
+        return std::nullopt;
+    }
+    // Le ore da scrivere prima nel turno, solo per i giorni che questo comando cambia: kzero cambia-turno con tutte le righe, anche per quello che segue attaccato (cambia-turno non lo trascina).
+    std::string prima_nel_turno(const Dove& x, const Code& corsa, const Mosse& m, const std::vector<ShiftItem>& nuovi) {
+        const std::vector<ShiftItem>& v = vp_.shifts[x.turno].versions[x.versione].items;
+        const Cambio& c = *di(cambi_.at(x), corsa);
+        std::vector<std::pair<Minutes, std::string>> righe;
+        for (const auto& [k, o] : m) {
+            const auto era = com_era_scritto(x, versione(x).items[k]);
+            if (!era) return "cambiare il turno " + turno(x).code + " solo per questi giorni, con quelle ore (kzero cambia-turno)";
+            const std::string come = turni::come_si_indica(v, *era, era_.index());
+            righe.push_back({v[*era].activity.start, o ? "orario: " + come + " / " + dalle_alle(*o) : "togli: " + come});
+        }
+        std::stable_sort(righe.begin(), righe.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        turno_giorni::Righe r;
+        for (const auto& y : righe) r.push_back(y.second);
+        for (const ShiftItem& i : nuovi) r.push_back("aggiungi " + turni::riga_dell_attivita(i.activity));
+        std::set<Day> giorni;
+        for (const auto& g : c.prima)
+            if (const kzero::DateRange& p = piano_->days().period(); g.first >= p.from && g.first <= p.to) giorni.insert(g.first);
+        const bool aperto = !c.prima.empty() && strade::senza_fine(vp_.line_register, c.prima.rbegin()->second, np_.line_register, corsa);
+        return "cambiare il turno solo per questi giorni (" + turno_giorni::cambia(era_, turno(x).code, giorni, r, !nuovi.empty(), aperto) + ")";
+    }
     void scrivi(const Dove& x, const Code& corsa, const Mosse& m, const std::vector<ShiftItem>& nuovi = {}) {
         if (m.empty() && nuovi.empty()) return;
         ShiftVersion& v = versione(x);
@@ -513,7 +555,8 @@ private:
         }
         if (!m.empty())
             if (const std::set<Day> altri = altri_giorni(x, corsa); !altri.empty()) {
-                perche = "in altri " + std::to_string(altri.size()) + " giorni il turno fa la stessa corsa con quelle ore, e cambierebbero anche li': prima una versione del turno solo per questi giorni (kzero cambia-turno --dal ... --al ...)";
+                perche = "in altri " + std::to_string(altri.size()) + " giorni il turno fa la stessa corsa con quelle ore, e cambierebbero anche li': prima " + prima_nel_turno(x, corsa, m, {});
+                prima_il_turno_ = true;
                 return std::nullopt;
             }
         return m;
@@ -644,7 +687,11 @@ private:
         std::optional<Mosse> m;
         if (!di_linea) s.perche_no = "la corsa " + corsa + " non e' una corsa di linea: gli orari attorno a lei li scrive una persona";
         else if (a_mano) s.perche_no = "gli orari di questo turno sono scritti a mano in queste righe, e non bastano; senza, il comando ne propone";
-        else m = tutti_i_giorni(x, corsa, giorni, true, s.perche_no);
+        else {
+            prima_il_turno_ = false;
+            m = tutti_i_giorni(x, corsa, giorni, true, s.perche_no);
+            s.prima_il_turno = prima_il_turno_;
+        }
         // Il mezzo altrove: con un accavallamento puo' essere solo l'ordine che e' saltato (la corsa e' finita sopra il suo viaggio); se la proposta rimette l'ordine non c'e' piu'.
         std::map<std::string, std::string> luoghi = p.accavalla ? std::map<std::string, std::string>() : p.luoghi;
         if (m) {
@@ -716,9 +763,6 @@ private:
         for (const auto& [dove, pezzi] : per_turno) a_mano(dove.first, dove.second, pezzi);
     }
     void a_mano(const Dove& x, const Code& corsa, const std::vector<const turni::Pezzo*>& pezzi) {
-        if (const std::set<Day> altri = altri_giorni(x, corsa); !altri.empty())
-            throw seguono::Ferma(false, "riga " + std::to_string(pezzi.front()->riga) + ": in altri " + std::to_string(altri.size()) + " giorni il turno " + turno(x).code + " fa la stessa corsa " + corsa +
-                                            ", e la riga cambierebbe anche quelli: prima una versione del turno solo per questi giorni (kzero cambia-turno --turno " + turno(x).code + " --dal ... --al ...)");
         const std::vector<ShiftItem>& chi = candidati_.at({x, corsa});
         const kzero::Index& idx = piano_->index();
         Mosse m;
@@ -754,6 +798,12 @@ private:
         for (const auto& [k, o] : m)
             if (o) insieme(x, corsa, k, *o, scritte, tutte);
         for (const auto& [k, o] : al_posto) insieme(x, corsa, k, o, scritte, tutte);
+        if (const std::set<Day> altri = altri_giorni(x, corsa); !altri.empty()) {
+            std::set<int> tolte;
+            for (const turni::Pezzo* p : pezzi) tolte.insert(p->riga);
+            throw seguono::Ferma(false, "riga " + std::to_string(pezzi.front()->riga) + ": in altri " + std::to_string(altri.size()) + " giorni il turno " + turno(x).code + " fa la stessa corsa " + corsa +
+                                            ", e la riga cambierebbe anche quelli: prima " + prima_nel_turno(x, corsa, tutte, nuovi) + ", poi ripetere questo comando " + strade::come_si_ripete(righe_, {turno(x).code}, tolte));
+        }
         scrivi(x, corsa, tutte, nuovi);
     }
     void insieme(const Dove& x, const Code& corsa, std::size_t k, const Ore& o, const std::set<std::size_t>& scritte, Mosse& m) {
@@ -902,7 +952,7 @@ private:
     std::map<std::pair<Dove, Code>, std::set<Day>> altri_;
     std::set<Dove> scritti_;
     std::vector<Situazione> situazioni_;
-    bool cambiato_ = false, margini_ = false, margine_usato_ = false, proposta_usata_ = false;
+    bool prima_il_turno_ = false, cambiato_ = false, margini_ = false, margine_usato_ = false, proposta_usata_ = false;
     Esito e_;
 };
 

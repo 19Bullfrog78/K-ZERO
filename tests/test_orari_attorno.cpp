@@ -12,21 +12,6 @@ const char* kDopo = "2027-03-02";
 const std::string kFine = "; C-CL-000002 07:25-07:49; VUOTO 07:52-08:04", kVuoto = "; VUOTO 06:30-06:42";
 const Cambia kDaMarzo = di_linea("CL-000001", "2027-03-01"), kDaMarzo3 = di_linea("CL-000003", "2027-03-01");
 
-// Le scelte dell'azienda, aziende.json versione 9. minimo -1: non scritto.
-PacchettoInMemoria azienda(const PacchettoInMemoria& m, int minimo, const Righe& si_adattano = {"ATTESA", "SOSTA"}) {
-    PacchettoInMemoria x = m;
-    cambia(x, "aziende.json", [&](JsonDati& d) {
-        d["schema_versione"] = 9;
-        JsonDati& a = d["aziende"][0];
-        a.erase("minuti_prima_della_partenza");
-        if (minimo >= 0) a["minuti_prima_della_partenza"] = minimo;
-        for (JsonDati& t : a["attivita"]) {
-            t.erase("si_adatta_alla_corsa");
-            if (std::count(si_adattano.begin(), si_adattano.end(), t.at("codice").get<std::string>())) t["si_adatta_alla_corsa"] = true;
-        }
-    });
-    return x;
-}
 Passo nuova_ora(const PacchettoInMemoria& m, const std::string& ora, const Righe& altre = {}) { return comando(m, "cambia-corsa-linea", kDaMarzo, con({"orario: F-STAZIONE " + ora}, altre)); }
 std::string no_ora(const PacchettoInMemoria& m, const std::string& ora, const Righe& altre = {}) { return no(m, "cambia-corsa-linea", kDaMarzo, con({"orario: F-STAZIONE " + ora}, altre)); }
 // Quello che il turno fa quel giorno fino alla corsa compresa.

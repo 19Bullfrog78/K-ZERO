@@ -63,6 +63,21 @@ inline JsonDati elementi(const PacchettoInMemoria& m, const std::string& turno, 
     return versione(per_codice_json(d["turni"], turno), numero).at("elementi");
 }
 
+// Le scelte dell'azienda, aziende.json versione 9. minimo -1: non scritto.
+inline PacchettoInMemoria azienda(const PacchettoInMemoria& m, int minimo, const Righe& si_adattano = {"ATTESA", "SOSTA"}) {
+    PacchettoInMemoria x = m;
+    cambia(x, "aziende.json", [&](JsonDati& d) {
+        d["schema_versione"] = 9;
+        JsonDati& a = d["aziende"][0];
+        a.erase("minuti_prima_della_partenza");
+        if (minimo >= 0) a["minuti_prima_della_partenza"] = minimo;
+        for (JsonDati& t : a["attivita"]) {
+            t.erase("si_adatta_alla_corsa");
+            if (std::count(si_adattano.begin(), si_adattano.end(), t.at("codice").get<std::string>())) t["si_adatta_alla_corsa"] = true;
+        }
+    });
+    return x;
+}
 // I comandi dei turni pronti in un messaggio, come sono scritti: "kzero cambia-turno --turno T --dal A --al B, con "fine: X" e "...""; "; poi lo stesso con --dal C --al D".
 struct Pronto {
     std::string comando, opzioni;
