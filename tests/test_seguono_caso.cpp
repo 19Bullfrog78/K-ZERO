@@ -3,7 +3,8 @@
 // - nessun errore nuovo nei dati;
 // - togliendo un'interruzione la corsa torna con chi la fa.
 // Le righe di ogni rifiuto, eseguite come sono scritte, arrivano in fondo. Alla fine si toglie tutto, e giornata, ore e turni sono uguali a prima. Un'uscita 3 e' sempre un fallimento.
-// I semi cambiano la base: il minimo dell'azienda, un'attesa in fermata, un'assegnazione del singolo giorno, una persona con una fascia oraria, un turno anche del sabato. Dati inventati.
+// Anche i comandi sui turni pronti nei rifiuti (il capo del turno, le ore solo per quei giorni) si fanno come sono scritti, e poi si ripete il comando della linea.
+// I semi cambiano la base: i due pezzi della corsa delle 10 con un mezzo solo, o con un'attivita' al punto di cambio, il minimo dell'azienda, un'attesa in fermata, un'assegnazione del singolo giorno, una persona con una fascia oraria, un turno anche del sabato. Dati inventati.
 #include <random>
 
 #include "giorni_corse.hpp"
@@ -25,6 +26,8 @@ PacchettoInMemoria base(std::uint32_t seme) {
         if (seme % 3) d["aziende"][0]["minuti_prima_della_partenza"] = seme % 3 == 1 ? 3 : 0;
     });
     if (seme % 2) m = del_turno(m, "correggi-turno", "--turno T-PROVA --versione 1", {"aggiungi attivita: ATTESA / F-STAZIONE / 05:58-06:03"}).m;
+    if (seme % 5 < 3) m = del_turno(m, "correggi-turno", "--turno T-DUE --versione 1", {"mezzo: ALFA-10"}).m;   // T-UNO finisce, e T-DUE comincia, al punto di cambio
+    if (seme % 5 == 1) m = del_turno(m, "correggi-turno", "--turno T-DUE --versione 1", {"aggiungi attivita: A-PIEDI / F-CASTELROVO-ALTO / verso F-CASTELROVO-ALTO / 10:05-10:15"}).m;
     if (seme % 4 == 1) m = assegna(m, "2027-02-16", "T-SOLO", "P-Y");
     if (seme % 4 == 2)
         cambia(m, "persone.json", [](JsonDati& d) {
@@ -42,6 +45,7 @@ public:
     void vai(int passi) {
         for (int k = 0; k < passi && !::testing::Test::HasFatalFailure(); ++k) uno(k);
         togli_tutto();
+        if (base_cambiata_) return;
         for (Day d = kDal; d <= kAl; d += 4) {
             const std::string g = text_from_day(d);
             EXPECT_EQ(giornata(m_, g.c_str(), true).uscita, giornata(inizio_, g.c_str(), true).uscita) << g << storia_;
@@ -105,6 +109,28 @@ private:
         }
         return {};
     }
+    // I comandi sui turni pronti nel rifiuto, come sono scritti; poi le righe da non ripetere, e quelle che nominano una versione del turno.
+    void prima_i_turni(const std::string& comando, const std::vector<Pronto>& pronti, const std::string& rifiuto, Righe& righe) {
+        for (const Pronto& p : pronti) {
+            const Esito e = lancia(p.comando, [&] { return passo_turno(m_, p.comando, riga(p.opzioni), p.righe, kOggi); });
+            EXPECT_TRUE(e.riuscito) << comando << ": la strada non si puo' fare: " << p.comando << " " << p.opzioni << "\n" << e.rifiuto << "\n" << rifiuto << storia_;
+            if (contiene(p.opzioni, "--versione 1") && p.comando == "correggi-turno") base_cambiata_ = true;   // non si puo' piu' togliere
+        }
+        ++riusciti[contiene(rifiuto, "da un'altra parte, prima") ? "il capo del turno" : "le ore solo per quei giorni"];
+        static const std::regex senza("senza (?:la riga|le righe) ([0-9 e]+[0-9]|[0-9])"), numero("[0-9]+"), versione(" versione [0-9]+:");
+        std::smatch q;
+        if (std::regex_search(rifiuto, q, senza)) {
+            const std::string quali = q[1];
+            std::set<int, std::greater<int>> via;
+            for (std::sregex_iterator i(quali.begin(), quali.end(), numero), fine; i != fine; ++i) via.insert(std::stoi(i->str()));
+            for (const int k : via) righe.erase(righe.begin() + (k - 1));
+        }
+        if (!contiene(rifiuto, "senza \"versione N\"")) return;
+        Righe altre;
+        for (const std::string& r : righe)
+            if (const std::string x = std::regex_replace(r, versione, ":"); std::find(altre.begin(), altre.end(), x) == altre.end()) altre.push_back(x);
+        righe = altre;
+    }
     // Un comando delle linee che i turni seguono. Se si ferma, si fa quello che dice, con le sue parole: la proposta, o "non la fa" per chi non torna.
     bool segue(const std::string& comando, const Cambia& f, Righe righe) {
         const Foto prima = foto(m_);
@@ -113,20 +139,42 @@ private:
         Esito e = lancia(comando, [&] { return passo(m_, comando, f, righe, kOggi); });
         const bool proposta = n(3) > 0;
         if (!e.riuscito) ++riusciti["fermato, " + e.rifiuto.substr(0, 9)];
-        for (int giro = 0; giro < 4 && !e.riuscito && (contiene(e.rifiuto, "K-ERR-083") || contiene(e.rifiuto, "Linee e turni non scritti")); ++giro) {
+        for (int giro = 0; giro < 8 && !e.riuscito && (contiene(e.rifiuto, "K-ERR-083") || contiene(e.rifiuto, "Linee e turni non scritti") || contiene(e.rifiuto, "e la riga cambierebbe anche quelli")); ++giro) {
             const Righe erano = righe;
+            if (const std::vector<Pronto> pronti = comandi_pronti(e.rifiuto); !pronti.empty() && (n(4) || contiene(e.rifiuto, "e la riga cambierebbe anche quelli"))) {
+                prima_i_turni(comando, pronti, e.rifiuto, righe);
+                e = lancia(comando, [&] { return passo(m_, comando, f, righe, kOggi); });
+                continue;
+            }
+            static const std::regex togli("\"(turno T-[A-Z0-9-]+(?: versione [0-9]+)?: togli: [^\"]+)\"");
+            if (std::regex_search(e.rifiuto, togli) && n(4)) {
+                for (std::sregex_iterator i(e.rifiuto.begin(), e.rifiuto.end(), togli), fine; i != fine; ++i) righe.push_back((*i)[1]);
+                ++riusciti["tolto quello che restava"];
+                e = lancia(comando, [&] { return passo(m_, comando, f, righe, kOggi); });
+                continue;
+            }
             static const std::regex non_la_fa("\"(turno (T-[A-Z0-9-]+)(?: versione [0-9]+)?: non la fa)\"");
             if (contiene(e.rifiuto, "turni: come proposto") && !contiene(e.rifiuto, "Nessuna proposta") && proposta) {
                 righe.push_back("turni: come proposto");
                 e = lancia(comando, [&] { return passo(m_, comando, f, righe, kOggi); });
-                if (std::getenv("KZERO_VEDI")) std::cout << "PROPOSTA " << righe[righe.size() - 2] << "\n";
-                EXPECT_TRUE(e.riuscito) << comando << ": la proposta non arriva in fondo\n" << e.rifiuto << storia_;
+                if (std::getenv("KZERO_VEDI")) std::cout << "PROPOSTA " << righe.front() << "\n";
+                EXPECT_TRUE(e.riuscito || contiene(e.rifiuto, "il mezzo era al posto giusto e adesso no")) << comando << ": la proposta non arriva in fondo\n" << e.rifiuto << storia_;
                 ++riusciti["con la proposta"];
-                break;
+                continue;
             }
             static const std::regex senza_cambio("\"turno (T-[A-Z0-9-]+)(?: versione [0-9]+)?: pezzo: da LUOGO / a LUOGO\"");   // il punto di cambio non c'e' piu': qui nessuno dei due la fa
-            for (std::sregex_iterator i(e.rifiuto.begin(), e.rifiuto.end(), senza_cambio), fine; i != fine; ++i)
-                if (non_la_fanno.insert((*i)[1]).second) righe.push_back("turno " + (*i)[1].str() + ": non la fa");
+            bool intera = contiene(e.rifiuto, "pezzo: intera") && n(4);   // la fa tutta uno dei due, a caso: il suo turno finisce, o comincia, da un'altra parte
+            std::vector<std::string> divisi;
+            for (std::sregex_iterator i(e.rifiuto.begin(), e.rifiuto.end(), senza_cambio), fine; i != fine; ++i) divisi.push_back((*i)[1]);
+            const std::size_t uno = divisi.empty() ? 0 : static_cast<std::size_t>(n(static_cast<int>(divisi.size())));
+            for (std::size_t i = 0; i < divisi.size(); ++i)
+                if (intera && i == uno) righe.push_back("turno " + divisi[i] + ": pezzo: intera");
+                else if (non_la_fanno.insert(divisi[i]).second) righe.push_back("turno " + divisi[i] + ": non la fa");
+            if (intera) {
+                ++riusciti["tutta a uno"];
+                e = lancia(comando, [&] { return passo(m_, comando, f, righe, kOggi); });
+                continue;
+            }
             for (std::sregex_iterator i(e.rifiuto.begin(), e.rifiuto.end(), non_la_fa), fine; i != fine; ++i)
                 if (std::find(righe.begin(), righe.end(), (*i)[1].str()) == righe.end()) {
                     righe.push_back((*i)[1]);
@@ -136,7 +184,7 @@ private:
             if (righe == erano) break;   // non c'e' una riga pronta (es. un altro luogo): il rifiuto dice la strada, e non si scrive niente
             e = lancia(comando, [&] { return passo(m_, comando, f, righe, kOggi); });
             if (e.riuscito) ++riusciti["con non la fa"];
-            else if (giro == 3) ADD_FAILURE() << comando << ": le righe non arrivano in fondo\n" << e.rifiuto << storia_;
+            else if (giro == 7) ADD_FAILURE() << comando << ": le righe non arrivano in fondo\n" << e.rifiuto << storia_;
         }
         if (!e.riuscito) return false;
         EXPECT_LE(errori_nei_dati(lettura(m_)), errori) << comando << storia_ << "\n" << problemi(controlla(m_));
@@ -172,7 +220,7 @@ private:
     void uno(int k) {
         const Lettura l = lettura(m_);
         const std::vector<LineTrip>& tutte = l.pacchetto.line_register.trips;
-        int quale = k < 3 ? 0 : n(11);
+        int quale = k < 3 ? 0 : n(13);
         // La corsa: per correggere, togliere o ridare dei giorni, una che li ha.
         std::vector<const LineTrip*> con_;
         for (const LineTrip& x : tutte)
@@ -181,6 +229,9 @@ private:
             for (const LineTrip& x : tutte) con_.push_back(&x);
             quale = n(2) ? 5 : 7;
         }
+        if (quale >= 11)   // la corsa divisa tra due turni perde il punto di cambio
+            for (const LineTrip& x : tutte)
+                if (x.code == "CL-000004" && line_versions_by_date(x).back()->stops.size() > 2) con_ = {&x};
         const LineTrip& t = *con_[static_cast<std::size_t>(n(static_cast<int>(con_.size())))];
         const Code c = t.code;
         const LineTripVersion& ultima = *line_versions_by_date(t).back();
@@ -190,12 +241,22 @@ private:
         } else if (quale <= 4 && !t.deviations.empty()) {
             const LineDeviation& d = t.deviations[static_cast<std::size_t>(n(static_cast<int>(t.deviations.size())))];
             const int come = n(4);
-            if (come == 0) segue("togli-deviazione", di_linea(c, "", "", d.number), {});
+            const Cambia con_righe = [&](auto& p) {
+                di_linea(c, "", "", d.number)(p);
+                p.righe_dei_turni = true;
+            };
+            if (come == 0 && c == "CL-000001" && n(3)) segue("togli-deviazione", con_righe, {n(2) ? "turno T-PROVA: orario: VUOTO 05:50 / 05:45-05:53" : "turno T-PROVA: orario: PRESA 05:40 / 05:30-05:45"});
+            else if (come == 0) segue("togli-deviazione", di_linea(c, "", "", d.number), {});
             else if (come == 1) segue("chiudi-deviazione", di_linea(c, "", d.to ? "" : text_from_day(d.from + 2 + n(8)).c_str(), d.number, 0, d.to.has_value()), {});
             else segue("correggi-deviazione", di_linea(c, "", "", d.number), come == 2 ? Righe{"al: " + text_from_day(d.from + n(20))} : contenuto(d));
         } else if (quale == 5) {
             const std::string dal = data(14, 20);
             segue("cambia-corsa-linea", di_linea(c, dal.c_str()), contenuto(ultima));
+        } else if (quale >= 11 && c == "CL-000004" && ultima.stops.size() > 2) {
+            const std::string dal = data(0, 30), al = text_from_day(*day_from_text(dal) + 1 + n(12));
+            const Righe senza = {"togli fermata: " + ultima.stops[1].place};
+            if (n(3)) segue("nuova-deviazione", di_linea(c, dal.c_str(), n(4) ? al.c_str() : ""), con({"motivo: Lavori"}, senza));
+            else segue("cambia-corsa-linea", di_linea(c, dal.c_str()), senza);
         } else if (quale == 6 && ultima.number > 1) {
             if (n(2)) segue("togli-corsa-linea", di_linea(c, "", "", 0, ultima.number), {});
             else segue("correggi-corsa-linea", di_linea(c, "", "", 0, ultima.number), contenuto(ultima));
@@ -237,9 +298,9 @@ private:
             bool resta = false;
             for (const Shift& s : l.pacchetto.shifts) {
                 if (s.code.rfind("T-CASO-", 0) == 0) resta = true, prova("togli-turno", [&] { return passo_turno(m_, "togli-turno", riga("--turno " + s.code), {}, kOggi); });
-                else if (s.code == "T-PROVA")
+                else
                     for (auto v = s.versions.rbegin(); v != s.versions.rend(); ++v)
-                        if (v->number > 1) resta = true, prova("togli-turno", [&] { return passo_turno(m_, "togli-turno", riga("--turno T-PROVA --versione " + std::to_string(v->number)), {}, kOggi); });
+                        if (v->number > 1) resta = true, prova("togli-turno", [&] { return passo_turno(m_, "togli-turno", riga("--turno " + s.code + " --versione " + std::to_string(v->number)), {}, kOggi); });
             }
             for (const LineTrip& t : l.pacchetto.line_register.trips) {
                 for (const LineInterruption& i : t.interruptions) {
@@ -262,6 +323,7 @@ private:
     PacchettoInMemoria m_, inizio_;
     std::string storia_ = "\nFin qui:";
     int turni_ = 0;
+    bool base_cambiata_ = false;
 };
 
 }  // namespace

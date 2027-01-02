@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "giorni.hpp"
 #include "pacchetto.hpp"
 #include "turni.hpp"
+#include "turni_righe.hpp"
 #include "turni_storia.hpp"
 
 namespace kzero::api::turno_giorni {
@@ -41,6 +43,14 @@ inline std::string con(const Righe& righe) {
     std::string t;
     for (const std::string& x : righe) t += (t.empty() ? ", con \"" : "\" e \"") + x;
     return t.empty() ? t : t + "\"";
+}
+// I giorni della settimana che bastano a dire quei giorni, dal primo all'ultimo: nessun altro giorno della versione cade in quelli. Vuoto: non si puo'.
+inline std::optional<kzero::Weekdays> della_settimana(const std::set<kzero::Day>& g, const std::set<kzero::Day>& tutti) {
+    kzero::Weekdays w;
+    for (kzero::Day d : g) w.add(kzero::weekday_of(d));
+    for (auto d = tutti.lower_bound(*g.begin()); d != tutti.end() && *d <= *g.rbegin(); ++d)
+        if (w.has(kzero::weekday_of(*d)) && !g.count(*d)) return std::nullopt;
+    return w;
 }
 // " --dal A --al B" per ogni periodo; dal secondo in poi "; poi lo stesso con --dal C --al D". senza_al: l'ultimo periodo non finisce.
 inline std::string periodi(const std::string& inizio, const std::vector<kzero::DateRange>& p, const std::string& fine, bool senza_al = false) {
@@ -88,12 +98,17 @@ inline std::string cambia(const kzero::Planner& piano, const kzero::Code& turno,
             std::vector<kzero::DateRange> p = giorni::periodi(gruppi[k].second, suoi);
             const bool ultimo = tutti_ && k + 1 == gruppi.size();
             if (ultimo) p.pop_back();   // quando restano solo questi giorni
-            const bool senza_al = senza_fine && !p.empty() && p.back().to == *suoi.rbegin();
+            // Piu' di due periodi (il turno c'e' anche di sabato, la corsa no): con i giorni della settimana basta un comando, e nel turno una versione sola.
+            const std::optional<kzero::Weekdays> w = p.size() > 2 && !ultimo ? della_settimana(gruppi[k].second, suoi) : std::nullopt;
+            if (w) p = {{p.front().from, p.back().to}};
+            const auto conta = [&](kzero::Day d) { return !w || w->has(kzero::weekday_of(d)); };
+            const bool senza_al = senza_fine && !p.empty() && std::none_of(suoi.upper_bound(p.back().to), suoi.end(), conta);
             bool altre = false;
             for (const auto& [n, g] : versioni)
                 for (std::size_t q = 0; q < p.size() && n != numero; ++q)
-                    if (const auto d = g.lower_bound(p[q].from); d != g.end() && (*d <= p[q].to || (senza_al && q + 1 == p.size()))) altre = true;
-            if (!p.empty()) uno(periodi("kzero cambia-turno --turno " + turno + (altre ? quale : std::string()), p, con(gruppi[k].first), senza_al));
+                    for (auto d = g.lower_bound(p[q].from); d != g.end() && (*d <= p[q].to || (senza_al && q + 1 == p.size())); ++d) altre = altre || conta(*d);
+            if (!p.empty())
+                uno(periodi("kzero cambia-turno --turno " + turno + (altre ? quale : std::string()), p, (w ? " --giorni \"" + turni::giorni_scritti(*w) + "\"" : std::string()) + con(gruppi[k].first), senza_al));
             if (ultimo) uno(correggi + con(gruppi[k].first));
         }
     }

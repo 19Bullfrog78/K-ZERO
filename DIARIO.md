@@ -2180,7 +2180,8 @@
   comando pronto per il capo (`kzero cambia-turno ... con "fine: F-PRADELLO"`, o `correggi-turno`; `--versione` e niente `--al` quando serve); a chi "non la fa" e ha ancora delle attivita' le righe "togli"; una riga a mano, o
   una proposta, che cambierebbe anche gli altri giorni da' il `cambia-turno` intero, con le date e tutte le righe. **C2**: quello che resta a chi non la fa si legge dal turno finito. **C3**: dopo una correzione che sposta le
   attivita' del turno il foglio dice "TURNO CAMBIATO dal 2027-01-20: comincia alle 05:38, prima alle 05:40" (turni.json versione 3, `ore_di_prima`). **M1**: "Nel turno: ... (prima ...)". **T1, T2**: le due prove che mancavano.
-  Prove nuove: test_strade, con ogni strada eseguita come e' scritta.
+  Prove nuove: test_strade, con ogni strada eseguita come e' scritta; la prova a caso ha anche turni che cominciano o finiscono al punto di cambio, e fa quello che dicono i rifiuti. Da lei una cosa in piu': se il turno lavora
+  anche nei giorni in cui la corsa non gira, da tre periodi in su il comando pronto usa i giorni della settimana (`--giorni`), invece di un comando per settimana.
 
 ## Bug e limiti noti
 - (K-049) I turni che seguono le linee: i limiti che restano.

@@ -78,10 +78,29 @@ TEST(Strade, LeVersioniDelTurno) {
     fino_in_fondo(sua, "nuova-deviazione", kQuattro, con(kSenzaFermata, kTuttaUno), "kzero correggi-turno --turno T-UNO --versione 2, con \"fine: F-PRADELLO\"");
 }
 
-// Dentro il turno il capo non c'entra: resta la riga del viaggio, e nessun comando per il capo. Nemmeno dove il mezzo passa da un turno all'altro (test_orari_attorno.cpp, IlMezzoPassaAUnAltroTurno). Sabotaggio: la strada del capo data anche li'.
+// Il turno lavora anche di sabato, la corsa no: due settimane sono due comandi; per tutta la stagione uno solo, con i giorni della settimana. Sabotaggi: un comando per settimana; anche il sabato.
+TEST(Strade, IlTurnoCheLavoraAncheIlSabato) {
+    const PacchettoInMemoria m = del_turno(un_mezzo(), "correggi-turno", "--turno T-DUE --versione 1", {"aggiungi attivita: PULIZIA / F-PRADELLO / 10:40-10:50"}).m;
+    ASSERT_NE(cosa_fa(m, "2027-02-13", "T-DUE"), "il turno non c'e'");   // un sabato
+    const Righe a_due = con(kSenzaFermata, kTuttaDue);
+    fino_in_fondo(m, "nuova-deviazione", kQuattro, a_due, "kzero cambia-turno --turno T-DUE --dal 2027-02-10 --al 2027-02-12, con \"inizio: F-STAZIONE\"; poi lo stesso con --dal 2027-02-15 --al 2027-02-19");
+    const std::string giorni = " --giorni \"lunedi, martedi, mercoledi, giovedi, venerdi\", con \"inizio: F-STAZIONE\"";
+    fino_in_fondo(m, "nuova-deviazione", di_linea("CL-000004", "2027-02-10", "2027-03-05"), a_due, "kzero cambia-turno --turno T-DUE --dal 2027-02-10 --al 2027-03-05" + giorni);
+    const PacchettoInMemoria dopo = fino_in_fondo(m, "nuova-deviazione", di_linea("CL-000004", "2027-03-01"), a_due, "kzero cambia-turno --turno T-DUE --dal 2027-03-01" + giorni);
+    EXPECT_EQ(cosa_fa(dopo, "2027-03-06", "T-DUE"), cosa_fa(m, "2027-03-06", "T-DUE"));
+    EXPECT_EQ(turno_json(dopo, "T-DUE").at("versioni").size(), 2u);
+}
+
+// Dentro il turno il capo non c'entra: resta la riga del viaggio, e nessun comando per il capo. Nemmeno dove il mezzo passa da un turno all'altro (test_orari_attorno.cpp, IlMezzoPassaAUnAltroTurno).
+// Sabotaggio: la strada del capo data anche li'.
 TEST(Strade, DentroIlTurnoNo) {
-    const Righe da_lagobello = {"togli fermata: F-STAZIONE", "aggiungi fermata prima F-CASTELROVO-ALTO: 06:05 / F-LAGOBELLO"};
-    NON_C_E(no(mandato(), "cambia-corsa-linea", di_linea("CL-000001", "2027-03-01"), da_lagobello), "comincia o finisce da un'altra parte");
+    // Il viaggio scritto a mano porta il mezzo a Lagobello, e la corsa dopo parte dalla stazione.
+    const std::string e = no(mandato(), "nuova-deviazione", di_linea("CL-000001", "2027-02-10", "2027-02-19"),
+                             {"motivo: Lavori", "orario: F-STAZIONE 05:59", "turno T-PROVA: sostituisci VUOTO 06:30: attivita: VUOTO / F-PRADELLO / verso F-LAGOBELLO / 06:30-06:42 / km vuoti 13,5"});
+    C_E(e, "K-CTR-256: Nel turno T-PROVA il mezzo e' a F-LAGOBELLO, ");
+    C_E(e, "Come fare: nello stesso comando scrivere il viaggio che ci va, con le ore e i km veri (\"turno T-PROVA: aggiungi attivita: TIPO / F-LAGOBELLO / verso F-STAZIONE / ");
+    NON_C_E(e, "da un'altra parte");
+    EXPECT_TRUE(comandi_pronti(e).empty()) << e;
 }
 
 // C1 b: chi non la fa ha ancora delle attivita' che tengono il mezzo. La strada da' le righe per toglierle, e cosi' la corsa la fa l'altro. Sabotaggio: "togli" per un'attivita' che in quei giorni non c'e'.

@@ -84,7 +84,7 @@ struct Pronto {
     Righe righe;
 };
 inline std::vector<Pronto> comandi_pronti(const std::string& testo) {
-    static const std::regex uno("kzero (cambia-turno|correggi-turno) (--turno [^,;)]*), con ((?:\"[^\"]*\"(?: e (?=\"))?)+)((?:(?:; poi lo stesso con|, poi) --dal [0-9-]+(?: --al [0-9-]+)?)*)"), virgolette("\"([^\"]*)\""),
+    static const std::regex uno("kzero (cambia-turno|correggi-turno) (--turno [^,;)\"]*(?:\"[^\"]*\")?), con ((?:\"[^\"]*\"(?: e (?=\"))?)+)((?:(?:; poi lo stesso con|, poi) --dal [0-9-]+(?: --al [0-9-]+)?)*)"), virgolette("\"([^\"]*)\""),
         ancora("--dal [0-9-]+(?: --al [0-9-]+)?");
     std::vector<Pronto> v;
     for (std::sregex_iterator i(testo.begin(), testo.end(), uno), fine; i != fine; ++i) {
