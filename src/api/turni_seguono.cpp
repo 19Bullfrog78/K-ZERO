@@ -323,7 +323,7 @@ private:
         });
         for (auto& [x, a] : tutte) {
             if (riga(x, Riga::Cosa::NonLaFa)) {
-                non_la_fa(l, x, a);
+                non_la_fa(x, a);
                 continue;
             }
             non_in_giorni_di_altri(l, com_erano, x, a);
@@ -434,13 +434,13 @@ private:
         v.items.insert(v.items.end(), copie.begin(), copie.end());
     }
 
-    void non_la_fa(const Linea& l, const Dove& x, const Aggiunta& a) {
+    void non_la_fa(const Dove& x, const Aggiunta& a) {
         ShiftVersion& v = versione(x);
         const JsonDati era = turni::contenuto_json(v);
         attivita(v, a.prima, a.nuova, false);
         in_ordine(v);
         if (turni::contenuto_json(v) != era) cambiata(x);
-        dette_no(l, x, a.nuova, a.prima, a.servono);
+        dette_no(x, a.nuova, a.prima, a.servono);
     }
     // Lo stesso per una corsa che il turno ha gia' (corretta, con lo stesso codice): se ne va dal turno. La corsa di sempre non si puo': sarebbe tolta anche dai giorni gia' fatti.
     void non_la_fa_piu(const Linea& l, const Dove& x, const Code& corsa) {
@@ -459,21 +459,16 @@ private:
                                    "giorno in poi si scrive con kzero cambia-corsa-linea, e li' \"non la fa\" vale da quel giorno; se il turno non doveva averla, prima si toglie dal turno (kzero correggi-turno --turno " +
                                    turno(x).code + " --versione " + std::to_string(v.number) + ")");
         cambiata(x);
-        dette_no(l, x, corsa, corsa, giorni);
+        dette_no(x, corsa, corsa, giorni);
     }
-    void dette_no(const Linea& l, const Dove& x, const Code& nuova, const Code& prima, const std::set<Day>& giorni) {
+    void dette_no(const Dove& x, const Code& nuova, const Code& prima, const std::set<Day>& giorni) {
         Cambio c{x.turno, x.versione, nuova, true, {}};
         for (Day d : giorni) c.prima[d] = prima;
         e_.cambi.push_back(std::move(c));
         Voce y = voce(x, nuova, prima);
         y.giorni = mostrati(x, giorni);
         y.non_la_fa = true;
-        for (const ShiftItem& i : versione(x).items) {
-            if (i.is_trip || c_e(i.activity.not_with, nuova)) continue;
-            if (!i.activity.serves.empty() && std::all_of(i.activity.serves.begin(), i.activity.serves.end(), [&](const kzero::Ref& r) { return l.elementi.count(r.code) > 0; })) continue;
-            y.restano.push_back(kzero::item_words(i, i.activity.start));
-        }
-        e_.voci.push_back(std::move(y));
+        e_.voci.push_back(std::move(y));   // quello che resta si legge alla fine, dal turno com'e' dopo tutte le righe (che_cosa_resta)
     }
 
     Voce voce(const Dove& x, const Code& nuova, const Code& prima) {
@@ -484,6 +479,8 @@ private:
         y.ruolo = turno(x).role;
         y.corsa = nuova;
         y.al_posto_di = prima;
+        for (const LineTrip& t : np_.line_register.trips)
+            for (const kzero::LineDeviation& d : t.deviations) y.deviazione = y.deviazione || d.trip == nuova;
         return y;
     }
     std::set<Day> mostrati(const Dove& x, const std::set<Day>& giorni) {
@@ -671,6 +668,24 @@ Divise dividi(const std::vector<std::string>& righe) {
 Esito segui(const Lettura& vecchia, const Lettura& nuova, const std::vector<Riga>& righe, const kzero::LineMark& segno) { return Seguito(vecchia, nuova, righe, segno).fai(); }
 
 // --- L'uscita ------------------------------------------------------------------------------------------------------------------------
+
+void che_cosa_resta(Esito& e, const kzero::Package& finito) {
+    if (std::none_of(e.voci.begin(), e.voci.end(), [](const Voce& x) { return x.non_la_fa; })) return;
+    const kzero::Planner piano(finito);
+    for (Voce& x : e.voci) {
+        const Shift* s = x.non_la_fa ? piano.index().shift(x.turno) : nullptr;
+        if (!s) continue;
+        std::map<std::tuple<kzero::Minutes, kzero::Minutes, std::string>, int> sue;   // in ordine di orario, una volta sola
+        for (Day d : x.giorni) {
+            kzero::ShiftDay sd;
+            if (!piano.what_it_does(*s, d, sd) || sd.version->number != x.versione) continue;
+            for (const kzero::PlannedItem& i : sd.items)
+                if (!i.trip && i.real()) ++sue[{i.start, i.end, kzero::item_words(*i.item, i.start)}];
+        }
+        x.restano.clear();
+        for (const auto& y : sue) x.restano.push_back(std::get<2>(y.first));
+    }
+}
 
 namespace {
 // I giorni che cambiano in quel turno: un periodo non passa sopra a quelli di un'altra voce.

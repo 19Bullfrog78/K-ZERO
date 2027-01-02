@@ -372,6 +372,29 @@ TEST(OrariAttorno, OreDiverseInGiorniDiversi) {
               "PRESA 05:30-05:40; VUOTO 05:49-05:56; C-CL-000001-V2 05:59-06:27");
 }
 
+// C2: con "non la fa" l'uscita dice quello che resta davvero, letto dal turno finito. Sabotaggio: letto prima delle righe delle attivita'.
+TEST(OrariAttorno, QuelloCheRestaSiLeggeDalTurnoFinito) {
+    const PacchettoInMemoria m = azienda(mandato(), 3);
+    const Cambia dieci = di_linea("CL-000001", "2027-02-10", "2027-02-19");
+    const Righe base = {"motivo: Lavori", "orario: F-STAZIONE 05:59", "turno T-PROVA: non la fa"};
+    const auto resta = [&](const Righe& r) {
+        const Cambia json = [&](auto& p) { dieci(p); p.formato = kzero::api::Formato::Json; };
+        const JsonDati uscita = JsonDati::parse(comando(m, "nuova-deviazione", json, con(base, r)).uscita);
+        for (const JsonDati& v : uscita.at("turni_che_seguono"))
+            if (v.at("turno") == "T-PROVA") return v.at("restano").get<Righe>();
+        return Righe{"manca la voce"};
+    };
+    const std::string presa = "l'attivita' PRESA delle 05:40", fine = "l'attivita' VUOTO delle 07:52";
+    EXPECT_EQ(resta({}), (Righe{presa, "l'attivita' VUOTO delle 06:30", fine}));
+    EXPECT_EQ(resta({"turno T-PROVA: togli: VUOTO 06:30"}), (Righe{presa, fine}));
+    EXPECT_EQ(resta({"turno T-PROVA: orario: VUOTO 06:30 / 06:31-06:43"}), (Righe{presa, "l'attivita' VUOTO delle 06:31", fine}));
+    C_E(comando(m, "nuova-deviazione", dieci, con(base, {"turno T-PROVA: togli: VUOTO 06:30"})).uscita, "In quei giorni si fanno lo stesso: " + presa + ", " + fine + ".\n");
+    // Non resta niente: la frase non c'e'.
+    const Righe tutte = {"turno T-PROVA: togli: VUOTO 06:30", "turno T-PROVA: togli: PRESA 05:40", "turno T-PROVA: togli: VUOTO 07:52"};
+    EXPECT_EQ(resta(tutte), Righe{});
+    NON_C_E(comando(m, "nuova-deviazione", dieci, con(base, tutte)).uscita, "si fanno lo stesso");
+}
+
 // L'uscita JSON.
 TEST(OrariAttorno, Json) {
     const auto j = [&](const PacchettoInMemoria& m, const Righe& r) {

@@ -2585,6 +2585,7 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             documenti[turni::kFile] = *orari.documento;
             out.nuova = schede::con_documenti(vecchia, documenti);
         }
+        seguono::che_cosa_resta(u.seguono, out.nuova.pacchetto);
     }
     const kzero::Index nidx(out.nuova.pacchetto);
     giorno_per_giorno(vecchia.pacchetto.line_register, out.nuova.pacchetto.line_register, c.idx, nidx, segno_data(par), u);

@@ -2625,7 +2625,7 @@ insieme, o niente. L'anteprima mostra tutti e due ("I TURNI CHE SEGUONO", in JSO
 
 | Riga | Cosa fa |
 |---|---|
-| `turno T-SOLO: non la fa` | La corsa nuova non entra in quel turno (`turno T-SOLO versione 2: ...` per una versione sola). La corsa di sempre resta per gli altri giorni, quindi anche un turno che ha solo lei non resta vuoto. Le attivita' senza `serve_a` si fanno lo stesso, e l'uscita le dice. Le prime righe dicono che la corsa si deve fare e nessuno la fa, con il comando per darla a un altro turno. Un comando dopo non gliela rida'. In una correzione della corsa di sempre non si puo': varrebbe anche per i giorni gia' fatti |
+| `turno T-SOLO: non la fa` | La corsa nuova non entra in quel turno (`turno T-SOLO versione 2: ...` per una versione sola). La corsa di sempre resta per gli altri giorni, quindi anche un turno che ha solo lei non resta vuoto. Le attivita' senza `serve_a` si fanno lo stesso, e l'uscita le dice, lette dal turno finito (una tolta o spostata da un'altra riga non si dice com'era). Le prime righe dicono che la corsa si deve fare e nessuno la fa, con il comando per darla a un altro turno. Un comando dopo non gliela rida'. In una correzione della corsa di sempre non si puo': varrebbe anche per i giorni gia' fatti |
 | `turno T-UNO: pezzo: da F-STAZIONE / a F-NUOVA` | Chi fa quale pezzo, quando il punto di cambio non c'e' piu'. `pezzo: intera`: la corsa intera |
 
 *Gli orari attorno alla corsa* (src/api/orari_attorno.hpp). Con altri orari, quello che nel turno sta attorno alla corsa puo' non tornare. Il comando **si ferma** (K-ERR-083) se nei giorni della corsa nuova:

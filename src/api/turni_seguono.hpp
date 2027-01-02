@@ -55,6 +55,7 @@ struct Voce {
     kzero::ShiftRole ruolo = kzero::ShiftRole::Driver;
     kzero::Code corsa, al_posto_di;     // in corse.json: la corsa di quei giorni, quella che faceva prima
     bool non_la_fa = false;
+    bool deviazione = false;            // la corsa e' una deviazione, non una versione
     bool aggiunta = false;              // la corsa l'ha messa nel turno questo comando (se no il turno l'aveva gia')
     std::vector<std::string> pezzi;     // "da F-STAZIONE a F-NUOVA"; vuoto: la corsa intera
     std::vector<std::string> restano;   // con non_la_fa: le attivita' che si fanno lo stesso
@@ -81,6 +82,9 @@ struct Ferma : std::runtime_error {
 };
 // vecchia: prima del comando; nuova: con le linee gia' cambiate e i turni ancora com'erano.
 Esito segui(const Lettura& vecchia, const Lettura& nuova, const std::vector<Riga>& righe, const kzero::LineMark& segno);
+
+// Con "non la fa": le attivita' che in quei giorni si fanno lo stesso, lette dal turno finito (dopo le righe che le tolgono o le spostano).
+void che_cosa_resta(Esito& e, const kzero::Package& finito);
 
 // orari: quello che cambia attorno alla corsa, per ogni voce (orari_attorno.hpp).
 Json voci_json(const Esito& e, const std::vector<Json>& orari);
