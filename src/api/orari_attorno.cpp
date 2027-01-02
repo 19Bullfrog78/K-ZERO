@@ -10,6 +10,7 @@
 #include "giorni_corse.hpp"
 #include "pacchetto.hpp"
 #include "salti_mezzo.hpp"
+#include "segni_corse.hpp"
 #include "strade_turni.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
@@ -235,7 +236,10 @@ public:
         for (const auto& [x, suoi] : cambi_)
             for (const Cambio* c : suoi)
                 if (c->non_la_fa) da_togliere(x, *c);
-                else racconta(x, *c);
+                else {
+                    racconta(x, *c);
+                    ore_di_prima(x, *c);
+                }
         if (cambiato_) e_.documento = turni::documento(np_);
         return std::move(e_);
     }
@@ -910,6 +914,49 @@ private:
             }
         }
         e_.orari[{turno(x).code, versione(x).number, c.corsa}] = std::move(v);
+    }
+    // Corretta la corsa di sempre, nel turno quella di prima non c'e' piu': se le attivita' si sono spostate le ore di prima si scrivono nella traccia, e il foglio le dice ("TURNO CAMBIATO dal").
+    // Di solito: anche nei giorni con una corsa annullata.
+    void ore_di_prima(const Dove& x, const Cambio& c) {
+        std::vector<kzero::LineEdit>& tracce = versione(x).edits;
+        const ShiftVersion& com_era = vp_.shifts[x.turno].versions[x.versione];
+        const kzero::LineTrip* t = kzero::line_trip_of(np_.line_register, c.corsa);
+        if (tracce.size() == com_era.edits.size() || !t || std::none_of(t->versions.begin(), t->versions.end(), [&](const kzero::LineTripVersion& v) { return v.trip == c.corsa; })) return;
+        const Shift& era = vp_.shifts[x.turno];
+        const kzero::DateRange& periodo = era_.days().period();
+        const Day data = segno_.mark.date;
+        // Le ore che il turno ha fatto davvero con quella corsa, prima di oggi: quelle del file, tornando indietro nelle correzioni scritte dopo.
+        std::set<Ore> vere;
+        Day ultimo = periodo.from;
+        for (Day g = periodo.from; g < std::min(data, periodo.to + 1); ++g) {
+            ShiftDay sd;
+            if (!era_.what_it_does(era, g, sd) || std::none_of(sd.items.begin(), sd.items.end(), [&](const kzero::PlannedItem& i) { return i.trip && i.trip->code == c.corsa && i.real(); })) continue;
+            ultimo = g;
+            vere.insert(indietro(era, *sd.version, c.corsa, {sd.usual_start, sd.usual_end}, g));
+        }
+        std::set<std::tuple<Ore, Ore, bool>> coppie, ferme;   // adesso, prima, ha girato
+        for (const auto& [d, prima] : c.prima) {
+            ShiftDay a, b;
+            if (prima != c.corsa || d < data || d < periodo.from || d > periodo.to || !era_.what_it_does(era, d, a) || !piano_->what_it_does(turno(x), d, b) || a.version != &com_era || b.version != &versione(x)) continue;
+            const Ore adesso{b.usual_start, b.usual_end}, scritte{a.usual_start, a.usual_end};
+            const Ore di_prima = indietro(era, com_era, c.corsa, scritte, ultimo);
+            const bool girate = vere.count(di_prima) > 0;
+            (adesso == scritte || (girate && adesso == di_prima) ? ferme : coppie).insert({adesso, girate ? di_prima : scritte, girate});
+        }
+        // Un giorno con le stesse ore di adesso, che pero' non sono cambiate: quale sia dei due il foglio non lo sa, e non dice "prima".
+        for (const auto& f : ferme)
+            if (std::any_of(coppie.begin(), coppie.end(), [&](const auto& y) { return std::get<0>(y) == std::get<0>(f); })) coppie.insert(f);
+        for (const auto& [adesso, prima, girate] : coppie) tracce.back().hours_before.push_back({c.corsa, adesso.first, adesso.second, prima.first, prima.second, girate});
+        cambiato_ = cambiato_ || !coppie.empty();
+    }
+    // Le ore del turno prima delle correzioni della corsa scritte dopo quel giorno. kzero correggi-turno invece vuol dire che il turno era scritto male: quelle di adesso sono quelle vere.
+    static Ore indietro(const Shift& s, const ShiftVersion& v, const Code& corsa, Ore ore, Day dopo) {
+        for (const kzero::LineEdit* e : kzero::edits_back(s, v)) {
+            if (e->mark.mark.date <= dopo) continue;
+            const auto h = std::find_if(e->hours_before.begin(), e->hours_before.end(), [&](const kzero::HoursBefore& y) { return y.trip == corsa && Ore{y.start, y.end} == ore; });
+            if (h != e->hours_before.end()) ore = {h->start_before, h->end_before};
+        }
+        return ore;
     }
     static std::string firma(const Orari& o) {
         JsonDati t = {o.turno_prima ? dalle_alle(*o.turno_prima) : "", dalle_alle(o.turno)};

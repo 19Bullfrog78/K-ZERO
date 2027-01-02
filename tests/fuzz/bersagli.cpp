@@ -46,6 +46,7 @@
 #include "linee_scrittura.hpp"
 #include "preavvisi_testi.hpp"
 #include "punti.hpp"
+#include "segni_corse.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
 #include "turni_seguono.hpp"
@@ -107,6 +108,37 @@ std::vector<std::string> file_del_formato() {
     return v;
 }
 
+// K-049: le ore del turno prima di una correzione (turni.json, "ore_di_prima"). Si riscrivono uguali; il segno si calcola per ogni giorno di un mese, e dice solo quello che c'e' scritto.
+static void prova_ore_di_prima(const Lettura& lettura) {
+    bool ce_ne_sono = false;
+    for (const kzero::Shift& s : lettura.pacchetto.shifts)
+        for (const kzero::ShiftVersion& v : s.versions)
+            for (const kzero::LineEdit& e : v.edits) ce_ne_sono = ce_ne_sono || !e.hours_before.empty();
+    if (!ce_ne_sono) return;
+    const std::string scritto = turni::documento(lettura.pacchetto).dump();
+    Lettura riletta = base_senza("turni.json");
+    leggi_file("turni.json", scritto, riletta);
+    if (!riletta.usato("turni.json") || turni::documento(riletta.pacchetto).dump() != scritto) guasto("le ore di prima non si riscrivono uguali");
+    kzero::Package p = riletta.pacchetto;
+    for (kzero::LineTrip& t : p.line_register.trips)   // ogni corsa di linea corretta lo stesso giorno del seme: l'orario di prima e' un minuto dopo
+        for (kzero::LineTripVersion& v : t.versions) {
+            kzero::LineEdit e;
+            e.mark.mark.date = *kzero::day_from_text("2026-10-01");
+            e.previous_stops = v.stops;
+            for (kzero::LineStop& f : e.previous_stops) ++f.time;
+            v.edits.push_back(std::move(e));
+        }
+    const kzero::Planner piano(p);
+    const kzero::TripSigns segni(p, piano.index());
+    for (const kzero::Shift& s : p.shifts)
+        for (kzero::Day d = p.manifest.period.from; d <= std::min(p.manifest.period.to, p.manifest.period.from + 45); ++d) {
+            kzero::ShiftDay sd;
+            if (!piano.what_it_does(s, d, sd)) continue;
+            const kzero::CorrectedHours h = segni.corrected_hours(sd, 14);
+            if ((h.start && (h.start->since > d || h.start->before == sd.usual_start)) || (h.end && (h.end->since > d || h.end->before == sd.usual_end))) guasto("un segno che non dice niente");
+        }
+}
+
 void prova_file_del_pacchetto(const std::string& file, const std::uint8_t* dati, std::size_t n) {
     Lettura lettura = base_senza(file);
     const std::string testo(reinterpret_cast<const char*>(dati), n);
@@ -129,6 +161,7 @@ void prova_file_del_pacchetto(const std::string& file, const std::uint8_t* dati,
         }
         json_valido(testo_json(elenco), "controllo di " + file);
     }
+    if (file == "turni.json" && lettura.usato(file) && lettura.forma_valida()) prova_ore_di_prima(lettura);
     // K-011: il resoconto degli orari (kzero ore) di una settimana, con tutti i dati: si costruisce senza guasti e conta solo
     // giorni dentro la settimana chiesta.
     if (lettura.forma_valida()) {
@@ -1725,7 +1758,8 @@ int prova_semi_linee() {
         leggi_file(f, u, b);
         const kzero::Package& p = b.pacchetto;
         const auto con_condizioni = [](const kzero::Shift& s) {
-            return std::any_of(s.versions.front().items.begin(), s.versions.front().items.end(), [](const kzero::ShiftItem& i) { return !i.is_trip && !i.activity.only_with.empty(); });
+            return std::any_of(s.versions.front().items.begin(), s.versions.front().items.end(), [](const kzero::ShiftItem& i) { return !i.is_trip && !i.activity.only_with.empty(); }) &&
+                   !s.versions.front().edits.empty() && s.versions.front().edits.back().hours_before.size() == 2;
         };
         const bool ok = f == "linee.json"     ? !p.line_register.trips.empty() && p.line_register.trips[0].versions[0].edits.back().previous_stops.size() == p.line_register.trips[0].versions[0].stops.size()
                         : f == "aziende.json" ? std::any_of(p.company_settings.begin(), p.company_settings.end(), [](const kzero::CompanySettings& x) { return x.min_before_departure == 3 && x.sign_days == 21; })

@@ -1875,7 +1875,13 @@ std::optional<LineMark> scritta_opz(const JsonDati& j, const Conversione& c) {
 }
 std::vector<LineEdit> correzioni_a_mano(const JsonDati& j, const Conversione& c) {
     std::vector<LineEdit> v;
-    for (const auto& e : c.elenco(j, "correzioni")) v.push_back({segno_a_mano(e, c), e.at("cosa").get<std::vector<std::string>>()});
+    for (const auto& e : c.elenco(j, "correzioni")) {
+        v.push_back({segno_a_mano(e, c), e.at("cosa").get<std::vector<std::string>>()});
+        for (const auto& o : Conversione::elenco(e, "ore_di_prima")) {   // versione 3 (K-049)
+            const auto &adesso = o.at("adesso"), &prima = o.at("prima");
+            v.back().hours_before.push_back({o.at("corsa").get<std::string>(), c.orario(adesso.at("dalle")), c.orario(adesso.at("alle")), c.orario(prima.at("dalle")), c.orario(prima.at("alle")), o.at("ha_girato").get<bool>()});
+        }
+    }
     return v;
 }
 

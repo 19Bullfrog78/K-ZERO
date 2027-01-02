@@ -2,9 +2,12 @@
 #include "segni_corse.hpp"
 
 #include <algorithm>
+#include <set>
+#include <tuple>
 
 #include "linee.hpp"
 #include "pacchetto.hpp"
+#include "turni.hpp"
 
 namespace kzero {
 
@@ -78,10 +81,10 @@ TripSigns::TripSigns(const Package& p, const Index& idx) {
             for (Day d = v.valid.from; d-- > tutto->from && !prima;)
                 if (const LineDay x = regola.on(d); x.version && x.version != &v && x.runs()) prima = x.version;
             if (prima)
-                if (const auto g = primo(v, v.mark.mark.date)) o.changes.push_back({v.valid.from, *g, prima->stops, prima->trip});
+                if (const auto g = primo(v, v.mark.mark.date)) o.changes.push_back({v.valid.from, *g, prima->stops, prima->trip, {}});
             for (const LineEdit& e : v.edits)
                 if (!e.previous_stops.empty())
-                    if (const auto g = primo(v, e.mark.mark.date)) o.changes.push_back({std::max(e.mark.mark.date, v.valid.from), *g, e.previous_stops, {}});
+                    if (const auto g = primo(v, e.mark.mark.date)) o.changes.push_back({std::max(e.mark.mark.date, v.valid.from), *g, e.previous_stops, {}, e.mark.mark.date});
             trips_[v.trip] = std::move(o);
         }
     }
@@ -114,6 +117,55 @@ std::optional<TripSign> TripSigns::on(const Code& trip, Day d, std::size_t from,
         return s;
     }
     return std::nullopt;
+}
+
+std::vector<const LineEdit*> edits_back(const Shift& s, const ShiftVersion& v) {
+    std::vector<const LineEdit*> out;
+    std::optional<Day> nata;   // le correzioni dopo che ne e' nata un'altra versione non sono sue
+    for (const ShiftVersion* x = &v; x;) {
+        for (auto e = x->edits.rbegin(); e != x->edits.rend(); ++e)
+            if (!nata || e->mark.mark.date <= *nata) out.push_back(&*e);
+        if (!x->born_from || !x->mark || *x->born_from >= x->number) break;
+        nata = nata ? std::min(*nata, x->mark->mark.date) : x->mark->mark.date;
+        const auto madre = std::find_if(s.versions.begin(), s.versions.end(), [&](const ShiftVersion& y) { return y.number == *x->born_from; });
+        x = madre == s.versions.end() ? nullptr : &*madre;
+    }
+    return out;
+}
+
+CorrectedHours TripSigns::corrected_hours(const ShiftDay& sd, int days) const {
+    CorrectedHours out;
+    Minutes start = sd.usual_start, end = sd.usual_end;
+    for (const LineEdit* e : edits_back(*sd.shift, *sd.version)) {
+        std::set<std::pair<Minutes, Minutes>> prima;   // due diverse: non si sa quale
+        bool girate = true, comincia = false, finisce = false;   // il turno comincia, o finisce, con la corsa corretta
+        std::optional<Day> dal;
+        for (const HoursBefore& h : e->hours_before) {
+            const auto sua = [&](const PlannedItem& i) { return i.trip && i.trip->code == h.trip; };
+            if (h.start != start || h.end != end || std::none_of(sd.items.begin(), sd.items.end(), sua)) continue;
+            prima.insert({h.start_before, h.end_before});
+            girate = girate && h.ran;
+            for (const PlannedItem& i : sd.items) {
+                comincia = comincia || (sua(i) && i.start == sd.usual_start);
+                finisce = finisce || (sua(i) && i.end == sd.usual_end);
+            }
+            if (const auto i = trips_.find(h.trip); i != trips_.end())
+                for (const Change& c : i->second.changes)
+                    if (c.written == e->mark.mark.date && sd.day >= c.since && sd.day >= c.first && sd.day < c.first + days) dal = c.since;
+        }
+        if (prima.empty()) continue;
+        const auto capo = [&](std::optional<CorrectedHours::End>& x, bool con_la_corsa, Minutes adesso, Minutes std::pair<Minutes, Minutes>::*quale) {
+            std::set<Minutes> ore;
+            for (const auto& o : prima) ore.insert(o.*quale);
+            if (x || con_la_corsa || !dal || (ore.size() == 1 && *ore.begin() == adesso)) return;
+            x = CorrectedHours::End{*dal, ore.size() == 1 && girate ? std::optional<Minutes>(*ore.begin()) : std::nullopt};
+        };
+        capo(out.start, comincia, start, &std::pair<Minutes, Minutes>::first);
+        capo(out.end, finisce, end, &std::pair<Minutes, Minutes>::second);
+        if (prima.size() > 1) break;
+        std::tie(start, end) = *prima.begin();   // indietro di una correzione
+    }
+    return out;
 }
 
 std::optional<std::vector<LineStop>> stops_before(const LineTrip& t, const LineTripVersion& com_era, Day date, const Index& idx) {

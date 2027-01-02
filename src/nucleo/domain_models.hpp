@@ -1472,11 +1472,19 @@ struct LineStop {
     Source src;
     Minutes leaves() const { return departure ? *departure : time; }
 };
+// Le ore del turno, di solito, prima e dopo la correzione di una corsa di linea che ha spostato le sue attivita' (K-049, turni.json versione 3).
+struct HoursBefore {
+    Code trip;                   // la corsa corretta
+    Minutes start = 0, end = 0;  // adesso
+    Minutes start_before = 0, end_before = 0;
+    bool ran = true;             // le ore di prima hanno girato davvero almeno un giorno; se no non si dicono
+};
 struct LineEdit {            // una correzione: quali cose (mai i valori)
     LineMark mark;
     std::vector<std::string> what;
     std::optional<LineConfirmation> previous_confirmation = {};   // K-048: solo la conferma di prima resta scritta
     std::vector<LineStop> previous_stops = {};   // K-049 (linee.json versione 4), solo in una versione: le fermate che faceva l'ultimo giorno in cui ha girato prima della correzione
+    std::vector<HoursBefore> hours_before = {};   // K-049 (turni.json versione 3), solo in una versione: una voce per ogni coppia di ore diversa; vuoto: le ore del turno sono rimaste quelle
 };
 
 // Che cosa fa l'azienda del turno con una corsa di linea annullata (K-048, aziende.json versione 8). Vuoto: non ha scelto. Le stesse scelte per una singola interruzione vincono.

@@ -742,7 +742,7 @@
                   ],
                   "properties": {
                     "turno_cambiato": {
-                      "description": "Quando il turno comincia o finisce a un'ora diversa da quella che avrebbe con la corsa di prima; null: alle stesse ore, o la corsa di prima nel turno non c'e'.",
+                      "description": "Quando il turno comincia o finisce a un'ora diversa da quella che avrebbe con la corsa di prima, o che aveva prima di una correzione; null: alle stesse ore, o comincia e finisce con la corsa stessa.",
                       "type": [
                         "object",
                         "null"
@@ -761,7 +761,9 @@
                           "additionalProperties": false,
                           "required": [
                             "adesso",
-                            "di_solito"
+                            "di_solito",
+                            "prima",
+                            "dal"
                           ],
                           "properties": {
                             "adesso": {
@@ -769,8 +771,25 @@
                               "description": "Orario HH:MM, anche oltre le 24:00."
                             },
                             "di_solito": {
-                              "type": "string",
-                              "description": "Orario HH:MM, anche oltre le 24:00."
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "L'ora che il turno avrebbe quel giorno con la corsa di prima (una deviazione, una versione nuova); null: l'ora e' cambiata con una correzione."
+                            },
+                            "prima": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Con una correzione della corsa di sempre: l'ultima ora che ha girato davvero; null: non si sa, o vale \"di_solito\"."
+                            },
+                            "dal": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Con una correzione: da quando vale (AAAA-MM-GG); null: vale \"di_solito\"."
                             }
                           }
                         },
@@ -782,7 +801,9 @@
                           "additionalProperties": false,
                           "required": [
                             "adesso",
-                            "di_solito"
+                            "di_solito",
+                            "prima",
+                            "dal"
                           ],
                           "properties": {
                             "adesso": {
@@ -790,8 +811,25 @@
                               "description": "Orario HH:MM, anche oltre le 24:00."
                             },
                             "di_solito": {
-                              "type": "string",
-                              "description": "Orario HH:MM, anche oltre le 24:00."
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "L'ora che il turno avrebbe quel giorno con la corsa di prima (una deviazione, una versione nuova); null: l'ora e' cambiata con una correzione."
+                            },
+                            "prima": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Con una correzione della corsa di sempre: l'ultima ora che ha girato davvero; null: non si sa, o vale \"di_solito\"."
+                            },
+                            "dal": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Con una correzione: da quando vale (AAAA-MM-GG); null: vale \"di_solito\"."
                             }
                           }
                         }

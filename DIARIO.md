@@ -2176,13 +2176,18 @@
   scritte, e alla fine tutto tolto e uguale a prima). Da lei un errore vero: dopo la correzione di una corsa gli elementi del turno potevano restare fuori ordine (K-CTR-055). Rileggendo il Mostrami altri due: il segno sul pezzo di
   una corsa divisa nominava le fermate dell'altro autista, e due corse sovrapposte erano dette due volte. Con sette pacchetti senza linee cambiate 350 uscite uguali a prima, tranne i numeri di versione degli schemi. Sulla
   prova di scala `kzero controlla` e `kzero giornata` hanno gli stessi tempi.
+- **2027-01-02 - K-049, correzioni dopo il controllo** (stessa proposta; K-049-correzioni.md: C1-C3, M1, T1, T2). **C1, le strade dei rifiuti** (src/api/strade_turni.hpp): se il salto del mezzo e' al capo di un turno c'e' anche il
+  comando pronto per il capo (`kzero cambia-turno ... con "fine: F-PRADELLO"`, o `correggi-turno`; `--versione` e niente `--al` quando serve); a chi "non la fa" e ha ancora delle attivita' le righe "togli"; una riga a mano, o
+  una proposta, che cambierebbe anche gli altri giorni da' il `cambia-turno` intero, con le date e tutte le righe. **C2**: quello che resta a chi non la fa si legge dal turno finito. **C3**: dopo una correzione che sposta le
+  attivita' del turno il foglio dice "TURNO CAMBIATO dal 2027-01-20: comincia alle 05:38, prima alle 05:40" (turni.json versione 3, `ore_di_prima`). **M1**: "Nel turno: ... (prima ...)". **T1, T2**: le due prove che mancavano.
+  Prove nuove: test_strade, con ogni strada eseguita come e' scritta.
 
 ## Bug e limiti noti
 - (K-049) I turni che seguono le linee: i limiti che restano.
   - Un turno accumula una corsa per ogni versione e per ogni deviazione che ha seguito: servono ai giorni passati. Una deviazione finita non si toglie (dice com'era), quindi in qualche anno l'elenco di un turno si allunga.
     `kzero turni --data` mostra solo quelle del giorno.
   - Gli orari attorno alla corsa si guardano nei giorni del periodo del pacchetto: un cambio che comincia dopo entra nel turno, ma gli accavallamenti li dira' il controllo quando il periodo si allunga.
-  - Una correzione cambia la corsa anche nei giorni passati, e nel turno la corsa di prima non c'e' piu': si segna ORARIO NUOVO, non TURNO CAMBIATO.
+  - Dopo una correzione il foglio dice "TURNO CAMBIATO dal" solo finche' le ore del turno sono quelle scritte dal comando: se poi il turno si cambia ancora, anche solo alla fine, la riga sparisce.
   - Fine di una linea, date aggiunte, blocchi, modo delle corse e assegnazioni del singolo giorno restano da guardare a mano, come prima.
 - (K-048) La corsa che non si fa: i limiti che restano.
   - L'orario "dopo" non sa i tempi di strada: se la corsa che resta parte dalla stazione e la presa e' in rimessa, vale l'ora solita e `kzero interrompi-corse` da' il comando con il viaggio a vuoto da

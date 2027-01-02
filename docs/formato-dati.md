@@ -1325,6 +1325,7 @@ turni che lo usano) sono due viste degli stessi turni: non si scrivono due volte
 | `turni[].ruolo` | si' | comune | `autista`, `assistente` (a bordo) o `secondo_autista` (viaggi lunghi, affiancamento di un autista nuovo). Non si cambia |
 | `turni[].chiusura` | no | comune | `dal`: il primo giorno **senza** il turno. Le versioni restano come sono: togliere la chiusura rimette tutto com'era |
 | `turni[].scritta`, `correzioni[]` | no | comune | Quando, con quale riferimento e da chi, come nelle linee. Senza `scritta`: scritto a mano nel file |
+| `...versioni[].correzioni[].ore_di_prima[]` | no | comune | (Versione 3, K-049) Quando la correzione di una corsa di linea ha spostato l'inizio o la fine del turno: `corsa`, le ore del turno `adesso` e `prima` (`dalle`, `alle`), e `ha_girato` (falso: con quelle di prima il turno non ha mai girato). Una voce per ogni coppia di ore diversa. Lo scrive il programma: da qui il foglio dice "TURNO CAMBIATO dal ..." |
 | `turni[].versioni[]` | si' | comune | Almeno una. In piu' dei campi della tabella sotto: |
 | `versioni[].numero` | si' | comune | Mai riusato nel turno. Riconosce la versione anche nella cassaforte: le competenze si legano al numero, mai alla posizione |
 | `versioni[].nata_da` | no | comune | La versione da cui ha preso i giorni: togliendo questa, tornano a lei. Manca se non li ha presi a nessuna |
@@ -1539,7 +1540,8 @@ scrivono in cima al turno e accanto alla corsa (in JSON `cambi` e `cambio`, solo
 
 | Riga | Quando |
 |---|---|
-| `TURNO CAMBIATO: comincia alle 05:38, di solito alle 05:40` | Il turno comincia o finisce a un'altra ora rispetto a quella che avrebbe quel giorno con la corsa di prima. Se nel turno la corsa di prima non c'e' la riga non si scrive |
+| `TURNO CAMBIATO: comincia alle 05:38, di solito alle 05:40` | Con una deviazione o una versione nuova: il turno comincia o finisce a un'altra ora rispetto a quella che avrebbe quel giorno con la corsa di prima. Se nel turno la corsa di prima non c'e' la riga non si scrive |
+| `TURNO CAMBIATO dal 2027-01-20: comincia alle 05:38, prima alle 05:40` | Con una correzione (`kzero correggi-corsa-linea`) che ha spostato le attivita' del turno: negli stessi giorni di ORARIO NUOVO, finche' le ore del turno sono ancora quelle. Se il turno comincia (o finisce) con la corsa stessa basta ORARIO NUOVO. Se l'ora di prima non si sa (non ha mai girato, o in giorni diversi era diversa) c'e' solo quella nuova |
 | `DEVIATA fino al 2027-02-19 (Lavori): non passa da ...; passa da ...` | In tutti i giorni della deviazione, mai dopo, su ogni pezzo. Aperta: `DEVIATA, fine non ancora decisa` |
 | `ORARIO NUOVO dal 2027-03-01: 05:59, prima 06:03`, `PERCORSO NUOVO dal ...: non passa da ...; passa da ...` | Una versione nuova, o una versione corretta, per i giorni scritti dall'azienda (`giorni_segno_cambio`, di base 14, 0 = mai), solo sul pezzo che cambia |
 
@@ -1547,6 +1549,7 @@ scrivono in cima al turno e accanto alla corsa (in JSON `cambi` e `cambio`, solo
   da quando e' scritto.
 - "Prima" e' quello che la corsa faceva l'ultimo giorno in cui ha girato. Per una correzione sta nel registro (linee.json, `fermate_di_prima`): corretta due volte a giorni di distanza, si dice due volte. Con
   un orario che non ha mai girato, o se per chi guida non cambia niente (km, note, codici, coincidenze, giorni), nessun segno.
+- Le ore del turno prima di una correzione stanno nella sua traccia (turni.json, `ore_di_prima`): sono quelle che ha fatto davvero. In JSON `turno_cambiato` ha `di_solito`, oppure `prima` e `dal`.
 - Le corse annullate vengono prima: una che non si fa (con la conferma) porta il segno solo accanto a lei, dopo NON SI FA; "SENZA CONFERMA" e "DA RIORGANIZZARE" stanno sopra il segno. "POTREBBE NON FARSI" insieme.
 - Il segno non fa ristampare un foglio da solo: quando cambia la corsa di quel giorno lo dice gia' DA RISTAMPARE. E non vuol dire che qualcuno e' stato avvisato.
 

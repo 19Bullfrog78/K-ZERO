@@ -330,7 +330,8 @@ La sessione puo' finire in ogni momento (crediti finiti): il lavoro si salva sem
 - Gli orari attorno alla corsa (K-049, src/api/orari_attorno.hpp): ci si ferma per un accavallamento, per il luogo (K-CTR-256) o per meno minuti del minimo dell'azienda E di prima; quello che era gia' cosi' non ferma. Mai una durata
   inventata, mai una riserva, una pausa o un altro turno spostati, mai un orario scritto senza la conferma; le ore nuove solo nei giorni della corsa nuova. Quali attivita' si accorciano da sole lo scrive l'azienda.
 - Il segno sul turno (K-049, src/nucleo/segni_corse.hpp): DEVIATA in tutti i suoi giorni; un orario nuovo per N giorni dal primo in cui gira davvero, e "prima" e' quello che ha girato davvero (linee.json, `fermate_di_prima`); mai per
-  i km o le note; mai davanti a NON SI FA; non vuol dire che qualcuno e' stato avvisato.
+  i km o le note; mai davanti a NON SI FA; non vuol dire che qualcuno e' stato avvisato. Dopo una correzione anche "TURNO CAMBIATO dal", dalle ore scritte nella traccia (turni.json, `ore_di_prima`), finche' sono ancora quelle.
+- Le strade dei rifiuti dei turni che seguono stanno solo in src/api/strade_turni.hpp, e tests/test_strade.cpp le esegue come sono scritte; i comandi sui turni li fa `turno_giorni::cambia`, mai un testo a parte.
 - Cassaforte (K-010): un valore si lega al suo elemento per codice (o per la chiave dichiarata nello schema,
   `x-kzero-chiave`), mai per posizione; un valore senza il suo elemento e' un errore K-CTR, mai un'unione sbagliata.
   Chi ha solo i dati personali non riceve mai la chiave dei particolari, nemmeno durante il cambio delle chiavi.

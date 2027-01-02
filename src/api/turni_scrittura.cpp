@@ -15,6 +15,11 @@ void storia(JsonDati& j, const std::optional<kzero::LineMark>& scritta, const st
     for (const kzero::LineEdit& e : correzioni) {
         JsonDati x = segno_json(e.mark);
         x["cosa"] = e.what;
+        if (!e.hours_before.empty()) {   // K-049
+            const auto ore = [](kzero::Minutes dalle, kzero::Minutes alle) { return JsonDati{{"dalle", kzero::text_from_minutes(dalle)}, {"alle", kzero::text_from_minutes(alle)}}; };
+            for (const kzero::HoursBefore& h : e.hours_before)
+                x["ore_di_prima"].push_back({{"corsa", h.trip}, {"adesso", ore(h.start, h.end)}, {"prima", ore(h.start_before, h.end_before)}, {"ha_girato", h.ran}});
+        }
         j["correzioni"].push_back(x);
     }
 }

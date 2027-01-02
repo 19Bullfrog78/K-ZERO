@@ -17,6 +17,7 @@
 namespace kzero {
 
 class Index;
+struct ShiftDay;
 
 // Le fermate come le vede chi guida: uguali se sono gli stessi luoghi, alle stesse ore, con le stesse soste.
 bool same_stops(const std::vector<LineStop>& a, const std::vector<LineStop>& b);
@@ -48,6 +49,18 @@ struct TripSign {
     Code before_trip;                   // la corsa di prima in corse.json: quella della versione, o della versione di prima; vuota: la stessa, corretta
 };
 
+// Le correzioni di una versione del turno, dalla piu' nuova; poi quelle della versione da cui e' nata, scritte prima che nascesse.
+std::vector<const LineEdit*> edits_back(const Shift& s, const ShiftVersion& v);
+
+// La correzione di una corsa di linea ha spostato le attivita' del turno, e con loro l'inizio o la fine.
+struct CorrectedHours {
+    struct End {
+        Day since = 0;                  // da quando vale la correzione
+        std::optional<Minutes> before;  // vuoto: l'ora di prima non si sa (non ha mai girato, o in giorni diversi era diversa)
+    };
+    std::optional<End> start, end;
+};
+
 class TripSigns {
 public:
     TripSigns(const Package& p, const Index& idx);
@@ -55,11 +68,16 @@ public:
     // altre corse, per dire "prima" del pezzo suo anche quando il punto di cambio non c'e' piu'.
     std::optional<TripSign> on(const Code& trip, Day d, std::size_t from, std::size_t to, int days, const std::map<Code, Part>& parts = {}) const;
 
+    // L'inizio e la fine del turno spostati da una correzione, negli stessi giorni in cui la correzione si segna, e solo se le ore del turno sono ancora quelle scritte allora. Se il turno comincia
+    // (o finisce) con la corsa corretta lo dice gia' il suo segno.
+    CorrectedHours corrected_hours(const ShiftDay& sd, int days) const;
+
 private:
     struct Change {                     // un cambio di contenuto di una versione, dal piu' vecchio
         Day since = 0, first = 0;       // da quando vale; il primo giorno in cui gira davvero
         std::vector<LineStop> before;
         Code before_trip;
+        std::optional<Day> written;     // una correzione: quando e' stata scritta
     };
     struct Of {
         const LineTripVersion* version = nullptr;

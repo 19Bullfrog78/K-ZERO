@@ -1464,4 +1464,7 @@ Formato: data - decisione - perche'.
   riga con il viaggio da completare.
 - 2027-01-01 - K-049 - **"Prima" e' quello che la corsa ha fatto davvero** (D8): una correzione lascia nel registro le fermate dell'ultimo giorno in cui ha girato. Dalle versioni da sole, dopo una correzione, non si saprebbe piu'.
 - 2027-01-01 - K-049 - **In cima al turno una corsa che non si fa non porta il segno**: "DEVIATA" da solo farebbe credere che si fa. Accanto a lei c'e', dopo NON SI FA (S13).
+- 2027-01-02 - K-049 - **Dopo una correzione il foglio dice anche "TURNO CAMBIATO dal"** (arbitro, C3; prima diceva solo ORARIO NUOVO, S11). Chi arriva alla solita ora arriverebbe tardi. Le ore di prima stanno nella traccia della
+  correzione del turno, perche' nel turno non ci sono piu'; sono quelle che ha fatto davvero. `kzero correggi-turno` invece vuol dire "era scritto male": le ore corrette cosi' sono quelle vere anche per i giorni passati.
+- 2027-01-02 - K-049 - **Una strada si da' solo se arriva in fondo** (arbitro, C1): ogni rifiuto dei turni che seguono da' il comando o la riga intera, e una prova la esegue come e' scritta.
 - 2027-01-01 - K-049 - **Il segno non fa ristampare**: cambia da solo con i giorni che passano. Il foglio si rifa' quando cambia quello che il turno fa quel giorno.

@@ -13,9 +13,13 @@ using kzero::Code;
 using kzero::text_from_day;
 using kzero::text_from_minutes;
 
+// Per quanti giorni si segna un cambio.
+int quanti_giorni(const kzero::ShiftDay& sd, const kzero::Index& idx) {
+    const kzero::CompanySettings* az = idx.settings(sd.shift->company.code);
+    return az ? az->sign_days.value_or(kGiorni) : kGiorni;
+}
 std::optional<kzero::TripSign> segno(const kzero::PlannedItem& i, const kzero::ShiftDay& sd, const kzero::TripSigns& segni, const kzero::Index& idx) {
     if (!i.trip) return std::nullopt;
-    const kzero::CompanySettings* az = idx.settings(sd.shift->company.code);
     // I pezzi che lo stesso turno fa delle altre corse; se della corsa ne fa piu' d'uno, quello con lo stesso numero.
     const auto numero = [&](const kzero::ShiftItem& x) {
         std::size_t n = 0;
@@ -31,7 +35,7 @@ std::optional<kzero::TripSign> segno(const kzero::PlannedItem& i, const kzero::S
         if (!t) continue;
         if (const kzero::PartResolution r = kzero::resolve_part(x.trip, *t); r.problem == kzero::PartProblem::None) pezzi[t->code] = {r.from, r.to};
     }
-    return segni.on(i.trip->code, sd.day, i.from, i.to, az ? az->sign_days.value_or(kGiorni) : kGiorni, pezzi);
+    return segni.on(i.trip->code, sd.day, i.from, i.to, quanti_giorni(sd, idx), pezzi);
 }
 Json scrivi(const kzero::TripSign& s, const Luogo& luogo) {
     const auto luoghi = [&](const std::vector<Code>& v) {
@@ -105,15 +109,20 @@ Json del_turno(const kzero::ShiftDay& sd, const kzero::Planner& piano, const kze
             c["ora"] = text_from_minutes(i.trip->passages[i.from].leaves());
             corse.push_back(std::move(c));
         }
-    Json cambiato = nullptr;
-    // Le ore del turno con la corsa di prima. Dove le corse annullate l'hanno gia' spostato lo dicono loro (K-048).
-    if (const auto era = prima.empty() || sd.stays_home ? std::nullopt : piano.hours_with(sd, prima)) {
-        const auto capo = [](kzero::Minutes adesso, kzero::Minutes solito, kzero::Minutes di_prima) {
-            return adesso != solito || solito == di_prima ? Json(nullptr) : Json{{"adesso", text_from_minutes(adesso)}, {"di_solito", text_from_minutes(di_prima)}};
-        };
-        const Json comincia = capo(sd.start, sd.usual_start, era->start), finisce = capo(sd.end, sd.usual_end, era->end);
-        if (!comincia.is_null() || !finisce.is_null()) cambiato = {{"comincia", comincia}, {"finisce", finisce}};
-    }
+    // Le ore del turno con la corsa di prima; se la corsa e' corretta nel turno non c'e' piu', e le ore di prima sono scritte nella correzione. Dove le corse annullate l'hanno gia' spostato lo
+    // dicono loro (K-048).
+    const auto era = prima.empty() || sd.stays_home ? std::nullopt : piano.hours_with(sd, prima);
+    const kzero::CorrectedHours corrette = sd.stays_home ? kzero::CorrectedHours() : segni.corrected_hours(sd, quanti_giorni(sd, piano.index()));
+    const auto capo = [](kzero::Minutes adesso, kzero::Minutes solito, const std::optional<kzero::Minutes>& di_prima, const std::optional<kzero::CorrectedHours::End>& corretta) -> Json {
+        if (adesso != solito) return nullptr;
+        const auto ora = [](const std::optional<kzero::Minutes>& m) { return m ? Json(text_from_minutes(*m)) : Json(nullptr); };
+        if (di_prima && *di_prima != solito) return {{"adesso", ora(adesso)}, {"di_solito", ora(di_prima)}, {"prima", nullptr}, {"dal", nullptr}};
+        if (corretta) return {{"adesso", ora(adesso)}, {"di_solito", nullptr}, {"prima", ora(corretta->before)}, {"dal", text_from_day(corretta->since)}};
+        return nullptr;
+    };
+    const auto lato = [&](kzero::Minutes kzero::Span::*quale) { return era ? std::optional<kzero::Minutes>((*era).*quale) : std::nullopt; };
+    Json cambiato = {{"comincia", capo(sd.start, sd.usual_start, lato(&kzero::Span::start), corrette.start)}, {"finisce", capo(sd.end, sd.usual_end, lato(&kzero::Span::end), corrette.end)}};
+    if (cambiato.at("comincia").is_null() && cambiato.at("finisce").is_null()) cambiato = nullptr;
     if (corse.empty() && cambiato.is_null()) return nullptr;
     return {{"turno_cambiato", cambiato}, {"corse", corse}};
 }
@@ -121,10 +130,18 @@ Json del_turno(const kzero::ShiftDay& sd, const kzero::Planner& piano, const kze
 std::vector<std::string> del_turno_testo(const Json& t) {
     std::vector<std::string> v;
     if (const Json& c = t.at("turno_cambiato"); !c.is_null()) {
-        std::string x;
-        for (const auto& [campo, come] : {std::make_pair("comincia", "comincia alle "), std::make_pair("finisce", "finisce alle ")})
-            if (const Json& o = c.at(campo); !o.is_null()) x += (x.empty() ? "" : "; ") + std::string(come) + o.at("adesso").get<std::string>() + ", di solito alle " + o.at("di_solito").get<std::string>();
-        v.push_back("TURNO CAMBIATO: " + x);
+        std::string aperta;   // l'inizio e la fine nella stessa riga, se il cambio e' lo stesso
+        for (const auto& [campo, come] : {std::make_pair("comincia", "comincia alle "), std::make_pair("finisce", "finisce alle ")}) {
+            const Json& o = c.at(campo);
+            if (o.is_null()) continue;
+            const std::string testa = "TURNO CAMBIATO" + (o.at("dal").is_null() ? std::string() : " dal " + o.at("dal").get<std::string>()) + ": ";
+            const std::string x = come + o.at("adesso").get<std::string>() + (!o.at("di_solito").is_null() ? ", di solito alle " + o.at("di_solito").get<std::string>()
+                                                                              : !o.at("prima").is_null()   ? ", prima alle " + o.at("prima").get<std::string>()
+                                                                                                           : std::string());
+            if (testa == aperta) v.back() += "; " + x;
+            else v.push_back(testa + x);
+            aperta = testa;
+        }
     }
     for (const Json& c : t.at("corse")) v.push_back(della_corsa_testo(c) + ". Corsa delle " + c.at("ora").get<std::string>() + " (" + c.at("corsa").get<std::string>() + ")");
     return v;

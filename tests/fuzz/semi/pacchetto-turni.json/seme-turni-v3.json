@@ -123,6 +123,42 @@
        "alle": "17:15"
       }
      ],
+     "correzioni": [
+      {
+       "data": "2026-10-01",
+       "riferimento": "lettera di prova",
+       "utente": "TITOLARE",
+       "cosa": [
+        "elementi"
+       ],
+       "ore_di_prima": [
+        {
+         "corsa": "C-LIN-533",
+         "adesso": {
+          "dalle": "07:15",
+          "alle": "17:15"
+         },
+         "prima": {
+          "dalle": "07:20",
+          "alle": "17:15"
+         },
+         "ha_girato": true
+        },
+        {
+         "corsa": "C-LIN-533",
+         "adesso": {
+          "dalle": "07:35",
+          "alle": "17:15"
+         },
+         "prima": {
+          "dalle": "07:40",
+          "alle": "24:12"
+         },
+         "ha_girato": false
+        }
+       ]
+      }
+     ],
      "nota": "Linea B610 e, nei giorni di scuola, il ritorno di mezzogiorno. Alle 17:04 lascia l'autobus al secondo a Valfonda, Piazza.",
      "numero": 1
     }

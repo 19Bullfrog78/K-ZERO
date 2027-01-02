@@ -570,6 +570,72 @@
                           ]
                         },
                         "x-kzero-classe": "comune"
+                      },
+                      "ore_di_prima": {
+                        "type": "array",
+                        "description": "Versione 3 (K-049): quando la correzione di una corsa di linea ha spostato l'inizio o la fine del turno, le ore del turno di solito, adesso e prima: una voce per ogni coppia diversa, dalla data della correzione in poi. Da qui kzero giornata scrive \"TURNO CAMBIATO dal 2027-01-20: comincia alle 05:38, prima alle 05:40\", solo finche' le ore di quel giorno sono ancora quelle di adesso.",
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "corsa",
+                            "adesso",
+                            "prima",
+                            "ha_girato"
+                          ],
+                          "properties": {
+                            "corsa": {
+                              "$ref": "#/definitions/codice",
+                              "description": "La corsa corretta (corse.json).",
+                              "x-kzero-classe": "comune"
+                            },
+                            "adesso": {
+                              "type": "object",
+                              "description": "Le ore del turno dopo la correzione.",
+                              "additionalProperties": false,
+                              "required": [
+                                "dalle",
+                                "alle"
+                              ],
+                              "properties": {
+                                "dalle": {
+                                  "$ref": "#/definitions/orario",
+                                  "x-kzero-classe": "comune"
+                                },
+                                "alle": {
+                                  "$ref": "#/definitions/orario",
+                                  "x-kzero-classe": "comune"
+                                }
+                              }
+                            },
+                            "prima": {
+                              "type": "object",
+                              "description": "Le ore del turno prima della correzione: quelle che ha fatto davvero, se si sanno.",
+                              "additionalProperties": false,
+                              "required": [
+                                "dalle",
+                                "alle"
+                              ],
+                              "properties": {
+                                "dalle": {
+                                  "$ref": "#/definitions/orario",
+                                  "x-kzero-classe": "comune"
+                                },
+                                "alle": {
+                                  "$ref": "#/definitions/orario",
+                                  "x-kzero-classe": "comune"
+                                }
+                              }
+                            },
+                            "ha_girato": {
+                              "type": "boolean",
+                              "description": "Falso: con quelle ore di prima il turno non ha mai girato (es. una sua versione che comincia dopo). Il foglio dice l'ora nuova senza \"prima\".",
+                              "x-kzero-classe": "comune"
+                            }
+                          }
+                        }
                       }
                     }
                   }
