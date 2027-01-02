@@ -392,6 +392,26 @@ TEST(OrariAttorno, LUscitaDiUnaCorrezione) {
         "      Solo in quei giorni: PRESA 05:36-05:46 (prima 05:38-05:48), VUOTO 05:46-05:54 (prima 05:48-05:56).\n");
 }
 
+// T1: una riga a mano su un'attivita' che vale anche in altri giorni con la stessa corsa. Rifiutata, comunque torni la corsa: la presa degli altri giorni non si sposta da sola.
+// Sabotaggio: altri_giorni() sempre vuota (la presa andrebbe alle 05:35 in tutti gli altri giorni).
+TEST(OrariAttorno, UnaRigaNonCambiaGliAltriGiorni) {
+    const PacchettoInMemoria m = comando(azienda(mandato(), 3), "nuova-deviazione", di_linea("CL-000001", "2027-02-10", "2027-02-19"), {"motivo: Lavori", "orario: F-STAZIONE 05:59", "turni: come proposto"}).m;
+    const Cambia con_righe = [](auto& p) {
+        di_linea("CL-000001", "", "", 1)(p);
+        p.righe_dei_turni = true;
+    };
+    for (const char* riga : {"turno T-PROVA: orario: VUOTO 05:50 / 05:45-05:53", "turno T-PROVA: togli: VUOTO 06:30", "turno T-PROVA: aggiungi attivita: PULIZIA / F-PRADELLO / 06:44-06:50"}) {
+        const std::string e = no(m, "togli-deviazione", con_righe, {riga});
+        C_E(e, "K-ERR-076: Linee non scritte: riga 1: in altri ");
+        C_E(e, " giorni il turno T-PROVA fa la stessa corsa C-CL-000001, e la riga cambierebbe anche quelli");
+        C_E(e, "Niente e' cambiato.");
+    }
+    // Una deviazione accorciata: nei giorni ridati alla corsa di sempre e' lo stesso.
+    C_E(no(m, "correggi-deviazione", di_linea("CL-000001", "", "", 1), {"al: 2027-02-15", "turno T-PROVA: orario: VUOTO 05:50 / 05:45-05:53"}), "e la riga cambierebbe anche quelli");
+    // Le ore della deviazione invece sono solo sue.
+    senza_errori(comando(m, "correggi-deviazione", di_linea("CL-000001", "", "", 1), {"nota: Lavori lunghi", "orario: F-STAZIONE 05:58", "turno T-PROVA: orario: VUOTO 05:48 / 05:45-05:53"}).m, "la deviazione");
+}
+
 // L'uscita JSON.
 TEST(OrariAttorno, Json) {
     const auto j = [&](const PacchettoInMemoria& m, const Righe& r) {
