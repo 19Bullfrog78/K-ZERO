@@ -121,7 +121,7 @@ target_compile_options(test_annullate PRIVATE ${KZERO_WARNINGS})
 target_compile_definitions(test_annullate PRIVATE KZERO_CARTELLA_PROVE="${CMAKE_CURRENT_SOURCE_DIR}")
 gtest_discover_tests(test_annullate PROPERTIES LABELS "annullate;turni;linee")
 # K-049: i turni seguono le linee (le condizioni, chi segue).
-add_executable(test_seguono test_condizioni.cpp test_turni_seguono.cpp test_orari_attorno.cpp test_segni.cpp)
+add_executable(test_seguono test_condizioni.cpp test_turni_seguono.cpp test_orari_attorno.cpp test_segni.cpp test_strade.cpp)
 add_executable(test_seguono_caso test_seguono_caso.cpp)
 target_link_libraries(test_seguono PRIVATE kzero_api GTest::gtest_main)
 target_compile_options(test_seguono PRIVATE ${KZERO_WARNINGS})

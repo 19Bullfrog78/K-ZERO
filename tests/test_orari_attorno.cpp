@@ -349,6 +349,7 @@ TEST(OrariAttorno, IlMezzoPassaAUnAltroTurno) {
     C_E(e, "K-ERR-083: Linee e turni non scritti: il mezzo era al posto giusto e adesso no. K-CTR-256: ");
     C_E(e, "nello stesso comando scrivere il viaggio che ci va, con le ore e i km veri (\"turno T-DOPO: aggiungi attivita: TIPO / F-CASTELROVO-ALTO / verso F-PRADELLO / HH:MM-HH:MM / km vuoti KM\")");
     C_E(e, "oppure se il turno T-SOLO non puo' farla");
+    NON_C_E(e, "comincia o finisce da un'altra parte");   // non e' il capo di un turno: il mezzo passa da uno all'altro
     EXPECT_EQ(no(m, "nuova-deviazione", quella, con(corta, {"turno T-SOLO: aggiungi attivita: VUOTO / F-CASTELROVO-ALTO / verso F-PRADELLO / 09:25-09:35 / km vuoti 5"})), "");
 }
 

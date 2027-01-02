@@ -43,8 +43,6 @@ void dopo_di(std::vector<kzero::Ref>& v, const Code& quale, const Code& nuova) {
     if (i != v.end() && !c_e(v, nuova)) v.insert(std::next(i), kzero::Ref{nuova, {}});
 }
 std::string nome_turno(const Shift& s, const ShiftVersion& v) { return "turno " + s.code + (s.versions.size() > 1 ? " (versione " + std::to_string(v.number) + ")" : ""); }
-// "T-MATT", o "T-MATT versione 2": come si scrive nelle righe.
-std::string nella_riga(const Shift& s, const ShiftVersion& v) { return "turno " + s.code + (s.versions.size() > 1 ? " versione " + std::to_string(v.number) : ""); }
 
 // Le fermate di un elemento della corsa di linea.
 const kzero::LineTripBody* corpo(const LineTrip& t, const Code& corsa) {
@@ -580,14 +578,16 @@ private:
         ogni_versione([&](const Dove& x) {
             bool ne_ha = chi.count(x) > 0;
             for (const ShiftItem& i : versione(x).items) ne_ha = ne_ha || (i.is_trip && i.trip.trip.code == corsa && (i.trip.from || i.trip.to));
-            if (ne_ha) righe.push_back(nella_riga(turno(x), versione(x)) + ": pezzo: da LUOGO / a LUOGO");
+            // Una riga per turno, per tutte le sue versioni di quei giorni: se prima si scrive il capo del turno (kzero cambia-turno) i numeri delle versioni cambiano.
+            const std::string riga_ = "turno " + turno(x).code + ": pezzo: da LUOGO / a LUOGO";
+            if (ne_ha && std::find(righe.begin(), righe.end(), riga_) == righe.end()) righe.push_back(riga_);
         });
         std::vector<std::string> fermate;
         for (const kzero::Passage& p : t.passages) fermate.push_back(p.place.code + " " + kzero::text_from_minutes(p.time));
         std::string m = "il pezzo della corsa che fa il " + elenco(nomi, " e il ") + " comincia o finisce in un passaggio che nella corsa " + corsa + " non si riconosce (il punto di cambio non c'e' piu'). Chi fa quale "
                         "pezzo lo dice chi scrive, con una riga per turno nello stesso comando: ";
         for (std::size_t k = 0; k < righe.size(); ++k) m += (k ? "; " : "") + ("\"" + righe[k] + "\"");
-        throw Ferma(true, m + ". I passaggi sono: " + elenco(fermate) + ". Se la corsa la fa uno solo: \"" + nella_riga(turno(*chi.begin()), versione(*chi.begin())) + ": pezzo: intera\", e per l'altro \"turno ...: non la fa\"");
+        throw Ferma(true, m + ". I passaggi sono: " + elenco(fermate) + ". Se la corsa la fa uno solo: \"turno " + turno(*chi.begin()).code + ": pezzo: intera\", e per l'altro \"turno ...: non la fa\"");
     }
 
     const kzero::Package &vp_, &np_;

@@ -48,6 +48,9 @@ private:
 // Tutti i giorni del periodo del pacchetto.
 std::vector<VehicleJump> vehicle_jumps(const Planner& plan);
 
+// Il parametro "dopo" di K-CTR-256 quando il salto e' all'inizio del turno: prima non c'e' nessun elemento.
+inline constexpr const char* kAtShiftStart = "dove comincia il turno";
+
 // "la corsa C-LIN-549 (16:40)", "l'attivita' VUOTO delle 07:35": tutto comune.
 std::string item_words(const ShiftItem& i, Minutes start);
 

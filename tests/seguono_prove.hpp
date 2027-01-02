@@ -63,4 +63,30 @@ inline JsonDati elementi(const PacchettoInMemoria& m, const std::string& turno, 
     return versione(per_codice_json(d["turni"], turno), numero).at("elementi");
 }
 
+// I comandi dei turni pronti in un messaggio, come sono scritti: "kzero cambia-turno --turno T --dal A --al B, con "fine: X" e "...""; "; poi lo stesso con --dal C --al D".
+struct Pronto {
+    std::string comando, opzioni;
+    Righe righe;
+};
+inline std::vector<Pronto> comandi_pronti(const std::string& testo) {
+    static const std::regex uno("kzero (cambia-turno|correggi-turno) (--turno [^,;)]*), con ((?:\"[^\"]*\"(?: e (?=\"))?)+)((?:(?:; poi lo stesso con|, poi) --dal [0-9-]+(?: --al [0-9-]+)?)*)"), virgolette("\"([^\"]*)\""),
+        ancora("--dal [0-9-]+(?: --al [0-9-]+)?");
+    std::vector<Pronto> v;
+    for (std::sregex_iterator i(testo.begin(), testo.end(), uno), fine; i != fine; ++i) {
+        Pronto p{(*i)[1], (*i)[2], {}};
+        const std::string righe = (*i)[3], coda = (*i)[4];
+        for (std::sregex_iterator k(righe.begin(), righe.end(), virgolette); k != fine; ++k) p.righe.push_back((*k)[1]);
+        v.push_back(p);
+        for (std::sregex_iterator k(coda.begin(), coda.end(), ancora); k != fine; ++k) {
+            p.opzioni = p.opzioni.substr(0, p.opzioni.find("--dal")) + k->str();
+            v.push_back(p);
+        }
+    }
+    return v;
+}
+inline PacchettoInMemoria segui_la_strada(PacchettoInMemoria m, const std::string& testo) {
+    for (const Pronto& p : comandi_pronti(testo)) m = del_turno(m, p.comando, p.opzioni, p.righe).m;
+    return m;
+}
+
 }  // namespace kzero::prove::seguono

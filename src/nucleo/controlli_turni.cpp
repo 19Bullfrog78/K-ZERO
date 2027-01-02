@@ -248,7 +248,7 @@ private:
             const std::string distanza = j.private_place ? std::string()
                                          : j.metres      ? " (" + std::to_string(static_cast<int>(*j.metres + 0.5)) + " metri in linea d'aria)"
                                                          : " (distanza non nota: mancano le coordinate)";
-            std::vector<Param> p = {shift_param(*j.shift), text_param("dopo", j.before ? "dopo " + item_words(*j.before, j.before_start) : "dove comincia il turno"),
+            std::vector<Param> p = {shift_param(*j.shift), text_param("dopo", j.before ? "dopo " + item_words(*j.before, j.before_start) : std::string(kAtShiftStart)),
                                     ref_param("da", Element::Place, j.from), ref_param("a", Element::Place, j.to), text_param("distanza", distanza), giorni};
             if (j.after) p.push_back(text_param("prima", item_words(*j.after, j.after_start)));
             if (j.other) p.push_back(ref_param("altro", Element::Shift, j.other->code));
