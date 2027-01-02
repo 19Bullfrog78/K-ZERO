@@ -412,6 +412,22 @@ TEST(OrariAttorno, UnaRigaNonCambiaGliAltriGiorni) {
     senza_errori(comando(m, "correggi-deviazione", di_linea("CL-000001", "", "", 1), {"nota: Lavori lunghi", "orario: F-STAZIONE 05:58", "turno T-PROVA: orario: VUOTO 05:48 / 05:45-05:53"}).m, "la deviazione");
 }
 
+// T2: la corsa e' stata ferma (finita il 30/4, riprende il 17/5). "Prima" e' l'ultimo giorno in cui il turno l'ha fatta. Sabotaggio: com_era() non torna indietro nei giorni.
+TEST(OrariAttorno, PrimaDiUnPeriodoFermo) {
+    const auto ferma = [](const PacchettoInMemoria& m) { return comando(m, "correggi-corsa-linea", di_linea("CL-000001", "", "", 0, 1), {"al: 2027-04-30"}).m; };
+    const Cambia maggio = di_linea("CL-000001", "2027-05-17");
+    const Righe righe = {"al: 2027-06-10", "orario: F-STAZIONE 05:59"};
+    C_E(comando(ferma(azienda(mandato(), -1)), "cambia-corsa-linea", maggio, righe).uscita, "alla partenza delle 05:59 da F-STAZIONE 1 minuto, prima 5");
+    const PacchettoInMemoria m = ferma(azienda(mandato(), 3));
+    const std::string e = no(m, "cambia-corsa-linea", maggio, righe), riga = "turno T-PROVA: orario: VUOTO 05:50 / 05:48-05:56";
+    C_E(e, "K-ERR-083");
+    C_E(e, "resta 1 minuto, prima 5; il minimo dell'azienda e' 3");
+    C_E(e, "\"" + riga + "\"");
+    const PacchettoInMemoria dopo = comando(m, "cambia-corsa-linea", maggio, con(righe, {riga})).m;
+    senza_errori(dopo, riga);
+    EXPECT_TRUE(contiene(cosa_fa(dopo, "2027-05-17", "T-PROVA"), "PRESA 05:38-05:48; VUOTO 05:48-05:56; ")) << cosa_fa(dopo, "2027-05-17", "T-PROVA");
+}
+
 // L'uscita JSON.
 TEST(OrariAttorno, Json) {
     const auto j = [&](const PacchettoInMemoria& m, const Righe& r) {
