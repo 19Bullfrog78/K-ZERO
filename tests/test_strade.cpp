@@ -1,6 +1,7 @@
 // K-Zero - la strada di ogni rifiuto dei turni che seguono le linee, eseguita come e' scritta (K-049, correzioni C1). Dati inventati (seguono_prove.hpp).
 #include "seguono_prove.hpp"
 #include "strade_turni.hpp"
+#include "turno_giorni.hpp"
 
 using namespace kzero;
 using namespace kzero::prove;
@@ -89,6 +90,20 @@ TEST(Strade, IlTurnoCheLavoraAncheIlSabato) {
     const PacchettoInMemoria dopo = fino_in_fondo(m, "nuova-deviazione", di_linea("CL-000004", "2027-03-01"), a_due, "kzero cambia-turno --turno T-DUE --dal 2027-03-01" + giorni);
     EXPECT_EQ(cosa_fa(dopo, "2027-03-06", "T-DUE"), cosa_fa(m, "2027-03-06", "T-DUE"));
     EXPECT_EQ(turno_json(dopo, "T-DUE").at("versioni").size(), 2u);
+}
+
+// I giorni della settimana bastano solo se nessun altro giorno del turno cade in quelli. Sabotaggio: si dicono lo stesso, e il comando prenderebbe un giorno che non c'entra.
+TEST(Strade, IGiorniDellaSettimana) {
+    std::set<Day> tutti, feriali;
+    for (Day d = giorno("2027-03-01"); d <= giorno("2027-03-20"); ++d) {
+        if (weekday_of(d) != Weekday::Sunday) tutti.insert(d);
+        if (weekday_of(d) != Weekday::Sunday && weekday_of(d) != Weekday::Saturday) feriali.insert(d);
+    }
+    const auto w = api::turno_giorni::della_settimana(feriali, tutti);
+    ASSERT_TRUE(w);
+    EXPECT_EQ(api::turni::giorni_scritti(*w), "lunedi, martedi, mercoledi, giovedi, venerdi");
+    feriali.erase(giorno("2027-03-10"));   // quel mercoledi' il turno c'e', e non va toccato
+    EXPECT_FALSE(api::turno_giorni::della_settimana(feriali, tutti));
 }
 
 // Dentro il turno il capo non c'entra: resta la riga del viaggio, e nessun comando per il capo. Nemmeno dove il mezzo passa da un turno all'altro (test_orari_attorno.cpp, IlMezzoPassaAUnAltroTurno).

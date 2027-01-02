@@ -62,6 +62,7 @@ struct Voce {
     kzero::Code corsa, al_posto_di;     // in corse.json: la corsa di quei giorni, quella che faceva prima
     bool non_la_fa = false;
     bool deviazione = false;            // la corsa e' una deviazione, non una versione
+    bool torna = false;                 // finita una deviazione torna la corsa di sempre: le ore di prima non sono quelle "di solito"
     bool aggiunta = false;              // la corsa l'ha messa nel turno questo comando (se no il turno l'aveva gia')
     std::vector<std::string> pezzi;     // "da F-STAZIONE a F-NUOVA"; vuoto: la corsa intera
     std::vector<std::string> restano;   // con non_la_fa: le attivita' che si fanno lo stesso

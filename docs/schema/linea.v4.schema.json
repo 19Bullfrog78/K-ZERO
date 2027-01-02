@@ -917,7 +917,7 @@
                         "type": "string"
                       },
                       "di_solito": {
-                        "description": "null: di solito non c'e'.",
+                        "description": "Le ore di prima di questo comando; null: non c'era.",
                         "type": [
                           "object",
                           "null"

@@ -479,6 +479,8 @@ private:
         y.al_posto_di = prima;
         for (const LineTrip& t : np_.line_register.trips)
             for (const kzero::LineDeviation& d : t.deviations) y.deviazione = y.deviazione || d.trip == nuova;
+        for (const LineTrip& t : vp_.line_register.trips)
+            for (const kzero::LineDeviation& d : t.deviations) y.torna = y.torna || (d.trip == prima && !y.deviazione);
         return y;
     }
     std::set<Day> mostrati(const Dove& x, const std::set<Day>& giorni) {

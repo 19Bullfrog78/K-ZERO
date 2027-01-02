@@ -390,6 +390,8 @@ TEST(OrariAttorno, LUscitaDiUnaCorrezione) {
     const PacchettoInMemoria d = comando(m, "nuova-deviazione", di_linea("CL-000001", "2027-02-10", "2027-02-19"), {"motivo: Lavori", "orario: F-STAZIONE 05:59", "turni: come proposto"}).m;
     C_E(comando(d, "correggi-deviazione", di_linea("CL-000001", "", "", 1), {"orario: F-STAZIONE 05:57", "turni: come proposto"}).uscita,
         "      Solo in quei giorni: PRESA 05:36-05:46 (prima 05:38-05:48), VUOTO 05:46-05:54 (prima 05:48-05:56).\n");
+    // Tolta la deviazione tornano le ore di sempre: quelle di prima non erano "di solito".
+    C_E(comando(d, "togli-deviazione", di_linea("CL-000001", "", "", 1)).uscita, "      In quei giorni: PRESA 05:40-05:50 (prima 05:38-05:48), VUOTO 05:50-05:58 (prima 05:48-05:56).\n");
 }
 
 // T1: una riga a mano su un'attivita' che vale anche in altri giorni con la stessa corsa. Rifiutata, comunque torni la corsa: la presa degli altri giorni non si sposta da sola.
