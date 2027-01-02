@@ -84,6 +84,7 @@ struct Parametri {
     int deviazione = 0;                   // --deviazione: il numero (da 1); 0 = non scritto, -1 = scritto male
     std::string corse;                    // --corse: una o piu' corse di linea, separate da ";"
     std::string date;                     // --date: uno o piu' giorni, separati da ";"
+    bool righe_dei_turni = false;         // --righe: il comando legge dall'ingresso le righe dei turni (K-049)
     bool riapri = false;                  // --riapri: toglie la fine a una deviazione o a un'interruzione
     // Turni (K-047)
     std::string turno;                    // --turno: il codice del turno

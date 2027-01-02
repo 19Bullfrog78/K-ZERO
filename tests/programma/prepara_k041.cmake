@@ -1,7 +1,7 @@
 # K-Zero - prepara le prove sul programma dell'attesa massima al trasbordo (K-041): parte dalla copia "base" delle prove della catena
 # (tests/programma/prepara_k038.cmake, gia' preparata nella sua cartella), legge con il programma le schede B di tests/esempi/k041-attesa
 # (sette schede del committente CVA con il contratto CT-SCU) e scrive con il programma (TITOLARE) le copie su cui lavorano le prove:
-# - "ditta": aziende.json alla versione 6 con l'attesa massima di ALFA, 10 minuti (a mano: un dato comune, in chiaro); il regolamento del
+# - "ditta": aziende.json alla versione 9 con l'attesa massima di ALFA, 10 minuti (a mano: un dato comune, in chiaro); il regolamento del
 #   contratto CT-SCU (R-TN) senza massimo. La scheda A al Ponte alle 08:21; all'andata SP-000010 il lunedi' con la B delle 08:25 (attesa 4),
 #   il mercoledi' con quella delle 08:31 (10, uguale al massimo) e il giovedi' con quella delle 08:35 (14: K-CTR-248 variante 2); al ritorno
 #   (la A riparte alle 16:40) SP-000011 il lunedi' con la B al Ponte alle 16:36 (4), il mercoledi' alle 16:30 (10), il giovedi' alle 16:26 (14:
@@ -59,9 +59,9 @@ passo(ditta "Schede: 7 nuove" ""
       leggi-schede "${USCITA}/k041-schede.xlsx" "${D}" --profilo PS-CVA --contratto CT-SCU --data 2026-09-10 --riferimento "mail del committente"
       --validita attivazione)
 
-# aziende.json alla versione 6 con l'attesa massima di ALFA.
+# aziende.json alla versione 9 con l'attesa massima di ALFA.
 file(READ "${D}/aziende.json" j)
-string(JSON j SET "${j}" schema_versione 6)
+string(JSON j SET "${j}" schema_versione 9)
 indice_di("${j}" aziende azienda ALFA)
 string(JSON j SET "${j}" aziende ${indice} attesa_massima_trasbordo_minuti 10)
 file(WRITE "${D}/aziende.json" "${j}")

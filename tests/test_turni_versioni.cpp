@@ -52,7 +52,7 @@ bool c_e(const std::vector<std::string>& v, const std::string& x) { return std::
 // --- La versione 1 --------------------------------------------------------------------------------------------------------------------------------------------
 
 // Niente si perde nel passaggio: ogni turno della versione 2 e' quello di prima, con le cose del giorno nella sua versione 1. Sabotaggio: un campo non scritto.
-TEST(TurniVersioni, DallaVersione1Alla2NonSiPerdeNiente) {
+TEST(TurniVersioni, DallaVersione1NonSiPerdeNiente) {
     for (const char* cartella : {"esempi/demo", "esempi/demo-numeri", "tests/esempi/k011-orari", "tests/esempi/k012-servizi"}) {
         PacchettoInMemoria m = da_cartella(cartella);
         cambia(m, "turni.json", [](JsonDati& d) {   // quello che il demo non ha
@@ -65,7 +65,7 @@ TEST(TurniVersioni, DallaVersione1Alla2NonSiPerdeNiente) {
         });
         const JsonDati prima = documento(m, "turni.json"), dopo = documento(alla_2(m), "turni.json");
         ASSERT_EQ(prima.at("schema_versione"), 1);
-        ASSERT_EQ(dopo.at("schema_versione"), 2);
+        ASSERT_EQ(dopo.at("schema_versione"), 3);
         ASSERT_EQ(prima.at("turni").size(), dopo.at("turni").size());
         for (std::size_t i = 0; i < prima.at("turni").size(); ++i) {
             JsonDati t = dopo.at("turni")[i];
@@ -412,27 +412,28 @@ TEST(TurniVersioni, LaStoriaCambiataAMano) {
 // --- Quello che le linee dicono dei turni ---------------------------------------------------------------------------------------------------------------------------
 
 // Il consiglio guarda le versioni che valgono nei giorni della corsa, e dice quale. Sabotaggi: tutte le versioni, o solo la prima.
-TEST(TurniVersioni, IlConsiglioDelleLineeGuardaLaVersioneGiusta) {
+TEST(TurniVersioni, ITurniSeguonoNellaVersioneGiusta) {
     static const PacchettoInMemoria base = con_turno(con_una_linea(pacchetto_demo()), "T-LN", {"C-CL-000001"});
     const PacchettoInMemoria m = due_versioni(base, "T-LN", fino("2026-12-31"), da("2027-01-01"), [](JsonDati& v) { v["nota"] = "Da gennaio"; });
     const auto cambia_corsa = [](const char* dal) { return [=](auto& p) { p.corsa = "CL-000001"; p.dal = giorno(dal); }; };
     const std::vector<std::string> prima = {"orario: F-STAZIONE 06:01"};
     std::string u = passo(m, "cambia-corsa-linea", cambia_corsa("2027-02-01"), prima).uscita;
-    C_E(u, "nel turno T-LN (versione 2) aggiungi la corsa C-CL-000001-V2");
+    C_E(u, "turno T-LN (versione 2), dal 2027-02-01 al 2027-06-10");
+    C_E(u, "fa la corsa C-CL-000001-V2 al posto di C-CL-000001");
     NON_C_E(u, "T-LN (versione 1)");
     u = passo(m, "cambia-corsa-linea", cambia_corsa("2026-11-02"), prima).uscita;
-    C_E(u, "nel turno T-LN (versione 1) aggiungi");
-    C_E(u, "nel turno T-LN (versione 2) aggiungi");
+    C_E(u, "turno T-LN (versione 1), dal 2026-11-02 al 2026-12-31");
+    C_E(u, "turno T-LN (versione 2), dal 2027-01-04 al 2027-06-10");
     // Con una versione sola i testi restano quelli di sempre.
     u = passo(alla_2(base), "cambia-corsa-linea", cambia_corsa("2027-02-01"), prima).uscita;
     EXPECT_EQ(u, passo(base, "cambia-corsa-linea", cambia_corsa("2027-02-01"), prima).uscita);
-    C_E(u, "nel turno T-LN aggiungi");
+    C_E(u, "turno T-LN, dal 2027-02-01");
     // Una deviazione, un'interruzione, una data aggiunta di marzo: la versione 2, che adesso non ha la corsa.
     const PacchettoInMemoria senza = nel_turno(m, "T-LN", [](JsonDati& t) { versione(t, 2)["elementi"][0]["corsa"] = "C-LIN-533"; });
     const auto deviazione = [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-03-01"); p.al = giorno("2027-03-05"); };
     const auto ferma = [](auto& p) { p.corse = "CL-000001"; p.dal = giorno("2027-03-01"); p.al = giorno("2027-03-05"); p.decisa_da = "causa_esterna"; };
     const std::vector<std::string> righe = {"motivo: Lavori", "orario: F-STAZIONE 05:58"}, neve = con_conferma("Neve");
-    C_E(passo(m, "nuova-deviazione", deviazione, righe).uscita, "nel turno T-LN (versione 2) aggiungi la corsa C-CL-000001-D1");
+    C_E(passo(m, "nuova-deviazione", deviazione, righe).uscita, "turno T-LN (versione 2), dal 2027-03-01 al 2027-03-05 (5 giornate): fa la corsa C-CL-000001-D1");
     NON_C_E(passo(senza, "nuova-deviazione", deviazione, righe).uscita, "T-LN");
     C_E(passo(m, "interrompi-corse", ferma, neve).uscita, "nel turno T-LN la corsa C-CL-000001 delle 06:03 NON SI FA");
     NON_C_E(passo(senza, "interrompi-corse", ferma, neve).uscita, "T-LN");
@@ -453,7 +454,7 @@ TEST(TurniVersioni, IlConsiglioDelleLineeGuardaLaVersioneGiusta) {
 
 // M2: il viaggio a vuoto che serve solo alla corsa di prima, nei giorni della deviazione (o della versione nuova) non c'e' piu': il consiglio lo dice, con la corsa da scrivere. Le due strade
 // si seguono fino in fondo. Sabotaggi: non detto per la deviazione; per la versione nuova; detto anche se l'attivita' resta per un'altra corsa.
-TEST(TurniVersioni, IlConsiglioDelleLineeDiceChiServeALei) {
+TEST(TurniVersioni, LeAttivitaCheServonoAllaCorsaLaSeguono) {
     const auto con_vuoto = [](const std::vector<std::string>& serve) {
         PacchettoInMemoria x = con_una_linea(pacchetto_demo());
         cambia(x, "corse.json", [](JsonDati& d) {   // una corsa che nessun turno fa
@@ -472,28 +473,25 @@ TEST(TurniVersioni, IlConsiglioDelleLineeDiceChiServeALei) {
     const auto nuova = [](auto& p) { p.corsa = "CL-000001"; p.dal = giorno("2027-02-01"); };
     const std::vector<std::string> righe = {"motivo: Lavori", "orario: F-STAZIONE 06:01"}, prima = {"orario: F-STAZIONE 06:01"};
     const Passo d = passo(m, "nuova-deviazione", deviazione, righe), v = passo(m, "cambia-corsa-linea", nuova, prima);
-    C_E(d.uscita, "serve agli altri giorni. L'attivita' VUOTO 05:50 serve solo a C-CL-000001: in quei giorni non c'e'; scriverne una per C-CL-000001-D1, o aggiungerla a \"serve a\"");
-    C_E(v.uscita, "serve ai giorni prima del 2027-02-01. L'attivita' VUOTO 05:50 serve solo a C-CL-000001: dal 2027-02-01 non c'e'; scriverne una per C-CL-000001-V2, o aggiungerla a \"serve a\"");
     const auto vuoti = [](const PacchettoInMemoria& x, const char* quando) {
         int n = 0;
         const JsonDati del_giorno = nella_giornata(x, quando, "T-LN");
         for (const JsonDati& e : del_giorno.at("elementi")) n += e.value("attivita", "") == "VUOTO";
         return n;
     };
+    // Il viaggio a vuoto serve anche alla corsa nuova: in quei giorni c'e', una volta sola, e negli altri resta.
+    const auto serve = [](const PacchettoInMemoria& x) { return versione(per_codice_json(documento(x, "turni.json")["turni"], "T-LN"), 1).at("elementi")[0].at("serve_a"); };
     for (const auto& [p, corsa, quando] : {std::make_tuple(d, "C-CL-000001-D1", "2027-03-02"), std::make_tuple(v, "C-CL-000001-V2", "2027-02-02")}) {
-        const std::string aggiungi = std::string("aggiungi corsa: ") + corsa, com_e = "attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 05:50-05:58 / km vuoti 1 / serve a ";
-        const auto scrivi = [&, &p = p](const std::vector<std::string>& r) { return passo_turno(p.m, "correggi-turno", riga("--turno T-LN --versione 1"), r).m; };
-        EXPECT_EQ(vuoti(scrivi({aggiungi}), quando), 0) << corsa;   // senza seguirlo, il viaggio a vuoto sparisce
-        EXPECT_EQ(vuoti(scrivi({aggiungi, "aggiungi " + com_e + corsa}), quando), 1) << corsa;
-        EXPECT_EQ(vuoti(scrivi({aggiungi, "sostituisci VUOTO 05:50: " + com_e + "C-CL-000001, " + corsa}), quando), 1) << corsa;
-        EXPECT_EQ(vuoti(scrivi({aggiungi, "sostituisci VUOTO 05:50: " + com_e + "C-CL-000001, " + corsa}), "2027-01-12"), 1) << corsa;   // e i giorni di prima resta
+        EXPECT_EQ(serve(p.m), JsonDati({"C-CL-000001", corsa}));
+        EXPECT_EQ(vuoti(p.m, quando), 1) << corsa;
+        EXPECT_EQ(vuoti(p.m, "2027-01-12"), 1) << corsa;
     }
-    // Serve anche a una corsa che quei giorni gira: l'attivita' resta, e non si dice niente. A una che non gira: si dice.
-    NON_C_E(passo(con_vuoto({"C-CL-000001", "C-ALTRA"}), "nuova-deviazione", deviazione, righe).uscita, "VUOTO");
-    NON_C_E(passo(con_vuoto({"C-CL-000001", "C-ALTRA"}), "cambia-corsa-linea", nuova, prima).uscita, "VUOTO");
+    // Serve anche a un'altra corsa: la nuova va accanto a quella che segue, e l'altra resta.
+    EXPECT_EQ(serve(passo(con_vuoto({"C-CL-000001", "C-ALTRA"}), "nuova-deviazione", deviazione, righe).m), JsonDati({"C-CL-000001", "C-CL-000001-D1", "C-ALTRA"}));
+    EXPECT_EQ(serve(passo(con_vuoto({"C-ALTRA"}), "nuova-deviazione", deviazione, righe).m), JsonDati({"C-ALTRA"}));
     PacchettoInMemoria sabato = con_vuoto({"C-CL-000001", "C-ALTRA"});
     cambia(sabato, "corse.json", [](JsonDati& x) { per_codice_json(x["corse"], "C-ALTRA")["calendario"] = "CAL-SAB-FER"; });
-    C_E(passo(sabato, "nuova-deviazione", deviazione, righe).uscita, "L'attivita' VUOTO 05:50 serve a C-CL-000001, C-ALTRA: in quei giorni, se non gira nessuna di loro, non c'e'; scriverne una per C-CL-000001-D1");
+    EXPECT_EQ(vuoti(passo(sabato, "nuova-deviazione", deviazione, righe).m, "2027-03-02"), 1);
 }
 
 // --- Testi, codici, cassaforte -----------------------------------------------------------------------------------------------------------------------------------------

@@ -382,7 +382,7 @@ TEST(SchedeComandi, GiornataConIPezziConIKmNonNoti) {
                                                                 {"F-CASTELROVO", "07:40", "", ""}});
     const Risultato rj = comando({"giornata", c.string(), "--data", "2026-11-24", "--formato", "json"});
     const JsonDati g = JsonDati::parse(rj.uscita);
-    EXPECT_EQ(g.at("schema_versione"), 7);
+    EXPECT_EQ(g.at("schema_versione"), 8);
     for (const char* t : {"T-PEZZO-1", "T-PEZZO-2", "T-PEZZO-3"}) {
         const JsonDati x = turno(g, t);
         const JsonDati& e = x.at("elementi").at(0);

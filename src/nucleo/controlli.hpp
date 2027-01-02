@@ -181,6 +181,7 @@ enum class Check {
     CancelledOverlap,             // mentre una corsa e' annullata il suo posto e' occupato: se torna, chi la fa (o il mezzo) non c'e' (K-CTR-259, K-048)
     LineUnconfirmed,              // un'interruzione senza la conferma scritta (K-CTR-258, K-048)
     LineToReorganize,             // la corsa si deve fare, ma rimetterla in quei giorni darebbe un errore (K-CTR-260, K-048)
+    ShiftConditionInvalid,        // "vale con" o "non vale con" una corsa che non c'entra con quella versione del turno (K-CTR-261, K-049)
     ShiftVersionsInvalid,         // la storia di un turno cambiata a mano: giorni di due versioni, periodi, numeri, serve_a (K-CTR-257, K-047)
     // Turni (K-008): errori.
     ShiftPartInvalid,

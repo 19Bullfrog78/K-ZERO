@@ -31,6 +31,7 @@ struct Riferimento {
     std::optional<kzero::Minutes> ora, fine;
     std::optional<kzero::Code> luogo, verso, calendario;   // calendario vuoto: "senza calendario"
     std::optional<kzero::Weekdays> giorni;                 // nessun giorno: "senza giorni"
+    std::optional<std::vector<kzero::Code>> vale_con, non_vale_con;   // K-049; vale_con vuoto: "senza vale con"
     int numero = 0;                                        // "numero 2": il secondo di quelli uguali
 };
 
@@ -85,6 +86,15 @@ std::string in_parole(const kzero::ShiftItem& i, const kzero::Index& idx);
 std::string riga_dell_attivita(const kzero::ShiftActivity& a);
 // La corsa, o il suo pezzo, senza la nota: "corsa: C-LIN-549 / da F-PRADELLO / a F-VALFONDA-PIAZZA 17:04 / assistente azienda".
 std::string riga_della_corsa(const kzero::ShiftTrip& c);
+
+// Quale elemento dice la riga, tra quelli (K-049: le righe dei turni nei comandi delle linee); nessuno o piu' di uno: RigaNonAmmessa, con le scelte pronte.
+std::size_t trova_uno(const std::vector<kzero::ShiftItem>& elementi, const Pezzo& p, const kzero::Index& idx);
+bool ce_n_e(const std::vector<kzero::ShiftItem>& elementi, const Riferimento& r, const kzero::Index& idx);   // almeno uno
+// I codici di un elemento nuovo ci sono; se no RigaNonAmmessa.
+void ci_sono_i_codici(const kzero::ShiftItem& i, const kzero::Shift& s, const kzero::Index& idx);
+
+// "da F-STAZIONE / a F-NUOVA 10:20": un pezzo di corsa senza il codice della corsa (K-049, le righe dei turni nei comandi delle linee).
+kzero::ShiftTrip pezzo_di(const std::string& testo, int riga);
 
 // Applica le righe alla versione v del turno s: i codici che non ci sono, un elemento ambiguo, una corsa tolta a cui serve ancora un'attivita' si rifiutano. cosa: quali campi
 // cambiano davvero (i nomi dello schema, "correzioni[].cosa").

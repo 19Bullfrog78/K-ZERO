@@ -47,7 +47,7 @@ inline Passo rimetti(const PacchettoInMemoria& m, const std::string& quali, cons
 // Le scelte dell'azienda ALFA (vuote: tolte).
 inline PacchettoInMemoria azienda(PacchettoInMemoria m, const JsonDati& scelte, const std::string& quale = "ALFA") {
     cambia(m, "aziende.json", [&](JsonDati& d) {
-        d["schema_versione"] = 8;
+        d["schema_versione"] = 9;
         for (JsonDati& a : d["aziende"])
             if (a.at("azienda") == quale) a["corse_annullate"] = scelte;
     });
@@ -56,7 +56,7 @@ inline PacchettoInMemoria azienda(PacchettoInMemoria m, const JsonDati& scelte, 
 // Esegue i comandi dei turni scritti in un passo, come li copierebbe chi legge: "kzero cambia-turno --turno T --dal A --al B, con \"x\" e \"y\"; poi lo stesso con --dal C --al D". riempi: cosa
 // scrivere al posto dei puntini. Un comando rifiutato e' un errore della prova.
 inline PacchettoInMemoria esegui_passo(PacchettoInMemoria m, const std::string& passo_, const std::map<std::string, std::string>& riempi = {}) {
-    static const std::regex comando("kzero ((?:cambia|correggi|togli)-turno) (--turno [A-Z][A-Za-z0-9-]*)( --dal [0-9-]+ --al [0-9-]+| --versione [0-9]+)((?:, con| e) \"[^\"]*\"(?: e \"[^\"]*\")*)?"
+    static const std::regex comando("kzero ((?:cambia|correggi|togli)-turno) (--turno [A-Z][A-Za-z0-9-]*)((?: --versione [0-9]+)?(?: --dal [0-9-]+(?: --al [0-9-]+)?)?(?: --giorni \"[^\"]*\")?)((?:, con| e) \"[^\"]*\"(?: e \"[^\"]*\")*)?"
                                     "((?:(?:; poi lo stesso con|, poi) --dal [0-9-]+ --al [0-9-]+)*)");
     static const std::regex virgolette("\"([^\"]*)\""), date("--dal [0-9-]+ --al [0-9-]+");
     int quanti = 0;

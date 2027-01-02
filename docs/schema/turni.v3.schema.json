@@ -1,0 +1,738 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - file di dati turni.json, versione 3",
+  "description": "Turni del giorno (file turni.json), dal K-047 con la loro storia: il codice, il nome, l'azienda e il ruolo sono del turno; il resto (giorni, mezzo, luoghi, corse e attivita', competenze) sta nelle versioni, ognuna con i suoi periodi. Chi fa il turno lo dicono rotazioni, servizi fissi e assegnazioni del singolo giorno, che puntano al codice del turno. La versione 1 si legge ancora: un turno con una versione sola, senza date. Versione 3 (K-049): le attivita' che valgono solo nei giorni di certe corse di linea, o non nei loro (vale_con, non_vale_con); la 2 si legge ancora.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "turni"
+  ],
+  "properties": {
+    "schema": {
+      "const": "turni",
+      "x-kzero-classe": "comune"
+    },
+    "schema_versione": {
+      "const": 3,
+      "x-kzero-classe": "comune"
+    },
+    "turni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "azienda",
+          "ruolo",
+          "versioni"
+        ],
+        "properties": {
+          "codice": {
+            "$ref": "#/definitions/codice",
+            "x-kzero-classe": "comune",
+            "description": "Il codice del turno, lo stesso per tutta la vita: mai riusato, nemmeno quello di un turno tolto."
+          },
+          "nome": {
+            "description": "Nome dato dall'azienda (es. \"Primo\", \"Festivo 3\"): solo un nome.",
+            "$ref": "#/definitions/testo",
+            "x-kzero-classe": "comune"
+          },
+          "azienda": {
+            "description": "Azienda del turno (non si cambia: si chiude il turno e se ne fa uno nuovo).",
+            "$ref": "#/definitions/codice",
+            "x-kzero-classe": "comune"
+          },
+          "ruolo": {
+            "description": "Chi fa il turno: autista; assistente a bordo; secondo autista (viaggi lunghi, affiancamento di un autista nuovo). Il turno da assistente o da secondo autista elenca le corse in cui la persona e' a bordo; il mezzo e' quello dell'autista. Non si cambia.",
+            "enum": [
+              "autista",
+              "assistente",
+              "secondo_autista"
+            ],
+            "x-kzero-classe": "comune"
+          },
+          "chiusura": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Il turno finisce: da quel giorno non c'e' piu', con le versioni come sono. Annullarla lo rimette com'era.",
+            "required": [
+              "dal"
+            ],
+            "properties": {
+              "dal": {
+                "$ref": "#/definitions/data",
+                "description": "Il primo giorno senza il turno.",
+                "x-kzero-classe": "comune"
+              },
+              "scritta": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Quando, con quale riferimento e da chi e' stato scritto. Manca se e' stato scritto a mano nel file.",
+                "required": [
+                  "data",
+                  "riferimento",
+                  "utente"
+                ],
+                "properties": {
+                  "data": {
+                    "$ref": "#/definitions/data",
+                    "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                    "x-kzero-classe": "comune"
+                  },
+                  "riferimento": {
+                    "$ref": "#/definitions/testo",
+                    "description": "Il riferimento (es. la riunione, la lettera del committente), senza nomi di persone.",
+                    "x-kzero-classe": "comune"
+                  },
+                  "utente": {
+                    "$ref": "#/definitions/codice",
+                    "description": "L'utente di K-Zero che l'ha scritto.",
+                    "x-kzero-classe": "comune"
+                  }
+                }
+              }
+            }
+          },
+          "scritta": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Quando, con quale riferimento e da chi e' stato scritto. Manca se e' stato scritto a mano nel file.",
+            "required": [
+              "data",
+              "riferimento",
+              "utente"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/definitions/data",
+                "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                "x-kzero-classe": "comune"
+              },
+              "riferimento": {
+                "$ref": "#/definitions/testo",
+                "description": "Il riferimento (es. la riunione, la lettera del committente), senza nomi di persone.",
+                "x-kzero-classe": "comune"
+              },
+              "utente": {
+                "$ref": "#/definitions/codice",
+                "description": "L'utente di K-Zero che l'ha scritto.",
+                "x-kzero-classe": "comune"
+              }
+            }
+          },
+          "correzioni": {
+            "type": "array",
+            "description": "Le correzioni, in ordine: ognuna resta scritta.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "data",
+                "riferimento",
+                "utente",
+                "cosa"
+              ],
+              "properties": {
+                "data": {
+                  "$ref": "#/definitions/data",
+                  "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                  "x-kzero-classe": "comune"
+                },
+                "riferimento": {
+                  "$ref": "#/definitions/testo",
+                  "description": "Il riferimento (es. la riunione, la lettera del committente), senza nomi di persone.",
+                  "x-kzero-classe": "comune"
+                },
+                "utente": {
+                  "$ref": "#/definitions/codice",
+                  "description": "L'utente di K-Zero che l'ha scritto.",
+                  "x-kzero-classe": "comune"
+                },
+                "cosa": {
+                  "type": "array",
+                  "description": "Quali cose sono cambiate (mai i valori).",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "nome"
+                    ]
+                  },
+                  "x-kzero-classe": "comune"
+                }
+              }
+            }
+          },
+          "versioni": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "x-kzero-chiave": [
+                "numero"
+              ],
+              "description": "Quello che il turno e' in certi giorni. Un giorno e' di una versione sola; un giorno senza versione il turno non c'e'.",
+              "required": [
+                "numero",
+                "calendario",
+                "mezzo",
+                "inizio",
+                "fine",
+                "elementi"
+              ],
+              "properties": {
+                "numero": {
+                  "type": "integer",
+                  "description": "Il numero, mai riusato nello stesso turno: riconosce la versione (anche nella cassaforte).",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "x-kzero-classe": "comune"
+                },
+                "nata_da": {
+                  "type": "integer",
+                  "description": "La versione da cui ha preso i giorni: togliendo questa, i giorni tornano a quella. Manca se non li ha presi a nessuna.",
+                  "minimum": 1,
+                  "maximum": 100000,
+                  "x-kzero-classe": "comune"
+                },
+                "quando": {
+                  "type": "array",
+                  "description": "I periodi in cui vale, dentro il calendario: uno dopo l'altro, mai sovrapposti. Assente = sempre.",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                      "dal": {
+                        "$ref": "#/definitions/data",
+                        "description": "Il primo giorno; assente = dall'inizio.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "al": {
+                        "$ref": "#/definitions/data",
+                        "description": "L'ultimo giorno; assente = senza fine.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "giorni": {
+                        "type": "array",
+                        "description": "I giorni della settimana; assenti = tutti.",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "lunedi",
+                            "martedi",
+                            "mercoledi",
+                            "giovedi",
+                            "venerdi",
+                            "sabato",
+                            "domenica"
+                          ]
+                        },
+                        "x-kzero-classe": "comune"
+                      }
+                    }
+                  }
+                },
+                "calendario": {
+                  "description": "Giorni in cui vale la versione (calendari.json), dentro i suoi periodi. In un giorno il turno comprende solo le corse e le attivita' che valgono quel giorno.",
+                  "$ref": "#/definitions/codice",
+                  "x-kzero-classe": "comune"
+                },
+                "mezzo": {
+                  "description": "Mezzo del turno: preciso (con il codice), il mezzo abituale dell'autista, da assegnare, oppure nessuno (turni di sola riserva, officina, ufficio; turni da assistente e da secondo autista).",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "modo"
+                  ],
+                  "properties": {
+                    "modo": {
+                      "enum": [
+                        "preciso",
+                        "abituale",
+                        "da_assegnare",
+                        "nessuno"
+                      ]
+                    },
+                    "codice": {
+                      "$ref": "#/definitions/codice"
+                    }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "modo": {
+                            "const": "preciso"
+                          }
+                        }
+                      },
+                      "then": {
+                        "required": [
+                          "codice"
+                        ]
+                      },
+                      "else": {
+                        "properties": {
+                          "codice": false
+                        }
+                      }
+                    }
+                  ],
+                  "x-kzero-classe": "comune"
+                },
+                "inizio": {
+                  "description": "Luogo di inizio (rimessa, ricovero esterno o punto di sosta).",
+                  "$ref": "#/definitions/codice",
+                  "x-kzero-classe": "comune"
+                },
+                "fine": {
+                  "description": "Luogo di fine.",
+                  "$ref": "#/definitions/codice",
+                  "x-kzero-classe": "comune"
+                },
+                "elementi": {
+                  "description": "Corse (intere o a pezzi) e attivita' senza passeggeri, in ordine di orario. Inizio e fine del turno non si scrivono: si ricavano dalla prima e dall'ultima corsa o attivita' di ogni giorno.",
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "description": "Una corsa (intera o un pezzo) oppure un'attivita' senza passeggeri.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "corsa": {
+                        "description": "Codice della corsa.",
+                        "$ref": "#/definitions/codice"
+                      },
+                      "da": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "luogo"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "description": "Luogo di un passaggio della corsa.",
+                            "$ref": "#/definitions/codice"
+                          },
+                          "orario": {
+                            "description": "Orario del passaggio: serve solo se la corsa passa piu' volte dallo stesso luogo.",
+                            "$ref": "#/definitions/orario"
+                          }
+                        },
+                        "description": "Inizio del pezzo di corsa (cambio dell'autista lungo la corsa); assente = dall'inizio della corsa."
+                      },
+                      "a": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "luogo"
+                        ],
+                        "properties": {
+                          "luogo": {
+                            "description": "Luogo di un passaggio della corsa.",
+                            "$ref": "#/definitions/codice"
+                          },
+                          "orario": {
+                            "description": "Orario del passaggio: serve solo se la corsa passa piu' volte dallo stesso luogo.",
+                            "$ref": "#/definitions/orario"
+                          }
+                        },
+                        "description": "Fine del pezzo di corsa; assente = fino alla fine della corsa."
+                      },
+                      "assistente": {
+                        "description": "Per le corse con l'assistente a bordo, chi lo fornisce: 'azienda' (una persona dell'azienda, con il suo turno da assistente) oppure 'committente' (senza nome). Assente = come dice il contratto.",
+                        "enum": [
+                          "azienda",
+                          "committente"
+                        ]
+                      },
+                      "attivita": {
+                        "description": "Tipo di attivita' senza passeggeri (elenco dell'azienda del turno).",
+                        "$ref": "#/definitions/codice"
+                      },
+                      "luogo": {
+                        "description": "Luogo dell'attivita' (per un trasferimento: il luogo di partenza).",
+                        "$ref": "#/definitions/codice"
+                      },
+                      "verso": {
+                        "description": "Luogo di arrivo, per le attivita' che spostano il mezzo o la persona.",
+                        "$ref": "#/definitions/codice"
+                      },
+                      "dalle": {
+                        "$ref": "#/definitions/orario"
+                      },
+                      "alle": {
+                        "$ref": "#/definitions/orario"
+                      },
+                      "km_vuoti": {
+                        "description": "Km a vuoto dell'attivita', come li scrive chi pianifica (un dato, non un calcolo).",
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000
+                      },
+                      "calendario": {
+                        "description": "Giorni in cui c'e' l'attivita' (dentro quelli della versione); assente = tutti i giorni della versione.",
+                        "$ref": "#/definitions/codice"
+                      },
+                      "giorni": {
+                        "type": "array",
+                        "description": "I giorni della settimana in cui c'e' l'attivita', oltre al calendario; assenti = tutti.",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "lunedi",
+                            "martedi",
+                            "mercoledi",
+                            "giovedi",
+                            "venerdi",
+                            "sabato",
+                            "domenica"
+                          ]
+                        }
+                      },
+                      "serve_a": {
+                        "type": "array",
+                        "description": "Le corse a cui serve l'attivita' (es. il viaggio a vuoto prima di una corsa), tutte in questa versione del turno: l'attivita' c'e' solo nei giorni in cui gira almeno una di loro, oltre al suo calendario e ai suoi giorni.",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "#/definitions/codice"
+                        }
+                      },
+                      "vale_con": {
+                        "type": "array",
+                        "description": "Versione 3 (K-049): corse di linea (codici di corse.json). L'attivita' c'e' solo nei giorni di TUTTE queste corse: il giorno e' della corsa che quel giorno gira o, se e' annullata, di quella che girerebbe. Un giorno in cui la corsa non e' prevista non e' suo.",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "#/definitions/codice"
+                        }
+                      },
+                      "non_vale_con": {
+                        "type": "array",
+                        "description": "Versione 3 (K-049): corse di linea. L'attivita' non c'e' nei giorni di NESSUNA di queste corse (di chi e' il giorno: come in vale_con).",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "$ref": "#/definitions/codice"
+                        }
+                      },
+                      "nota": {
+                        "$ref": "#/definitions/nota"
+                      }
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "required": [
+                            "corsa"
+                          ]
+                        },
+                        "then": {
+                          "properties": {
+                            "attivita": false,
+                            "luogo": false,
+                            "verso": false,
+                            "dalle": false,
+                            "alle": false,
+                            "km_vuoti": false,
+                            "calendario": false,
+                            "giorni": false,
+                            "serve_a": false,
+                            "vale_con": false,
+                            "non_vale_con": false
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "required": [
+                            "attivita"
+                          ]
+                        },
+                        "then": {
+                          "required": [
+                            "luogo",
+                            "dalle",
+                            "alle"
+                          ],
+                          "properties": {
+                            "corsa": false,
+                            "da": false,
+                            "a": false,
+                            "assistente": false
+                          }
+                        },
+                        "else": {
+                          "required": [
+                            "corsa"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "x-kzero-classe": "comune"
+                },
+                "competenze_richieste": {
+                  "description": "Competenze richieste a chi fa il turno (elenco dell'azienda). Dato particolare: una competenza puo' far capire che a bordo viaggiano passeggeri con disabilita'.",
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "#/definitions/codice"
+                  },
+                  "x-kzero-classe": "particolare"
+                },
+                "nota": {
+                  "$ref": "#/definitions/nota",
+                  "x-kzero-classe": "comune"
+                },
+                "scritta": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Quando, con quale riferimento e da chi e' stato scritto. Manca se e' stato scritto a mano nel file.",
+                  "required": [
+                    "data",
+                    "riferimento",
+                    "utente"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/definitions/data",
+                      "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                      "x-kzero-classe": "comune"
+                    },
+                    "riferimento": {
+                      "$ref": "#/definitions/testo",
+                      "description": "Il riferimento (es. la riunione, la lettera del committente), senza nomi di persone.",
+                      "x-kzero-classe": "comune"
+                    },
+                    "utente": {
+                      "$ref": "#/definitions/codice",
+                      "description": "L'utente di K-Zero che l'ha scritto.",
+                      "x-kzero-classe": "comune"
+                    }
+                  }
+                },
+                "correzioni": {
+                  "type": "array",
+                  "description": "Le correzioni, in ordine: ognuna resta scritta.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "data",
+                      "riferimento",
+                      "utente",
+                      "cosa"
+                    ],
+                    "properties": {
+                      "data": {
+                        "$ref": "#/definitions/data",
+                        "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+                        "x-kzero-classe": "comune"
+                      },
+                      "riferimento": {
+                        "$ref": "#/definitions/testo",
+                        "description": "Il riferimento (es. la riunione, la lettera del committente), senza nomi di persone.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "utente": {
+                        "$ref": "#/definitions/codice",
+                        "description": "L'utente di K-Zero che l'ha scritto.",
+                        "x-kzero-classe": "comune"
+                      },
+                      "cosa": {
+                        "type": "array",
+                        "description": "Quali cose sono cambiate (mai i valori).",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "enum": [
+                            "dal",
+                            "al",
+                            "giorni",
+                            "calendario",
+                            "mezzo",
+                            "inizio",
+                            "fine",
+                            "elementi",
+                            "competenze_richieste",
+                            "nota"
+                          ]
+                        },
+                        "x-kzero-classe": "comune"
+                      },
+                      "ore_di_prima": {
+                        "type": "array",
+                        "description": "Versione 3 (K-049): quando la correzione di una corsa di linea ha spostato l'inizio o la fine del turno, le ore del turno di solito, adesso e prima: una voce per ogni coppia diversa, dalla data della correzione in poi. Da qui kzero giornata scrive \"TURNO CAMBIATO dal 2027-01-20: comincia alle 05:38, prima alle 05:40\", solo finche' le ore di quel giorno sono ancora quelle di adesso.",
+                        "minItems": 1,
+                        "maxItems": 200,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "corsa",
+                            "adesso",
+                            "prima",
+                            "ha_girato"
+                          ],
+                          "properties": {
+                            "corsa": {
+                              "$ref": "#/definitions/codice",
+                              "description": "La corsa corretta (corse.json).",
+                              "x-kzero-classe": "comune"
+                            },
+                            "adesso": {
+                              "type": "object",
+                              "description": "Le ore del turno dopo la correzione.",
+                              "additionalProperties": false,
+                              "required": [
+                                "dalle",
+                                "alle"
+                              ],
+                              "properties": {
+                                "dalle": {
+                                  "$ref": "#/definitions/orario",
+                                  "x-kzero-classe": "comune"
+                                },
+                                "alle": {
+                                  "$ref": "#/definitions/orario",
+                                  "x-kzero-classe": "comune"
+                                }
+                              }
+                            },
+                            "prima": {
+                              "type": "object",
+                              "description": "Le ore del turno prima della correzione: quelle che ha fatto davvero, se si sanno.",
+                              "additionalProperties": false,
+                              "required": [
+                                "dalle",
+                                "alle"
+                              ],
+                              "properties": {
+                                "dalle": {
+                                  "$ref": "#/definitions/orario",
+                                  "x-kzero-classe": "comune"
+                                },
+                                "alle": {
+                                  "$ref": "#/definitions/orario",
+                                  "x-kzero-classe": "comune"
+                                }
+                              }
+                            },
+                            "ha_girato": {
+                              "type": "boolean",
+                              "description": "Falso: con quelle ore di prima il turno non ha mai girato (es. una sua versione che comincia dopo). Il foglio dice l'ora nuova senza \"prima\".",
+                              "x-kzero-classe": "comune"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "tolti": {
+      "type": "array",
+      "description": "Quello che e' stato tolto perche' scritto per errore: un turno intero, o delle versioni. I codici e i numeri non si danno piu'.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "elemento",
+          "data",
+          "riferimento",
+          "utente"
+        ],
+        "properties": {
+          "elemento": {
+            "$ref": "#/definitions/codice",
+            "description": "Il turno.",
+            "x-kzero-classe": "comune"
+          },
+          "versioni": {
+            "type": "array",
+            "description": "Le versioni tolte; assenti = il turno intero.",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "x-kzero-classe": "comune"
+          },
+          "data": {
+            "$ref": "#/definitions/data",
+            "description": "Scritta dall'utente di K-Zero (il programma non usa l'orologio).",
+            "x-kzero-classe": "comune"
+          },
+          "riferimento": {
+            "$ref": "#/definitions/testo",
+            "description": "Il riferimento (es. la riunione, la lettera del committente), senza nomi di persone.",
+            "x-kzero-classe": "comune"
+          },
+          "utente": {
+            "$ref": "#/definitions/codice",
+            "description": "L'utente di K-Zero che l'ha scritto.",
+            "x-kzero-classe": "comune"
+          }
+        }
+      }
+    },
+    "codici_visti": {
+      "type": "array",
+      "description": "I codici di tutti i turni che un comando ha trovato, anche di quelli tolti a mano dal file: non si danno piu'.",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/codice"
+      },
+      "x-kzero-classe": "comune"
+    }
+  },
+  "definitions": {
+    "codice": {
+      "description": "Codice K-Zero: scelto da chi scrive i dati, unico per tipo di elemento. Lettere senza accenti, cifre, '-', '_' e '.'; inizia con una lettera o una cifra; al massimo 64 caratteri.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "testo": {
+      "description": "Testo di una riga, non vuoto (al massimo 300 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "\\S"
+    },
+    "nota": {
+      "description": "Testo libero, non vuoto (al massimo 2000 caratteri).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "\\S"
+    },
+    "orario": {
+      "description": "Orario HH:MM, ora locale del fuso del pacchetto. Dopo mezzanotte si continua a contare come in GTFS: 24:15 = 00:15 del giorno dopo; al massimo 47:59.",
+      "type": "string",
+      "pattern": "^([0-3][0-9]|4[0-7]):[0-5][0-9]$"
+    },
+    "data": {
+      "description": "Data AAAA-MM-GG che esiste nel calendario (es. 2026-09-14; il 29 febbraio solo negli anni bisestili).",
+      "type": "string",
+      "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$"
+    }
+  }
+}

@@ -1058,5 +1058,7 @@ TEST(Controlli, catalogo_coperto) {
     EXPECT_EQ(api::definizione_controllo(Check::LineUnconfirmed).codice, "K-CTR-258");
     EXPECT_EQ(api::definizione_controllo(Check::CancelledOverlap).codice, "K-CTR-259");
     EXPECT_EQ(api::definizione_controllo(Check::LineToReorganize).codice, "K-CTR-260");
-    EXPECT_EQ(api::catalogo_controlli().size(), 260u);
+    // K-049: i turni seguono le linee (le prove stanno in test_seguono).
+    EXPECT_EQ(api::definizione_controllo(Check::ShiftConditionInvalid).codice, "K-CTR-261");
+    EXPECT_EQ(api::catalogo_controlli().size(), 261u);
 }

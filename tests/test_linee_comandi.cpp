@@ -381,15 +381,22 @@ TEST(LineeComandi, CorreggereIlNomeICodiciEIlLotto) {
 // Un errore nuovo nei dati ferma "correggi" (sabotaggio: rompe il pezzo di un turno).
 TEST(LineeComandi, CorreggereSiFermaSeRompeIlPezzoDiUnTurno) {
     PacchettoInMemoria m = con_turno(una(), "T-LN", {"C-CL-000001"});
-    cambia(m, "turni.json", [](JsonDati& d) {
-        JsonDati& e = per_codice_json(d["turni"], "T-LN")["elementi"][0];
-        e["da"] = {{"luogo", "F-STAZIONE"}, {"orario", "06:03"}};
-    });
-    ASSERT_EQ(controlla(m).errori_nei_dati, 0) << controlla(m).testo();
-    const std::string e = errore(m, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"orario: F-STAZIONE 06:02"});
-    ERRORE_CON(e, "K-ERR-078", "K-CTR-054");
+    const auto comincia = [&](const char* luogo, const char* ora) {
+        PacchettoInMemoria x = m;
+        cambia(x, "turni.json", [&](JsonDati& d) { per_codice_json(d["turni"], "T-LN")["elementi"][0]["da"] = {{"luogo", luogo}, {"orario", ora}}; });
+        return x;
+    };
+    const PacchettoInMemoria inizio = comincia("F-STAZIONE", "06:03");
+    ASSERT_EQ(controlla(inizio).errori_nei_dati, 0) << controlla(inizio).testo();
+    // K-049: l'ora scritta nel pezzo segue quella della corsa (prima il comando si rifiutava, K-CTR-054).
+    const Passo p = passo(inizio, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"orario: F-STAZIONE 06:02"});
+    EXPECT_EQ(per_codice_json(documento(p.m, "turni.json")["turni"], "T-LN").at("versioni")[0].at("elementi")[0].at("da"), JsonDati({{"luogo", "F-STAZIONE"}, {"orario", "06:02"}}));
+    EXPECT_EQ(controlla(p.m).errori_nei_dati, 0) << controlla(p.m).testo();
+    EXPECT_EQ(errore(inizio, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"orario: F-PRADELLO 06:28"}), "");
+    // Un passaggio che non c'e' piu' ferma il comando, e chi fa quale pezzo lo dice chi scrive.
+    const std::string e = errore(comincia("F-CASTELROVO-ALTO", "06:20"), "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"togli fermata: F-CASTELROVO-ALTO"});
+    ERRORE_CON(e, "K-ERR-083", "\"turno T-LN: pezzo: da LUOGO / a LUOGO\"");
     EXPECT_TRUE(contiene(e, "Niente e' cambiato"));
-    EXPECT_EQ(errore(m, "correggi-corsa-linea", corsa("CL-000001", nullptr, 1), {"orario: F-PRADELLO 06:28"}), "");
 }
 
 // D1: un errore nuovo del piano (gli orari di lavoro) si dice in evidenza e non ferma. Sabotaggio: un errore del piano che ferma "correggi".
@@ -671,77 +678,89 @@ TEST(LineeComandi, TogliereEChiUsaGliElementi) {
 // --- I turni e gli errori nuovi --------------------------------------------------------------------------------------------------------------------------
 
 // Sabotaggi: turni cambiati da soli da un comando; il consiglio "sostituisci" al posto di "aggiungi".
-TEST(LineeComandi, ITurniNonCambianoDaSoliEIlComandoDiceCosaAggiungere) {
+TEST(LineeComandi, ITurniSeguonoEIlRestoSiDice) {
     PacchettoInMemoria m = con_turno(una(), "T-LN", {"C-CL-000001"});
     cambia(m, "blocchi.json", [](JsonDati& d) { d["blocchi"].push_back({{"codice", "B-LN"}, {"mezzo", "ALFA-05"}, {"corse", {"C-CL-000001"}}, {"forza", "mezzo_fisso"}}); });
     cambia(m, "aziende.json", [](JsonDati& d) { d["aziende"][0]["modo_corse"]["corse"] = JsonDati::array({{{"corsa", "C-CL-000001"}, {"modo", "out"}}}); });
     const auto altri = [](const PacchettoInMemoria& x) {
         std::map<std::string, JsonDati> v;
-        for (const char* f : {"turni.json", "blocchi.json", "aziende.json", "servizi_fissi.json", "assegnazioni.json", "rotazioni.json"}) v[f] = documento(x, f);
+        for (const char* f : {"blocchi.json", "aziende.json", "servizi_fissi.json", "assegnazioni.json", "rotazioni.json"}) v[f] = documento(x, f);
         return v;
     };
-    // Due minuti prima: la corsa nuova va prima della vecchia (in ordine di orario), senza togliere la vecchia.
+    const auto nel_turno = [](const PacchettoInMemoria& x) {
+        std::vector<std::string> v;
+        const JsonDati t = documento(x, "turni.json");
+        for (const JsonDati& y : t.at("turni"))
+            if (y.at("codice") == "T-LN")
+                for (const JsonDati& e : (y.contains("versioni") ? y.at("versioni")[0] : y).at("elementi")) v.push_back(e.at("corsa").get<std::string>());
+        return v;
+    };
+    using Corse = std::vector<std::string>;
+    // Due minuti prima: la corsa nuova e' nel turno, prima della vecchia (in ordine di orario), che resta per i giorni prima. Il resto non cambia da solo, e si dice.
     const Passo x = passo(m, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"orario: F-STAZIONE 06:01"});
     EXPECT_EQ(altri(m), altri(x.m));
-    EXPECT_TRUE(contiene(x.uscita, "nel turno T-LN aggiungi la corsa C-CL-000001-V2 (06:01) prima della corsa C-CL-000001 (06:03), senza togliere C-CL-000001: serve ai giorni prima "
-                                   "del 2027-02-01")) << x.uscita;
-    EXPECT_FALSE(contiene(x.uscita, "sostitui")) << x.uscita;
-    EXPECT_TRUE(contiene(x.uscita, "guardare anche le attivita' vicine nel turno")) << x.uscita;
+    EXPECT_EQ(nel_turno(x.m), (Corse{"C-CL-000001-V2", "C-CL-000001"}));
+    EXPECT_TRUE(contiene(x.uscita, "I TURNI CHE SEGUONO (con lo stesso comando):\n  - turno T-LN, dal 2027-02-01 al 2027-06-10")) << x.uscita;
+    EXPECT_TRUE(contiene(x.uscita, "fa la corsa C-CL-000001-V2 al posto di C-CL-000001")) << x.uscita;
+    EXPECT_FALSE(contiene(x.uscita, "aggiungi la corsa")) << x.uscita;
+    EXPECT_TRUE(contiene(x.uscita, "Da fare a mano (il programma non li cambia):")) << x.uscita;
     EXPECT_TRUE(contiene(x.uscita, "nel blocco B-LN aggiungi anche la corsa C-CL-000001-V2, senza togliere C-CL-000001")) << x.uscita;
     EXPECT_TRUE(contiene(x.uscita, "la scelta \"out\" scritta per la corsa C-CL-000001 (aziende.json, modo_corse, azienda ALFA) non vale per C-CL-000001-V2")) << x.uscita;
-    // Fatto quello che dice, il pacchetto torna: nessun errore e nessun giorno senza turno.
-    PacchettoInMemoria fatto = x.m;
-    cambia(fatto, "turni.json", [](JsonDati& d) {
-        JsonDati& e = per_codice_json(d["turni"], "T-LN")["elementi"];
-        e.insert(e.begin(), JsonDati{{"corsa", "C-CL-000001-V2"}});
-    });
-    EXPECT_EQ(controlla(fatto).errori_nei_dati, 0) << controlla(fatto).testo();
-    EXPECT_FALSE(contiene(controlla(fatto).testo(), "K-CTR-080: La corsa C-CL")) << controlla(fatto).testo();
+    EXPECT_FALSE(contiene(x.uscita, "SI DEVE FARE")) << x.uscita;
+    EXPECT_FALSE(contiene(x.uscita, "il foglio va tolto")) << x.uscita;
+    // Il pacchetto torna: nessun errore e nessun giorno senza turno.
+    EXPECT_EQ(controlla(x.m).errori_nei_dati, 0) << controlla(x.m).testo();
+    EXPECT_FALSE(contiene(controlla(x.m).testo(), "K-CTR-080: La corsa C-CL")) << controlla(x.m).testo();
     // Due minuti dopo: la corsa nuova va dopo.
-    EXPECT_TRUE(contiene(passo(m, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"orario: F-STAZIONE 06:05"}).uscita, "C-CL-000001-V2 (06:05) dopo la corsa C-CL-000001 (06:03)"));
-    // La fine: il turno resta scritto.
+    EXPECT_EQ(nel_turno(passo(m, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"orario: F-STAZIONE 06:05"}).m), (Corse{"C-CL-000001", "C-CL-000001-V2"}));
+    // La fine: il turno resta scritto, e non cambia.
     const Passo f = passo(m, "fine-linee", fine("LN-000001", "2027-05-03"));
     EXPECT_EQ(altri(m), altri(f.m));
+    EXPECT_EQ(documento(f.m, "turni.json"), documento(m, "turni.json"));
     EXPECT_TRUE(contiene(f.uscita, "nel turno T-LN la corsa C-CL-000001 dal 2027-05-03 non gira piu': lasciarla scritta, serve ai giorni prima")) << f.uscita;
 }
 
 // In un anello il consiglio segue il passaggio del turno, non il primo con quel luogo (correzioni dell'arbitro, punto 3). Sabotaggi: la prima volta; un'ora
 // detta anche quando il passaggio non si riconosce.
-TEST(LineeComandi, IlConsiglioSulTurnoSegueIlPassaggio) {
+TEST(LineeComandi, IlPezzoDelTurnoSegueIlPassaggio) {
     const std::vector<std::string> anello = {"nome: Anello", "corsa: Anello", "dal: 2026-09-14", "al: 2027-06-10", "calendario: CAL-FERIALI", "giorni: lunedi, martedi",
                                              "fermata: 06:00 / F-STAZIONE", "fermata: 06:20 / F-PRADELLO", "fermata: 06:40 / F-STAZIONE", "fermata: 07:00 / F-LAGOBELLO"};
     PacchettoInMemoria m = passo(una(), "nuova-linea", [](auto& p) { p.contratto = "CT-LIN"; }, anello).m;
-    m = con_turno(m, "T-LN", {"C-CL-000002"});
-    cambia(m, "turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-LN")["elementi"][0]["da"] = {{"luogo", "F-STAZIONE"}, {"orario", "06:40"}}; });
-    const auto consiglio = [&](const std::vector<std::string>& righe) {
-        const std::string t = passo(m, "cambia-corsa-linea", corsa("CL-000002", "2027-02-01"), righe).uscita;
-        const std::size_t a = t.find("nel turno T-LN");
-        return a == std::string::npos ? t : t.substr(a, t.find('\n', a) - a);
+    m = con_turno(con_turno(m, "T-LN", {"C-CL-000002"}), "T-PRIMA", {"C-CL-000002"});
+    const auto pezzi = [&](const JsonDati& cambio) {
+        cambia(m, "turni.json", [&](JsonDati& d) {
+            per_codice_json(d["turni"], "T-LN")["elementi"][0]["da"] = cambio;
+            per_codice_json(d["turni"], "T-PRIMA")["elementi"][0]["a"] = cambio;
+        });
     };
-    std::string t = consiglio({"orario: F-STAZIONE/2 06:42"});
-    EXPECT_TRUE(contiene(t, "aggiungi la corsa C-CL-000002-V2 (06:42) dopo la corsa C-CL-000002 (06:40)")) << t;
-    t = consiglio({"orario: F-STAZIONE/2 06:38"});
-    EXPECT_TRUE(contiene(t, "aggiungi la corsa C-CL-000002-V2 (06:38) prima della corsa C-CL-000002 (06:40)")) << t;
-    // Una fermata in piu' altrove: il luogo c'e' ancora due volte, ma le fermate non sono piu' le stesse. Non si indovina.
-    const std::string non_si_sa = "il passaggio da F-STAZIONE, dove comincia il pezzo, nella corsa nuova non si riconosce con certezza";
+    pezzi({{"luogo", "F-STAZIONE"}, {"orario", "06:40"}});
+    const auto di = [](const PacchettoInMemoria& x, const char* turno, const char* capo) {
+        JsonDati d = documento(x, "turni.json");
+        const JsonDati elementi = per_codice_json(d["turni"], turno).at("versioni")[0].at("elementi");
+        for (const JsonDati& e : elementi)
+            if (e.at("corsa") == "C-CL-000002-V2") return e.contains(capo) ? e.at(capo) : JsonDati("intera");
+        return JsonDati("non c'e'");
+    };
+    // Cambiano gli orari: lo stesso passaggio (il secondo in stazione), con la sua ora nuova.
+    for (const char* ora : {"06:42", "06:38"}) {
+        const Passo p = passo(m, "cambia-corsa-linea", corsa("CL-000002", "2027-02-01"), {std::string("orario: F-STAZIONE/2 ") + ora});
+        EXPECT_EQ(di(p.m, "T-LN", "da"), JsonDati({{"luogo", "F-STAZIONE"}, {"orario", ora}}));
+        EXPECT_EQ(di(p.m, "T-PRIMA", "a"), JsonDati({{"luogo", "F-STAZIONE"}, {"orario", ora}}));
+        EXPECT_TRUE(contiene(p.uscita, std::string("al posto di C-CL-000002, da F-STAZIONE ") + ora + " alla fine")) << p.uscita;
+        EXPECT_TRUE(contiene(p.uscita, std::string("al posto di C-CL-000002, dall'inizio a F-STAZIONE ") + ora)) << p.uscita;
+    }
+    // Una fermata in piu' altrove: il luogo c'e' ancora due volte, ma le fermate non sono piu' le stesse. Non si indovina: ci si ferma.
     for (const std::vector<std::string>& righe : {std::vector<std::string>{"togli fermata: F-STAZIONE/1", "aggiungi fermata dopo F-LAGOBELLO: 07:20 / F-STAZIONE"},
                                                   {"togli fermata: F-STAZIONE/2"}, {"fermata: 06:05 / F-PRADELLO", "fermata: 06:30 / F-LAGOBELLO"}}) {
-        t = consiglio(righe);
-        EXPECT_TRUE(contiene(t, "aggiungi la corsa C-CL-000002-V2")) << t;
-        EXPECT_TRUE(contiene(t, non_si_sa)) << t;
-        EXPECT_FALSE(contiene(t, "C-CL-000002-V2 (")) << "nessuna ora: " << t;
-        EXPECT_FALSE(contiene(t, "06:")) << "nessuna ora: " << t;
-        const JsonDati j = JsonDati::parse(passo(m, "cambia-corsa-linea", [](auto& p) {
-                                                      p.corsa = "CL-000002";
-                                                      p.dal = giorno("2027-02-01");
-                                                      p.formato = kzero::api::Formato::Json;
-                                                  }, righe).uscita);
-        EXPECT_TRUE(j.at("da_aggiornare_a_mano").at(0).at("dove").is_null());
+        const std::string e = errore(m, "cambia-corsa-linea", corsa("CL-000002", "2027-02-01"), righe);
+        ERRORE_CON(e, "K-ERR-083", "non si riconosce");
+        for (const char* t : {"\"turno T-LN: pezzo: da LUOGO / a LUOGO\"", "\"turno T-PRIMA: pezzo: da LUOGO / a LUOGO\""}) EXPECT_TRUE(contiene(e, t)) << e;
     }
     // Un luogo che la corsa tocca una volta sola, prima e dopo, si riconosce anche se le altre fermate cambiano.
-    cambia(m, "turni.json", [](JsonDati& d) { per_codice_json(d["turni"], "T-LN")["elementi"][0]["da"] = {{"luogo", "F-PRADELLO"}}; });
-    t = consiglio({"aggiungi fermata prima F-PRADELLO: 06:10 / F-CASTELROVO-ALTO", "orario: F-PRADELLO 06:24"});
-    EXPECT_TRUE(contiene(t, "aggiungi la corsa C-CL-000002-V2 (06:24) dopo la corsa C-CL-000002 (06:20)")) << t;
+    pezzi({{"luogo", "F-PRADELLO"}});
+    const Passo p = passo(m, "cambia-corsa-linea", corsa("CL-000002", "2027-02-01"), {"aggiungi fermata prima F-PRADELLO: 06:10 / F-CASTELROVO-ALTO", "orario: F-PRADELLO 06:24"});
+    EXPECT_EQ(di(p.m, "T-LN", "da"), JsonDati({{"luogo", "F-PRADELLO"}}));
+    EXPECT_EQ(controlla(p.m).errori_nei_dati, 0) << controlla(p.m).testo();
 }
 
 // Sabotaggio: un errore nuovo di kzero controlla non detto dal comando.
@@ -749,11 +768,14 @@ TEST(LineeComandi, GliErroriNuoviSiDicono) {
     PacchettoInMemoria m = con_turno(una(), "T-LN", {"C-CL-000001"});
     cambia(m, "assegnazioni.json", [](JsonDati& d) { d["assegnazioni"].push_back({{"data", "2027-03-03"}, {"turno", "T-LN"}, {"mezzo", "ALFA-05"}}); });
     ASSERT_EQ(controlla(m).errori_nei_dati, 0) << controlla(m).testo();
-    for (const Passo& x : {passo(m, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"orario: F-STAZIONE 06:01"}), passo(m, "fine-linee", fine("LN-000001", "2027-02-01"))}) {
-        EXPECT_TRUE(contiene(x.uscita, "ERRORI NUOVI nei dati: kzero giornata resta ferma finche' non si sistemano.\n  Errore K-CTR-058: L'assegnazione del turno T-LN")) << x.uscita;
-        EXPECT_TRUE(contiene(x.uscita, "il turno T-LN ha assegnazioni del singolo giorno in cui la corsa C-CL-000001 non gira piu' (2027-03-03)")) << x.uscita;
-        EXPECT_EQ(controlla(x.m).quanti("K-CTR-058"), 1);
-    }
+    const Passo x = passo(m, "fine-linee", fine("LN-000001", "2027-02-01"));
+    EXPECT_TRUE(contiene(x.uscita, "ERRORI NUOVI nei dati: kzero giornata resta ferma finche' non si sistemano.\n  Errore K-CTR-058: L'assegnazione del turno T-LN")) << x.uscita;
+    EXPECT_TRUE(contiene(x.uscita, "il turno T-LN ha assegnazioni del singolo giorno in cui la corsa C-CL-000001 non gira piu' (2027-03-03)")) << x.uscita;
+    EXPECT_EQ(controlla(x.m).quanti("K-CTR-058"), 1);
+    // K-049: con un cambio il turno segue, e l'assegnazione vale ancora.
+    const Passo segue = passo(m, "cambia-corsa-linea", corsa("CL-000001", "2027-02-01"), {"orario: F-STAZIONE 06:01"});
+    EXPECT_EQ(controlla(segue.m).errori_nei_dati, 0) << controlla(segue.m).testo();
+    EXPECT_TRUE(contiene(segue.uscita, "il turno T-LN ha assegnazioni del singolo giorno in cui la corsa C-CL-000001 non gira piu' (2027-03-03): controllare persona e mezzo")) << segue.uscita;
     // Un errore che c'era gia' non e' nuovo, nemmeno se la sua posizione cambia; "correggi" non si ferma per lui.
     PacchettoInMemoria rotto = una();
     cambia(rotto, "corse.json", [](JsonDati& d) { d["corse"].push_back({{"codice", "C-ROTTA"}, {"servizi", {"S-LIN-B610"}}, {"calendario", "CAL-CHE-NON-CE"},

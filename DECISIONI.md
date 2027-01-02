@@ -1448,3 +1448,23 @@ Formato: data - decisione - perche'.
 - 2026-12-31 - K-048 - **Una funzione sola dice che cosa ristampare** (src/api/ristampa.hpp; D7 = A): confronta quello che `kzero giornata` mostrerebbe del turno prima e dopo, tranne chi lo fa, il calendario e
   quante giornate ha. Guarda per intero solo i giorni in cui un turno toccato cambia: su 1.200 turni non aggiunge tempo misurabile.
 - 2026-12-31 - K-048 - **I codici K-ERR-081 e 082 per i preavvisi; per quelli scritti male a mano i controlli che ci sono** (K-CTR-009, 010, 012; P10).
+- 2027-01-01 - K-049 - **I turni seguono le linee** (supervisore): chi fa una corsa la fa ancora quando la corsa cambia, con la stessa conferma. Al posto della decisione del K-045 "i turni non cambiano da soli, e il consiglio e' aggiungi"; resta il suo
+  principio: si vede prima, si scrive solo con `--scrivi`, e ogni scelta scritta da una persona vince.
+- 2027-01-01 - K-049 - **Nella stessa versione del turno, con le condizioni, e non una versione nuova**: le date le tiene solo la linea. Con una versione del turno per ogni deviazione, accorciarla o toglierla lascerebbe il
+  turno sbagliato. Il prezzo: un turno accumula una corsa per ogni versione o deviazione (DIARIO.md, limiti).
+- 2027-01-01 - K-049 - **Di quale corsa e' il giorno** (D1, D2 = A): quella che gira nel file; se non ne gira nessuna, quella che girerebbe per il registro. Un giorno annullato resta della sua corsa (il turno la riprende quando
+  torna), un sabato non e' di nessuna (la presa non si sposta). Corsa, `serve_a` e condizioni leggono la stessa regola.
+- 2027-01-01 - K-049 - **Come si riconosce un errore nato dai turni** (D4, supervisore; cambia in parte la D1 del K-045, che fermava solo "correggi" e "togli"): dal codice del controllo, non dal confronto. Lo sono i controlli sui turni (K-CTR-054 ... 087 e dal 256 in poi) esclusi quelli sugli
+  orari di lavoro: un comando delle linee non scrive turni con quegli errori, e dice la strada ("non la fa" c'e' sempre, tranne in una correzione della corsa di sempre). Ogni altro errore nuovo segue la regola del K-045.
+  Nel dubbio ci si ferma. Un turno scoperto non e' un errore: la linea si scrive, e le prime righe dicono che la corsa si deve fare e nessuno la fa.
+- 2027-01-01 - K-049 - **Una corsa di sempre non finisce in due turni, e non resta scoperta** (D3 = A): se l'altro turno ce l'ha solo in una parte dei giorni ci si ferma, con il comando per i giorni che restano.
+- 2027-01-01 - K-049 - **Ci si ferma e si propone, non si sposta da soli** (supervisore): la proposta usa solo durate gia' scritte e si scrive con "turni: come proposto". Prima di proporla il programma la prova con tutti i
+  controlli: una proposta che farebbe nascere un errore (un altro turno della stessa persona) non si fa, e si dice perche'.
+- 2027-01-01 - K-049 - **Il luogo ai capi del turno lo guarda solo K-CTR-256**: dove il mezzo e' all'inizio e alla fine dipende dagli altri turni che lo usano quel giorno. Dentro il turno lo guarda anche il comando, per dare la
+  riga con il viaggio da completare.
+- 2027-01-01 - K-049 - **"Prima" e' quello che la corsa ha fatto davvero** (D8): una correzione lascia nel registro le fermate dell'ultimo giorno in cui ha girato. Dalle versioni da sole, dopo una correzione, non si saprebbe piu'.
+- 2027-01-01 - K-049 - **In cima al turno una corsa che non si fa non porta il segno**: "DEVIATA" da solo farebbe credere che si fa. Accanto a lei c'e', dopo NON SI FA (S13).
+- 2027-01-02 - K-049 - **Dopo una correzione il foglio dice anche "TURNO CAMBIATO dal"** (arbitro, C3; prima diceva solo ORARIO NUOVO, S11). Chi arriva alla solita ora arriverebbe tardi. Le ore di prima stanno nella traccia della
+  correzione del turno, perche' nel turno non ci sono piu'; sono quelle che ha fatto davvero. `kzero correggi-turno` invece vuol dire "era scritto male": le ore corrette cosi' sono quelle vere anche per i giorni passati.
+- 2027-01-02 - K-049 - **Una strada si da' solo se arriva in fondo** (arbitro, C1): ogni rifiuto dei turni che seguono da' il comando o la riga intera, e una prova la esegue come e' scritta.
+- 2027-01-01 - K-049 - **Il segno non fa ristampare**: cambia da solo con i giorni che passano. Il foglio si rifa' quando cambia quello che il turno fa quel giorno.

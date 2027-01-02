@@ -46,8 +46,10 @@
 #include "linee_scrittura.hpp"
 #include "preavvisi_testi.hpp"
 #include "punti.hpp"
+#include "segni_corse.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
+#include "turni_seguono.hpp"
 #include "turni_scrittura.hpp"
 #include "../xlsx_prove.hpp"
 
@@ -106,6 +108,37 @@ std::vector<std::string> file_del_formato() {
     return v;
 }
 
+// K-049: le ore del turno prima di una correzione (turni.json, "ore_di_prima"). Si riscrivono uguali; il segno si calcola per ogni giorno di un mese, e dice solo quello che c'e' scritto.
+static void prova_ore_di_prima(const Lettura& lettura) {
+    bool ce_ne_sono = false;
+    for (const kzero::Shift& s : lettura.pacchetto.shifts)
+        for (const kzero::ShiftVersion& v : s.versions)
+            for (const kzero::LineEdit& e : v.edits) ce_ne_sono = ce_ne_sono || !e.hours_before.empty();
+    if (!ce_ne_sono) return;
+    const std::string scritto = turni::documento(lettura.pacchetto).dump();
+    Lettura riletta = base_senza("turni.json");
+    leggi_file("turni.json", scritto, riletta);
+    if (!riletta.usato("turni.json") || turni::documento(riletta.pacchetto).dump() != scritto) guasto("le ore di prima non si riscrivono uguali");
+    kzero::Package p = riletta.pacchetto;
+    for (kzero::LineTrip& t : p.line_register.trips)   // ogni corsa di linea corretta lo stesso giorno del seme: l'orario di prima e' un minuto dopo
+        for (kzero::LineTripVersion& v : t.versions) {
+            kzero::LineEdit e;
+            e.mark.mark.date = *kzero::day_from_text("2026-10-01");
+            e.previous_stops = v.stops;
+            for (kzero::LineStop& f : e.previous_stops) ++f.time;
+            v.edits.push_back(std::move(e));
+        }
+    const kzero::Planner piano(p);
+    const kzero::TripSigns segni(p, piano.index());
+    for (const kzero::Shift& s : p.shifts)
+        for (kzero::Day d = p.manifest.period.from; d <= std::min(p.manifest.period.to, p.manifest.period.from + 45); ++d) {
+            kzero::ShiftDay sd;
+            if (!piano.what_it_does(s, d, sd)) continue;
+            const kzero::CorrectedHours h = segni.corrected_hours(sd, 14);
+            if ((h.start && (h.start->since > d || h.start->before == sd.usual_start)) || (h.end && (h.end->since > d || h.end->before == sd.usual_end))) guasto("un segno che non dice niente");
+        }
+}
+
 void prova_file_del_pacchetto(const std::string& file, const std::uint8_t* dati, std::size_t n) {
     Lettura lettura = base_senza(file);
     const std::string testo(reinterpret_cast<const char*>(dati), n);
@@ -128,6 +161,7 @@ void prova_file_del_pacchetto(const std::string& file, const std::uint8_t* dati,
         }
         json_valido(testo_json(elenco), "controllo di " + file);
     }
+    if (file == "turni.json" && lettura.usato(file) && lettura.forma_valida()) prova_ore_di_prima(lettura);
     // K-011: il resoconto degli orari (kzero ore) di una settimana, con tutti i dati: si costruisce senza guasti e conta solo
     // giorni dentro la settimana chiesta.
     if (lettura.forma_valida()) {
@@ -1440,6 +1474,32 @@ void prova_interruzione(const kzero::LineInput& a, const Lettura& base) {
 }
 }  // namespace
 
+// K-049: le righe dei turni tra quelle delle linee ("turno T-1: non la fa", "turni: come proposto"). Ogni riga va da una parte sola, con il suo numero.
+namespace {
+void prova_righe_dei_turni(const std::vector<std::string>& righe) {
+    namespace se = kzero::api::seguono;
+    const auto leggi = [&](std::optional<se::Divise>& out) -> std::string {
+        try {
+            out = se::dividi(righe);
+        } catch (const kzero::api::turni::RigaSbagliata& e) {
+            if (e.riga < 1 || e.riga > static_cast<int>(righe.size())) guasto("riga del problema fuori dalle righe");
+            return std::to_string(e.riga) + e.what();
+        }
+        return std::string();
+    };
+    std::optional<se::Divise> a, b;
+    if (leggi(a) != leggi(b) || a.has_value() != b.has_value()) guasto("le stesse righe dei turni lette in due modi diversi");
+    if (!a) return;
+    std::set<int> numeri(a->numeri.begin(), a->numeri.end());
+    for (const se::Riga& x : a->turni) numeri.insert(x.numero);
+    for (const se::RigaDellAttivita& x : a->attivita) numeri.insert(x.pezzo.riga);
+    for (const int x : {a->come_proposto, a->margine})
+        if (x) numeri.insert(x);
+    if (a->linea.size() != a->numeri.size() || numeri.size() != righe.size() || (!numeri.empty() && (*numeri.begin() != 1 || *numeri.rbegin() != static_cast<int>(righe.size()))))
+        guasto("una riga persa, o contata due volte");
+}
+}  // namespace
+
 void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
     const campi::Righe r = campi::leggi_testo(std::string(reinterpret_cast<const char*>(dati), n));
     if (r.motivo != campi::Motivo::Nessuno) {
@@ -1447,6 +1507,7 @@ void prova_linee_campi(const std::uint8_t* dati, std::size_t n) {
         return;
     }
     const int righe = static_cast<int>(r.righe.size());
+    prova_righe_dei_turni(r.righe);
     const Lettura& base = base_linee();
     const kzero::Index idx(base.pacchetto);
     using Modo = kzero::LineInputMode;
@@ -1658,6 +1719,10 @@ void scrivi_semi_linee(const std::string& cartella) {
     // La conferma e le scelte (K-048).
     scrivi("seme-conferma", "motivo: Neve\nconfermata da: mail del committente\nconfermata il: 2027-02-01 17:40\ncome si vede: tolta\norario autista: dopo\nsenza corse: non viene\n");
     scrivi("seme-conferma-sola", "confermata da: telefonata\nconfermata il: 2027-02-01 8:05\n");
+    // I turni che seguono (K-049).
+    scrivi("seme-turni", "orario: F-STAZIONE 05:59\nturno T-UNO versione 2: pezzo: da F-STAZIONE / a F-CASTELROVO 10:18\nturno T-DUE: non la fa\nturni: come proposto\nmargine: accettato\n"
+                         "turno T-MATT: orario: VUOTO 05:50 / 05:45-05:53\nturno T-MATT: togli: PRESA 05:40 / vale con C-CL-000001-D1\n"
+                         "turno T-MATT: sostituisci VUOTO 05:50: attivita: VUOTO / L-RIMESSA-ALFA / verso F-STAZIONE / 05:45-05:53 / km vuoti 1 / serve a C-CL-000001 / non vale con C-CL-000001-V2\n");
     scrivi("seme-scelte-tolte", "come si vede: dell'azienda\norario autista: dell'azienda\nsenza corse: dell'azienda\nal: aperta\n");
 }
 
@@ -1684,6 +1749,23 @@ int prova_semi_linee() {
     const std::string t = testo_di(std::string(KZERO_SORGENTI) + kSemeLinee);
     prova("pacchetto-linee.json", reinterpret_cast<const std::uint8_t*>(t.data()), t.size());
     if (reg.lines.size() != 2 || reg.trips.size() != 2) guasto("il seme di linee.json non si legge come atteso");
+    // K-049: i semi delle versioni nuove si leggono, con i campi nuovi.
+    for (const auto& [f, seme] : std::vector<std::pair<std::string, std::string>>{{"linee.json", "seme-k049.json"}, {"aziende.json", "seme-aziende-v9.json"}, {"turni.json", "seme-turni-v3.json"}}) {
+        const std::string u = testo_di(std::string(KZERO_SORGENTI) + "/tests/fuzz/semi/pacchetto-" + f + "/" + seme);
+        prova("pacchetto-" + f, reinterpret_cast<const std::uint8_t*>(u.data()), u.size());
+        ++n;
+        Lettura b = base_senza(f);
+        leggi_file(f, u, b);
+        const kzero::Package& p = b.pacchetto;
+        const auto con_condizioni = [](const kzero::Shift& s) {
+            return std::any_of(s.versions.front().items.begin(), s.versions.front().items.end(), [](const kzero::ShiftItem& i) { return !i.is_trip && !i.activity.only_with.empty(); }) &&
+                   !s.versions.front().edits.empty() && s.versions.front().edits.back().hours_before.size() == 2;
+        };
+        const bool ok = f == "linee.json"     ? !p.line_register.trips.empty() && p.line_register.trips[0].versions[0].edits.back().previous_stops.size() == p.line_register.trips[0].versions[0].stops.size()
+                        : f == "aziende.json" ? std::any_of(p.company_settings.begin(), p.company_settings.end(), [](const kzero::CompanySettings& x) { return x.min_before_departure == 3 && x.sign_days == 21; })
+                                              : std::any_of(p.shifts.begin(), p.shifts.end(), con_condizioni);
+        if (!b.usato(f) || !ok) guasto("il seme di " + f + " non si legge come atteso");
+    }
     return n + 1;
 }
 

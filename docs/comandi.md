@@ -111,7 +111,7 @@ CLAUDE.md; dove una riga qui sotto ripete una regola (es. le password mai come p
   sul programma; solo quest'area: `ctest --test-dir build -L turni`.
 - I cambi temporanei delle linee (K-046, stesso posto): `./build/kzero nuova-deviazione <pacchetto chiuso> --corsa CL-000001 --dal AAAA-MM-GG [--al
   AAAA-MM-GG]`, `correggi-deviazione ... --corsa CL-000001 --deviazione N`, `chiudi-deviazione ... --corsa CL-000001 --deviazione N (--al AAAA-MM-GG |
-  --riapri)`, `togli-deviazione ... --corsa CL-000001 --deviazione N`, `interrompi-corse ... (--corse "CL-000001;CL-000002" | --linee "LN-000001;LN-000002" |
+  --riapri)`, `togli-deviazione ... --corsa CL-000001 --deviazione N` (K-049: con `--righe` leggono le righe dei turni che seguono, es. `turni: come proposto`; anche `togli-corsa-linea`), `interrompi-corse ... (--corse "CL-000001;CL-000002" | --linee "LN-000001;LN-000002" |
   --lotto CODICE) --dal AAAA-MM-GG [--al AAAA-MM-GG] --decisa-da committente|azienda|causa_esterna`, `correggi-interruzione ... (--corse ... | --linee ... |
   --lotto ...) --dal AAAA-MM-GG`, `chiudi-interruzione ... --dal AAAA-MM-GG (--al AAAA-MM-GG | --riapri)`, `togli-interruzione ... --dal AAAA-MM-GG`,
   `aggiungi-date-corsa ... --corsa CL-000001 --date "AAAA-MM-GG;AAAA-MM-GG"`, `togli-date-corsa ...`, sempre con `--riferimento`, `--data`, `--utente`,

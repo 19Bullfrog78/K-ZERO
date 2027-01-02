@@ -198,7 +198,7 @@ TEST(LineeRiservatezza, UnRifiutoSegueLeOpzioni) {
         // L'errore riservato (il mezzo che non puo' fare le linee): quale, solo con --includi-dati-particolari.
         std::string e = rifiuto(mezzo, personali, false);
         EXPECT_EQ(e.substr(0, 9), "K-ERR-078") << e;
-        C_E(e, "un errore nuovo");
+        C_E(e, "nei turni nascerebbe un errore");
         C_E(e, "1 errore sui dati particolari (salute): qui si dice solo quanti sono; quali, con --includi-dati-particolari.");
         for (const char* x : {"K-CTR-069", "ALFA-01", "LINEA"}) NON_C_E(e, x);
         e = rifiuto(mezzo, personali, true);

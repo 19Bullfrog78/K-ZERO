@@ -1,0 +1,484 @@
+{
+ "schema": "turni",
+ "schema_versione": 3,
+ "turni": [
+  {
+   "codice": "T-PRIMO",
+   "nome": "Primo",
+   "azienda": "ALFA",
+   "ruolo": "autista",
+   "versioni": [
+    {
+     "calendario": "CAL-LV-FER",
+     "mezzo": {
+      "modo": "preciso",
+      "codice": "ALFA-05"
+     },
+     "inizio": "L-RIMESSA-ALFA",
+     "fine": "L-RIMESSA-ALFA",
+     "elementi": [
+      {
+       "attivita": "PRESA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "07:15",
+       "alle": "07:30",
+       "vale_con": [
+        "C-LIN-533"
+       ]
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "L-RIMESSA-ALFA",
+       "verso": "F-STAZIONE",
+       "dalle": "07:35",
+       "alle": "07:45",
+       "km_vuoti": 1.0,
+       "non_vale_con": [
+        "C-LIN-533",
+        "C-LIN-537"
+       ]
+      },
+      {
+       "corsa": "C-LIN-533"
+      },
+      {
+       "attivita": "ATTESA",
+       "luogo": "F-PRADELLO",
+       "dalle": "08:15",
+       "alle": "08:25"
+      },
+      {
+       "corsa": "C-LIN-537"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "F-STAZIONE",
+       "verso": "L-RIMESSA-ALFA",
+       "dalle": "08:58",
+       "alle": "09:06",
+       "km_vuoti": 1.0
+      },
+      {
+       "attivita": "PAUSA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "09:10",
+       "alle": "11:30"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "L-RIMESSA-ALFA",
+       "verso": "L-SUP",
+       "dalle": "11:40",
+       "alle": "11:50",
+       "km_vuoti": 1.2,
+       "calendario": "CAL-SCUOLA-LV"
+      },
+      {
+       "corsa": "C-RM-1"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "L-RIMESSA-ALFA",
+       "verso": "F-STAZIONE",
+       "dalle": "13:15",
+       "alle": "13:25",
+       "km_vuoti": 1.0
+      },
+      {
+       "corsa": "C-LIN-545"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "F-PRADELLO",
+       "verso": "L-RIMESSA-ALFA",
+       "dalle": "13:55",
+       "alle": "14:07",
+       "km_vuoti": 6.4
+      },
+      {
+       "attivita": "PAUSA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "14:10",
+       "alle": "16:10"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "L-RIMESSA-ALFA",
+       "verso": "F-PRADELLO",
+       "dalle": "16:20",
+       "alle": "16:35",
+       "km_vuoti": 6.4
+      },
+      {
+       "corsa": "C-LIN-549",
+       "a": {
+        "luogo": "F-VALFONDA-PIAZZA"
+       }
+      },
+      {
+       "attivita": "A-PIEDI",
+       "luogo": "F-VALFONDA-PIAZZA",
+       "verso": "L-RIMESSA-ALFA",
+       "dalle": "17:05",
+       "alle": "17:15"
+      }
+     ],
+     "correzioni": [
+      {
+       "data": "2026-10-01",
+       "riferimento": "lettera di prova",
+       "utente": "TITOLARE",
+       "cosa": [
+        "elementi"
+       ],
+       "ore_di_prima": [
+        {
+         "corsa": "C-LIN-533",
+         "adesso": {
+          "dalle": "07:15",
+          "alle": "17:15"
+         },
+         "prima": {
+          "dalle": "07:20",
+          "alle": "17:15"
+         },
+         "ha_girato": true
+        },
+        {
+         "corsa": "C-LIN-533",
+         "adesso": {
+          "dalle": "07:35",
+          "alle": "17:15"
+         },
+         "prima": {
+          "dalle": "07:40",
+          "alle": "24:12"
+         },
+         "ha_girato": false
+        }
+       ]
+      }
+     ],
+     "nota": "Linea B610 e, nei giorni di scuola, il ritorno di mezzogiorno. Alle 17:04 lascia l'autobus al secondo a Valfonda, Piazza.",
+     "numero": 1
+    }
+   ]
+  },
+  {
+   "codice": "T-SECONDO",
+   "nome": "Secondo",
+   "azienda": "ALFA",
+   "ruolo": "autista",
+   "versioni": [
+    {
+     "calendario": "CAL-LV-FER",
+     "mezzo": {
+      "modo": "preciso",
+      "codice": "ALFA-05"
+     },
+     "inizio": "L-RIMESSA-ALFA",
+     "fine": "L-RIMESSA-ALFA",
+     "elementi": [
+      {
+       "attivita": "A-PIEDI",
+       "luogo": "L-RIMESSA-ALFA",
+       "verso": "F-VALFONDA-PIAZZA",
+       "dalle": "16:50",
+       "alle": "17:00"
+      },
+      {
+       "corsa": "C-LIN-549",
+       "da": {
+        "luogo": "F-VALFONDA-PIAZZA"
+       }
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "F-STAZIONE",
+       "verso": "L-RIMESSA-ALFA",
+       "dalle": "17:13",
+       "alle": "17:21",
+       "km_vuoti": 1.0
+      },
+      {
+       "attivita": "RIFORNIMENTO",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "17:25",
+       "alle": "17:40"
+      },
+      {
+       "attivita": "PAUSA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "17:40",
+       "alle": "19:20"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "L-RIMESSA-ALFA",
+       "verso": "F-STAZIONE",
+       "dalle": "19:30",
+       "alle": "19:40",
+       "km_vuoti": 1.0
+      },
+      {
+       "corsa": "C-LIN-553"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "F-PRADELLO",
+       "verso": "L-RIMESSA-ALFA",
+       "dalle": "20:10",
+       "alle": "20:22",
+       "km_vuoti": 6.4
+      },
+      {
+       "attivita": "FINE",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "20:22",
+       "alle": "20:30"
+      }
+     ],
+     "nota": "Prende l'autobus dal primo a Valfonda, Piazza, alle 17:04.",
+     "numero": 1
+    }
+   ]
+  },
+  {
+   "codice": "T-VAL-3",
+   "nome": "Valfonda 3",
+   "azienda": "ALFA",
+   "ruolo": "autista",
+   "versioni": [
+    {
+     "calendario": "CAL-LMG",
+     "mezzo": {
+      "modo": "preciso",
+      "codice": "ALFA-03"
+     },
+     "inizio": "L-RIMESSA-ALFA",
+     "fine": "L-RIMESSA-ALFA",
+     "elementi": [
+      {
+       "attivita": "PRESA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "07:25",
+       "alle": "07:38"
+      },
+      {
+       "corsa": "C-VAL-3",
+       "assistente": "committente"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "L-CENTRO",
+       "verso": "L-RIMESSA-ALFA",
+       "dalle": "08:55",
+       "alle": "09:05",
+       "km_vuoti": 1.0
+      },
+      {
+       "attivita": "PULIZIA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "09:05",
+       "alle": "09:35"
+      }
+     ],
+     "competenze_richieste": [
+      "PEDANA"
+     ],
+     "nota": "Il mattino del secondo, con il mezzo attrezzato: poi il secondo cambia mezzo.",
+     "numero": 1
+    }
+   ]
+  },
+  {
+   "codice": "T-SCUOLA-1",
+   "nome": "Scuola 1",
+   "azienda": "ALFA",
+   "ruolo": "autista",
+   "versioni": [
+    {
+     "calendario": "CAL-SCUOLA-LV",
+     "mezzo": {
+      "modo": "preciso",
+      "codice": "ALFA-01"
+     },
+     "inizio": "L-RIMESSA-ALFA",
+     "fine": "L-RIMESSA-ALFA",
+     "elementi": [
+      {
+       "attivita": "PRESA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "06:40",
+       "alle": "06:52"
+      },
+      {
+       "corsa": "C-AM-1"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "L-MEDIE",
+       "verso": "L-RIMESSA-ALFA",
+       "dalle": "07:37",
+       "alle": "07:47",
+       "km_vuoti": 1.0
+      }
+     ],
+     "numero": 1,
+     "quando": [
+      {
+       "al": "2027-01-31"
+      },
+      {
+       "dal": "2027-02-01",
+       "al": "2027-03-31",
+       "giorni": [
+        "lunedi",
+        "mercoledi",
+        "giovedi",
+        "venerdi"
+       ]
+      },
+      {
+       "dal": "2027-04-01"
+      }
+     ]
+    },
+    {
+     "calendario": "CAL-SCUOLA-LV",
+     "mezzo": {
+      "modo": "abituale"
+     },
+     "inizio": "L-RIMESSA-ALFA",
+     "fine": "L-RIMESSA-ALFA",
+     "elementi": [
+      {
+       "attivita": "PRESA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "06:40",
+       "alle": "06:52"
+      },
+      {
+       "corsa": "C-AM-1"
+      },
+      {
+       "attivita": "VUOTO",
+       "luogo": "L-MEDIE",
+       "verso": "L-RIMESSA-ALFA",
+       "dalle": "07:37",
+       "alle": "07:47",
+       "km_vuoti": 1.0,
+       "giorni": [
+        "martedi"
+       ],
+       "serve_a": [
+        "C-AM-1"
+       ]
+      }
+     ],
+     "numero": 2,
+     "nata_da": 1,
+     "quando": [
+      {
+       "dal": "2027-02-01",
+       "al": "2027-03-31",
+       "giorni": [
+        "martedi"
+       ]
+      }
+     ],
+     "competenze_richieste": [
+      "PEDANA"
+     ],
+     "scritta": {
+      "data": "2026-10-01",
+      "riferimento": "riunione di prova",
+      "utente": "TITOLARE"
+     },
+     "correzioni": [
+      {
+       "data": "2026-10-01",
+       "riferimento": "riunione di prova",
+       "utente": "TITOLARE",
+       "cosa": [
+        "mezzo",
+        "al"
+       ]
+      }
+     ],
+     "nota": "Il martedi' con un altro mezzo."
+    }
+   ]
+  },
+  {
+   "codice": "T-RISERVA",
+   "nome": "Riserva",
+   "azienda": "ALFA",
+   "ruolo": "autista",
+   "versioni": [
+    {
+     "calendario": "CAL-MAR-VEN",
+     "mezzo": {
+      "modo": "nessuno"
+     },
+     "inizio": "L-RIMESSA-ALFA",
+     "fine": "L-RIMESSA-ALFA",
+     "elementi": [
+      {
+       "attivita": "RISERVA",
+       "luogo": "L-RIMESSA-ALFA",
+       "dalle": "07:00",
+       "alle": "11:00"
+      }
+     ],
+     "nota": "A disposizione in rimessa, senza mezzo.",
+     "numero": 1
+    }
+   ],
+   "chiusura": {
+    "dal": "2027-06-01",
+    "scritta": {
+     "data": "2026-10-01",
+     "riferimento": "riunione di prova",
+     "utente": "TITOLARE"
+    }
+   },
+   "scritta": {
+    "data": "2026-10-01",
+    "riferimento": "riunione di prova",
+    "utente": "TITOLARE"
+   },
+   "correzioni": [
+    {
+     "data": "2026-10-01",
+     "riferimento": "riunione di prova",
+     "utente": "TITOLARE",
+     "cosa": [
+      "nome"
+     ]
+    }
+   ]
+  }
+ ],
+ "tolti": [
+  {
+   "data": "2026-10-01",
+   "riferimento": "riunione di prova",
+   "utente": "TITOLARE",
+   "elemento": "T-SCUOLA-1",
+   "versioni": [
+    3
+   ]
+  },
+  {
+   "data": "2026-10-01",
+   "riferimento": "riunione di prova",
+   "utente": "TITOLARE",
+   "elemento": "T-TOLTO"
+  }
+ ],
+ "codici_visti": [
+  "T-PRIMO",
+  "T-TOLTO"
+ ]
+}

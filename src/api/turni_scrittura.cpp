@@ -1,4 +1,4 @@
-// K-Zero API - i turni: turni.json versione 2 dal modello (vedi turni_scrittura.hpp).
+// K-Zero API - i turni: turni.json versione 3 dal modello (vedi turni_scrittura.hpp).
 #include "turni_scrittura.hpp"
 
 #include "tempo.hpp"
@@ -15,6 +15,11 @@ void storia(JsonDati& j, const std::optional<kzero::LineMark>& scritta, const st
     for (const kzero::LineEdit& e : correzioni) {
         JsonDati x = segno_json(e.mark);
         x["cosa"] = e.what;
+        if (!e.hours_before.empty()) {   // K-049
+            const auto ore = [](kzero::Minutes dalle, kzero::Minutes alle) { return JsonDati{{"dalle", kzero::text_from_minutes(dalle)}, {"alle", kzero::text_from_minutes(alle)}}; };
+            for (const kzero::HoursBefore& h : e.hours_before)
+                x["ore_di_prima"].push_back({{"corsa", h.trip}, {"adesso", ore(h.start, h.end)}, {"prima", ore(h.start_before, h.end_before)}, {"ha_girato", h.ran}});
+        }
         j["correzioni"].push_back(x);
     }
 }
@@ -86,6 +91,8 @@ JsonDati elemento_json(const kzero::ShiftItem& i) {
     if (a.calendar) j["calendario"] = a.calendar->code;
     if (a.days) j["giorni"] = giorni_json(*a.days);
     if (!a.serves.empty()) j["serve_a"] = riferimenti(a.serves);
+    if (!a.only_with.empty()) j["vale_con"] = riferimenti(a.only_with);
+    if (!a.not_with.empty()) j["non_vale_con"] = riferimenti(a.not_with);
     if (!a.note.empty()) j["nota"] = a.note;
     return j;
 }

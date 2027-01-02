@@ -201,7 +201,7 @@ TEST(LineeTemporanei, VersioneUnoEDue) {
     nessun_errore(uno, "la versione 1");
     const Passo p = passo(uno, "correggi-linea", [](auto& q) { q.linea = "LN-000002"; }, {"nome: Un altro nome"});
     JsonDati prima = documento(uno, "linee.json"), dopo = documento(p.m, "linee.json");
-    EXPECT_EQ(dopo.at("schema_versione"), 3);
+    EXPECT_EQ(dopo.at("schema_versione"), 4);
     dopo["schema_versione"] = 1;
     dopo["linee"][1].erase("correzioni");
     dopo["linee"][1]["nome"] = prima["linee"][1]["nome"];

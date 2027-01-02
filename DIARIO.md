@@ -2164,7 +2164,32 @@
   Prove: tests/test_annullate.cpp, test_ritorni.cpp, test_conferma.cpp, test_preavvisi.cpp, test_ristampa.cpp, test_passi.cpp (i passi eseguiti come sono scritti, anche a caso), test_annullate_caso.cpp (comandi a caso, semi fissi). Per differenza con il programma di prima: 408 uscite (testo e JSON, 7 pacchetti di prova senza interruzioni) identiche, tolto il numero di
   versione dello schema.
 
+- **2027-01-01 - K-049 - I turni seguono le linee** (proposta "K-049: i turni seguono le linee"). Prima del codice le domande per l'arbitro (K-049-domande-per-l-arbitro.md: D1-D8, P1-P10, S1-S15), poi le risposte.
+  **Punto 1, il turno che segue** (src/api/turni_seguono.hpp, src/nucleo/giorni_corse.hpp). Cambia-, correggi- e togli-corsa-linea e i quattro comandi delle deviazioni scrivono linea e turni insieme, o niente. La corsa nuova si
+  aggiunge nella stessa versione del turno; turni.json versione 3 ha le condizioni `vale_con` e `non_vale_con` (K-CTR-261), e le righe dei turni le leggono. "turno T: non la fa", "turno T: pezzo: ...". Gli errori nati dai turni
+  fermano (K-ERR-078), il punto di cambio sparito chiede una riga (K-ERR-083). "Da aggiungere a mano" non c'e' piu'.
+  **Punto 2, gli orari attorno alla corsa** (src/api/orari_attorno.hpp; aziende.json versione 9). Ci si ferma per un accavallamento, per il luogo o per i minuti minimi, con la proposta; "turni: come proposto", "turno T: orario:
+  ...", `togli`, `sostituisci`, `aggiungi`, "margine: accettato"; `--righe` nei comandi che prima non leggevano niente. Le attese si adattano da sole. L'uscita dice i minuti prima e adesso e, in evidenza, quanto si aspetta.
+  **Punto 3, il segno sul turno** (src/nucleo/segni_corse.hpp, src/api/segni_testi.hpp; linee.json versione 4, giornata versione 8): TURNO CAMBIATO, DEVIATA, ORARIO NUOVO, PERCORSO NUOVO.
+  Il pacchetto demo ha aziende.json alla versione 9 (ATTESA e SOSTA si adattano alla corsa).
+  **Punto 4.** Prove nuove: test_condizioni, test_turni_seguono, test_orari_attorno, test_segni e la prova a caso test_seguono_caso (otto semi: deviazioni, versioni, interruzioni, turni, le righe dei rifiuti eseguite come sono
+  scritte, e alla fine tutto tolto e uguale a prima). Da lei un errore vero: dopo la correzione di una corsa gli elementi del turno potevano restare fuori ordine (K-CTR-055). Rileggendo il Mostrami altri due: il segno sul pezzo di
+  una corsa divisa nominava le fermate dell'altro autista, e due corse sovrapposte erano dette due volte. Con sette pacchetti senza linee cambiate 350 uscite uguali a prima, tranne i numeri di versione degli schemi. Sulla
+  prova di scala `kzero controlla` e `kzero giornata` hanno gli stessi tempi.
+- **2027-01-02 - K-049, correzioni dopo il controllo** (stessa proposta; K-049-correzioni.md: C1-C3, M1, T1, T2). **C1, le strade dei rifiuti** (src/api/strade_turni.hpp): se il salto del mezzo e' al capo di un turno c'e' anche il
+  comando pronto per il capo (`kzero cambia-turno ... con "fine: F-PRADELLO"`, o `correggi-turno`; `--versione` e niente `--al` quando serve); a chi "non la fa" e ha ancora delle attivita' le righe "togli"; una riga a mano, o
+  una proposta, che cambierebbe anche gli altri giorni da' il `cambia-turno` intero, con le date e tutte le righe. **C2**: quello che resta a chi non la fa si legge dal turno finito. **C3**: dopo una correzione che sposta le
+  attivita' del turno il foglio dice "TURNO CAMBIATO dal 2027-01-20: comincia alle 05:38, prima alle 05:40" (turni.json versione 3, `ore_di_prima`). **M1**: "Nel turno: ... (prima ...)". **T1, T2**: le due prove che mancavano.
+  Prove nuove: test_strade, con ogni strada eseguita come e' scritta; la prova a caso ha anche turni che cominciano o finiscono al punto di cambio, e fa quello che dicono i rifiuti. Da lei una cosa in piu': se il turno lavora
+  anche nei giorni in cui la corsa non gira, da tre periodi in su il comando pronto usa i giorni della settimana (`--giorni`), invece di un comando per settimana.
+
 ## Bug e limiti noti
+- (K-049) I turni che seguono le linee: i limiti che restano.
+  - Un turno accumula una corsa per ogni versione e per ogni deviazione che ha seguito: servono ai giorni passati. Una deviazione finita non si toglie (dice com'era), quindi in qualche anno l'elenco di un turno si allunga.
+    `kzero turni --data` mostra solo quelle del giorno.
+  - Gli orari attorno alla corsa si guardano nei giorni del periodo del pacchetto: un cambio che comincia dopo entra nel turno, ma gli accavallamenti li dira' il controllo quando il periodo si allunga.
+  - Dopo una correzione il foglio dice "TURNO CAMBIATO dal" solo finche' le ore del turno sono quelle scritte dal comando: se poi il turno si cambia ancora, anche solo alla fine, la riga sparisce.
+  - Fine di una linea, date aggiunte, blocchi, modo delle corse e assegnazioni del singolo giorno restano da guardare a mano, come prima.
 - (K-048) La corsa che non si fa: i limiti che restano.
   - L'orario "dopo" non sa i tempi di strada: se la corsa che resta parte dalla stazione e la presa e' in rimessa, vale l'ora solita e `kzero interrompi-corse` da' il comando con il viaggio a vuoto da
     riempire. Quando ci saranno i tempi di strada lo calcolera' da solo (scelta del supervisore: 05:40 per la 06:03 diventa 06:45 per essere alla corsa delle 07:10).
@@ -2505,6 +2530,7 @@
   committente. Le schede della ditta non si leggono da un file Excel (D9: un mandato a parte, con un profilo della ditta).
 
 ## Idee
+- (K-049, I2) Le righe pronte di un rifiuto (K-ERR-083) anche come campo dell'errore JSON, per una schermata che le fa scegliere.
 - (K-044, I1) In K-CTR-250 mostrare anche il motivo del divieto (cartello, esperienza): dice quanto e' sicuro il divieto.
 - (K-044, I2) In `kzero controlla` una riga sola "N mezzi senza le misure che i luoghi limitano" con i loro codici, al posto di un avviso "non
   verificabile" per ogni scheda e luogo.

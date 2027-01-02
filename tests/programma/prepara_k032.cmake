@@ -1,7 +1,7 @@
 # K-Zero - prepara le prove sul programma delle finestre dei centri e del calendario delle schede persona (K-032): il pacchetto di prova
 # del K-031 (demo, codici esterni e profili di tests/esempi/k019-elenco, contratto CT-PERSONE e profilo PSP-CVA di tests/esempi/k031-persone)
 # con le aggiunte di tests/esempi/k032-finestre/aggiunte.json (il centro socio-educativo SC-SOCIO con il calendario CAL-SOCIO, il centro di
-# terapie SC-TERAPIE, il calendario della scuola media, il bordo della ditta ALFA; scuole.json alla versione 2, aziende.json alla 5),
+# terapie SC-TERAPIE, il calendario della scuola media, il bordo della ditta ALFA; scuole.json alla versione 2, aziende.json alla 9),
 # chiuso con kzero chiudi dall'utente TITOLARE (tutti e due i permessi), con l'utente PERSONALI (solo i dati personali); il file Excel
 # delle schede (k032-finestre.xlsx, con le caselle unite del K-031) costruito dal testo. Le copie, ognuna fatta con il programma:
 # - "letto": le schede lette (la 2002 della persona della 2001, la 2005 della 2004);
@@ -72,7 +72,7 @@ foreach(i RANGE ${ultima})
 endforeach()
 file(WRITE "${CHIARO}/scuole.json" "${dati}\n")
 file(READ "${CHIARO}/aziende.json" dati)
-string(JSON dati SET "${dati}" schema_versione 5)
+string(JSON dati SET "${dati}" schema_versione 9)
 string(JSON quante LENGTH "${aggiunte}" finestre_centri)
 math(EXPR ultima "${quante} - 1")
 foreach(i RANGE ${ultima})

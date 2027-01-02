@@ -126,9 +126,8 @@ TEST(Passi, LaCorsaCambiaVersione) {
     const auto dal_4 = [](const PacchettoInMemoria& m, const char* corsa, const char* orario) {
         return passo(m, "cambia-corsa-linea", [&](auto& p) { p.corsa = corsa; p.dal = giorno(kG1); }, {orario}, "2027-02-01").m;
     };
-    // Il turno ha solo quella corsa: non puo' restare vuoto (kzero lo rifiuta), quindi l'altra strada e' un altro mezzo.
+    // K-049: il turno ha seguito la corsa, e ne ha tutte e due le versioni: tolta quella di quei giorni non resta vuoto, e la corsa si puo' dare a un altro.
     PacchettoInMemoria m = dal_4(con_un_altro_turno(mattina()), "CL-000003", "orario: F-STAZIONE 09:05");
-    m = passo_turno(m, "cambia-turno", riga("--turno T-SOLO --dal 2027-02-04"), {"togli: C-CL-000003", "aggiungi corsa: C-CL-000003-V2"}, "2027-02-01").m;
     m = occupa_a_lungo(ferma_corse(m, "CL-000003", "2027-02-02", kG2).m, "2027-02-02", kG2);
     const Righe quattro = {"2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05"};
     fino_in_fondo({"solo lei", m, "CL-000003", "2027-02-02", {{"CL-000003", quattro}}});
@@ -139,16 +138,11 @@ TEST(Passi, LaCorsaCambiaVersione) {
     EXPECT_EQ(a.at("elementi"), JsonDati::parse(R"([{"elemento":"C-CL-000003","ora":"09:00","giorni":["2027-02-02","2027-02-03"]},{"elemento":"C-CL-000003-V2","ora":"09:05","giorni":["2027-02-04","2027-02-05"]}])"));
     const Righe solo_lei = solo(passi_del_ritorno(m, "CL-000003", "2027-02-02"), "oppure");
     ASSERT_EQ(solo_lei.size(), 1u);
-    EXPECT_EQ(solo_lei[0], "oppure dare un altro mezzo al turno T-SOLO, che in quei giorni ha solo la corsa CL-000003: kzero cambia-turno --turno T-SOLO --dal 2027-02-02 --al 2027-02-03, con \"mezzo: ...\"; e kzero "
-                           "cambia-turno --turno T-SOLO --dal 2027-02-04 --al 2027-02-05, con \"mezzo: ...\"");
+    EXPECT_EQ(solo_lei[0], "oppure dare la corsa CL-000003 a un altro turno: prima toglierla dal turno T-SOLO (kzero cambia-turno --turno T-SOLO --dal 2027-02-02 --al 2027-02-03, con \"togli: C-CL-000003\"; e kzero "
+                           "cambia-turno --turno T-SOLO --dal 2027-02-04 --al 2027-02-05, con \"togli: C-CL-000003-V2\"), poi metterla nell'altro (kzero cambia-turno --turno ... --dal 2027-02-02 --al 2027-02-03, "
+                           "con \"aggiungi corsa: C-CL-000003\"; e kzero cambia-turno --turno ... --dal 2027-02-04 --al 2027-02-05, con \"aggiungi corsa: C-CL-000003-V2\")");
     // Il turno ha anche altro, e tutte e due le versioni insieme: si da' la corsa, ogni giorno con il suo codice; il viaggio a vuoto che serve a tutte e due resta agli altri giorni.
     PacchettoInMemoria n = dal_4(con_un_altro_turno(mattina()), "CL-000002", "orario: F-STAZIONE 07:26");
-    n = nel_turno(n, "T-PROVA", [](JsonDati& t) {
-        JsonDati& e = versione(t, 1)["elementi"];
-        e.insert(e.begin() + 6, JsonDati{{"corsa", "C-CL-000002-V2"}});
-        for (JsonDati& x : e)
-            if (x.contains("serve_a") && x.at("serve_a") == JsonDati{"C-CL-000002"}) x["serve_a"] = {"C-CL-000002", "C-CL-000002-V2"};
-    });
     n = occupa_a_lungo(ferma_corse(n, "CL-000002", "2027-02-02", kG2).m, "2027-02-02", kG2, "ALFA-08", "T-ALTRO", "07:20-07:40");
     fino_in_fondo({"con altro", n, "CL-000002", "2027-02-02", {{"CL-000002", quattro}}});
     const Righe due = solo(passi_del_ritorno(n, "CL-000002", "2027-02-02"), "oppure");

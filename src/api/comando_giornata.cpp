@@ -15,6 +15,7 @@
 #include "accesso.hpp"
 #include "annullate_testi.hpp"
 #include "preavvisi_testi.hpp"
+#include "segni_testi.hpp"
 #include "controllo.hpp"
 #include "errori.hpp"
 #include "esecutori.hpp"
@@ -83,7 +84,7 @@ constexpr const char* kDipendeDalTipo = "dipende dal tipo di servizio (dato part
 class Giornata {
 public:
     Giornata(const kzero::Planner& piano, const Vista& vista, kzero::Day giorno, Motivo motivo)
-        : piano_(piano), idx_(piano.index()), vista_(vista), preavvisi_(piano.package(), idx_), giorno_(giorno), motivo_(motivo) {}
+        : piano_(piano), idx_(piano.index()), vista_(vista), preavvisi_(piano.package(), idx_), segni_(piano.package(), idx_), giorno_(giorno), motivo_(motivo) {}
 
     // Dove e' scritta un'assegnazione, filtrata come le posizioni dei problemi (riservatezza.hpp): di base non entra mai
     // in un dato personale o particolare; null se non si puo' mostrare.
@@ -148,7 +149,8 @@ public:
                (sd.vehicle_impediment != kzero::VehicleImpediment::None ? " Rimedio: un'assegnazione del singolo giorno con un altro mezzo." : "");
     }
 
-    Json elemento(const kzero::PlannedItem& it, kzero::Minutes fermo_prima, const kzero::Shift& s) const {
+    Json elemento(const kzero::PlannedItem& it, kzero::Minutes fermo_prima, const kzero::ShiftDay& sd) const {
+        const kzero::Shift& s = *sd.shift;
         Json j = Json::object();
         if (!it.trip) {
             const kzero::ShiftActivity& a = it.item->activity;
@@ -246,6 +248,7 @@ public:
             passaggi.push_back(y);
         }
         j["passaggi"] = passaggi;
+        if (Json c = segni::della_corsa(it, sd, segni_, idx_, [&](const kzero::Code& x) { return luogo(x); }); !c.is_null()) j["cambio"] = std::move(c);   // K-049: solo quando c'e'
         if (it.cancelled) j["annullata"] = annullate::stato(it.cancelled->state);   // K-048: solo quando c'e'
         else if (Json p = preavvisi::della_corsa(preavvisi_.on(t.code, giorno_)); !p.empty()) j["preavvisi"] = std::move(p);
         return j;
@@ -265,6 +268,7 @@ public:
         j["fine"] = sd.stays_home ? Json(nullptr) : Json(orario(sd.end));
         j["durata_minuti"] = sd.stays_home ? 0 : sd.end - sd.start;
         if (Json a = annullate::turno_json(sd, vista_.visibilita().personali); !a.is_null()) j["annullate"] = std::move(a);
+        if (Json c = segni::del_turno(sd, piano_, segni_, [&](const kzero::Code& x) { return luogo(x); }); !c.is_null()) j["cambi"] = std::move(c);
         if (Json p = preavvisi::del_turno(sd, preavvisi_); !p.empty()) j["preavvisi"] = std::move(p);
         j["luogo_inizio"] = luogo(v.start_place.code);
         j["luogo_fine"] = luogo(v.end_place.code);
@@ -314,7 +318,7 @@ public:
         Json elementi = Json::array();
         for (std::size_t i = 0; i < sd.items.size() && !sd.has_cancelled; ++i) {
             const kzero::Minutes fermo = i == 0 ? 0 : std::max<kzero::Minutes>(0, sd.items[i].start - sd.items[i - 1].end);
-            elementi.push_back(elemento(sd.items[i], fermo, s));
+            elementi.push_back(elemento(sd.items[i], fermo, sd));
         }
         // K-048: le cose annullate restano al loro posto, o si tolgono (e i minuti fermi intorno passano a quella dopo); quelle saltate e quelle di un turno che non si fa non si elencano.
         std::optional<kzero::Minutes> finito;
@@ -326,7 +330,7 @@ public:
                 finito = std::max(finito.value_or(i.end), i.end);
             }
             if (i.cancelled && i.choices.view == kzero::CancelledView::Removed) continue;
-            elementi.push_back(elemento(i, i.outside ? 0 : fermo, s));
+            elementi.push_back(elemento(i, i.outside ? 0 : fermo, sd));
             if (!i.outside) fermo = 0;
         }
         j["elementi"] = elementi;
@@ -344,6 +348,7 @@ private:
     const kzero::Index& idx_;
     const Vista& vista_;
     kzero::TripNotices preavvisi_;   // K-048
+    kzero::TripSigns segni_;         // K-049
     kzero::Day giorno_;
     Motivo motivo_ = Motivo::Visibile;
 };
@@ -601,6 +606,7 @@ void elemento_testo(std::string& t, const Json& e, const std::map<std::string, s
     t += orari + segno + "corsa " + e.at("corsa").get<std::string>();
     if (!e.at("nome").is_null()) t += " \"" + e.at("nome").get<std::string>() + "\"";
     if (!e.at("intera").get<bool>()) t += ", solo un pezzo (cambio dell'autista)";
+    if (e.contains("cambio")) t += "; " + segni::della_corsa_testo(e.at("cambio"));   // K-049
     if (e.contains("preavvisi")) t += "; " + preavvisi::della_corsa_testo(e.at("preavvisi"));   // K-048
     if (annullata == "non_si_fa") {
         t += "; km 0 (annullata)" + (non_si_fa.count(e.at("corsa").get<std::string>()) ? ". " + non_si_fa.at(e.at("corsa").get<std::string>()) : std::string()) + "\n";
@@ -660,6 +666,8 @@ void turno_testo(std::string& t, const Json& x) {
                 non_si_fa[c.at("corsa").get<std::string>()] = "Motivo: " + c.at("motivo").get<std::string>() + ". Confermata da: " + c.at("conferma").at("da").get<std::string>() + ", il " +
                                                               c.at("conferma").at("data").get<std::string>() + " alle " + c.at("conferma").at("ora").get<std::string>();
     }
+    if (x.contains("cambi"))   // K-049: dopo le corse annullate
+        for (const std::string& r : segni::del_turno_testo(x.at("cambi"))) t += "   " + r + ".\n";
     if (x.contains("preavvisi"))
         for (const std::string& r : preavvisi::del_turno_testo(x.at("preavvisi"))) t += "   " + r + "\n";
     // K-017: i risultati non verificati (dipendono dal tipo di servizio) con la persona e il mezzo previsti.

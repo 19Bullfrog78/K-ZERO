@@ -320,8 +320,15 @@ inline PacchettoInMemoria con_turno(PacchettoInMemoria m, const std::string& tur
     cambia(m, "turni.json", [&](JsonDati& d) {
         JsonDati e = JsonDati::array();
         for (const std::string& c : corse) e.push_back({{"corsa", c}});
-        d["turni"].push_back({{"codice", turno}, {"azienda", "ALFA"}, {"ruolo", "autista"}, {"calendario", calendario}, {"mezzo", {{"modo", "da_assegnare"}}},
-                              {"inizio", "F-STAZIONE"}, {"fine", "F-PRADELLO"}, {"elementi", e}});
+        JsonDati t = {{"codice", turno}, {"azienda", "ALFA"}, {"ruolo", "autista"}}, v = {{"calendario", calendario}, {"mezzo", {{"modo", "da_assegnare"}}}, {"inizio", "F-STAZIONE"}, {"fine", "F-PRADELLO"},
+                                                                                           {"elementi", e}};
+        if (d.at("schema_versione").get<int>() >= 2) {   // scritto da un comando: il contenuto sta in una versione
+            v["numero"] = 1;
+            t["versioni"] = JsonDati::array({v});
+        } else {
+            t.update(v);
+        }
+        d["turni"].push_back(t);
     });
     cambia(m, "persone.json", [&](JsonDati& d) {
         for (const JsonDati& x : d["persone"])

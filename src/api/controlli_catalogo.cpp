@@ -1124,6 +1124,11 @@ void aggiungi_storia_dei_turni(std::vector<DefinizioneControllo>& c) {
     c.push_back({Check::LineToReorganize, "K-CTR-260", Livello::Avviso, Classe::Comune, "Corsa di linea da riorganizzare: si deve fare e nessuno la fa",
                  {"DA RIORGANIZZARE: la corsa di linea {corsa} delle {ora} si deve fare e nessuno la fa, {giorni}. Era annullata ({motivo}); quando si e' provato a rimetterla, in "
                   "quei giorni il suo posto era occupato. Per rimetterla: kzero togli-interruzione --corse {codice} --dal {dal}. Se adesso il posto e' libero il comando la rimette; se no dice i passi."}});
+    c.push_back({Check::ShiftConditionInvalid, "K-CTR-261", Livello::Errore, Classe::Comune, "Un'attivita' del turno vale con una corsa che non c'entra",
+                 {"Turno {turno}, versione {versione}: un'attivita' ha in \"vale_con\" o \"non_vale_con\" la corsa {corsa}, ma in quella versione non c'e' ne' lei ne' un'altra versione o deviazione della stessa "
+                  "corsa di linea. Toglierla dalla condizione, o mettere la corsa nel turno (kzero correggi-turno).",
+                  "Turno {turno}, versione {versione}: un'attivita' ha in \"vale_con\" o \"non_vale_con\" la corsa {corsa}, che non e' di una linea del registro. Una condizione guarda di chi e' il giorno, e "
+                  "questo si sa solo per le corse di linea: per le altre c'e' \"calendario\"."}});
     c.push_back({Check::ShiftVersionsInvalid, "K-CTR-257", Livello::Errore, Classe::Comune, "La storia di un turno non torna",
                  {"Turno {turno}: le versioni {versione} e {altra} valgono tutte e due {giorni}. Un giorno e' di una versione sola." + comandi,
                   "Turno {turno}, versione {versione}: un periodo comincia il {dal} e finisce il {al}, prima di cominciare." + comandi,

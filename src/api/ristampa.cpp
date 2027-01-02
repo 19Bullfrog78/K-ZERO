@@ -8,6 +8,7 @@
 
 #include "annullate_testi.hpp"
 #include "giorni.hpp"
+#include "giorni_corse.hpp"
 #include "linee.hpp"
 #include "preavvisi.hpp"
 #include "turni.hpp"
@@ -42,6 +43,12 @@ std::set<Code> diversi(const JsonDati& a, const JsonDati& b, const char* elenco,
     for (const auto& [c, j] : q)
         if (!p.count(c)) out.insert(c);
     return out;
+}
+
+std::string in_fila(const std::set<Code>& v) {
+    std::string t;
+    for (const Code& c : v) t += (t.empty() ? "" : ", ") + c;
+    return t;
 }
 
 const JsonDati& documento(const Lettura& l, const char* file) {
@@ -163,7 +170,7 @@ private:
         auto [i, nuovo] = elementi_.emplace(&x, "");
         if (nuovo) {
             JsonDati j = kzero::api::turni::elemento_json(x);
-            for (const char* c : {"calendario", "giorni", "serve_a"}) j.erase(c);
+            for (const char* c : {"calendario", "giorni", "serve_a", "vale_con", "non_vale_con"}) j.erase(c);
             i->second = j.dump();
         }
         return i->second;
@@ -202,12 +209,14 @@ Esito cosa_cambia(const Lettura& prima, const Lettura& dopo, Day oggi) {
     if (prima.pacchetto.shifts.empty() && dopo.pacchetto.shifts.empty() && prima.pacchetto.line_register.trips.empty()) return e;
     const std::set<Code> corse = diversi(documento(prima, "corse.json"), documento(dopo, "corse.json"), "corse");
     Fogli p(prima, corse), q(dopo, corse);
+    bool cambiano_le_linee = false;
     {
         // I turni come li scriverebbe un comando: un file alla versione 1 passa alla 2 senza che i turni cambino.
         const std::set<Code> turni = diversi(kzero::api::turni::documento(prima.pacchetto), kzero::api::turni::documento(dopo.pacchetto), "turni"),
                              linee = diversi(documento(prima, "linee.json"), documento(dopo, "linee.json"), "corse"),
                              calendari = diversi(documento(prima, "calendari.json"), documento(dopo, "calendari.json"), "calendari"),
                              preavvisi = diversi(documento(prima, "preavvisi.json"), documento(dopo, "preavvisi.json"), "preavvisi", "numero");
+        cambiano_le_linee = !linee.empty();
         std::set<Code> tutti;   // gli stessi turni nei due pacchetti
         for (const Fogli* f : {&p, &q}) {
             const std::set<Code> x = f->possono_cambiare(turni, linee, calendari, preavvisi);
@@ -216,6 +225,11 @@ Esito cosa_cambia(const Lettura& prima, const Lettura& dopo, Day oggi) {
         for (Fogli* f : {&p, &q}) f->guarda(tutti);
     }
     std::map<std::pair<Code, bool>, std::set<Day>> fogli;
+    std::map<Code, std::set<Code>> altrove;
+    const auto gira = [&](const kzero::LineTrip& l, Day d) {   // con una versione o una deviazione qualunque
+        const auto uno = [&](const kzero::LineTripBody& b) { return q.piano().days().active(b.calendar, d); };
+        return std::any_of(l.versions.begin(), l.versions.end(), uno) || std::any_of(l.deviations.begin(), l.deviations.end(), uno);
+    };
     std::map<std::pair<Code, Code>, Chi> chi;
     std::map<std::pair<Code, Code>, Torna> tornano;   // corsa di linea ed elemento
     std::map<std::tuple<Code, Code, std::string>, std::set<Day>> dicono;
@@ -245,6 +259,9 @@ Esito cosa_cambia(const Lettura& prima, const Lettura& dopo, Day oggi) {
             if (!e_.count(t)) {
                 fogli[{t, true}].insert(d);
                 avvisa(*s);
+                if (cambiano_le_linee)
+                    for (const PlannedItem& w : s->items)
+                        if (const kzero::LineTrip* l = w.trip ? kzero::line_trip_of(dopo.pacchetto.line_register, w.trip->code) : nullptr; l && gira(*l, d)) altrove[t].insert(l->code);
             }
         for (const auto& [t, s] : e_) {
             const auto i = era.find(t);
@@ -281,7 +298,7 @@ Esito cosa_cambia(const Lettura& prima, const Lettura& dopo, Day oggi) {
                 if (const kzero::Shift* s = f->piano().index().shift(k.first))
                     for (Day d = primo; d <= ultimo; ++d)
                         if (f->piano().shift_on(*s, d)) v.insert(d);
-    for (auto& [k, g] : fogli) e.fogli.push_back({k.first, std::move(g), ci_sono[k.first], k.second});
+    for (auto& [k, g] : fogli) e.fogli.push_back({k.first, std::move(g), ci_sono[k.first], k.second, k.second ? altrove[k.first] : std::set<Code>()});
     for (auto& [k, c] : chi) {
         c.tutti = ci_sono[c.turno];
         e.chi.push_back(std::move(c));
@@ -357,7 +374,8 @@ std::string in_fondo(const Esito& e, const Visibilita& vista) {
     };
     for (std::size_t k = 0; k < e.fogli.size() && k < kTurni; ++k) {
         const Foglio& f = e.fogli[k];
-        t += "  - turno " + f.turno + ", " + giorni::testo(f.giorni, f.tutti, kPeriodi) + (f.non_c_e_piu ? ": in quei giorni il turno non c'e' piu', il foglio va tolto" : "") + ".\n";
+        t += "  - turno " + f.turno + ", " + giorni::testo(f.giorni, f.tutti, kPeriodi) + (f.non_c_e_piu ? ": in quei giorni il turno non c'e' piu', il foglio va tolto" : "") +
+             (f.altrove.empty() ? std::string() : std::string(f.altrove.size() == 1 ? " (la corsa " : " (le corse ") + in_fila(f.altrove) + (f.altrove.size() == 1 ? " si fa" : " si fanno") + ", ma non in questo turno)") + ".\n";
     }
     altri(e.fogli.size());
     t += "DA AVVISARE (K-Zero non lo fa):\n";

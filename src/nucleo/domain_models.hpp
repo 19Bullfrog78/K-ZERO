@@ -1463,10 +1463,28 @@ struct LineConfirmation {
     bool operator==(const LineConfirmation& o) const { return from == o.from && date == o.date && time == o.time; }
     bool operator!=(const LineConfirmation& o) const { return !(*this == o); }
 };
+struct LineStop {
+    Code place;
+    Minutes time = 0;
+    std::optional<Minutes> departure;
+    bool transit = false;
+    std::optional<double> loaded_km, empty_km;   // dalla fermata prima; vuoti = non scritti
+    Source src;
+    Minutes leaves() const { return departure ? *departure : time; }
+};
+// Le ore del turno, di solito, prima e dopo la correzione di una corsa di linea che ha spostato le sue attivita' (K-049, turni.json versione 3).
+struct HoursBefore {
+    Code trip;                   // la corsa corretta
+    Minutes start = 0, end = 0;  // adesso
+    Minutes start_before = 0, end_before = 0;
+    bool ran = true;             // le ore di prima hanno girato davvero almeno un giorno; se no non si dicono
+};
 struct LineEdit {            // una correzione: quali cose (mai i valori)
     LineMark mark;
     std::vector<std::string> what;
     std::optional<LineConfirmation> previous_confirmation = {};   // K-048: solo la conferma di prima resta scritta
+    std::vector<LineStop> previous_stops = {};   // K-049 (linee.json versione 4), solo in una versione: le fermate che faceva l'ultimo giorno in cui ha girato prima della correzione
+    std::vector<HoursBefore> hours_before = {};   // K-049 (turni.json versione 3), solo in una versione: una voce per ogni coppia di ore diversa; vuoto: le ore del turno sono rimaste quelle
 };
 
 // Che cosa fa l'azienda del turno con una corsa di linea annullata (K-048, aziende.json versione 8). Vuoto: non ha scelto. Le stesse scelte per una singola interruzione vincono.
@@ -1515,6 +1533,8 @@ struct ShiftActivity {
     std::optional<Ref> calendar;   // giorni in cui c'e' l'attivita' (dentro quelli del turno)
     std::optional<Weekdays> days;  // turni.json versione 2 (K-047): solo certi giorni della settimana, oltre al calendario
     std::vector<Ref> serves;       // versione 2: le corse a cui serve (nella stessa versione del turno): c'e' solo se ne gira almeno una
+    // Versione 3 (K-049): l'attivita' c'e' solo nei giorni di tutte quelle corse di linea, e in nessuno di quelle altre (giorni_corse.hpp: di chi e' il giorno, anche se e' annullata).
+    std::vector<Ref> only_with, not_with;
     std::string note;
 };
 
@@ -1680,6 +1700,7 @@ struct ActivityType {
     std::optional<TimeCategory> time;   // categoria di tempo (aziende.json versione 2); senza: presunta, con un avviso
     std::string note;
     Source src;
+    bool adapts = false;        // versione 9 (K-049): attaccata a una corsa, si accorcia o si allunga con lei (es. l'attesa in fermata)
 };
 
 struct ListEntry {
@@ -1757,6 +1778,8 @@ struct CompanySettings {
     std::vector<CompanyCenterWindow> center_windows;   // versione 5 (K-032): il bordo della ditta sulle finestre dei centri
     std::optional<int> same_place_m;                   // versione 7 (K-047): sotto questi metri, in linea d'aria, per il mezzo e' lo stesso posto (K-CTR-256)
     CancelledChoices cancelled;                        // versione 8 (K-048): le corse annullate
+    std::optional<int> min_before_departure;           // versione 9 (K-049): i minuti minimi prima della partenza; senza, nessun controllo sui minuti
+    std::optional<int> sign_days;                      // versione 9 (K-049): per quanti giorni kzero giornata segna un orario o un percorso nuovo (0: mai)
     std::optional<int> max_transfer_wait_min;          // versione 6 (K-041): l'attesa massima della ditta al trasbordo della catena
     std::string note;
     Source src;
@@ -2754,15 +2777,6 @@ struct LinePart {            // una linea che la versione fa; senza da e a = tut
     Ref line;
     std::optional<LinePoint> from, to;
     Source src;
-};
-struct LineStop {
-    Code place;
-    Minutes time = 0;
-    std::optional<Minutes> departure;
-    bool transit = false;
-    std::optional<double> loaded_km, empty_km;   // dalla fermata prima; vuoti = non scritti
-    Source src;
-    Minutes leaves() const { return departure ? *departure : time; }
 };
 // La versione che questa ha accorciato (kzero cambia-corsa-linea): togliendo questa, quella riprende la sua fine.
 struct LineShortened {

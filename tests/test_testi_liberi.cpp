@@ -324,7 +324,7 @@ TEST(TestiLiberi, SenzaElencoNessunAvviso) {
 TEST(TestiLiberi, ElenchiPerAzienda) {
     InMemoria m = demo();
     JsonDati a = m.json("aziende.json");
-    a["schema_versione"] = 4;
+    a["schema_versione"] = 9;
     a.at("aziende")[1]["parole_sulla_salute"] = JsonDati::array({"Faro"});   // BETA
     m.scrivi("aziende.json", a);
     imposta(m, "turni.json", "turni", "T-PRIMO", "nome", "Primo del Faro");        // ALFA: non e' una parola sua

@@ -1,0 +1,1389 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "K-Zero - elenco dei turni, versione 3",
+  "description": "Uscita JSON di kzero turni (K-047): i turni con le loro versioni, i giorni in cui ci sono e gli elementi in ordine. Con --data solo quello che vale quel giorno. Versione 2 (K-048): le corse annullate e i preavvisi; i campi nuovi ci sono solo quando c'e' qualcosa da dire. Versione 3 (K-049): le condizioni delle attivita' (vale_con, non_vale_con) e, con --data, il segno sul turno quando una corsa di linea e' deviata o ha un orario o un percorso nuovo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_versione",
+    "pacchetto",
+    "data",
+    "dati_personali_inclusi",
+    "dati_particolari_inclusi",
+    "turni"
+  ],
+  "properties": {
+    "schema": {
+      "const": "elenco_turni"
+    },
+    "schema_versione": {
+      "const": 3
+    },
+    "pacchetto": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "dal",
+        "al"
+      ],
+      "properties": {
+        "codice": {
+          "type": "string"
+        },
+        "dal": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "al": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        }
+      }
+    },
+    "data": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "--data; null: tutti i giorni."
+    },
+    "dati_personali_inclusi": {
+      "type": "boolean"
+    },
+    "dati_particolari_inclusi": {
+      "type": "boolean"
+    },
+    "turni": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "codice",
+          "nome",
+          "azienda",
+          "ruolo",
+          "finisce_dal",
+          "giornate_nel_periodo",
+          "versioni"
+        ],
+        "properties": {
+          "codice": {
+            "type": "string"
+          },
+          "nome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "azienda": {
+            "type": "string"
+          },
+          "ruolo": {
+            "enum": [
+              "autista",
+              "assistente",
+              "secondo_autista"
+            ]
+          },
+          "finisce_dal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "Il primo giorno senza il turno."
+          },
+          "giornate_nel_periodo": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "versioni": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "versione",
+                "nata_da",
+                "quando",
+                "calendario",
+                "giornate_nel_periodo",
+                "prima_giornata",
+                "ultima_giornata",
+                "mezzo",
+                "inizio",
+                "fine",
+                "competenze_richieste",
+                "nota",
+                "scritta",
+                "elementi",
+                "salti_del_mezzo"
+              ],
+              "properties": {
+                "versione": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "nata_da": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "quando": {
+                  "$ref": "#/definitions/quando"
+                },
+                "calendario": {
+                  "type": "string"
+                },
+                "giornate_nel_periodo": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "prima_giornata": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "ultima_giornata": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "mezzo": {
+                  "type": "string"
+                },
+                "inizio": {
+                  "$ref": "#/definitions/luogo"
+                },
+                "fine": {
+                  "$ref": "#/definitions/luogo"
+                },
+                "competenze_richieste": {
+                  "description": "Dato particolare: \"riservato\" senza --includi-dati-particolari.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "const": "riservato"
+                    }
+                  ]
+                },
+                "nota": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scritta": {
+                  "description": "Quando, con quale riferimento e da chi; null: scritta a mano nel file.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "data",
+                        "riferimento",
+                        "utente"
+                      ],
+                      "properties": {
+                        "data": {
+                          "type": "string",
+                          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                        },
+                        "riferimento": {
+                          "type": "string"
+                        },
+                        "utente": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "elementi": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "tipo",
+                      "codice",
+                      "come_si_indica",
+                      "dalle",
+                      "alle",
+                      "giornate_nel_periodo",
+                      "assistente",
+                      "nota",
+                      "nome",
+                      "da",
+                      "a",
+                      "intera",
+                      "km_pieni",
+                      "km_vuoti",
+                      "calendario",
+                      "giorni",
+                      "serve_a"
+                    ],
+                    "properties": {
+                      "tipo": {
+                        "enum": [
+                          "corsa",
+                          "attivita"
+                        ]
+                      },
+                      "codice": {
+                        "type": "string"
+                      },
+                      "come_si_indica": {
+                        "type": "string",
+                        "description": "Come si scrive per indicarlo nei comandi (es. VUOTO 07:35): mai ambiguo."
+                      },
+                      "dalle": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                      },
+                      "alle": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                      },
+                      "giornate_nel_periodo": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "assistente": {
+                        "enum": [
+                          "azienda",
+                          "committente",
+                          null
+                        ]
+                      },
+                      "nota": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "nome": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "da": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/luogo"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "a": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/luogo"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "intera": {
+                        "type": "boolean",
+                        "description": "false: il turno fa solo un pezzo della corsa."
+                      },
+                      "km_pieni": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "null: non scritti, mai 0."
+                      },
+                      "km_vuoti": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "description": "null: non scritti, mai 0."
+                      },
+                      "calendario": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "giorni": {
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "enum": [
+                            "lunedi",
+                            "martedi",
+                            "mercoledi",
+                            "giovedi",
+                            "venerdi",
+                            "sabato",
+                            "domenica"
+                          ]
+                        }
+                      },
+                      "serve_a": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "vale_con": {
+                        "description": "K-049: le corse di linea nei cui giorni c'e' l'attivita' (tutte). Solo se ce ne sono.",
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "non_vale_con": {
+                        "description": "K-049: le corse di linea nei cui giorni l'attivita' non c'e'. Solo se ce ne sono.",
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "annullata": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "I giorni in cui e' annullata (K-048). C'e' solo se ce n'e' almeno uno.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "stato",
+                            "giorni"
+                          ],
+                          "properties": {
+                            "stato": {
+                              "enum": [
+                                "non_si_fa",
+                                "senza_conferma",
+                                "fermata_a_mano",
+                                "da_riorganizzare"
+                              ]
+                            },
+                            "giorni": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "preavvisi": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "I preavvisi (K-048), con i giorni in cui la corsa gira. C'e' solo se ce n'e' almeno uno.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "numero",
+                            "motivo",
+                            "giorni"
+                          ],
+                          "properties": {
+                            "numero": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "motivo": {
+                              "type": "string"
+                            },
+                            "giorni": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "cambio": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "(K-049) Il segno sulla corsa; c'e' solo quando c'e' qualcosa da dire.",
+                        "required": [
+                          "tipo",
+                          "dal",
+                          "al",
+                          "motivo",
+                          "non_passa_da",
+                          "passa_da",
+                          "non_ferma_a",
+                          "ferma_a",
+                          "altro_ordine",
+                          "comincia_dalla_prima_fermata",
+                          "orari"
+                        ],
+                        "properties": {
+                          "tipo": {
+                            "enum": [
+                              "deviata",
+                              "orario_nuovo",
+                              "percorso_nuovo"
+                            ],
+                            "description": "Una deviazione (in tutti i suoi giorni), o un orario o un percorso nuovo (per i giorni scritti dall'azienda in giorni_segno_cambio, di base 14)."
+                          },
+                          "dal": {
+                            "type": "string",
+                            "description": "Il primo giorno della deviazione o della versione nuova, o la data della correzione (AAAA-MM-GG)."
+                          },
+                          "al": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "L'ultimo giorno della deviazione; null: la fine non e' ancora decisa, o non e' una deviazione."
+                          },
+                          "motivo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Il motivo della deviazione (testo comune); null: non e' una deviazione."
+                          },
+                          "non_passa_da": {
+                            "description": "Le fermate di prima da cui non passa piu', nel pezzo che fa il turno.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "codice",
+                                "nome"
+                              ],
+                              "properties": {
+                                "codice": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "passa_da": {
+                            "description": "Le fermate nuove.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "codice",
+                                "nome"
+                              ],
+                              "properties": {
+                                "codice": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "non_ferma_a": {
+                            "description": "Le fermate da cui adesso passa senza fermarsi.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "codice",
+                                "nome"
+                              ],
+                              "properties": {
+                                "codice": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ferma_a": {
+                            "description": "Le fermate in cui adesso si ferma, e prima passava soltanto.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "codice",
+                                "nome"
+                              ],
+                              "properties": {
+                                "codice": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "altro_ordine": {
+                            "type": "boolean",
+                            "description": "Le stesse fermate in un altro ordine."
+                          },
+                          "comincia_dalla_prima_fermata": {
+                            "type": "boolean",
+                            "description": "Cambia l'ora di partenza dalla prima fermata del pezzo: e' la prima di orari."
+                          },
+                          "orari": {
+                            "type": "array",
+                            "description": "Le fermate che restano, con un'altra ora.",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "luogo",
+                                "adesso",
+                                "prima"
+                              ],
+                              "properties": {
+                                "luogo": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "codice",
+                                    "nome"
+                                  ],
+                                  "properties": {
+                                    "codice": {
+                                      "type": "string"
+                                    },
+                                    "nome": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "adesso": {
+                                  "type": "string",
+                                  "description": "Orario HH:MM, anche oltre le 24:00."
+                                },
+                                "prima": {
+                                  "type": "string",
+                                  "description": "Orario HH:MM, anche oltre le 24:00."
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "salti_del_mezzo": {
+                  "description": "K-CTR-256: gli elementi che cominciano dove il mezzo non e'; null: non controllato, servono i dati personali.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "dove",
+                      "dopo",
+                      "prima",
+                      "altro_turno",
+                      "mezzo_a",
+                      "comincia_a",
+                      "metri",
+                      "giornate"
+                    ],
+                    "properties": {
+                      "dove": {
+                        "enum": [
+                          "inizio",
+                          "in_mezzo",
+                          "fine",
+                          "passaggio"
+                        ]
+                      },
+                      "dopo": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "L'elemento che ha lasciato il mezzo li'; null: l'inizio del turno."
+                      },
+                      "prima": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "L'elemento che comincia altrove; null: la fine del turno."
+                      },
+                      "altro_turno": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Il turno che ha lasciato il mezzo, in un passaggio."
+                      },
+                      "mezzo_a": {
+                        "$ref": "#/definitions/luogo"
+                      },
+                      "comincia_a": {
+                        "$ref": "#/definitions/luogo"
+                      },
+                      "metri": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "description": "In linea d'aria; null: mancano le coordinate, o un luogo e' privato."
+                      },
+                      "giornate": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                },
+                "annullate": {
+                  "$ref": "#/definitions/turno_annullate",
+                  "description": "Solo con --data."
+                },
+                "preavvisi": {
+                  "type": "array",
+                  "minItems": 1,
+                  "description": "Le corse del turno che potrebbero non farsi (K-048): chi lo fa si presenta comunque. C'e' solo se ce n'e' almeno una.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "corsa",
+                      "dalle",
+                      "numero",
+                      "motivo"
+                    ],
+                    "properties": {
+                      "corsa": {
+                        "type": "string"
+                      },
+                      "dalle": {
+                        "type": "string",
+                        "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                      },
+                      "numero": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "motivo": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "cambi": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "(K-049) In cima al turno: le corse deviate o con un orario o un percorso nuovo. C'e' solo quando c'e' qualcosa da dire.",
+                  "required": [
+                    "turno_cambiato",
+                    "corse"
+                  ],
+                  "properties": {
+                    "turno_cambiato": {
+                      "description": "Quando il turno comincia o finisce a un'ora diversa da quella che avrebbe con la corsa di prima, o che aveva prima di una correzione; null: alle stesse ore, o comincia e finisce con la corsa stessa.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "comincia",
+                        "finisce"
+                      ],
+                      "properties": {
+                        "comincia": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "adesso",
+                            "di_solito",
+                            "prima",
+                            "dal"
+                          ],
+                          "properties": {
+                            "adesso": {
+                              "type": "string",
+                              "description": "Orario HH:MM, anche oltre le 24:00."
+                            },
+                            "di_solito": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "L'ora che il turno avrebbe quel giorno con la corsa di prima (una deviazione, una versione nuova); null: l'ora e' cambiata con una correzione."
+                            },
+                            "prima": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Con una correzione della corsa di sempre: l'ultima ora che ha girato davvero; null: non si sa, o vale \"di_solito\"."
+                            },
+                            "dal": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Con una correzione: da quando vale (AAAA-MM-GG); null: vale \"di_solito\"."
+                            }
+                          }
+                        },
+                        "finisce": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "adesso",
+                            "di_solito",
+                            "prima",
+                            "dal"
+                          ],
+                          "properties": {
+                            "adesso": {
+                              "type": "string",
+                              "description": "Orario HH:MM, anche oltre le 24:00."
+                            },
+                            "di_solito": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "L'ora che il turno avrebbe quel giorno con la corsa di prima (una deviazione, una versione nuova); null: l'ora e' cambiata con una correzione."
+                            },
+                            "prima": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Con una correzione della corsa di sempre: l'ultima ora che ha girato davvero; null: non si sa, o vale \"di_solito\"."
+                            },
+                            "dal": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Con una correzione: da quando vale (AAAA-MM-GG); null: vale \"di_solito\"."
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "corse": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "(K-049) Il segno sulla corsa; c'e' solo quando c'e' qualcosa da dire.",
+                        "required": [
+                          "tipo",
+                          "dal",
+                          "al",
+                          "motivo",
+                          "non_passa_da",
+                          "passa_da",
+                          "non_ferma_a",
+                          "ferma_a",
+                          "altro_ordine",
+                          "comincia_dalla_prima_fermata",
+                          "orari",
+                          "corsa",
+                          "ora"
+                        ],
+                        "properties": {
+                          "tipo": {
+                            "enum": [
+                              "deviata",
+                              "orario_nuovo",
+                              "percorso_nuovo"
+                            ],
+                            "description": "Una deviazione (in tutti i suoi giorni), o un orario o un percorso nuovo (per i giorni scritti dall'azienda in giorni_segno_cambio, di base 14)."
+                          },
+                          "dal": {
+                            "type": "string",
+                            "description": "Il primo giorno della deviazione o della versione nuova, o la data della correzione (AAAA-MM-GG)."
+                          },
+                          "al": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "L'ultimo giorno della deviazione; null: la fine non e' ancora decisa, o non e' una deviazione."
+                          },
+                          "motivo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Il motivo della deviazione (testo comune); null: non e' una deviazione."
+                          },
+                          "non_passa_da": {
+                            "description": "Le fermate di prima da cui non passa piu', nel pezzo che fa il turno.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "codice",
+                                "nome"
+                              ],
+                              "properties": {
+                                "codice": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "passa_da": {
+                            "description": "Le fermate nuove.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "codice",
+                                "nome"
+                              ],
+                              "properties": {
+                                "codice": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "non_ferma_a": {
+                            "description": "Le fermate da cui adesso passa senza fermarsi.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "codice",
+                                "nome"
+                              ],
+                              "properties": {
+                                "codice": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "ferma_a": {
+                            "description": "Le fermate in cui adesso si ferma, e prima passava soltanto.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "codice",
+                                "nome"
+                              ],
+                              "properties": {
+                                "codice": {
+                                  "type": "string"
+                                },
+                                "nome": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "altro_ordine": {
+                            "type": "boolean",
+                            "description": "Le stesse fermate in un altro ordine."
+                          },
+                          "comincia_dalla_prima_fermata": {
+                            "type": "boolean",
+                            "description": "Cambia l'ora di partenza dalla prima fermata del pezzo: e' la prima di orari."
+                          },
+                          "orari": {
+                            "type": "array",
+                            "description": "Le fermate che restano, con un'altra ora.",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "luogo",
+                                "adesso",
+                                "prima"
+                              ],
+                              "properties": {
+                                "luogo": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "codice",
+                                    "nome"
+                                  ],
+                                  "properties": {
+                                    "codice": {
+                                      "type": "string"
+                                    },
+                                    "nome": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "adesso": {
+                                  "type": "string",
+                                  "description": "Orario HH:MM, anche oltre le 24:00."
+                                },
+                                "prima": {
+                                  "type": "string",
+                                  "description": "Orario HH:MM, anche oltre le 24:00."
+                                }
+                              }
+                            }
+                          },
+                          "corsa": {
+                            "type": "string",
+                            "description": "La corsa, in corse.json."
+                          },
+                          "ora": {
+                            "type": "string",
+                            "description": "L'ora in cui parte il pezzo che fa il turno."
+                          }
+                        }
+                      },
+                      "description": "Le corse con un segno; una annullata con la conferma (NON SI FA) lo porta solo accanto a lei."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "periodo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dal",
+        "al",
+        "giorni"
+      ],
+      "properties": {
+        "dal": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "null: dall'inizio."
+        },
+        "al": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "null: senza fine."
+        },
+        "giorni": {
+          "description": "I giorni della settimana; null: tutti.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "enum": [
+              "lunedi",
+              "martedi",
+              "mercoledi",
+              "giovedi",
+              "venerdi",
+              "sabato",
+              "domenica"
+            ]
+          }
+        }
+      }
+    },
+    "quando": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/periodo"
+      },
+      "description": "I periodi della versione, uno dopo l'altro; vuoto: sempre."
+    },
+    "luogo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "codice",
+        "nome"
+      ],
+      "properties": {
+        "codice": {
+          "type": "string"
+        },
+        "nome": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Un luogo privato: il codice, se non si vedono i dati personali."
+        }
+      }
+    },
+    "corsa_annullata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stato",
+        "corsa",
+        "nome",
+        "corsa_di_linea",
+        "dalle",
+        "alle",
+        "interruzione_dal",
+        "motivo",
+        "decisa_da",
+        "conferma",
+        "comando"
+      ],
+      "properties": {
+        "stato": {
+          "enum": [
+            "non_si_fa",
+            "senza_conferma",
+            "fermata_a_mano",
+            "da_riorganizzare"
+          ],
+          "description": "non_si_fa: annullata con la conferma scritta; senza_conferma e fermata_a_mano (nel calendario): risulta annullata, ma chi la fa si presenta comunque; da_riorganizzare: si deve fare, nessuno la fa."
+        },
+        "corsa": {
+          "type": "string"
+        },
+        "nome": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "corsa_di_linea": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dalle": {
+          "type": "string",
+          "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+        },
+        "alle": {
+          "type": "string",
+          "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+        },
+        "interruzione_dal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "motivo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decisa_da": {
+          "enum": [
+            "committente",
+            "azienda",
+            "causa_esterna",
+            null
+          ]
+        },
+        "conferma": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "da",
+                "data",
+                "ora"
+              ],
+              "properties": {
+                "da": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "ora": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "comando": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Il comando che serve: scrivere la conferma, o rimettere la corsa. null: nessuno."
+        },
+        "come_si_vede": {
+          "enum": [
+            "resta",
+            "tolta"
+          ]
+        }
+      },
+      "description": "Una corsa di linea annullata quel giorno (K-048)."
+    },
+    "turno_annullate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "corse",
+        "attivita_saltate",
+        "orario_solito",
+        "inizio",
+        "fine",
+        "senza_corse"
+      ],
+      "properties": {
+        "corse": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/corsa_annullata"
+          }
+        },
+        "attivita_saltate": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Le attivita' che quel giorno non si fanno: tutte, se chi fa il turno non viene; se no la pausa che l'orario \"dopo\" salta."
+        },
+        "orario_solito": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dalle",
+            "alle"
+          ],
+          "properties": {
+            "dalle": {
+              "type": "string",
+              "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+            },
+            "alle": {
+              "type": "string",
+              "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+            }
+          }
+        },
+        "inizio": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "spostato",
+                "ora",
+                "perche_solito"
+              ],
+              "properties": {
+                "spostato": {
+                  "type": "boolean"
+                },
+                "ora": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                },
+                "perche_solito": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Con la scelta \"dopo\": l'inizio spostato, o perche' vale quello solito. null: niente da spostare."
+        },
+        "fine": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "spostato",
+                "ora",
+                "perche_solito"
+              ],
+              "properties": {
+                "spostato": {
+                  "type": "boolean"
+                },
+                "ora": {
+                  "type": "string",
+                  "pattern": "^[0-9]{2,3}:[0-5][0-9]$"
+                },
+                "perche_solito": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Come inizio, per la fine del turno."
+        },
+        "senza_corse": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scelta",
+                "perche_viene",
+                "per_farlo_venire"
+              ],
+              "properties": {
+                "scelta": {
+                  "enum": [
+                    "viene",
+                    "non_viene"
+                  ]
+                },
+                "perche_viene": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "per_farlo_venire": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Quando nel turno non resta nessuna corsa. null: ne resta almeno una."
+        }
+      },
+      "description": "Le corse annullate del turno quel giorno (K-048): c'e' solo se ce n'e' almeno una."
+    }
+  }
+}

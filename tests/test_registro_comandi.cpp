@@ -272,6 +272,15 @@ std::vector<Rifiuto> rifiuti() {
         {"togli-corsa-linea", linee_due, con({"--corsa", "CL-000099"}), {}, "K-ERR-077", {}},
         {"nuova-deviazione", linee_due, con({"--corsa", "CL-000001", "--dal", "2027-02-01"}), {"motivo: Lavori"}, "K-ERR-076", {}},
         {"correggi-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1"}), {"motivo: Lavori"}, "K-ERR-077", {}},
+        // K-049: i turni che seguono chiedono una scelta (il punto di cambio non c'e' piu').
+        {"nuova-deviazione", [=] {
+             PacchettoInMemoria m = linee::con_turno(linee_due(), "T-LN", {"C-CL-000001"});
+             linee::cambia(m, "turni.json", [](JsonDati& d) { linee::per_codice_json(d["turni"], "T-LN")["elementi"][0]["da"] = {{"luogo", "F-CASTELROVO-ALTO"}}; });
+             return m;
+         }, con({"--corsa", "CL-000001", "--dal", "2027-02-01"}), {"motivo: Lavori", "togli fermata: F-CASTELROVO-ALTO"}, "K-ERR-083", {}},
+        // Con --righe anche un comando che non leggeva niente legge le righe dei turni.
+        {"togli-deviazione", [=] { return linee::passo(linee_due(), "nuova-deviazione", [](auto& p) { p.corsa = "CL-000001"; p.dal = kzero::day_from_text("2027-02-01"); }, {"motivo: Lavori", "orario: F-STAZIONE 06:01"}).m; },
+         con({"--corsa", "CL-000001", "--deviazione", "1", "--righe"}), {"turno T-NESSUNO: non la fa"}, "K-ERR-076", {}},
         {"chiudi-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1", "--al", "2027-02-01"}), {}, "K-ERR-077", {}},
         {"togli-deviazione", linee_due, con({"--corsa", "CL-000001", "--deviazione", "1"}), {}, "K-ERR-077", {}},
         {"interrompi-corse", linee_due, con({"--corse", "CL-000001", "--dal", "2027-02-01", "--decisa-da", "committente"}), {"motivo: Neve"}, "K-ERR-076", {}},   // K-048: senza la conferma
@@ -360,7 +369,7 @@ TEST_P(RifiutoDeiComandi, LasciaUnaVoceENientAltro) {
     }
 }
 INSTANTIATE_TEST_SUITE_P(Comandi, RifiutoDeiComandi, ::testing::ValuesIn(rifiuti()), [](const ::testing::TestParamInfo<Rifiuto>& i) {
-    std::string n = i.param.comando;
+    std::string n = i.param.comando + (i.param.codice == "K-ERR-083" ? "_i_turni" : "") + (std::count(i.param.argomenti.begin(), i.param.argomenti.end(), "--righe") ? "_con_le_righe" : "");
     std::replace(n.begin(), n.end(), '-', '_');
     return n;
 });
