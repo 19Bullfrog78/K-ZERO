@@ -919,6 +919,8 @@ std::string rifiuto(const std::vector<Situazione>& v, bool con_righe) {
 
 std::string testo(const std::vector<Orari>& v, const seguono::Voce& chi, bool scritto) {
     std::string t;
+    const bool corretta = chi.al_posto_di == chi.corsa;
+    const std::string come = corretta ? " (prima " : " (di solito ";
     std::set<Day> tutti;
     for (const Orari& o : v) tutti.insert(o.giorni.begin(), o.giorni.end());
     for (const Orari& o : v) {
@@ -931,8 +933,9 @@ std::string testo(const std::vector<Orari>& v, const seguono::Voce& chi, bool sc
         if (!o.spostate.empty()) {
             std::string s;
             for (const Spostata& x : o.spostate)
-                s += (s.empty() ? "" : ", ") + x.attivita + " " + (x.adesso ? dalle_alle(*x.adesso) : "non c'e'") + (x.prima ? " (di solito " + dalle_alle(*x.prima) + ")" : " (di solito non c'e')");
-            t += "      Solo in quei giorni: " + s + ".\n";
+                s += (s.empty() ? "" : ", ") + x.attivita + " " + (x.adesso ? dalle_alle(*x.adesso) : "non c'e'") + (x.prima ? come + dalle_alle(*x.prima) + ")" : come + "non c'e')");
+            // Corretta la corsa di sempre non c'e' un "di solito" ne' "quei giorni": e' cambiato il turno.
+            t += std::string(corretta && !chi.deviazione ? "      Nel turno: " : "      Solo in quei giorni: ") + s + ".\n";
         }
         for (const Attesa& a : o.attese) {
             t += std::string("      ASPETTA ") + (a.adesso == 1 ? "1 MINUTO" : std::to_string(a.adesso) + " MINUTI") + " a " + a.luogo + (a.dopo ? " dopo l'arrivo delle " : " prima della partenza delle ") + text_from_minutes(a.ora) +

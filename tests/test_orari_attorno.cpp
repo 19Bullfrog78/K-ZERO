@@ -395,6 +395,17 @@ TEST(OrariAttorno, QuelloCheRestaSiLeggeDalTurnoFinito) {
     NON_C_E(comando(m, "nuova-deviazione", dieci, con(base, tutte)).uscita, "si fanno lo stesso");
 }
 
+// M1: corretta la corsa di sempre non e' "solo in quei giorni", e "di solito" non e' piu' vero. Corretta una deviazione i giorni sono i suoi.
+TEST(OrariAttorno, LUscitaDiUnaCorrezione) {
+    const PacchettoInMemoria m = azienda(mandato(), 3);
+    const std::string t = comando(m, "correggi-corsa-linea", di_linea("CL-000001", "", "", 0, 1), {"orario: F-STAZIONE 05:59", "turni: come proposto"}, "2027-01-20").uscita;
+    C_E(t, "      Nel turno: PRESA 05:38-05:48 (prima 05:40-05:50), VUOTO 05:48-05:56 (prima 05:50-05:58).\n");
+    for (const char* x : {"Solo in quei giorni", "di solito"}) NON_C_E(t, x);
+    const PacchettoInMemoria d = comando(m, "nuova-deviazione", di_linea("CL-000001", "2027-02-10", "2027-02-19"), {"motivo: Lavori", "orario: F-STAZIONE 05:59", "turni: come proposto"}).m;
+    C_E(comando(d, "correggi-deviazione", di_linea("CL-000001", "", "", 1), {"orario: F-STAZIONE 05:57", "turni: come proposto"}).uscita,
+        "      Solo in quei giorni: PRESA 05:36-05:46 (prima 05:38-05:48), VUOTO 05:46-05:54 (prima 05:48-05:56).\n");
+}
+
 // L'uscita JSON.
 TEST(OrariAttorno, Json) {
     const auto j = [&](const PacchettoInMemoria& m, const Righe& r) {
