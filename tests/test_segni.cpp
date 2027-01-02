@@ -296,6 +296,10 @@ TEST(Segni, IlTurnoCominciaPrimaDopoUnaCorrezione) {
     const PacchettoInMemoria deviata = comando(a, "nuova-deviazione", di_linea("CL-000001", "2027-01-27", "2027-01-28"), {"motivo: Lavori", "orario: F-STAZIONE 05:55", "turni: come proposto"}, "2027-01-20").m;
     C_E(visto(deviata, "2027-01-27").in_cima, "TURNO CAMBIATO: comincia alle 05:34, di solito alle 05:38.\n   DEVIATA fino al 2027-01-28");
     C_E(visto(deviata, "2027-01-29").in_cima, riga);
+    // Deviata senza toccare le ore: anche li' parla solo la deviazione, come per ORARIO NUOVO. Sabotaggio: nel giorno deviato resta il segno della correzione.
+    const Visto salta = visto(comando(a, "nuova-deviazione", di_linea("CL-000001", "2027-01-27", "2027-01-28"), {"motivo: Lavori", "togli fermata: F-CASTELROVO-ALTO"}, "2027-01-20").m, "2027-01-27");
+    C_E(salta.in_cima, "DEVIATA fino al 2027-01-28");
+    NON_C_E(salta.in_cima, "TURNO CAMBIATO");
 }
 
 // "Prima" e' quello che il turno ha fatto davvero (D8). Sabotaggio: "prima" preso da ore che non hanno mai girato.
@@ -319,7 +323,7 @@ TEST(Segni, LeOreDiPrimaDelTurno) {
     C_E(visto(lunedi, "2027-02-11").in_cima, "TURNO CAMBIATO dal 2027-02-10: comincia alle 05:38.\n");
 }
 
-// La fine del turno, due corse corrette lo stesso giorno, e una corsa annullata. Sabotaggi: la fine non si dice; con due correzioni se ne dice una sola.
+// La fine del turno, due corse corrette lo stesso giorno, e una corsa annullata. Sabotaggi: la fine non si dice; con due correzioni se ne dice una sola; il turno comincia con la corsa, e si segna lo stesso.
 TEST(Segni, LaFineDelTurnoDopoUnaCorrezione) {
     const auto corretta = [](const PacchettoInMemoria& m, const char* corsa, const char* ora) { return comando(m, "correggi-corsa-linea", di_linea(corsa, "", "", 0, 1), {std::string("orario: ") + ora, "turni: come proposto"}, "2027-01-20").m; };
     const PacchettoInMemoria m = azienda(mandato(), 3), fine = corretta(m, "CL-000002", "F-PRADELLO 07:55");
@@ -331,4 +335,9 @@ TEST(Segni, LaFineDelTurnoDopoUnaCorrezione) {
         C_E(a.in_cima, "TURNO CAMBIATO dal 2027-01-20: comincia alle 05:38, prima alle 05:40; finisce alle 08:07, prima alle 08:04.");
         NON_C_E(a.in_cima, "05:59, prima 06:03");
     }
+    // Comincia con la corsa corretta (lo dice ORARIO NUOVO) e finisce con una pulizia spostata: solo la fine.
+    const PacchettoInMemoria pulisce = del_turno(m, "nuovo-turno", "--turno T-PULISCE --azienda ALFA --ruolo assistente --dal 2026-09-14 --al 2027-06-10",
+                                                 {"calendario: CAL-FERIALI", "inizio: F-STAZIONE", "fine: F-PRADELLO", "corsa: C-CL-000001", "attivita: PULIZIA / F-PRADELLO / 06:28-06:38"}).m;
+    const Visto v = visto(comando(pulisce, "correggi-corsa-linea", di_linea("CL-000001", "", "", 0, 1), {"orario: F-STAZIONE 05:59", "orario: F-PRADELLO 06:30", "turni: come proposto"}, "2027-01-20").m, "2027-01-21", "T-PULISCE");
+    C_E(v.in_cima, "   TURNO CAMBIATO dal 2027-01-20: finisce alle 06:40, prima alle 06:38.\n   ORARIO NUOVO dal 2027-01-20: ");
 }

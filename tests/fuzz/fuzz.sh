@@ -28,7 +28,8 @@
 # (linee-campi); dal K-046 linee.json alla versione 2, con i cambi temporanei (seme in tests/fuzz/semi), e le righe di deviazioni, interruzioni e
 # date aggiunte (stesso bersaglio); dal K-047 i file turni.json alla versione 2 e aziende.json alla versione 7 (semi in tests/fuzz/semi) e le righe dei comandi dei
 # turni (turni-campi); dal K-048 i file linee.json alla versione 3 (la conferma, le scelte, da_riorganizzare), aziende.json alla versione 8 e preavvisi.json (semi in tests/fuzz/semi), le righe della
-# conferma e delle scelte (linee-campi) e quelle dei preavvisi (preavvisi-campi).
+# conferma e delle scelte (linee-campi) e quelle dei preavvisi (preavvisi-campi); dal K-049 linee.json alla versione 4, aziende.json alla versione 9 e turni.json alla versione 3, con le condizioni
+# delle attivita' e le ore del turno prima di una correzione (semi in tests/fuzz/semi): si riscrivono uguali, e il segno sul turno si calcola per un mese.
 # Un guasto (memoria, comportamento non definito, risultato incoerente, attesa oltre 10 secondi) ferma il bersaglio:
 # il file che lo provoca resta in <lavoro>/guasti/<bersaglio>/ e lo script esce con 1. Il file va corretto e messo in
 # tests/fuzz/casi/<bersaglio>/ (diventa una prova normale, fuzz.casi.<bersaglio>).

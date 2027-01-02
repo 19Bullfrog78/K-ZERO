@@ -168,6 +168,19 @@ TEST(Strade, TogliNonDiceUnDatoRiservato) {
     EXPECT_EQ(api::strade::dei_turni({p}, l, e, {true, true}), "");
 }
 
+// Le attivita' che servono un'altra corsa del turno restano: la corsa si fa. T-DUE ha anche la corsa di CL-000003, spostata al pomeriggio. Sabotaggio: "togli" anche per il viaggio di quella corsa.
+TEST(Strade, LeAttivitaDiUnAltraCorsaRestano) {
+    PacchettoInMemoria m = del_turno(un_mezzo(), "correggi-turno", "--turno T-SOLO --versione 1", {"togli: C-CL-000003", "aggiungi attivita: PULIZIA / F-PRADELLO / 09:00-09:25"}).m;
+    m = comando(m, "correggi-corsa-linea", di_linea("CL-000003", "", "", 0, 1), {"orario: F-STAZIONE 15:00", "orario: F-PRADELLO 15:27"}).m;
+    m = del_turno(m, "correggi-turno", "--turno T-DUE --versione 1",
+                  {"aggiungi attivita: VUOTO / F-PRADELLO / verso F-CASTELROVO-ALTO / 10:30-10:40 / km vuoti 5 / serve a C-CL-000004", "aggiungi attivita: PULIZIA / F-CASTELROVO-ALTO / 10:45-10:55",
+                   "aggiungi attivita: VUOTO / F-CASTELROVO-ALTO / verso F-STAZIONE / 14:30-14:50 / km vuoti 8 / serve a C-CL-000003", "aggiungi corsa: C-CL-000003"}).m;
+    const std::string e = no(m, "nuova-deviazione", kQuattro, con(kSenzaFermata, kTuttaUno));
+    C_E(e, "K-CTR-256");
+    C_E(e, "se il turno T-DUE in quei giorni non fa nemmeno l'attivita' che gli resta, lo stesso comando con in piu' la riga \"turno T-DUE: togli: PULIZIA 10:45\"");
+    NON_C_E(e, "togli: VUOTO");
+}
+
 namespace {
 
 // T-PROVA, minimo 3, la deviazione 10-19 febbraio "come proposto": PRESA e VUOTO hanno le ore della deviazione e quelle di sempre.
@@ -194,6 +207,9 @@ TEST(Strade, LeOreScrittePrimaNelTurno) {
     senza_errori(dopo, e);
     for (const char* x : {"PRESA 05:35-05:45", "VUOTO 05:45-05:53", "C-CL-000001 06:03"}) EXPECT_TRUE(contiene(cosa_fa(dopo, "2027-02-10", "T-PROVA"), x)) << x << " in " << cosa_fa(dopo, "2027-02-10", "T-PROVA");
     EXPECT_EQ(cosa_fa(dopo, "2027-02-22", "T-PROVA"), cosa_fa(deviata(), "2027-02-22", "T-PROVA"));
+    // Una deviazione chiusa che arriva all'ultimo giorno del turno: il comando finisce con lei. Sabotaggio: senza --al, perche' la corsa di sempre non ha una fine.
+    const PacchettoInMemoria ultima = comando(azienda(mandato(), 3), "nuova-deviazione", di_linea("CL-000001", "2027-06-01", "2027-06-10"), {"motivo: Lavori", "orario: F-STAZIONE 05:59", "turni: come proposto"}).m;
+    C_E(no(ultima, "togli-deviazione", kTolta, {"turno T-PROVA: orario: VUOTO 05:50 / 05:45-05:53"}), "(kzero cambia-turno --turno T-PROVA --dal 2027-06-01 --al 2027-06-10, con ");
 }
 
 // Lo stesso quando le ore le proporrebbe il programma: tolta la deviazione la corsa riparte prima, con meno minuti del minimo, ma spostare il viaggio cambierebbe anche gli altri giorni.
