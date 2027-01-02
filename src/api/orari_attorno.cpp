@@ -308,31 +308,29 @@ private:
 
     // --- Chi c'e' nei giorni della corsa ------------------------------------------------------------------------------------------------
     std::vector<ShiftItem> candidati(const Dove& x, const Cambio& c) {
-        std::set<std::size_t> quali;
+        std::map<std::size_t, std::set<Day>> quali;
         for (const auto& g : c.prima)
-            for (const std::size_t k : oggi(x, g.first).ci_sono) quali.insert(k);
+            for (const std::size_t k : oggi(x, g.first).ci_sono) quali[k].insert(g.first);
         std::vector<ShiftItem> v;
-        for (std::size_t k = 0; k < versione(x).items.size(); ++k)
-            if (quali.count(k) && !versione(x).items[k].is_trip) v.push_back(versione(x).items[k]);
+        for (const auto& [k, giorni] : quali) {
+            if (versione(x).items[k].is_trip) continue;
+            v.push_back(versione(x).items[k]);
+            ci_sono_[{x, c.corsa}].push_back(giorni);
+        }
         return v;
     }
-    // Le attivita' che restano a chi non la fa piu', come si indicano in questo comando. Quelle che servono anche un'altra corsa del turno no: la corsa si fa.
+    // Le attivita' che restano a chi non la fa piu', come si indicano in questo comando. Una che serve a una corsa c'e' ancora perche' il turno ne fa un'altra: quella corsa si fa, e non si toglie.
     void da_togliere(const Dove& x, const Cambio& c) {
         const std::vector<ShiftItem>& chi = candidati_.at({x, c.corsa});
         const auto& righe = righe_di_.find({x, c.corsa});
-        const kzero::LineTrip* t = kzero::line_trip_of(np_.line_register, c.corsa);
         std::vector<seguono::Togliere>& v = e_.da_togliere[{turno(x).code, versione(x).number, c.corsa}];
         for (std::size_t k = 0; k < chi.size(); ++k) {
-            const auto& serve = chi[k].activity.serves;
-            if (std::any_of(serve.begin(), serve.end(), [&](const kzero::Ref& r) { return !t || kzero::line_trip_of(np_.line_register, r.code) != t; })) continue;
+            if (!chi[k].activity.serves.empty()) continue;
             const turni::Pezzo* gia = nullptr;
             if (righe != righe_di_.end())
                 if (const auto i = righe->second.find(k); i != righe->second.end()) gia = i->second;
             if (gia && gia->cosa == turni::Pezzo::Cosa::Togli) continue;
-            seguono::Togliere y{"togli: " + turni::come_si_indica(chi, k, piano_->index()), gia ? gia->riga : 0, {}};
-            for (const auto& g : c.prima)
-                if (const kzero::DateRange& p = piano_->days().period(); g.first >= p.from && g.first <= p.to && piano_->item_on(chi[k], g.first)) y.giorni.insert(g.first);
-            v.push_back(std::move(y));
+            v.push_back({"togli: " + turni::come_si_indica(chi, k, piano_->index()), gia ? gia->riga : 0, ci_sono_.at({x, c.corsa})[k]});
         }
     }
     std::size_t posto_di(const Dove& x, const ShiftItem& i) {
@@ -993,6 +991,7 @@ private:
     kzero::LineMark segno_;
     std::map<Dove, std::vector<const Cambio*>> cambi_;
     std::map<std::pair<Dove, Code>, std::vector<ShiftItem>> candidati_;   // le attivita' nei giorni della corsa, prima di spostarle
+    std::map<std::pair<Dove, Code>, std::vector<std::set<Day>>> ci_sono_;   // e in quali di quei giorni
     std::map<std::pair<Dove, Code>, std::map<std::size_t, const turni::Pezzo*>> righe_di_;   // la riga scritta a mano di quell'attivita' (il posto in candidati_)
     std::map<std::pair<Dove, Day>, Giornata> allora_;
     std::map<std::tuple<Dove, Code, Day>, std::optional<Day>> ultimo_;
