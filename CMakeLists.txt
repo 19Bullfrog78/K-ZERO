@@ -365,6 +365,7 @@ add_library(kzero_api STATIC
   src/api/problemi_nuovi.cpp
   src/api/turni_righe.cpp
   src/api/turni_scrittura.cpp
+  src/api/strade_turni.cpp
   src/api/turni_seguono.cpp
   src/api/orari_attorno.cpp
   src/api/segni_testi.cpp

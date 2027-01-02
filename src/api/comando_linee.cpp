@@ -52,6 +52,7 @@
 #include "salti_mezzo.hpp"
 #include "segni_corse.hpp"
 #include "schede_scrittura.hpp"
+#include "strade_turni.hpp"
 #include "turni.hpp"
 #include "turni_righe.hpp"
 #include "turni_scrittura.hpp"
@@ -2308,34 +2309,6 @@ std::string valore(const kzero::Problem& p, const char* nome) {
         if (x.name == nome) return x.text;
     return std::string();
 }
-// La strada di un errore nato dai turni: l'assegnazione del singolo giorno, se viene da li'; se no il turno che non la fa. Solo quello che si puo' fare davvero.
-std::string strada_dei_turni(const std::vector<kzero::Problem>& tutti, const Lettura& nuova, const seguono::Esito& e, const Visibilita& vista, bool in_coda = false) {
-    std::vector<kzero::Problem> errori;   // un errore riservato si conta soltanto: nemmeno la strada dice di quale turno e' (K-014)
-    for (const std::size_t i : problemi_mostrati(tutti, tutti_i_controlli(), nuova, vista).mostrati) errori.push_back(tutti[i]);
-    std::map<Code, std::set<Day>> assegnazioni;
-    std::set<Code> nominati;
-    for (const kzero::Problem& p : errori) {
-        for (const char* chi : {"turno", "altro"})
-            if (const Code c = valore(p, chi); !c.empty()) nominati.insert(c);
-        for (const kzero::Param& x : p.params)
-            if (x.kind == kzero::Param::Kind::Date && !valore(p, "turno").empty()) assegnazioni[valore(p, "turno")].insert(static_cast<Day>(x.number));
-    }
-    std::vector<std::string> v;
-    for (const auto& [turno, giorni] : assegnazioni) {
-        std::set<Day> sue;
-        for (const kzero::DayAssignment& a : nuova.pacchetto.day_assignments)
-            if (a.shift.code == turno && giorni.count(a.date)) sue.insert(a.date);
-        if (!sue.empty())
-            v.push_back("il turno " + turno + " ha " + (sue.size() == 1 ? "un'assegnazione" : "delle assegnazioni") + " del singolo giorno, " + ritorni::giorni_testo(sue) +
-                        ": prima cambiarl" + (sue.size() == 1 ? "a o toglierla" : "e o toglierle") + " (assegnazioni.json: kzero esporta, la modifica, kzero richiudi), poi ripetere questo comando");
-    }
-    std::set<Code> dette;
-    for (const seguono::Voce& x : e.voci)
-        if (x.aggiunta && !x.non_la_fa && (nominati.empty() || nominati.count(x.turno)) && dette.insert(x.turno).second)
-            v.push_back("se il turno " + x.turno + " non puo' farla, lo stesso comando con in piu' la riga \"turno " + x.turno + ": non la fa\": la linea si scrive, e la corsa si da' poi a un altro turno");
-    if (in_coda) return v.empty() ? "" : "; oppure " + elenco_di(v, "; oppure ");
-    return v.empty() ? "" : " Come fare: " + elenco_di(v, "; oppure ") + ".";
-}
 
 // Un salto del mezzo (K-CTR-256) di un turno che segue, in un giorno in cui quel turno prima non ne aveva: chi c'era gia' non ferma.
 std::vector<kzero::Problem> salti_nuovi(const std::vector<kzero::Problem>& salti, const Lettura& vecchia, const seguono::Esito& e) {
@@ -2365,62 +2338,6 @@ std::vector<kzero::Problem> salti_nuovi(const std::vector<kzero::Problem>& salti
         if (nuovo) v.push_back(std::move(p));
     }
     return v;
-}
-// La riga da completare per ogni salto: il viaggio dal posto dov'e' il mezzo a quello dove dovrebbe essere.
-std::string righe_dei_salti(const std::vector<kzero::Problem>& salti) {
-    std::vector<std::string> v;
-    for (const kzero::Problem& p : salti)
-        if (const std::string r = "\"turno " + valore(p, "turno") + ": aggiungi attivita: TIPO / " + valore(p, "da") + " / verso " + valore(p, "a") + " / HH:MM-HH:MM / km vuoti KM\""; std::find(v.begin(), v.end(), r) == v.end())
-            v.push_back(r);
-    return elenco_di(v, "; ");
-}
-// Il salto al capo di un turno: in quei giorni il turno comincia, o finisce, da un'altra parte. Il comando pronto per scriverlo, da fare prima di ripetere questo; vuoto: nessun salto e' a un
-// capo (dentro il turno, o dove il mezzo passa da un turno all'altro, il posto scritto nel turno non c'entra).
-std::string capi_dei_turni(const std::vector<kzero::Problem>& salti, const Lettura& vecchia, const kzero::LineRegister& registro, const seguono::Esito& e) {
-    std::map<Code, std::map<Day, std::set<std::string>>> per_turno;
-    for (const kzero::Problem& p : salti) {
-        const bool fine = p.variant == static_cast<int>(kzero::VehicleJump::Kind::End),
-                   inizio = p.variant == static_cast<int>(kzero::VehicleJump::Kind::Inside) && valore(p, "dopo") == kzero::kAtShiftStart;
-        if (!fine && !inizio) continue;
-        const std::string riga = fine ? "fine: " + valore(p, "da") : "inizio: " + valore(p, "a");
-        for (const kzero::Param& x : p.params)
-            if (x.kind == kzero::Param::Kind::Days)
-                for (Day d : x.days) per_turno[valore(p, "turno")][d].insert(riga);
-    }
-    if (per_turno.empty()) return "";
-    const kzero::Planner piano(vecchia.pacchetto);
-    // Il cambio non finisce: l'ultima versione della corsa, o una deviazione aperta.
-    const auto senza_fine = [&](const Code& corsa) {
-        for (const LineTrip& t : registro.trips) {
-            for (const LineDeviation& d : t.deviations)
-                if (d.trip == corsa) return !d.to;
-            for (const LineTripVersion& v : t.versions)
-                if (v.trip == corsa) return std::none_of(t.versions.begin(), t.versions.end(), [&](const LineTripVersion& y) { return y.valid.from > v.valid.to; });
-        }
-        return false;
-    };
-    std::vector<std::string> comandi;
-    for (const auto& [turno, giorni] : per_turno) {
-        bool aperto = false;
-        for (const seguono::Voce& x : e.voci) aperto = aperto || (x.turno == turno && !x.non_la_fa && senza_fine(x.corsa));
-        turno_giorni::RighePerGiorno righe;
-        for (const auto& [d, r] : giorni) righe[d] = {r.begin(), r.end()};
-        if (const std::string c = turno_giorni::cambia(piano, turno, righe, false, aperto); !c.empty()) comandi.push_back(c);
-    }
-    return elenco_di(comandi, "; e ");
-}
-// Dopo il comando sul turno le sue versioni hanno numeri nuovi: una riga "turno T versione N" scritta qui non varrebbe piu'.
-std::string con_che_righe(const std::vector<kzero::Problem>& salti, const seguono::Divise& righe) {
-    std::set<Code> con_versione;
-    for (const kzero::Problem& p : salti) {
-        const Code t = valore(p, "turno");
-        for (const seguono::Riga& r : righe.turni)
-            if (r.turno == t && r.versione) con_versione.insert(t);
-        for (const seguono::RigaDellAttivita& r : righe.attivita)
-            if (r.turno == t && r.versione) con_versione.insert(t);
-    }
-    if (con_versione.empty()) return "com'e'";
-    return "con le righe del turno " + elenco_di({con_versione.begin(), con_versione.end()}) + " scritte una volta sola e senza \"versione N\" (le sue versioni avranno un numero nuovo)";
 }
 // Una proposta si fa solo se, scritta, non nascono errori: se tocca un altro turno della stessa persona o dello stesso mezzo, niente proposta e il perche'.
 void proposte_che_reggono(std::vector<attorno::Situazione>& s, const Lettura& vecchia, const Lettura& con_le_proposte, const Visibilita& vista) {
@@ -2629,6 +2546,8 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
             throw ErroreKZero(Errore::TurniChiedonoUnaScelta, attorno::rifiuto(e.situazioni, !con_ingresso(azione)));
         }
         u.orari = attorno::per_voce(orari, u.seguono);
+        for (seguono::Voce& x : u.seguono.voci)
+            if (const auto i = orari.da_togliere.find({x.turno, x.versione, x.corsa}); x.non_la_fa && i != orari.da_togliere.end()) x.da_togliere = i->second;
         if (orari.documento) {
             documenti[turni::kFile] = *orari.documento;
             out.nuova = schede::con_documenti(vecchia, documenti);
@@ -2663,15 +2582,17 @@ Calcolo calcola(Azione azione, const Lettura& vecchia, const Parametri& par, con
         std::vector<kzero::Problem> v;
         for (const kzero::Problem& x : u.errori_nei_dati())
             if (nasce_dai_turni(x)) v.push_back(x);
-        const std::string capi = v.empty() && !salti.empty() ? capi_dei_turni(salti, vecchia, out.nuova.pacchetto.line_register, u.seguono) : "";
+        std::set<Code> dei_salti;
+        for (const kzero::Problem& x : salti) dei_salti.insert(valore(x, "turno"));
+        const std::string capi = v.empty() && !salti.empty() ? strade::dei_capi(salti, vecchia, out.nuova.pacchetto.line_register, u.seguono) : "";
         if (v.empty() && !salti.empty())
             throw ErroreKZero(Errore::TurniChiedonoUnaScelta, "Linee e turni non scritti: il mezzo era al posto giusto e adesso no. " + problemi_di_un_rifiuto(salti, out.nuova, accesso::classi_chieste(par)) +
-                                                                  " Come fare: " + (capi.empty() ? "nello stesso comando scrivere il viaggio che ci va" : "se il mezzo ci va davvero, nello stesso comando scrivere il viaggio") + ", con le ore e i km veri (" + righe_dei_salti(salti) + ")" +
-                                                                  (capi.empty() ? "" : "; oppure, se in quei giorni il turno comincia o finisce da un'altra parte, prima scriverlo nel turno (" + capi + "), poi ripetere questo comando " + con_che_righe(salti, righe)) + strada_dei_turni(salti, out.nuova, u.seguono, accesso::classi_chieste(par), true) + solo_con_righe(azione) + ". Niente e' cambiato.");
+                                                                  " Come fare: " + (capi.empty() ? "nello stesso comando scrivere il viaggio che ci va" : "se il mezzo ci va davvero, nello stesso comando scrivere il viaggio") + ", con le ore e i km veri (" + strade::righe_del_viaggio(salti) + ")" +
+                                                                  (capi.empty() ? "" : "; oppure, se in quei giorni il turno comincia o finisce da un'altra parte, prima scriverlo nel turno (" + capi + "), poi ripetere questo comando " + strade::come_si_ripete(righe, dei_salti, {})) + strade::dei_turni(salti, out.nuova, u.seguono, accesso::classi_chieste(par), true) + solo_con_righe(azione) + ". Niente e' cambiato.");
         if (!v.empty())
             throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "Linee e turni non scritti: con questo cambio nei turni " + std::string(v.size() == 1 ? "nascerebbe un errore" : "nascerebbero degli errori") +
                                                                   ", e kzero giornata si fermerebbe. " + problemi_di_un_rifiuto(v, out.nuova, accesso::classi_chieste(par)) +
-                                                                  strada_dei_turni(v, out.nuova, u.seguono, accesso::classi_chieste(par)) + (con_ingresso(azione) ? "" : " Questo comando legge le righe solo con --righe.") + " Niente e' cambiato.");
+                                                                  strade::dei_turni(v, out.nuova, u.seguono, accesso::classi_chieste(par)) + (con_ingresso(azione) ? "" : " Questo comando legge le righe solo con --righe.") + " Niente e' cambiato.");
     }
     if (const std::vector<kzero::Problem> v = u.errori_nei_dati(); si_ferma && !v.empty())
         throw ErroreKZero(Errore::ErroriNuoviNelPacchetto, "Linee non scritte: il pacchetto avrebbe " + std::string(v.size() == 1 ? "un errore nuovo" : "degli errori nuovi") +

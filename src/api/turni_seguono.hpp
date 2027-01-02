@@ -47,6 +47,12 @@ struct Divise {
 // Una riga scritta male: turni::RigaSbagliata (K-ERR-050).
 Divise dividi(const std::vector<std::string>& righe);
 
+// Con "non la fa": la riga che toglie anche un'attivita' che resta ("togli: A-PIEDI 10:05"), e la riga del comando che la cambia gia' (0: nessuna).
+struct Togliere {
+    std::string riga;
+    int al_posto_di = 0;
+    std::set<kzero::Day> giorni;   // in cui c'e'
+};
 // Un turno che segue (o che non la fa): una voce per versione del turno e corsa nuova.
 struct Voce {
     kzero::Code turno;
@@ -59,6 +65,7 @@ struct Voce {
     bool aggiunta = false;              // la corsa l'ha messa nel turno questo comando (se no il turno l'aveva gia')
     std::vector<std::string> pezzi;     // "da F-STAZIONE a F-NUOVA"; vuoto: la corsa intera
     std::vector<std::string> restano;   // con non_la_fa: le attivita' che si fanno lo stesso
+    std::vector<Togliere> da_togliere;  // le stesse, come si indicano in questo comando (orari_attorno.hpp)
     std::set<kzero::Day> giorni;        // nel periodo del pacchetto
 };
 // Lo stesso per chi guarda gli orari: la versione del turno (i posti in Package::shifts), la corsa, e per ogni giorno cambiato quella che faceva prima (dopo un periodo fermo l'ultima;

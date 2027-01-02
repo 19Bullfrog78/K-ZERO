@@ -1,5 +1,6 @@
 // K-Zero - la strada di ogni rifiuto dei turni che seguono le linee, eseguita come e' scritta (K-049, correzioni C1). Dati inventati (seguono_prove.hpp).
 #include "seguono_prove.hpp"
+#include "strade_turni.hpp"
 
 using namespace kzero;
 using namespace kzero::prove;
@@ -81,4 +82,54 @@ TEST(Strade, LeVersioniDelTurno) {
 TEST(Strade, DentroIlTurnoNo) {
     const Righe da_lagobello = {"togli fermata: F-STAZIONE", "aggiungi fermata prima F-CASTELROVO-ALTO: 06:05 / F-LAGOBELLO"};
     NON_C_E(no(mandato(), "cambia-corsa-linea", di_linea("CL-000001", "2027-03-01"), da_lagobello), "comincia o finisce da un'altra parte");
+}
+
+// C1 b: chi non la fa ha ancora delle attivita' che tengono il mezzo. La strada da' le righe per toglierle, e cosi' la corsa la fa l'altro. Sabotaggio: "togli" per un'attivita' che in quei giorni non c'e'.
+TEST(Strade, ChiNonLaFaHaAncoraDelleAttivita) {
+    const PacchettoInMemoria m = del_turno(un_mezzo(), "correggi-turno", "--turno T-DUE --versione 1",
+                                     {"aggiungi attivita: A-PIEDI / F-CASTELROVO-ALTO / verso F-CASTELROVO-ALTO / 10:05-10:15", "aggiungi attivita: PULIZIA / F-PRADELLO / 10:40-10:50 / giorni sabato"}).m;
+    const Righe stesse = con(kSenzaFermata, kTuttaUno);
+    const std::string e = no(m, "nuova-deviazione", kQuattro, stesse), riga = "turno T-DUE: togli: A-PIEDI 10:05";
+    C_E(e, "K-ERR-078");
+    C_E(e, "K-CTR-064");
+    C_E(e, "Come fare: se il turno T-DUE in quei giorni non fa nemmeno l'attivita' che gli resta, lo stesso comando con in piu' la riga \"" + riga + "\"; oppure se il turno T-UNO non puo' farla");
+    NON_C_E(e, "PULIZIA");   // di sabato: in quei giorni non c'e'
+    // Scritta la riga resta il capo del turno, e anche quella strada va fino in fondo. Con il capo scritto per primo e' lo stesso.
+    const PacchettoInMemoria dopo = fino_in_fondo(m, "nuova-deviazione", kQuattro, con(stesse, {riga}), "kzero cambia-turno --turno T-UNO --dal 2027-02-10 --al 2027-02-19, con \"fine: F-PRADELLO\"");
+    const PacchettoInMemoria capo = del_turno(m, "cambia-turno", "--turno T-UNO --dal 2027-02-10 --al 2027-02-19", {"fine: F-PRADELLO"}).m;
+    C_E(no(capo, "nuova-deviazione", kQuattro, stesse), "con in piu' la riga \"" + riga + "\"");
+    senza_errori(comando(capo, "nuova-deviazione", kQuattro, con(stesse, {riga})).m, riga);
+    EXPECT_EQ(cosa_fa(dopo, "2027-02-10", "T-UNO"), "C-CL-000004-D1 10:00-10:27");
+    EXPECT_FALSE(contiene(cosa_fa(dopo, "2027-02-10", "T-DUE"), "A-PIEDI"));
+    EXPECT_TRUE(contiene(cosa_fa(dopo, "2027-02-22", "T-DUE"), "A-PIEDI"));
+    // Spostata da un'altra riga: la riga da togliere prende il suo posto.
+    C_E(no(m, "nuova-deviazione", kQuattro, con(stesse, {"turno T-DUE: orario: A-PIEDI 10:05 / 10:06-10:16"})), "con in piu' la riga \"" + riga + "\" (al posto della riga 5)");
+}
+
+// K-014: un errore che dipende dal tipo di servizio si conta soltanto, e la strada non nomina il turno con le sue attivita'. Oggi nessun comando arriva a darne uno su un turno che non la fa:
+// la prova lo scrive a mano. Sabotaggio: "togli" detto per un errore riservato.
+TEST(Strade, TogliNonDiceUnDatoRiservato) {
+    const Lettura l = lettura(un_mezzo());
+    api::seguono::Esito e;
+    api::seguono::Voce x;
+    x.turno = "T-DUE";
+    x.non_la_fa = true;
+    x.da_togliere = {{"togli: A-PIEDI 10:05", 0, {giorno("2027-02-10")}}};
+    e.voci = {x};
+    Problem p;
+    p.check = Check::VehicleWithoutUseForService;
+    Param giorni;
+    giorni.name = "giorni";
+    giorni.kind = Param::Kind::Days;
+    giorni.days = {giorno("2027-02-10")};
+    Param turno;
+    turno.name = "turno";
+    turno.text = "T-DUE";
+    p.params = {turno, giorni};
+    p.by_service_kind = true;
+    EXPECT_EQ(api::strade::dei_turni({p}, l, e, {false, false}), "");
+    C_E(api::strade::dei_turni({p}, l, e, {true, true}), "\"turno T-DUE: togli: A-PIEDI 10:05\"");
+    // Un altro giorno: quell'attivita' non c'entra. Sabotaggio: "togli" per un'attivita' che in quei giorni non c'e'.
+    p.params[1].days = {giorno("2027-02-11")};
+    EXPECT_EQ(api::strade::dei_turni({p}, l, e, {true, true}), "");
 }

@@ -229,7 +229,8 @@ public:
         if (righe_.come_proposto && !proposta_usata_) inutile(righe_.come_proposto, "\"turni: come proposto\" non serve: non c'e' niente da proporre");
         for (const auto& [x, suoi] : cambi_)
             for (const Cambio* c : suoi)
-                if (!c->non_la_fa) racconta(x, *c);
+                if (c->non_la_fa) da_togliere(x, *c);
+                else racconta(x, *c);
         if (cambiato_) e_.documento = turni::documento(np_);
         return std::move(e_);
     }
@@ -305,6 +306,25 @@ private:
         for (std::size_t k = 0; k < versione(x).items.size(); ++k)
             if (quali.count(k) && !versione(x).items[k].is_trip) v.push_back(versione(x).items[k]);
         return v;
+    }
+    // Le attivita' che restano a chi non la fa piu', come si indicano in questo comando. Quelle che servono anche un'altra corsa del turno no: la corsa si fa.
+    void da_togliere(const Dove& x, const Cambio& c) {
+        const std::vector<ShiftItem>& chi = candidati_.at({x, c.corsa});
+        const auto& righe = righe_di_.find({x, c.corsa});
+        const kzero::LineTrip* t = kzero::line_trip_of(np_.line_register, c.corsa);
+        std::vector<seguono::Togliere>& v = e_.da_togliere[{turno(x).code, versione(x).number, c.corsa}];
+        for (std::size_t k = 0; k < chi.size(); ++k) {
+            const auto& serve = chi[k].activity.serves;
+            if (std::any_of(serve.begin(), serve.end(), [&](const kzero::Ref& r) { return !t || kzero::line_trip_of(np_.line_register, r.code) != t; })) continue;
+            const turni::Pezzo* gia = nullptr;
+            if (righe != righe_di_.end())
+                if (const auto i = righe->second.find(k); i != righe->second.end()) gia = i->second;
+            if (gia && gia->cosa == turni::Pezzo::Cosa::Togli) continue;
+            seguono::Togliere y{"togli: " + turni::come_si_indica(chi, k, piano_->index()), gia ? gia->riga : 0, {}};
+            for (const auto& g : c.prima)
+                if (const kzero::DateRange& p = piano_->days().period(); g.first >= p.from && g.first <= p.to && piano_->item_on(chi[k], g.first)) y.giorni.insert(g.first);
+            v.push_back(std::move(y));
+        }
     }
     std::size_t posto_di(const Dove& x, const ShiftItem& i) {
         const ShiftVersion& v = versione(x);
@@ -716,7 +736,8 @@ private:
                     attivita(p->nuovo);
                     continue;
                 }
-                const std::size_t k = posto_di(x, chi[turni::trova_uno(chi, *p, idx)]);
+                const std::size_t quale = turni::trova_uno(chi, *p, idx), k = posto_di(x, chi[quale]);
+                righe_di_[{x, corsa}][quale] = p;
                 if (!scritte.insert(k).second) throw seguono::Ferma(false, "riga " + std::to_string(p->riga) + ": " + turni::in_parole(versione(x).items[k], idx) + " ha gia' un'altra riga");
                 if (p->cosa == turni::Pezzo::Cosa::Orario) m[k] = Ore{p->dalle, p->alle};
                 else m[k] = std::nullopt;
@@ -875,6 +896,7 @@ private:
     kzero::LineMark segno_;
     std::map<Dove, std::vector<const Cambio*>> cambi_;
     std::map<std::pair<Dove, Code>, std::vector<ShiftItem>> candidati_;   // le attivita' nei giorni della corsa, prima di spostarle
+    std::map<std::pair<Dove, Code>, std::map<std::size_t, const turni::Pezzo*>> righe_di_;   // la riga scritta a mano di quell'attivita' (il posto in candidati_)
     std::map<std::pair<Dove, Day>, Giornata> allora_;
     std::map<std::tuple<Dove, Code, Day>, std::optional<Day>> ultimo_;
     std::map<std::pair<Dove, Code>, std::set<Day>> altri_;

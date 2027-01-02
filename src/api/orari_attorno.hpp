@@ -55,6 +55,7 @@ struct Orari {
 struct Esito {
     std::optional<JsonDati> documento;   // turni.json con gli orari nuovi; vuoto: non cambia niente
     std::map<std::tuple<kzero::Code, int, kzero::Code>, std::vector<Orari>> orari;   // turno, versione, corsa
+    std::map<std::tuple<kzero::Code, int, kzero::Code>, std::vector<seguono::Togliere>> da_togliere;   // di chi non la fa
 };
 
 // Un turno in cui gli orari non tornano.
